@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { loadCar } from '../car/car';
 import { makeDust } from '../car/dust';
+import { chosenHandling, setHandling } from '../car/handling';
 import { LabDrive } from '../car/labDrive';
 import { poseCar } from '../car/pose';
 import { Input, wantsTouch } from '../input';
@@ -82,6 +83,7 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
   const drive = new LabDrive(plan.posts, plan.limits);
   drive.blocks = plan.footprints;
   drive.ground = land.height;
+  drive.easy = chosenHandling(asks);
   drive.place(plan.start.x, plan.start.z, plan.start.heading);
 
   // ---- The page: a few buttons, the buildings' names, a line of words.
@@ -111,6 +113,7 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
   button('from above', () => (above = !above), () => above);
   button('names', () => ((names = !names), (labelLayer.style.display = names ? 'block' : 'none')), () => names);
   button('grade', () => (grade.on = !grade.on), () => grade.on);
+  button('drift handling', () => setHandling(drive, !drive.easy), () => !drive.easy);
 
   const labelLayer = document.createElement('div');
   labelLayer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2;display:none';
@@ -127,7 +130,7 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
   info.style.cssText = 'position:fixed;left:10px;bottom:10px;right:10px;font:12px/1.45 ui-sans-serif,system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.9);pointer-events:none;z-index:3;white-space:pre-line';
   const counts = new Map<string, number>();
   for (const f of plan.footprints) counts.set(f.name, (counts.get(f.name) ?? 0) + 1);
-  info.textContent = `${wantsTouch() ? 'Left thumb steers. Right thumb: GAS to go, BRAKE to stop, and held, to reverse. Roll the thumb up from GAS onto DRIFT for the handbrake: it swings the tail out.' : 'Arrows or WASD drive: up to go, down to brake and then reverse. Space is the handbrake: it swings the tail out. R puts the car back.'}\n${pass ? pass.words : `${plan.footprints.length} buildings from one wall sheet and one thatch square.`}`;
+  info.textContent = `${wantsTouch() ? 'Left thumb steers. Right thumb: GAS to go, BRAKE to stop, and held, to reverse. DRIFT starts a slide: keep GAS and the steering on to hold it, let go to end it.' : 'Arrows or WASD drive: up to go, down to brake and then reverse. Space starts a slide: hold the throttle and the steering to keep it. R puts the car back.'}\n${pass ? pass.words : `${plan.footprints.length} buildings from one wall sheet and one thatch square.`}`;
   document.body.appendChild(info);
 
   // ---- Each frame.

@@ -105,7 +105,21 @@ Pictures: `scratch/shots/props_*.jpg` and `close_*.jpg`, from `scripts/runs/prop
 
 24 December 2026. The owner drove the town on his phone and said: "let's make the car able to drift since is the nice part". Until then the car went where it was steered and never slid. `src/car/labDrive.ts` is now a small model of a rear-driven car on a dirt road, and both labs drive it. It is not yet the game's handling ([concept.md](concept.md), "The verb": cargo, the bell and a physics body are still to come).
 
-**How to slide it.** Any of these swings the tail out; the faster the car, the more readily.
+**Two handlings (added the same evening).** The owner drove it and said the car was "a bit hard to handle", and asked whether it was tuned for professional drivers. It was tuned for sliding: any firm steering with the throttle down was taken as asking for a slide of about 30 degrees, and on keys or a thumb, steering is nearly all or nothing. A clumsy driver was written to measure it (`scripts/runs/novice.js`: keys only, a slow reaction, no counter-steer, no handbrake, following the real pass down):
+
+| The clumsy driver, on the real pass | Drift handling | Easy handling |
+|---|---|---|
+| At a gentle pace (11 m/s) | Reached the foot; slid for 26 s of 157, to 82 degrees | Reached the foot; slid for 0.3 s; hit nothing |
+| At a brisk pace (16 m/s) | Left the road and stayed stuck in the trees | Reached the foot; slid for 1 s; hit five things and was stuck for 18 s |
+| At a fast pace (21 m/s) | Left the road and stayed stuck | Left the road and stayed stuck: this road cannot be driven that fast with steering that is all or nothing |
+
+So the car now has **easy handling** unless asked otherwise, and the old tuning is the **drift handling** button (or `&handling=drift`), remembered between visits.
+
+- **Easy:** the car holds its line. Full lock with the throttle down at 17 m/s slides it 6 degrees, where the drift handling slides it 34 to 38. A slide has to be started, with the handbrake (Space, or DRIFT); it is then held with the throttle and the steering at 27 to 41 degrees, and ends 0.7 s after everything is let go. Until one is started the power comes off as the tail steps out, the wheels are turned to bring it back, lifting off slows all four wheels and the brakes are more at the front. The engine is a little weaker and the top speed is 20 m/s where the drift handling's is 26. The steering follows a key a little late, so a tap is a nudge.
+- **Drift:** as described below, unchanged (its eight manoeuvres measured the same after the change).
+- On a phone the left thumb's throw is longer (95 pixels where it was 70) and finer near the middle.
+
+**How to slide it, in the drift handling.** Any of these swings the tail out; the faster the car, the more readily.
 
 - Turn in hard and lift off the throttle.
 - Turn and brake (a gentler one).
