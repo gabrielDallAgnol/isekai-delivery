@@ -2,7 +2,7 @@
 
 A web game, at its start. A man dies under the 1990s Japanese coupe he never finished and is allowed to keep working on it, on one condition: the car must carry things for people, on the roads of a feudal valley that never knew wheels. He delivers by day and comes home to his garage every dusk.
 
-"Isekai Delivery" is a working title. There is no game yet: there is a concept, and two labs.
+"Isekai Delivery" is a working title. There is no game yet: there is a concept, and three labs.
 
 ```bash
 npm install
@@ -12,6 +12,7 @@ npm run dev          # then open http://127.0.0.1:5174/ (the town), or /?house (
 | Tool | Where | What it shows | Its doc |
 |---|---|---|---|
 | The town | the page with no switch, or `?town` (`&seed=7`, `&quality=low`) | A whole post town to drive through, every building put together from the one drawn wall sheet and the one thatch square | [docs/town.md](docs/town.md) |
+| The garage | `?garage` (`&fresh`, `&quality=low`) | Home, and the first whole loop: a job on the computer, out through the roller door onto the pass, a delivery, back, pay, and parts, paint, wheels and decorations to spend it on | [docs/garage.md](docs/garage.md) |
 | The house look test | `?house` (`?house=scene`, `&standins`, `&quality=low`, `&car=built`) | One drawn farmhouse four ways beside the car: a generated shape, a painted shell, a cut-out, a painted scene. To judge whether buildings can be drawn pictures | [docs/house-look-test.md](docs/house-look-test.md) |
 | Play from a command | `npm run play -- "?house" run=scripts/runs/house.js` | A lab with no window: set views saved in `scratch/shots/`, frame times | The top of `scripts/play.mjs` |
 | Cut a car's model sheet | `python3 tools/slice_car_sheet.py art/reference/car/sheet.jpg` | The sheet's four views, cut apart and brought to one scale | [docs/car.md](docs/car.md) |
@@ -25,7 +26,8 @@ npm run dev          # then open http://127.0.0.1:5174/ (the town), or /?house (
 - [docs/house-look-test.md](docs/house-look-test.md): the lab, the pictures it needs and their prompts, and what the first drawings showed
 - [docs/car.md](docs/car.md): the car's model sheet, its prompt, and the car built from it
 - [docs/credits.md](docs/credits.md): everything not made for this repository, and on what terms
+- [docs/garage.md](docs/garage.md): the garage, the jobs, the parts and what each does to a slide, how the car can be made one's own, and six prompts
 - [docs/town.md](docs/town.md): the town and its valley, how one wall sheet becomes a hundred buildings, and two prompts for drawings that would add the most
 - [docs/research/](docs/research/): the research behind the concept, and [real places and games to learn from](docs/research/real-places-and-games.md) (whether real cities can be used, and what to take from other games)
 
-Where things are: `src/look/` is how the world is drawn (brought over from the `evolution` repo), `src/car/` the car, how it drives (it can be slid: [docs/town.md](docs/town.md), "The drive") and its dust, `src/labs/` every lab, `public/art/` drawn pictures the labs load, `art/reference/` drawings that models are made from, `public/models/` models.
+Where things are: `src/look/` is how the world is drawn (brought over from the `evolution` repo), `src/car/` the car, how it drives (it can be slid: [docs/town.md](docs/town.md), "The drive") and its dust, `src/garage/` the garage and its deliveries, `src/labs/` every lab, `public/art/` drawn pictures the labs load, `art/reference/` drawings that models are made from, `public/models/` models.

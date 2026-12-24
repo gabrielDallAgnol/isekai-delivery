@@ -263,7 +263,7 @@ function crop(canvas: HTMLCanvasElement, box: Box): HTMLCanvasElement {
  * Make the paper clear. The drawing's outermost pixels are a blend of ink and paper; each keeps as much of itself as
  * it differs from the paper and gives the paper's share of its colour back, so no pale fringe is left round the line.
  */
-function clearPaper(image: ImageData, paper: Uint8Array, colour: [number, number, number]): void {
+export function clearPaper(image: ImageData, paper: Uint8Array, colour: [number, number, number]): void {
   const { data, width: w, height: h } = image;
   const far = 110;
   for (let p = 0; p < w * h; p++) {

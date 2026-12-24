@@ -1,0 +1,385 @@
+import * as THREE from 'three';
+import type { Car } from '../car/car';
+import type { DriveInput } from '../input';
+import { LabDrive } from '../car/labDrive';
+import type { Looks } from '../car/looks';
+import { poseCar } from '../car/pose';
+import { byDay, PaintedScene } from '../labs/house/paintedScene';
+import { pictureTexture } from '../labs/house/pictures';
+import { holdToDoor } from '../labs/house/rooms';
+import type { Art } from './art';
+import { DECOR, PARTS, type DecorName, type Hung, type PartName } from './goods';
+import { DESK, DOOR, GARAGE_FIT, garageCamera, RACK, rackPlace, SCREEN, SPOT_NAMES, SPOTS, TABLE, type SpotName } from './place';
+
+/**
+ * The garage: one still picture, with the real car standing in it, and a few things put into the picture that can
+ * change. From the back forward:
+ *
+ *   the picture      never moves; the eye never moves. On a phone a window slides over it, as over a large print
+ *   the outside      what is seen through the door when it is up: the real pass, drawn once from where the eye would be
+ *   the roller door  the door as it is painted, lifted out of the picture and rolled up behind the wall over it
+ *   the cut-outs     parts on the rack, decorations in their places: flat drawings standing at a real depth, so the car
+ *                    passes in front of them
+ *   the car          stands on the turntable, and is turned on it
+ *
+ * The car leaves by being driven, through the same door code as the painted house (rooms.ts, holdToDoor).
+ */
+export type View = 'all' | 'desk' | 'rack' | 'car' | 'leave' | 'work' | { spot: SpotName };
+/** Where the page is not covered by a sheet, in pixels. */
+export interface Free { left: number; top: number; right: number; bottom: number }
+interface Box { u0: number; v0: number; u1: number; v1: number }
+
+const ROLLS_UP = 1.5;
+/**
+ * How the car stands on the turntable: its nose toward the eye, turned aside to be looked at, less so on a narrow page
+ * (which would cut it off), and straight when something behind it is being looked at.
+ */
+const SHOWN = Math.PI - 0.62;
+const NARROW = Math.PI - 0.3;
+
+export class Home {
+  readonly painted: PaintedScene;
+  readonly drive: LabDrive;
+  /** The way the car faces on the turntable, and the way it is being turned to. */
+  yaw = SHOWN;
+  aim = SHOWN;
+  /** How far the roller door is up (0 to 1), and whether it is wanted up. */
+  up = 0;
+  opens = false;
+  /** The driver has the car. */
+  driving = false;
+  /** How far one side is off the floor, on a jack, metres. */
+  jack = 0;
+  private jacked = 0;
+  private bounce = 0;
+  private rolling: { from: number; t: number } | null = null;
+  private leaf: THREE.Mesh;
+  private outside: THREE.Mesh;
+  private sun: THREE.DirectionalLight;
+  private racked = new Map<PartName, THREE.Mesh>();
+  private kept = new Map<DecorName, THREE.Mesh>();
+  private screen: { g: CanvasRenderingContext2D; tex: THREE.CanvasTexture; words: string };
+  private eye = garageCamera();
+  private window: { u: number; v: number; w: number; h: number } | null = null;
+  private view: View = 'all';
+  private free: Free = { left: 0, top: 0, right: 1, bottom: 1 };
+  /** How far the page has been slid sideways over the picture by a thumb, in shares of the picture. */
+  slid = 0;
+  /** Where the hands are working, for the view 'work'. */
+  work = new THREE.Vector3();
+  private shape: number;
+
+  constructor(
+    art: Art,
+    room: HTMLCanvasElement,
+    private car: Car,
+    private looks: Looks,
+    shadow: number
+  ) {
+    this.painted = new PaintedScene(shadow, true);
+    this.painted.fit = { ...GARAGE_FIT };
+    this.painted.setPicture({ slot: 'scene', canvas: room, aspect: room.width / room.height, from: 'file', trouble: '' }, DOOR);
+    this.shape = room.width / room.height;
+    this.eye.aspect = this.shape;
+    this.eye.updateProjectionMatrix();
+    const { scene } = this.painted;
+    const day = byDay();
+
+    // ---- The door's opening, twice over: what is seen through it, and in front of that the roller door, which is the
+    // painted door laid back on the place it was painted from. Each corner of a sheet takes the bit of the picture that
+    // the eye sees there, so either sheet lies on the picture exactly.
+    const sheet = (): THREE.PlaneGeometry => {
+      const shape = new THREE.PlaneGeometry(DOOR.right - DOOR.left, DOOR.top, 10, 16).translate((DOOR.left + DOOR.right) / 2, DOOR.top / 2, 0);
+      const uv = shape.getAttribute('uv') as THREE.BufferAttribute;
+      const at = shape.getAttribute('position') as THREE.BufferAttribute;
+      for (let i = 0; i < at.count; i++) {
+        const p = this.onPicture(new THREE.Vector3(at.getX(i), at.getY(i), DOOR.z));
+        uv.setXY(i, p.u, 1 - p.v);
+      }
+      return shape;
+    };
+    // (It hides nothing: a car that has driven out through it is drawn over it.)
+    this.outside = new THREE.Mesh(sheet(), new THREE.MeshBasicMaterial({ color: 0x12121a, fog: false, depthWrite: false }));
+    this.outside.position.z = DOOR.z - 0.03;
+    this.outside.renderOrder = -4;
+    this.leaf = new THREE.Mesh(sheet(), new THREE.MeshBasicMaterial({ map: this.painted.backdrop, color: day, fog: false }));
+    this.leaf.renderOrder = -3;
+    for (const each of [this.outside, this.leaf]) {
+      each.frustumCulled = false;
+      scene.add(each);
+    }
+
+    // ---- The light: two tubes on the ceiling, over the car and a little toward the eye, brighter than the dim room of
+    // the farmhouse that this light was made for.
+    this.sun = this.painted.daylight.sun;
+    this.sun.color.set(0xfff4e2);
+    this.sun.intensity = 1.5;
+    this.sun.shadow.radius = 5;
+    for (const light of scene.children) {
+      if (!(light instanceof THREE.HemisphereLight)) continue;
+      light.color.set(0xe9edf0);
+      light.groundColor.set(0x77685a);
+      light.intensity = 1.4;
+    }
+
+    // ---- The cut-outs.
+    const cut = (canvas: HTMLCanvasElement, tall: number, most: number, dim: number): THREE.Mesh => {
+      const aspect = canvas.width / canvas.height;
+      const high = Math.min(tall, most / aspect);
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(high * aspect, high), new THREE.MeshBasicMaterial({ map: pictureTexture(canvas), color: day.clone().multiplyScalar(dim), alphaTest: 0.4, transparent: true, side: THREE.DoubleSide }));
+      mesh.userData.high = high;
+      mesh.visible = false;
+      scene.add(mesh);
+      return mesh;
+    };
+    PARTS.forEach((part, i) => {
+      const mesh = cut(art.parts.get(part.name)!, 0.46, 0.52, 0.86);
+      mesh.position.copy(rackPlace(i));
+      mesh.position.y += mesh.userData.high / 2 + 0.03;
+      this.racked.set(part.name, mesh);
+    });
+    for (const decor of DECOR) this.kept.set(decor.name, cut(art.decor.get(decor.name)!, decor.tall, 0.95, 0.92));
+
+    // ---- The computer's screen: a lit sheet over the painted glass, with words on it.
+    const canvas = Object.assign(document.createElement('canvas'), { width: 320, height: 240 });
+    const tex = pictureTexture(canvas);
+    this.screen = { g: canvas.getContext('2d')!, tex, words: '' };
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(SCREEN.wide * 0.94, SCREEN.high * 0.94), new THREE.MeshBasicMaterial({ map: tex, color: day }));
+    glass.position.set(SCREEN.x + 0.005, SCREEN.y + 0.006, SCREEN.z + 0.02);
+    scene.add(glass);
+    this.say(['JOBS', '3 NEW']);
+
+    this.drive = new LabDrive([], { minX: -2.2, maxX: 2.2, minZ: DOOR.z - 30, maxZ: TABLE.z + 0.6 });
+    this.stand();
+  }
+
+  /** What the computer in the picture shows. */
+  say(lines: string[]): void {
+    if (lines.join('|') === this.screen.words) return;
+    this.screen.words = lines.join('|');
+    const { g, tex } = this.screen;
+    g.fillStyle = '#0f2a20';
+    g.fillRect(0, 0, 320, 240);
+    g.fillStyle = '#8df0b0';
+    g.font = '700 58px ui-monospace, Menlo, Consolas, monospace';
+    lines.forEach((line, i) => g.fillText(line, 26, 82 + i * 78, 270));
+    g.fillRect(26, 104 + (lines.length - 1) * 78, 40, 8);
+    g.fillStyle = 'rgba(0,0,0,0.22)';
+    for (let y = 0; y < 240; y += 6) g.fillRect(0, y, 320, 2);
+    tex.needsUpdate = true;
+  }
+
+  /** Where in the picture a place in the room is painted, in shares of its width and height from the top left. */
+  onPicture(at: THREE.Vector3): { u: number; v: number } {
+    const p = at.clone().project(this.eye);
+    return { u: p.x * 0.5 + 0.5, v: 0.5 - p.y * 0.5 };
+  }
+  /** Where on the page it is now, in pixels. */
+  onPage(at: THREE.Vector3): { x: number; y: number } {
+    const { u, v } = this.onPicture(at);
+    const w = this.window!;
+    return { x: ((u - w.u) / w.w) * innerWidth, y: ((v - w.v) / w.h) * innerHeight };
+  }
+
+  /** What is seen through the door: a picture as wide as the garage's own, or null for the dark. */
+  setOutside(canvas: HTMLCanvasElement | null): void {
+    const paint = this.outside.material as THREE.MeshBasicMaterial;
+    paint.map?.dispose();
+    paint.map = canvas ? pictureTexture(canvas) : null;
+    paint.color.set(canvas ? 0xffffff : 0x12121a);
+    paint.needsUpdate = true;
+  }
+
+  /** Which parts stand on the rack (one that is on the car does not), and what hangs where. */
+  furnish(onCar: PartName[], hung: Hung): void {
+    for (const [name, mesh] of this.racked) mesh.visible = !onCar.includes(name);
+    for (const mesh of this.kept.values()) mesh.visible = false;
+    for (const spot of SPOT_NAMES) {
+      const name = hung[spot];
+      if (!name) continue;
+      const { at, kind, turn } = SPOTS[spot];
+      const mesh = this.kept.get(name)!;
+      const high = mesh.userData.high as number;
+      mesh.visible = true;
+      mesh.rotation.y = turn;
+      mesh.position.copy(at);
+      mesh.position.y += kind === 'hook' ? -high / 2 + 0.03 : kind === 'poster' ? 0 : high / 2;
+      mesh.castShadow = kind === 'floor';
+    }
+  }
+
+  // ---- The window on the picture.
+  look(view: View, free: Free, at_once = false): void {
+    if (view !== this.view) this.slid = 0;
+    this.view = view;
+    this.free = free;
+    if (at_once) this.window = null;
+  }
+  /** A thumb has moved this many pixels along the wall. */
+  slide(pixels: number): void {
+    if (this.window) this.slid -= pixels * (this.window.w / innerWidth);
+  }
+  private round(points: THREE.Vector3[], room: number): Box {
+    const at = points.map((p) => this.onPicture(p));
+    const box = { u0: Math.min(...at.map((p) => p.u)), u1: Math.max(...at.map((p) => p.u)), v0: Math.min(...at.map((p) => p.v)), v1: Math.max(...at.map((p) => p.v)) };
+    return { u0: box.u0 - room, u1: box.u1 + room, v0: box.v0 - room * this.shape, v1: box.v1 + room * this.shape };
+  }
+  private box(): Box {
+    const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+    const view = this.view;
+    if (view === 'all') return { u0: 0.32, v0: 0, u1: 0.68, v1: 1 };
+    if (view === 'desk') return this.round([v(DESK.x - 0.75, 0.4, DESK.z), v(DESK.x + 0.75, 1.5, DESK.z)], 0.012);
+    if (view === 'rack') return this.round([v(RACK.x - RACK.wide / 2, 0.1, RACK.z), v(RACK.x + RACK.wide / 2, RACK.top + 0.05, RACK.z)], 0.012);
+    if (view === 'car') return this.round([v(-1.9, 0, TABLE.z + 1.3), v(1.9, 0, TABLE.z + 1.3), v(0, 1.45, TABLE.z)], 0.015);
+    if (view === 'leave') return this.round([v(-1.75, 0, TABLE.z + 2.2), v(1.75, 0, TABLE.z + 2.2), v(0, DOOR.top + 0.45, DOOR.z)], 0.01);
+    if (view === 'work') return this.round([this.work.clone().add(v(-0.75, -0.42, 0)), this.work.clone().add(v(0.75, 0.55, 0))], 0);
+    const spot = SPOTS[view.spot];
+    const middle = spot.at.clone();
+    middle.y += spot.kind === 'hook' ? -0.3 : spot.kind === 'poster' ? 0 : 0.4;
+    return this.round([middle.clone().add(v(-0.6, -0.62, 0)), middle.clone().add(v(0.6, 0.62, 0))], 0);
+  }
+  private frameWindow(dt: number): void {
+    const { free, shape } = this;
+    const box = this.box();
+    const wide = Math.max(1, free.right - free.left);
+    const high = Math.max(1, free.bottom - free.top);
+    // Pictures per pixel: enough to hold the box, and never so much that the free part of the page runs off the picture.
+    const per = Math.min(Math.max((box.u1 - box.u0) / wide, (box.v1 - box.v0) / shape / high), 1 / wide, 1 / shape / high);
+    const [fw, fh] = [wide * per, high * per * shape];
+    const slide = this.view === 'all' ? this.slid : 0;
+    const u = Math.min(1 - fw, Math.max(0, (box.u0 + box.u1) / 2 - fw / 2 + slide));
+    if (this.view === 'all') this.slid = u - ((box.u0 + box.u1) / 2 - fw / 2);
+    const v = Math.min(1 - fh, Math.max(0, (box.v0 + box.v1) / 2 - fh / 2));
+    const want = { u: u - free.left * per, v: v - free.top * per * shape, w: innerWidth * per, h: innerHeight * per * shape };
+    if (!this.window) this.window = want;
+    else {
+      const by = 1 - Math.exp(-dt * 5.5);
+      for (const key of ['u', 'v', 'w', 'h'] as const) this.window[key] += (want[key] - this.window[key]) * by;
+    }
+    this.painted.look(this.window);
+  }
+
+  // ---- The car.
+  /** The way it comes to rest for the view that is being looked at. */
+  get rests(): number {
+    return this.view === 'car' || this.view === 'work' ? SHOWN : this.view === 'all' || this.view === 'leave' ? (innerWidth < innerHeight ? NARROW : SHOWN) : Math.PI;
+  }
+  private stand(): void {
+    this.drive.place(TABLE.x, TABLE.z, this.yaw);
+  }
+  /** Bring it in from outside: it rolls to the turntable by itself. */
+  arrive(): void {
+    this.painted.scene.add(this.car.group);
+    this.driving = false;
+    this.up = 1;
+    this.opens = true;
+    this.yaw = this.aim = Math.PI;
+    this.rolling = { from: DOOR.z - 2.2, t: 0 };
+    this.drive.place(0, DOOR.z - 2.2, Math.PI);
+  }
+  get arriving(): boolean {
+    return !!this.rolling;
+  }
+  /** Is it standing square to the open door, ready to go? */
+  get ready(): boolean {
+    return this.up > 0.97 && Math.abs(Math.sin(this.yaw / 2)) < 0.02;
+  }
+  /** Give the driver the car. */
+  take(): void {
+    this.driving = true;
+    this.yaw = this.aim = 0;
+    this.stand();
+  }
+  /** Back on the turntable, where it stood. */
+  putBack(): void {
+    this.driving = this.opens = false;
+    this.rolling = null;
+    this.yaw = this.drive.heading;
+    this.aim = this.rests;
+    this.stand();
+  }
+  /** It has been driven out: well past the wall. */
+  get gone(): boolean {
+    return this.driving && DOOR.z - this.drive.z > 2.4;
+  }
+  /** It comes off the jack with a bump. */
+  drop(): void {
+    this.jack = 0;
+    this.bounce = 1;
+  }
+
+  step(dt: number, asked: DriveInput | null, soft: number): void {
+    const { drive, car } = this;
+    let rolled = 0;
+    if (this.driving && asked) {
+      let left = dt;
+      while (left > 1e-5) {
+        const step = Math.min(left, 1 / 120);
+        drive.step(asked, step);
+        holdToDoor(DOOR, car.length, drive, step);
+        left -= step;
+      }
+      rolled = drive.speed * dt;
+    } else if (this.rolling) {
+      const rolling = this.rolling;
+      rolling.t = Math.min(1, rolling.t + dt / 1.7);
+      const eased = 1 - (1 - rolling.t) ** 2.2;
+      const z = rolling.from + (TABLE.z - rolling.from) * eased;
+      rolled = z - drive.z;
+      drive.z = z;
+      if (rolling.t >= 1) {
+        this.rolling = null;
+        this.opens = false;
+        this.aim = this.rests;
+        this.bounce = 0.5;
+      }
+    } else {
+      let turn = this.aim - this.yaw;
+      turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+      this.yaw += turn * (1 - Math.exp(-dt * 4));
+      this.stand();
+    }
+    this.up = Math.min(1, Math.max(0, this.up + (this.opens ? dt : -dt) / ROLLS_UP));
+    const up = this.up * this.up * (3 - 2 * this.up);
+    this.leaf.position.set(0, up * (DOOR.top - 0.06), DOOR.z - 0.02);
+    // (Shut, the picture shows its own door.)
+    this.leaf.visible = this.outside.visible = this.up > 0.001;
+
+    poseCar(car.group, drive);
+    this.jacked += (this.jack - this.jacked) * (1 - Math.exp(-dt * 9));
+    car.group.position.y += this.jacked;
+    car.setWheels(this.driving ? drive.steer : 0, rolled * car.rollPerMetre);
+    this.bounce *= Math.exp(-dt * 4.5);
+    const nod = this.bounce > 0.004 ? Math.sin(this.clock * 17) * this.bounce * 0.022 * soft : 0;
+    this.clock += dt;
+    car.setLean(drive.lean.side, drive.lean.fore);
+    this.looks.body.rotation.z += nod;
+    this.sun.target.position.set(drive.x, 0, drive.z);
+    this.sun.position.set(drive.x + 5, 30, drive.z + 11);
+    this.sun.target.updateMatrixWorld();
+    this.frameWindow(dt);
+  }
+  private clock = 0;
+
+  /** What a tap on the page fell on. */
+  hit(x: number, y: number): 'desk' | 'rack' | 'car' | SpotName | null {
+    const w = this.window!;
+    const u = w.u + (x / innerWidth) * w.w;
+    const v = w.v + (y / innerHeight) * w.h;
+    const within = (box: Box) => u > box.u0 && u < box.u1 && v > box.v0 && v < box.v1;
+    const v3 = (px: number, py: number, pz: number) => new THREE.Vector3(px, py, pz);
+    if (within(this.round([v3(-1.7, 0, TABLE.z + 0.6), v3(1.7, 1.3, TABLE.z)], 0))) return 'car';
+    if (within(this.round([v3(DESK.x - 0.8, 0.1, DESK.z), v3(DESK.x + 0.8, 1.4, DESK.z)], 0))) return 'desk';
+    for (const name of SPOT_NAMES) {
+      const at = SPOTS[name].at;
+      const down = SPOTS[name].kind === 'hook' ? -0.5 : SPOTS[name].kind === 'poster' ? -0.4 : 0;
+      if (within(this.round([v3(at.x - 0.3, at.y + down, at.z), v3(at.x + 0.3, at.y + (down ? 0.4 : 0.5), at.z)], 0))) return name;
+    }
+    if (within(this.round([v3(RACK.x - RACK.wide / 2, 0.1, RACK.z), v3(RACK.x + RACK.wide / 2, RACK.top, RACK.z)], 0))) return 'rack';
+    return null;
+  }
+
+  resize(): void {
+    this.painted.resize(innerWidth / innerHeight);
+  }
+}
