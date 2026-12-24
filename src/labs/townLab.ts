@@ -48,7 +48,8 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
   const daylight = addDaylight(world, light ? 34 : 46, light ? 1024 : 2048);
   // The hour: 0 the day, 1 the evening. The button sends it from one to the other over a few seconds.
   const hours = new Hours(daylight, grade, world.fog);
-  let evening = asks.get('hour') === 'dusk';
+  // (It starts in the evening for now, as the owner asked; `&hour=day` starts by day.)
+  let evening = asks.get('hour') !== 'day';
   let hour = evening ? 1 : 0;
   hours.set(hour);
   const chase = new THREE.PerspectiveCamera(52, 16 / 9, 0.3, 7000);

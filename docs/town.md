@@ -6,7 +6,7 @@
 
 - `npm run dev`, then `http://127.0.0.1:5174/` (the page with no switch is the town; `?town` says it outright, `?house` is the house look test). The buttons **town** and **house test** change between them.
 - `&seed=7` lays out another town. With no seed it is always the same one (1603).
-- **dusk** turns the day into a golden evening and back, over about four seconds; `&hour=dusk` starts there. **glow** leaves out the evening's glow alone, for a slow phone. See [The evening](#the-evening).
+- It starts in a golden evening, for now. **dusk** turns that into the day and back, over about four seconds; `&hour=day` starts by day. **glow** leaves out the evening's glow alone, for a slow phone. See [The evening](#the-evening).
 - **from above** lifts the camera to look down on the town. **names** says what each building is.
 - Arrows or WASD: up to go, down to brake and then reverse, Space for the handbrake, R to be put back. On a phone the left thumb steers and the right thumb has three pedals: GAS, BRAKE (held at a standstill, it reverses) and, on top of GAS, a smaller one, DRIFT, which is the handbrake. The thumb rolls up from GAS onto DRIFT and holds both. A gamepad: left stick, the two triggers, A or the right bumper for the handbrake, Y to be put back. The car does nothing by itself (it used to drive on its own on a phone; the owner asked for this instead).
 - The car can be slid: see [The drive](#the-drive).
@@ -183,6 +183,8 @@ Also measured: at rest nothing moves. Backing up for 3 s with full lock turns th
 | Planar reflection | The rice fields ask the sky's own formula what they mirror, and look up how high the mountains stand that way. Nothing is drawn twice | `src/look/water.ts` |
 
 **Left out on purpose:** normal maps and roughness maps (they break up the flat bands that make it look drawn, and the car is meant to be the only glossy thing), ambient occlusion over the whole picture, and caustics (there is no shallow water yet).
+
+**The evening is what the town opens in**, since the owner saw it and asked for that "for now". The run files that do not set the hour take their pictures in it too.
 
 **The day did not change**, except the rice fields, which were flat green-blue tiles and are now water with young rice standing in it, by day as well. Four views from before and after were compared pixel by pixel: only the fields differ.
 
