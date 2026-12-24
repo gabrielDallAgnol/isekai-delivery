@@ -1,0 +1,519 @@
+import type { DriveInput } from '../input';
+
+/**
+ * How the labs' car drives: a small model of a rear-driven car on a dirt road, made so that the car can be slid and
+ * held in a slide. What it is, what it was measured to do and what it leaves out are in docs/town.md, "The drive".
+ *
+ * The car is one body on the ground with a speed along its nose, a speed sideways and a rate of turning. Its weight
+ * stands on four tyres and moves between them as it speeds up, slows and corners. Each tyre pushes back against
+ * whichever way it is slipping over the ground, up to a limit set by the weight on it, and what it spends on driving
+ * or braking it cannot spend on holding the car's line. That one rule is where the lift-off slide, the handbrake turn
+ * and the tail coming round under power all come from: none of them is written in.
+ *
+ * It is forgiving on purpose, for a phone and for keys whose steering is all or nothing. The front wheels are worked
+ * for the player in a slide, the slide settles at an angle and does not grow into a spin, and letting go ends it: see
+ * "What helps the player" among the numbers below, and the steering in `advance`. A real car does none of that.
+ *
+ * It is still not the game's handling (docs/concept.md wants cargo, a bell and a physics body), and the numbers were
+ * set by measuring, in scripts/runs/drift.js, and not yet by anyone's hands.
+ */
+
+/** Something the car cannot drive through: a circle on the ground. */
+export interface Post {
+  x: number;
+  z: number;
+  radius: number;
+}
+
+/** Something the car cannot drive through: a box on the ground, turned by `angle` (radians, anticlockwise from above). */
+export interface Block {
+  x: number;
+  z: number;
+  halfW: number;
+  halfD: number;
+  angle: number;
+}
+
+export interface DriveLimits {
+  /** The car is kept inside this box on the ground. */
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
+// ---- The car. Forces are per kilogram of car all through, so they read as metres a second, each second.
+const G = 9.81;
+const WHEELBASE = 2.55;
+const HALF_BASE = WHEELBASE / 2;
+const HALF_TRACK = 0.74;
+/** How high the car's weight sits: what makes it shift between the tyres. */
+const CENTRE_HEIGHT = 0.58;
+/** How hard the car is to turn about its own middle (its radius of gyration, squared). */
+const TURNING = 1.25;
+/** The share of the sideways shift of weight that the front tyres take. */
+const ROLL_FRONT = 0.58;
+/** How quickly the weight moves between the tyres, a second. */
+const SETTLES = 9;
+
+const TOP_SPEED = 26;
+const BACK_SPEED = 5;
+/** The engine's push from rest, and how it backs the car up. */
+const ENGINE = 5.6;
+const REVERSE = 3.4;
+/** In a slide the engine pushes this hard whatever the speed (as a share of its push from rest), which keeps the rear wheels spinning: a real one would run out of breath, and the slide would end with it. */
+const SLIDE_PUSH = 1.4;
+/** How quickly the engine answers the pedal going down, and coming up, a second. */
+const ENGINE_PICKS_UP = 7;
+const ENGINE_LETS_GO = 14;
+/** Lifting off slows the car through its rear wheels: a little at any speed, more the faster it goes, and never more than the last. */
+const COAST_STILL = 0.5;
+const COAST_FAST = 0.15;
+const COAST_MOST = 3.4;
+/** The brake pedal's most, and the share of it at the front. */
+const BRAKES = 11;
+const BRAKES_FRONT = 0.5;
+/** The handbrake asks the rear wheels for far more than they have, so they lock. */
+const HANDBRAKE = 18;
+
+// ---- The tyres.
+/** How much of the weight on a tyre it can push with, at most: a dirt road. The rear has a little more, so the car left alone runs straight. */
+const GRIP_FRONT = 1.0;
+const GRIP_REAR = 1.06;
+/** A tyre loaded harder grips a little worse for its weight. */
+const LOAD_COST = 0.1;
+/** The slip at which a tyre is giving about two thirds of its most: four degrees of angle, or the same of spin. */
+const REF_ANGLE = (4 * Math.PI) / 180;
+const REF = Math.tan(REF_ANGLE);
+/** Below about this speed a tyre's slip is reckoned as if the car were moving this fast, so nothing shakes at rest. */
+const SOFT = 1;
+/** How far a driven wheel can spin up and a braked one slow down, in the same measure. The brake pedal never locks a wheel; the handbrake does. */
+const SPIN_MOST = 7.5;
+const BRAKE_MOST = 3;
+/** The rear tyres' slip at which they begin to count as sliding (they are giving about four fifths of their most), and at which they are wholly so: what the dust goes by. */
+const PAST_GRIP = 1.5;
+const ALL_GONE = 5.5;
+
+// ---- The steering.
+/** Lock at a standstill, at speed, and the speed at which it is half way between; and the most the wheels can turn. */
+const LOCK_SLOW = 0.56;
+const LOCK_FAST = 0.1;
+const LOCK_SPEED = 8;
+const LOCK_MOST = 0.7;
+
+// ---- What helps the player.
+/** The help comes in as the tail swings out between these two angles. */
+const HELP_FROM = (6 * Math.PI) / 180;
+const HELP_FULL = (16 * Math.PI) / 180;
+/** With the steering let go it comes in much sooner: the wheels follow the car as soon as the tail is out at all. */
+const FREE_FROM = (1.5 * Math.PI) / 180;
+const FREE_FULL = (5 * Math.PI) / 180;
+/**
+ * The slide the car settles to with the throttle or the handbrake held (the slide is wanted), how far the steering
+ * moves that either way, and the slide it keeps with everything lifted but the steering still held into the turn.
+ */
+const HELD = (35 * Math.PI) / 180;
+const SWING = (7 * Math.PI) / 180;
+const LIFTED = (18 * Math.PI) / 180;
+/** How hard the front wheels work to get there: how far inside the car's way they are turned, and how far outside, at most (in the tyres' own measure), and how much of that for each degree the slide is off by. */
+const INSIDE_MOST = 4;
+const OUTSIDE_MOST = 1.5;
+const GAIN = 2;
+/** It looks this many seconds ahead at where the slide is swinging to, so that it settles and does not rock. */
+const STEADY = 0.45;
+/** Past this much slide the front wheels are turned right out, to bring the tail back. */
+const CATCH_FROM = (40 * Math.PI) / 180;
+const CATCH_FULL = (58 * Math.PI) / 180;
+const CATCH = 9;
+/** And the car is turned back by a hand a real car does not have: this hard (radians a second, each second), and harder the faster the tail is still swinging out. */
+const CATCH_TURN = 1;
+const CATCH_STEADY = 10;
+/** The handbrake is for a deeper slide than the throttle: everything above happens this much further out while it is held. */
+const DEEPER = (14 * Math.PI) / 180;
+/** The car cannot turn faster than this, radians a second. */
+const YAW_MOST = 2.2;
+
+/** How much of a slope's pull the car feels. Less than all of it: a parked car creeps downhill and does not race. */
+const SLOPE_PULL = 0.5;
+/** The car's own size on the ground, as a circle. */
+const BODY = 1.25;
+/** The longest step taken at once, seconds. */
+const STEP = 1 / 120;
+
+const smooth = (x: number, from: number, to: number): number => {
+  const t = Math.min(1, Math.max(0, (x - from) / (to - from)));
+  return t * t * (3 - 2 * t);
+};
+/** A tyre with more than its share of the weight on it grips a little worse for it, and one with less a little better. */
+const worse = (weight: number): number => 1 - LOAD_COST * (weight / (G / 4) - 1);
+/** How much of its most a tyre gives at this much slip: straight up at first, then bending over, and never falling. */
+const bite = (slip: number): number => (2 / Math.PI) * Math.atan((Math.PI / 2) * slip);
+
+export class LabDrive {
+  x = 0;
+  z = 0;
+  /** Which way the nose points: 0 is toward -z, growing to the left (turning anticlockwise seen from above). */
+  heading = 0;
+  /** Metres a second along the nose; negative when backing up. */
+  speed = 0;
+  /** The front wheels' angle, radians, positive to the left. In a slide it includes the counter-steer the car adds. */
+  steer = 0;
+  /** How hard it is turning and speeding up, for the body's lean: sideways and forward, in g. */
+  lean = { side: 0, fore: 0 };
+  /**
+   * The angle between where the nose points and where the car is going, radians: positive when it is going to the
+   * left of its nose, so `heading + slip` is the way it is going. Nothing below walking pace, and measured from the
+   * tail when backing up.
+   */
+  slip = 0;
+  /** How far the rear tyres are past their grip, 0 to 1: for dust and sound. */
+  sliding = 0;
+  /** The height of the ground under the car, and how the ground tips it: nose up, and left side down, in radians. All 0 without `ground`. */
+  y = 0;
+  pitch = 0;
+  roll = 0;
+  /** The land's height at a place, if the land is not flat. Read under each wheel, every step. */
+  ground: ((x: number, z: number) => number) | null = null;
+
+  posts: Post[];
+  limits: DriveLimits | null;
+  /** Buildings and the like. */
+  blocks: Block[] = [];
+
+  /** Metres a second to the car's left, and its rate of turning (radians a second, anticlockwise). */
+  private aside = 0;
+  private turning = 0;
+  /** How hard the engine is pulling, 0 to 1: it follows the pedal a little late. */
+  private gas = 0;
+  /** How far the tail was out a step ago, and how fast it is swinging out (radians a second). */
+  private outBefore = 0;
+  private swinging = 0;
+  /** What the tyres are doing to the car, eased: it is what moves the weight about. */
+  private pushed = { fore: 0, side: 0 };
+  /** One tyre's answer, kept here so that a step makes nothing to be thrown away. */
+  private along = 0;
+  private across = 0;
+  /** The car's velocity over the ground, while it is being kept out of things. */
+  private wx = 0;
+  private wz = 0;
+
+  constructor(posts: Post[] = [], limits: DriveLimits | null = null) {
+    this.posts = posts;
+    this.limits = limits;
+  }
+
+  place(x: number, z: number, heading: number): void {
+    this.x = x;
+    this.z = z;
+    this.heading = heading;
+    this.speed = this.aside = this.turning = this.gas = 0;
+    this.outBefore = this.swinging = 0;
+    this.steer = 0;
+    this.slip = this.sliding = 0;
+    this.lean.side = this.lean.fore = 0;
+    this.pushed.side = this.pushed.fore = 0;
+    this.stand();
+  }
+
+  step(input: DriveInput, dt: number): void {
+    const steps = Math.max(1, Math.ceil(dt / STEP - 1e-6));
+    for (let i = 0; i < steps; i++) this.advance(input, dt / steps);
+  }
+
+  /** Stand the car on the ground: its height, and how the ground tips it, from the height under each wheel. */
+  private stand(): void {
+    if (!this.ground) {
+      this.y = this.pitch = this.roll = 0;
+      return;
+    }
+    const sin = Math.sin(this.heading);
+    const cos = Math.cos(this.heading);
+    // (Forward is (-sin, -cos) and left is (-cos, sin).)
+    const fx = -sin * HALF_BASE;
+    const fz = -cos * HALF_BASE;
+    const lx = -cos * HALF_TRACK;
+    const lz = sin * HALF_TRACK;
+    const frontLeft = this.ground(this.x + fx + lx, this.z + fz + lz);
+    const frontRight = this.ground(this.x + fx - lx, this.z + fz - lz);
+    const rearLeft = this.ground(this.x - fx + lx, this.z - fz + lz);
+    const rearRight = this.ground(this.x - fx - lx, this.z - fz - lz);
+    this.y = (frontLeft + frontRight + rearLeft + rearRight) / 4;
+    this.pitch = Math.atan2((frontLeft + frontRight - rearLeft - rearRight) / 2, WHEELBASE);
+    const leftUp = Math.sin(Math.atan2((frontLeft + rearLeft - frontRight - rearRight) / 2, HALF_TRACK * 2));
+    this.roll = -Math.asin(Math.max(-1, Math.min(1, leftUp / Math.max(0.3, Math.cos(this.pitch)))));
+  }
+
+  /**
+   * One tyre. It is moving over the ground at (`rolls`, `slides`) in its own frame, with `weight` on it; the car asks
+   * it to push along itself by `push` (the engine) and to hold back by `hold` (brakes). The answer is left in
+   * `along` and `across`, and what is returned is how far it is slipping, in the tyres' own measure.
+   *
+   * The tyre has one budget. How far it slips sideways is given by how the car is moving; how far it must slip along
+   * itself is whatever makes the push that was asked for, up to a wheel spinning or locked. The two slips together
+   * say how hard it pushes and which way.
+   */
+  private tyre(rolls: number, slides: number, weight: number, grip: number, push: number, hold: number, locks: boolean): number {
+    const most = grip * weight;
+    if (most <= 1e-6) {
+      this.along = this.across = 0;
+      return 0;
+    }
+    const pace = Math.abs(rolls) + SOFT;
+    const sideways = slides / (pace * REF);
+    // The brakes work against the way the wheel is rolling, and fade to nothing as it stops: a stopped wheel has
+    // nothing left to slow.
+    const rolling = Math.abs(rolls) / pace;
+    const asked = push - Math.sign(rolls) * hold;
+    const braking = hold > Math.abs(push);
+    const limit = braking ? Math.min(locks ? Infinity : BRAKE_MOST, rolling / REF) : SPIN_MOST;
+    const want = Math.abs(asked) / most;
+    let slip = limit;
+    let total = Math.hypot(slip, sideways);
+    if (total > 1e-9 && (bite(total) * slip) / total > want) {
+      // Find the slip that gives what was asked: the push only grows with it.
+      let low = 0;
+      let high = limit;
+      for (let i = 0; i < 14; i++) {
+        slip = (low + high) / 2;
+        total = Math.hypot(slip, sideways);
+        if (total > 1e-9 && (bite(total) * slip) / total > want) high = slip;
+        else low = slip;
+      }
+      total = Math.hypot(slip, sideways);
+    }
+    if (total <= 1e-9) {
+      this.along = this.across = 0;
+      return 0;
+    }
+    const each = (most * bite(total)) / total;
+    this.along = Math.sign(asked) * each * slip;
+    this.across = -each * sideways;
+    return total;
+  }
+
+  private advance(input: DriveInput, dt: number): void {
+    let ahead = this.speed;
+    let aside = this.aside;
+    let turning = this.turning;
+    // (The engine takes a moment to answer the pedal, and less of one to let go: a tap of a key is not a kick.)
+    const pedal = Math.min(1, Math.max(0, input.throttle));
+    this.gas += (pedal - this.gas) * Math.min(1, dt * (pedal > this.gas ? ENGINE_PICKS_UP : ENGINE_LETS_GO));
+    const throttle = this.gas < 1e-3 ? 0 : this.gas;
+    const brake = Math.min(1, Math.max(0, input.brake));
+    const handbrake = Math.min(1, Math.max(0, input.handbrake));
+
+    // ---- The steering. Out of a slide the wheels go where they are told, with less lock the faster the car goes.
+    const pace = Math.abs(ahead) + SOFT;
+    const rearGoes = Math.atan2(aside - HALF_BASE * turning, pace);
+    const frontGoes = Math.atan2(aside + HALF_BASE * turning, pace);
+    const out = Math.abs(rearGoes);
+    const byHand = -input.steer * (LOCK_FAST + (LOCK_SLOW - LOCK_FAST) / (1 + (ahead / LOCK_SPEED) ** 2));
+    // In a slide they are turned toward where the car is going, as a driver's hands would turn them, and then a
+    // little inside that or outside it, to bring the slide to the angle the player is asking for. He asks by holding
+    // the steering either way with the throttle or the handbrake: into the turn for a deep slide, against it for a
+    // shallow one. With the steering let go the wheels only follow the car, and the rear tyres pull it straight;
+    // with everything let go they do it sooner. Far out, the wheels are turned right out, to catch it.
+    // (None of this help below a running pace, or going backwards.)
+    const rolling = smooth(Math.hypot(ahead, aside), 2.5, 6) * smooth(ahead, -1.5, 0.5);
+    const held = Math.min(1, Math.abs(input.steer));
+    const helped = rolling * smooth(out, FREE_FROM + (HELP_FROM - FREE_FROM) * held, FREE_FULL + (HELP_FULL - FREE_FULL) * held);
+    const way = rearGoes < 0 ? 1 : -1;
+    const into = -input.steer * way;
+    // (A little steering asks for nothing: a gentle bend is only a bend.)
+    const asked = smooth(held, 0.25, 0.85);
+    const powered = Math.max(this.gas, handbrake);
+    const settle = asked * (powered * (HELD + SWING * into) + handbrake * DEEPER + (1 - powered) * LIFTED * Math.max(0, Math.sign(into)));
+    const caught = smooth(out - handbrake * DEEPER, CATCH_FROM, CATCH_FULL);
+    this.swinging += ((out - this.outBefore) / dt - this.swinging) * Math.min(1, dt * 25);
+    this.outBefore = out;
+    const inside = Math.min(INSIDE_MOST, Math.max(-OUTSIDE_MOST * Math.max(0, -into), (GAIN * (settle - out - STEADY * this.swinging)) / REF_ANGLE)) - CATCH * caught;
+    const byHelp = frontGoes + way * inside * REF_ANGLE;
+    const turned = Math.min(LOCK_MOST, Math.max(-LOCK_MOST, byHand + (byHelp - byHand) * helped));
+    this.steer += (turned - this.steer) * Math.min(1, dt * (7 + 11 * helped));
+
+    // ---- What is asked of the wheels.
+    let push = 0;
+    /** How much of the rear wheels' push reaches the car: all of it, but for the extra spin of a slide. */
+    let reaches = 1;
+    let hold = handbrake * HANDBRAKE;
+    let holdFront = 0;
+    if (throttle > 0) {
+      if (ahead >= -0.2) {
+        // In a slide that is being asked for, the wheels are spun as if the engine had its full push whatever the
+        // speed, which is what lets the throttle hold the tail out; the car itself is pushed no harder than the
+        // engine can push at this speed.
+        const breath = 1 - (Math.max(0, ahead) / TOP_SPEED) ** 3;
+        const spun = Math.max(breath, SLIDE_PUSH * helped * asked);
+        push += throttle * ENGINE * spun;
+        if (spun > breath) reaches = Math.max(0, breath) / spun;
+      } else {
+        // (Backing up, the throttle is the brake.)
+        hold += throttle * BRAKES * (1 - BRAKES_FRONT);
+        holdFront += throttle * BRAKES * BRAKES_FRONT;
+      }
+    }
+    if (brake > 0) {
+      if (ahead > 0.3) {
+        hold += brake * BRAKES * (1 - BRAKES_FRONT);
+        holdFront += brake * BRAKES * BRAKES_FRONT;
+      } else push -= brake * REVERSE * Math.min(1, Math.max(0, BACK_SPEED + ahead));
+    }
+    // (With no pedal down the engine holds the car back.)
+    hold += (1 - Math.max(throttle, brake)) * Math.min(COAST_MOST, COAST_STILL * Math.tanh(Math.abs(ahead) / 0.6) + COAST_FAST * Math.abs(ahead));
+
+    // ---- The weight on each tyre: it goes back under power and forward under brakes, and to the outside of a turn.
+    const back = (this.pushed.fore * CENTRE_HEIGHT) / WHEELBASE;
+    const right = (this.pushed.side * CENTRE_HEIGHT) / (HALF_TRACK * 2);
+    const front = Math.max(0, G / 2 - back);
+    const rear = Math.max(0, G / 2 + back);
+    const frontLeft = Math.max(0, front / 2 - right * ROLL_FRONT);
+    const frontRight = Math.max(0, front / 2 + right * ROLL_FRONT);
+    const rearLeft = Math.max(0, rear / 2 - right * (1 - ROLL_FRONT));
+    const rearRight = Math.max(0, rear / 2 + right * (1 - ROLL_FRONT));
+
+    // ---- Each tyre in turn. The front two are turned by the steering; the rear two drive.
+    const cos = Math.cos(this.steer);
+    const sin = Math.sin(this.steer);
+    let pushFore = 0;
+    let pushSide = 0;
+    let twist = 0;
+    for (let side = -1; side <= 1; side += 2) {
+      // (side is 1 for the left-hand wheels.)
+      const rolls = ahead - turning * HALF_TRACK * side;
+      const slides = aside + turning * HALF_BASE;
+      const weight = side > 0 ? frontLeft : frontRight;
+      this.tyre(rolls * cos + slides * sin, slides * cos - rolls * sin, weight, GRIP_FRONT * worse(weight), 0, front > 0 ? (holdFront * weight) / front : 0, false);
+      const fore = this.along * cos - this.across * sin;
+      const across = this.along * sin + this.across * cos;
+      pushFore += fore;
+      pushSide += across;
+      twist += HALF_BASE * across - HALF_TRACK * side * fore;
+    }
+    let slipping = 0;
+    for (let side = -1; side <= 1; side += 2) {
+      const weight = side > 0 ? rearLeft : rearRight;
+      const share = rear > 0 ? weight / rear : 0;
+      slipping += this.tyre(ahead - turning * HALF_TRACK * side, aside - turning * HALF_BASE, weight, GRIP_REAR * worse(weight), push * share, hold * share, handbrake > 0) / 2;
+      if (this.along > 0) this.along *= reaches;
+      pushFore += this.along;
+      pushSide += this.across;
+      twist += -HALF_BASE * this.across - HALF_TRACK * side * this.along;
+    }
+
+    // ---- The car answers. A slope pulls it downhill, gently.
+    const downFore = -G * Math.sin(this.pitch) * SLOPE_PULL;
+    const downSide = G * Math.sin(this.roll) * Math.cos(this.pitch) * SLOPE_PULL;
+    const was = ahead;
+    ahead += (pushFore + downFore + turning * aside) * dt;
+    aside += (pushSide + downSide - turning * was) * dt;
+    turning += (twist / TURNING) * dt;
+    turning -= way * rolling * caught * (CATCH_TURN + CATCH_STEADY * Math.max(0, this.swinging)) * dt;
+    turning = Math.min(YAW_MOST, Math.max(-YAW_MOST, turning));
+    // (Held on the handbrake at a standstill it stays put, slope or no slope.)
+    if (handbrake > 0 && throttle === 0 && brake === 0 && Math.hypot(ahead, aside) < 0.12 && Math.abs(turning) < 0.1) ahead = aside = turning = 0;
+
+    this.heading += turning * dt;
+    const hs = Math.sin(this.heading);
+    const hc = Math.cos(this.heading);
+    this.wx = -hs * ahead - hc * aside;
+    this.wz = -hc * ahead + hs * aside;
+    this.x += this.wx * dt;
+    this.z += this.wz * dt;
+    this.turning = turning;
+    this.keepOut(dt);
+    // (Back to the car's own frame: what it ran into has taken some of its speed.)
+    this.speed = -hs * this.wx - hc * this.wz;
+    this.aside = -hc * this.wx + hs * this.wz;
+    this.stand();
+
+    // ---- What the picture and the camera are told.
+    const going = Math.hypot(this.speed, this.aside);
+    this.slip = Math.atan2(this.aside, Math.abs(this.speed)) * smooth(going, 1, 3);
+    const ease = Math.min(1, dt * 6);
+    this.sliding += (smooth(slipping, PAST_GRIP, ALL_GONE) - this.sliding) * Math.min(1, dt * 10);
+    const weightEase = Math.min(1, dt * SETTLES);
+    this.pushed.fore += (pushFore - this.pushed.fore) * weightEase;
+    this.pushed.side += (pushSide - this.pushed.side) * weightEase;
+    // (A sliding car is shown leaning harder than one that grips.)
+    this.lean.side += ((pushSide / G) * (1 + 0.5 * this.sliding) - this.lean.side) * ease;
+    this.lean.fore += (pushFore / G - this.lean.fore) * ease;
+  }
+
+  /** The car has touched something that faces it along (nx, nz): it keeps none of its speed into it, and rubs along it. */
+  private touch(nx: number, nz: number, dt: number, rub: number): void {
+    const into = this.wx * nx + this.wz * nz;
+    if (into < 0) {
+      this.wx -= into * nx;
+      this.wz -= into * nz;
+    }
+    const kept = Math.max(0, 1 - dt * rub);
+    this.wx *= kept;
+    this.wz *= kept;
+    this.turning *= kept;
+  }
+
+  /** Keep the car out of the posts and the blocks, and inside its limits. */
+  private keepOut(dt: number): void {
+    for (const post of this.posts) {
+      const dx = this.x - post.x;
+      const dz = this.z - post.z;
+      const gap = Math.hypot(dx, dz);
+      const least = post.radius + BODY;
+      if (gap < least && gap > 1e-4) {
+        this.x = post.x + (dx / gap) * least;
+        this.z = post.z + (dz / gap) * least;
+        this.touch(dx / gap, dz / gap, dt, 6);
+      }
+    }
+    for (const block of this.blocks) {
+      const dx = this.x - block.x;
+      const dz = this.z - block.z;
+      // (Only those near enough to matter.)
+      if (Math.abs(dx) + Math.abs(dz) > block.halfW + block.halfD + BODY * 2) continue;
+      const cos = Math.cos(block.angle);
+      const sin = Math.sin(block.angle);
+      // The car's place in the block's own frame.
+      const lx = dx * cos - dz * sin;
+      const lz = dx * sin + dz * cos;
+      const nx = Math.max(-block.halfW, Math.min(block.halfW, lx));
+      const nz = Math.max(-block.halfD, Math.min(block.halfD, lz));
+      let ox = lx - nx;
+      let oz = lz - nz;
+      let gap = Math.hypot(ox, oz);
+      if (gap >= BODY) continue;
+      let push: number;
+      if (gap < 1e-4) {
+        // Inside it: out by the nearest side.
+        const toX = block.halfW - Math.abs(lx);
+        const toZ = block.halfD - Math.abs(lz);
+        if (toX < toZ) {
+          ox = Math.sign(lx) || 1;
+          oz = 0;
+          gap = -toX;
+        } else {
+          ox = 0;
+          oz = Math.sign(lz) || 1;
+          gap = -toZ;
+        }
+        push = BODY - gap;
+      } else {
+        ox /= gap;
+        oz /= gap;
+        push = BODY - gap;
+      }
+      const px = lx + ox * push;
+      const pz = lz + oz * push;
+      this.x = block.x + px * cos + pz * sin;
+      this.z = block.z - px * sin + pz * cos;
+      this.touch(ox * cos + oz * sin, -ox * sin + oz * cos, dt, 5);
+    }
+    if (this.limits) {
+      const x = Math.min(this.limits.maxX, Math.max(this.limits.minX, this.x));
+      const z = Math.min(this.limits.maxZ, Math.max(this.limits.minZ, this.z));
+      if (x !== this.x) this.touch(Math.sign(x - this.x), 0, dt, 6);
+      if (z !== this.z) this.touch(0, Math.sign(z - this.z), dt, 6);
+      this.x = x;
+      this.z = z;
+    }
+  }
+}

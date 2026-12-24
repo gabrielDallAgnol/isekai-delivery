@@ -1,0 +1,267 @@
+# The town
+
+24 December 2026. A whole post town to drive through, every building made from the owner's one wall sheet and one thatch square. It was built the day the owner saw the house look test on his phone and said he liked the painted house better than the generated one ("it looks more clean") and asked for "a full city using that", with different kinds of building from the same pictures.
+
+## Running it
+
+- `npm run dev`, then `http://127.0.0.1:5174/` (the page with no switch is the town; `?town` says it outright, `?house` is the house look test). The buttons **town** and **house test** change between them.
+- `&seed=7` lays out another town. With no seed it is always the same one (1603).
+- **from above** lifts the camera to look down on the town. **names** says what each building is.
+- Arrows or WASD: up to go, down to brake and then reverse, Space for the handbrake, R to be put back. On a phone the left thumb steers and the right thumb has three pedals: GAS, BRAKE (held at a standstill, it reverses) and, on top of GAS, a smaller one, DRIFT, which is the handbrake. The thumb rolls up from GAS onto DRIFT and holds both. A gamepad: left stick, the two triggers, A or the right bumper for the handbrake, Y to be put back. The car does nothing by itself (it used to drive on its own on a phone; the owner asked for this instead).
+- The car can be slid: see [The drive](#the-drive).
+- For a phone: `npm run build:portable`, or the artifact the owner was given.
+
+## How one sheet becomes a town
+
+**The sheet is taken apart** (`src/town/bays.ts`). A timber-framed wall is a row of bays between posts. The code finds the posts in the drawn walls, cuts out what stands between them and says what each bay is:
+
+| Bay | From | Width |
+|---|---|---|
+| Plaster, wide | front wall | 1.77 m |
+| Plank doors | front wall | 1.93 m |
+| Paper screens | front wall | 2.91 m |
+| Plaster, narrow | front wall | 0.89 m |
+| Plaster | side wall, twice | 1.10 m |
+| Slatted window | side wall | 1.57 m |
+
+**The bays are put back together** in any order and number, post, bay, post, bay, post, as a new wall. Every pixel of such a wall is the owner's; the code draws nothing on it but the soft shade under the eaves (as the house test does) and, for a storehouse, a paler plaster. An upper storey's wall is the same bays without the boards at their foot.
+
+**A building is a wall on each side and a roof** (`src/town/builder.ts`): the painted shell of the house test, made general. Corner posts, the beam under the roof, the eaves, awning posts and gable posts are real timber, because depth there is what makes a flat wall read as a building. The roof is the drawn thatch on one of four shapes: hipped, gabled, hipped below and gabled above (the farmhouse's own roof, as the owner's cut-out drawing has it), or a point. Four tones of the one thatch stand for fresh straw, weathered straw, mossy straw and dark boards.
+
+| Building | Its walls | Its roof | In the town (seed 1603) |
+|---|---|---|---|
+| Farmhouse | plaster, door, screens, plaster | hipped and gabled, steep | 18 |
+| Long farmhouse | plaster, screens, door, screens, plaster | hipped and gabled | 10 |
+| Row house | door and screens (or plaster), two to four homes long | gabled, low | 10 |
+| Shop | door and screens, a lean-to on posts along the front with a dyed curtain over the way in, sometimes a lantern | gabled or hipped | 18 |
+| Inn | two storeys, screens above and below, a skirt of roof between them, curtain and lanterns | hipped and gabled | 4 |
+| Merchant's house | two storeys, slatted windows above | gabled, or hipped and gabled | 2 |
+| Storehouse | pale plaster, one door, walls made taller | gabled, dark boards | 18 |
+| Shed | one door | a point, or hipped | 22 |
+| Tea house | screens, a red curtain; a bench under a red parasol beside it | hipped | 1 |
+
+Also made from the same parts, and from a few flat colours: a gate at each end of the main street, everything in the square, and what stands at each door. These are "The small things", below.
+
+**The town is laid out from a number** (`src/town/plan.ts`): a main street with a cross street through its middle and a square at the crossing, two lanes behind the main street and two more joining them, so there are blocks. Shops and inns stand at the middle, houses further out, storehouses and sheds inside the blocks, twelve farmhouses outside.
+
+**Everything that shares a material is joined into one mesh.** 103 buildings and all their things are 86 meshes (96 before the small things were made properly: they use fewer colours than the boxes they replaced). Measured in the lab from the car in the middle of the main street (software drawing, so only the counts mean anything): 535 draw calls and 369,000 triangles a frame on a phone's settings, 699 and 458,000 on a desktop's. Most of both are the trees, not the town. `npm run play -- "?town&quality=low&blind" run=scripts/runs/props.js` gives the numbers again.
+
+## The small things
+
+24 December 2026, the same day. The owner drove the town on his phone and asked for the small things to look better. They had been made in a hurry from plain boxes, rods and cones, and most of them read as dark blobs. They are now made one by one in `src/town/props.ts`, each a plain function that takes the builder and a place.
+
+**What there is.** Every one is cel shapes with an ink outline, as the buildings are.
+
+| Thing | What it is made of |
+|---|---|
+| Barrel, tub, bucket | staves (the owner's boards), dark hoops, a pale lid or blue water; the bucket has its bar handle |
+| Rain barrel | a barrel under a board with three buckets stood on it, as a street kept against fire |
+| Sake cask | the owner's thatch as straw matting, two turns of rope, a pale lid with a rope across |
+| Rice bale | a drum of his thatch whose dark courses are its ropes, a round straw cap on each end |
+| Crate | his boards, a batten near the foot and the top, a lid |
+| Handcart | two spoked wheels, a bed of boards on two beams that run on as the shafts, a bar to pull by; it rests on its shafts and can carry bales or crates |
+| Stone lantern | a foot, a shaft, a table, a lit box between four posts, a wide cap, a jewel |
+| Paper lantern | lit paper, three dark ribs, a dark cap at each end, hung from the lean-to's rail beside the curtain |
+| Shop's curtain | one cloth along the top, slit into strips below, a white disc or ring on each strip |
+| Banner | a pole, a bar at the top, ties, a band of a second colour |
+| Signboard | a pale plank under a strip of roof, standing on the lean-to, one plain shape painted on it |
+| Well | a ring of sixteen stone blocks in two courses, a roof on two posts, a pulley and rope, two buckets |
+| Watch tower | braced legs, a railed floor, a ladder, a roof, and a bell hung out under the eave; a rain barrel at its foot |
+| Notice board | on a bank of stone by the highway: two posts, a strip of roof, a wall of boards, four blank slips |
+| Tea house's seat | a bench under red felt with a pale edge, a tray of tea, a red parasol on pale ribs |
+| Gate | as before, with braces, a paper lantern under each end of the beam and a wing of fence to each side |
+| Fence | his boards under a rail, a post every few strides |
+| Straw stack | his thatch as a skirt of sheaves with a hat of straw tied over the pole |
+| Firewood | a dark block that is the shadow between the logs, their cut ends pale or weathered, a row of logs along the top |
+| By a door | a ladder against a wall, a broom, a stone to step up by with clogs on it, a pine in a blue pot, a trough, persimmons drying on strings under an eave |
+
+Nothing is written anywhere, and a crest is a plain disc or a ring.
+
+**The palette is small on purpose**, because a new colour is one more thing to draw each frame: the owner's boards and thatch; the buildings' dark timber; a worn wood, a pale wood, a grey stone, a near-black; four dyes (indigo, madder red, moss green, persimmon), which also colour water, pine needles and fruit; and lit paper. The dyes are taken down a little from their numbers, or they are louder than anything painted. The boards, the straw and the three plain colours give off a little of their own colour, as the walls do, so they can be read in the shade of a lean-to.
+
+**Where they stand.** Each kind of building has what belongs to it (`dress` in props.ts):
+
+- A shop: its goods between the posts of its lean-to and its wall, in the stretch that is not before the door (barrels, bales, crates, a cask and a tub, or a pine and a barrel); a signboard on the lean-to over the way in; at some a banner beside an end post.
+- An inn: a lantern at each end of its curtain, three casks, a bench, and a barrel, a tub or a crate.
+- The tea house: a bench and a tray under its lean-to, and its seat under the parasol in the square.
+- A merchant's house: a curtain on the wall over its door, a pine at each side, firewood or a low crate.
+- A storehouse: three bales by the door (on a lane, where there is no room, at the side, with two low chests by the door), a ladder up one wall at six in ten, a cart at some.
+- A shed: firewood along one side, or a tub, a bucket or a ladder.
+- A row of houses: at each door a stepping stone; between doors a broom, a bucket, a pine or firewood; at one end the rain barrel.
+- A farmhouse: firewood under the eave, at half of them persimmons drying over the screens, a bucket or a broom by the door. Outside the town it also has its fence and its straw stacks, and seven farms in ten have a cart or a trough in the yard.
+- The square: the well, the watch tower, the notice board turned to the crossing, the tea house's seat, a cart before the inn, a stone lantern at each side of the way to the inn's door.
+
+**The street is kept clear.** Nothing stands nearer the middle of a street than 0.45 m past its edge, which is where the nearest lean-to post can be; goods stand between a lean-to's posts and its wall. A house with no lean-to has only half a metre before that line, so what stands at its wall is slim. Measured for three towns (seeds 1603, 7 and 42): none of the circles the car is kept out of is nearer.
+
+**What the car cannot drive through.** Anything bigger than a bucket, a broom or a stepping stone has a circle in the plan's list: about 510 circles where there were 88, most of them along the fences, which had none. What stands under a lean-to has none of its own, because the building's box already covers it.
+
+**What it costs.** A frame from the middle of the main street went from 548 draw calls to 535 and from 313,000 triangles to 369,000 on a phone's settings (712 to 699 and 401,000 to 458,000 on a desktop's). A triangle is counted once when drawn, once more if it throws a shadow, once more for its outline, so hoops, ropes, ribs and caps do neither.
+
+**The town did not move.** The dice of the houses that trade and of the farms' stacks are still thrown in the plan, one for one as before, so every building and every tree stands where it stood (checked for seed 1603). Everything else about the small things is thrown from where the building stands.
+
+Pictures: `scratch/shots/props_*.jpg` and `close_*.jpg`, from `scripts/runs/props.js`.
+
+## The drive
+
+24 December 2026. The owner drove the town on his phone and said: "let's make the car able to drift since is the nice part". Until then the car went where it was steered and never slid. `src/car/labDrive.ts` is now a small model of a rear-driven car on a dirt road, and both labs drive it. It is not yet the game's handling ([concept.md](concept.md), "The verb": cargo, the bell and a physics body are still to come).
+
+**How to slide it.** Any of these swings the tail out; the faster the car, the more readily.
+
+- Turn in hard and lift off the throttle.
+- Turn and brake (a gentler one).
+- Turn and pull the handbrake (Space, or DRIFT).
+- Hold the steering and the throttle out of a slow corner.
+
+Then hold the throttle and keep the steering held, either way: into the turn for a deep slide, against it for a shallow one. Let the steering go and the car straightens under power. Let everything go and it straightens sooner.
+
+**What the model is**
+
+- One body on the ground with a speed along its nose, a speed sideways and a rate of turning. Half its weight is on each axle at rest. The weight moves back under power, forward under brakes and to the outside of a turn, and each of the four tyres can push only as hard as the weight on it allows.
+- A tyre pushes against whichever way it is slipping over the ground. The push rises quickly with a little slip and then bends over; it never falls, so grip comes back as smoothly as it went. A tyre has one budget: what it spends on driving or braking it cannot spend on holding the car's line. Every slide comes from that one rule.
+- The engine drives the rear wheels. Its push fades to nothing at 26 m/s, and it answers the pedal a little late, so a tap of a key is not a kick. Lifting off slows the car through the rear wheels.
+- The brake pedal works on all four wheels, half front and half rear, and never locks one. The handbrake locks the rear two.
+- Steering lock is 32 degrees at a standstill and falls to about 8 at top speed.
+- A slope pulls the car downhill at half its true strength, so a parked car creeps and does not race. The land is given to the model as one function, `drive.ground`; with none set the ground is flat. The model gives back the car's height, pitch and roll, and `poseCar` (`src/car/pose.ts`) puts the picture there.
+- Buildings, posts and the edge of the land take away the car's speed into them and rub off the rest. They never push it back.
+
+**Measured** by `npm run play -- "?town&blind" run=scripts/runs/drift.js`, which drives each manoeuvre through the lab's own keys on open flat ground. These are the numbers from the last run. Nobody has yet felt any of them.
+
+| Manoeuvre | Wanted | Measured |
+|---|---|---|
+| 1. Full throttle in a straight line | About 26 m/s, in about 8 s, with no wander | 20 m/s in 4.3 s, 25 m/s in 7.4 s, 25.3 m/s after 8 s, 26.0 m/s at most. It did not leave its line at all |
+| 2. A steady bend at half lock and 12 m/s | Slip under about 6 degrees | 1 degree, cornering at 0.63 g |
+| 3. At 18 m/s, full lock and lift off; then throttle and opposite lock; then everything let go | Slip passes 20 degrees, stays between 20 and 45 for at least 2 s, and is back under 5 within 2 s | 15 degrees after 0.8 s of the lift. With throttle and opposite lock it passed 20 after 0.6 s and stayed between 20 and 25 for the remaining 3.4 s, at 15 m/s or more. Let go, it was under 5 for good after 0.6 s and did not swing the other way |
+| 4. Handbrake turn from 14 m/s, full lock, held to a stop | Turns at least 90 degrees, not past about 200 | 114 degrees in 2.2 s. The slide reached 63 degrees. The car never moved tail first |
+| 5. Full lock and full throttle from rest, 6 s | It circles with the tail out and does not spin on the spot | A circle 11 m across, 433 degrees round in 6 s, the tail 13 to 29 degrees out from the third second on |
+| 6. At 20 m/s, full lock and throttle held 5 s, keys only, no counter-steer | It does not end up going backwards | The slide reached 38 degrees and held at 34. Speed along the nose never fell under 11.7 m/s |
+| 7. Into a wall at 15 m/s, 30 degrees off its path | It stops or slides along, and is not thrown | It lost 2.7 m/s at the hit, went on 2 m along the wall and stopped against it. It never gained speed and did not pass through |
+| 8. A 10 degree slope | Left alone it creeps at under 1.5 m/s after 3 s; it climbs under throttle | 1.1 m/s after 3 s and 2.2 m/s after 15 s. Under throttle it climbed 9 m in 5 s. Across the slope it slid 2 cm in 3 s. On the handbrake it did not move |
+
+Also measured: at rest nothing moves. Backing up for 3 s with full lock turns the car 121 degrees, the same way as before (the old drive turned it 126). Braking from 20 m/s takes 2.4 s and 24 m.
+
+**What helps the player.** A real car would do none of this.
+
+1. **The counter-steer is done for them.** As the tail comes out, the front wheels are turned toward where the car is going, as a driver's hands would turn them. The picture shows it.
+2. **A slide has an angle it settles at.** With the throttle (or handbrake) and the steering both held, the front wheels are worked to bring the slide to about 25 degrees with the steering held against it and about 33 with it held into the turn, and to keep it from rocking. So the keys' all-or-nothing steering cannot over-correct, and steering against a slide holds it and does not snap the car the other way.
+3. **Letting go ends it.** With the steering let go the front wheels only follow the car, and the rear tyres pull it straight: in about a second with the throttle still held, and in 0.6 to 0.8 s with nothing held.
+4. **The engine does not run out of breath in a slide.** In a slide that is being asked for, the rear wheels are kept spinning whatever the speed. The car is pushed no harder for it.
+5. **It is caught before it comes round.** Past 40 degrees of slide (54 on the handbrake) the front wheels are turned right out and the car is turned back by a hand no real car has. It also cannot turn faster than 126 degrees a second.
+6. **A little steering asks for nothing.** Under a quarter of the lock no slide is held, so a gentle bend at full throttle is only a bend.
+7. The tyres never lose grip suddenly, and the brake pedal never locks a wheel.
+
+**Seeing it.** Pale dust comes from the rear wheels while they slide, and a little from a hard start and from hard braking (`src/car/dust.ts`: one draw call, and nothing drawn or worked out when there is none). The camera swings round to where the car is going more than to where its nose points, so a slide is seen from the side. The body leans harder in a slide. Pictures: `npm run play -- "?town" run=scripts/runs/drift_shots.js`, saved as `scratch/shots/drift_*.jpg`.
+
+**Not modelled**
+
+- Gears, revs and any sound.
+- The road. Grass, earth and the street all grip the same.
+- The wheels' own turning. In the picture the rear wheels roll at road speed even when they are spinning or locked.
+- Springs. The body leans, but a bump is not felt and the car cannot leave the ground.
+- A slope moves no weight between the tyres.
+- A hit. The car is a circle to the buildings, as before: a wall takes speed away and never turns the car or marks it.
+- Cargo, the bell and everything else in "The verb".
+
+**Not checked**
+
+- How it feels. All of the above is numbers and still pictures. The owner has to drive it.
+- A real phone, and a real thumb rolling from GAS onto DRIFT.
+- A gamepad.
+
+## What was seen
+
+In still pictures (`scratch/shots/town_*.jpg`); the owner has to judge it moving.
+
+- It reads as one town drawn by one hand. The joins between bays do not show.
+- The shops' lean-tos, curtains and banners do most of the work of making a street look lived in, and they are flat colour, not drawings.
+- With the small things made properly a shop reads as a shop from the street: its curtain's crests, its signboard and the goods under its lean-to. The lanes and the farmyards changed most, having had nothing.
+- A flat mark on cloth (a crest) is read at once in a picture shrunk to the size a phone shows it. Persimmons on strings and clogs on a stone are only seen from a stopped car.
+- The side of a street turned from the sun went too dark to read, so each wall is lifted a little by its own picture.
+- From far off the roofs are what is seen, and they are all one thatch. That is the first thing a new drawing would change.
+
+## Known limits
+
+- **One sheet, one look.** Every wall is some arrangement of six bays. A merchant's house and a farmhouse differ in shape and roof, not in what their walls are made of.
+- **Thatch on everything.** Storehouses and town houses had tile or board roofs. The dark tone is the thatch drawing tinted, and reads as old thatch.
+- **No people, no animals, nothing moving but the car** and the trees.
+- The back of a building is its front the other way round. Nothing can be driven into.
+- The car is kept out of buildings by a circle round itself and a box round each building; narrow gaps between houses cannot be driven through. Small things are circles, and none of them can be knocked over.
+- The small things are shapes and flat colours chosen in code, wearing the owner's boards and thatch where they have boards or straw. Cloth, stone, lanterns and signs are not his drawing. A sheet of small things in his hand is the drawing that would change them most.
+- A farm can be laid out on one of the two roads that run on out of the town (in the town of seed 1603, the farm east of it on the cross street). The house itself then stands in the road, as it did before. Its fence now stops short of the road and a straw stack that would stand in the road is left out. Where the farms go is the plan's, and was not changed.
+- A pine can be planted in a road outside the town, as before (seed 1603: on the highway north of the far gate).
+- Not run on a real phone yet.
+
+## Two drawings that would add the most
+
+Both in the same chat as the walls sheet, so the hand stays the same. Attach the walls sheet as Image 1.
+
+### A. Town walls
+
+```text
+Draw a sheet with THREE flat wall drawings for the buildings of a feudal Japanese post town, for a game. Each drawing will be cut into bays and the bays joined into walls of many lengths, so exact flatness and clean posts matter more than a beautiful composition.
+
+Image 1 (attached) shows the walls of a farmhouse in the same game. Copy its style exactly: the same dark brown timber, the same ink line, the same soft painted colour. Each new wall is exactly as tall as those walls.
+
+THE THREE DRAWINGS, one above the other
+1. TOP: a SHOP FRONT, four bays wide. Bay 1: an open shop front with a raised wooden floor and shelves of goods in shadow behind it. Bay 2: a wide entrance, open, dark inside. Bay 3: a low counter with a slatted wooden screen above it. Bay 4: a wall of dark horizontal boards with one small high window.
+2. MIDDLE: a STOREHOUSE wall, three bays wide, of thick smooth plaster the colour of old ivory with a band of dark square tiles set in a diamond pattern along its lower third. Bay 1: plain. Bay 2: one heavy, closed, iron-bound door. Bay 3: one small window with thick plaster shutters, closed.
+3. BOTTOM: an UPPER-STOREY wall, three bays wide, low (two thirds of the height of the others). Bay 1: a long window of fine vertical wooden bars. Bay 2: paper screens behind a low wooden railing. Bay 3: plain plaster.
+
+EVERY WALL MUST HAVE
+- A dark timber post between every two bays and at each end, each post the same width and running the full height of the wall, with nothing drawn across it.
+- A dark beam along the top and a dark sill along the bottom, so each wall is a perfect rectangle closed by dark timber on all four sides.
+- Each bay complete in itself between its two posts: nothing in one bay continues into the next.
+
+THEY MUST NOT HAVE
+- Any roof, eaves, awning, or shadow from a roof.
+- Any ground, steps, veranda, or shadow below the wall.
+- Anything that sticks out from the wall: this is a flat surface.
+- Perspective, a three-quarter angle, or any sight of a second wall.
+- Pure white: the plaster is ivory and the paper is cream.
+- People, animals, lanterns, banners, door curtains, signs, writing or symbols.
+
+LAYOUT
+One square image, 2048 x 2048. The three walls one above the other, each centred, with a wide band of empty white between them and wide empty white space all round. They do not touch. Nothing is cut off.
+
+RULES
+- Flat straight-on orthographic views: no perspective, no tilt, no vanishing point.
+- Soft, even light from the front. No cast shadows, no darker top edge, no shine spots.
+- Plain pure white background (#FFFFFF). No labels, no captions, no numbers, no borders, no divider lines.
+
+Return one finished image.
+```
+
+To correct it: `Keep everything exactly the same, but make every post the same width and run it the full height of its wall with nothing drawn across it.`
+
+### B. Roof tiles
+
+```text
+Paint a flat, repeating ROOF TILE TEXTURE for a game. It will cover the roofs of town houses and storehouses in feudal Japan, repeated side by side and one above the other. It is NOT a picture of a roof or a house: the tiles fill the whole image, from edge to edge.
+
+Image 1 (attached) is ONLY a style reference. Copy its style: hand-painted anime look, dark ink lines, soft painted shading. Do NOT draw anything from it.
+
+THE TILES
+The surface of an old Japanese tiled roof, seen exactly straight on, showing an area about 3 metres wide and 3 metres high. Dark grey fired-clay tiles, weathered for many years.
+
+IT MUST HAVE
+- Rows of curved pan tiles running across the image, each row overlapping the one below it, nine or ten rows from top to bottom, evenly spaced.
+- The tiles lined up in straight columns from the TOP of the image to the BOTTOM, with a raised round ridge between each column and the next.
+- Dark blue-grey tiles, a little lighter along each tile's lower edge, with a thin dark ink line under each row.
+- A few faint patches of pale lichen, small and spread evenly.
+- The same amount of detail, the same brightness and the same colours everywhere in the image.
+
+IT MUST NOT HAVE
+- The ridge, the eaves, an edge or a corner of the roof, sky, walls or ground.
+- Round end tiles with crests, ornaments, demon faces, writing or symbols.
+- One broken tile, stain or clump that stands out. It would be noticed each time the image repeats.
+- Strong light from one side, deep black shadows, or shine.
+
+LAYOUT
+One square image, 2048 x 2048, completely filled with tiles, with no border or margin.
+It must tile seamlessly: the left edge continues exactly into the right edge, and the top edge continues exactly into the bottom edge.
+Completely flat view: no perspective and no tilt.
+No text, no labels, no watermark.
+
+Return one finished image.
+```
+
+Neither has a slot in the lab yet. When they are drawn, the town's code has to be taught to use them: a second sheet of bays, and a second roof picture.

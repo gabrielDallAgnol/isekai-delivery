@@ -1,1 +1,31 @@
 # isekai-delivery
+
+A web game, at its start. A man dies under the 1990s Japanese coupe he never finished and is allowed to keep working on it, on one condition: the car must carry things for people, on the roads of a feudal valley that never knew wheels. He delivers by day and comes home to his garage every dusk.
+
+"Isekai Delivery" is a working title. There is no game yet: there is a concept, and two labs.
+
+```bash
+npm install
+npm run dev          # then open http://127.0.0.1:5174/ (the town), or /?house (the house look test)
+```
+
+| Tool | Where | What it shows | Its doc |
+|---|---|---|---|
+| The town | the page with no switch, or `?town` (`&seed=7`, `&quality=low`) | A whole post town to drive through, every building put together from the one drawn wall sheet and the one thatch square | [docs/town.md](docs/town.md) |
+| The house look test | `?house` (`?house=scene`, `&standins`, `&quality=low`, `&car=built`) | One drawn farmhouse four ways beside the car: a generated shape, a painted shell, a cut-out, a painted scene. To judge whether buildings can be drawn pictures | [docs/house-look-test.md](docs/house-look-test.md) |
+| Play from a command | `npm run play -- "?house" run=scripts/runs/house.js` | A lab with no window: set views saved in `scratch/shots/`, frame times | The top of `scripts/play.mjs` |
+| Cut a car's model sheet | `python3 tools/slice_car_sheet.py art/reference/car/sheet.jpg` | The sheet's four views, cut apart and brought to one scale | [docs/car.md](docs/car.md) |
+| Build the car | `python3 tools/build_car.py` (`--shape <file>` for a body from a generated shape; `--peek` to see its paint) | The car as a model, painted from its four drawn views, with wheels that turn | [docs/car.md](docs/car.md) |
+| Build for a phone or any plain host | `npm run build:portable` | The page in `dist-portable/`, runnable from any folder: every address relative, and each model packed as text in a `.glb.json` file, because some hosts (a Claude artifact is one) will not serve a `.glb` to a page | `scripts/portable.mjs` |
+| Build a house | `python3 tools/build_house.py` (`--peek` to see how the drawing was fitted) | A house as a model: a generated shape, made small and painted with the one drawing it was made from | [docs/house-look-test.md](docs/house-look-test.md#the-generated-house) |
+| Image to 3D | `tools/image_to_3d.sh art/reference/car scratch/car/shape_white.glb` | A 3D shape from drawn views, by an outside service. Needs a Hugging Face key | [docs/car.md](docs/car.md) |
+
+- [docs/concept.md](docs/concept.md): the proposed concept, what to build first, and the decisions still open
+- [docs/design-review.md](docs/design-review.md): how the concept was argued, and what was checked
+- [docs/house-look-test.md](docs/house-look-test.md): the lab, the pictures it needs and their prompts, and what the first drawings showed
+- [docs/car.md](docs/car.md): the car's model sheet, its prompt, and the car built from it
+- [docs/credits.md](docs/credits.md): everything not made for this repository, and on what terms
+- [docs/town.md](docs/town.md): the town and its valley, how one wall sheet becomes a hundred buildings, and two prompts for drawings that would add the most
+- [docs/research/](docs/research/): the research behind the concept, and [real places and games to learn from](docs/research/real-places-and-games.md) (whether real cities can be used, and what to take from other games)
+
+Where things are: `src/look/` is how the world is drawn (brought over from the `evolution` repo), `src/car/` the car, how it drives (it can be slid: [docs/town.md](docs/town.md), "The drive") and its dust, `src/labs/` every lab, `public/art/` drawn pictures the labs load, `art/reference/` drawings that models are made from, `public/models/` models.
