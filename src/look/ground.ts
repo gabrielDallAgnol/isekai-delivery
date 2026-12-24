@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { breathe, inAir } from './air';
+import { breathe } from './air';
+import { SEASON_GROUND } from './season';
 import { NOISE_PARS } from './sky';
 
 /**
@@ -191,7 +192,7 @@ export function buildGround(plan: GroundPlan, seedStart = 7411): THREE.Group {
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const group = new THREE.Group();
   group.name = 'Ground';
-  const base = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), inAir(new THREE.MeshLambertMaterial({ color: 0x66793f })));
+  const base = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), plainGround(new THREE.MeshLambertMaterial({ color: 0x66793f })));
   base.rotation.x = -Math.PI / 2;
   base.receiveShadow = true;
   base.name = 'Ground_Base';
@@ -296,6 +297,21 @@ export function buildGround(plan: GroundPlan, seedStart = 7411): THREE.Group {
   return group;
 }
 
+/** Snow has the light in it already: an evening sun does not have to be helped as it is on dark earth. */
+const GRAZED = '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 1.0 + 1.35 * uGolden * (1.0 - 0.45 * lyingSnow);';
+
+/** The plain ground beyond the sheet, in its season. */
+function plainGround(mat: THREE.MeshLambertMaterial): THREE.MeshLambertMaterial {
+  mat.onBeforeCompile = (shader) => {
+    breathe(shader);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\n${NOISE_PARS}\n${SEASON_GROUND}`)
+      .replace('#include <map_fragment>', '#include <map_fragment>\nvec4 inSeason = groundIn(diffuseColor.rgb, 0.0, cameraPosition - transpose(mat3(viewMatrix)) * vViewPosition, 0.0, uSeason);\ndiffuseColor.rgb = inSeason.rgb;');
+  };
+  mat.customProgramCacheKey = () => 'ground-plain';
+  return mat;
+}
+
 let tiles: ReturnType<typeof groundTiles> | null = null;
 
 /** Make the sheet's material show how the ground is painted close up: turf where it is green, earth where it is brown, leaf mould where trees keep it dark. */
@@ -307,11 +323,12 @@ function paintedClose(mat: THREE.MeshLambertMaterial): void {
     Object.assign(shader.uniforms, { uTurf: { value: turf }, uEarth: { value: earth }, uMould: { value: mould } });
     shader.fragmentShader = shader.fragmentShader
       // (A low sun only grazes the ground, and would leave it darker than it is ever painted: an evening's sunlit ground is gold.)
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 1.0 + 1.35 * uGolden;')
+      .replace('#include <lights_fragment_end>', GRAZED)
       .replace(
         '#include <common>',
         `#include <common>
         ${NOISE_PARS}
+        ${SEASON_GROUND}
         uniform sampler2D uTurf, uEarth, uMould;
         /** A painted tile, laid twice at an angle and mixed in patches, so that its repeating is not seen. */
         vec3 laid(sampler2D tile, vec2 p, float patchy) {
@@ -322,6 +339,7 @@ function paintedClose(mat: THREE.MeshLambertMaterial): void {
       .replace(
         '#include <map_fragment>',
         `#include <map_fragment>
+        float lyingSnow = 0.0;
         {
           mat3 toWorld = transpose(mat3(viewMatrix));
           vec3 at = cameraPosition - toWorld * vViewPosition;
@@ -334,6 +352,9 @@ function paintedClose(mat: THREE.MeshLambertMaterial): void {
           vec3 near = mix(laid(uTurf, at.xz, patchy), texture2D(uEarth, at.xz / ${TILE.toFixed(2)}).rgb, earthy);
           near = mix(near, texture2D(uMould, at.zx / ${(TILE * 0.9).toFixed(2)}).rgb, shaded);
           diffuseColor.rgb *= mix(vec3(1.0), near * 4.6, 0.85);
+          vec4 inSeason = groundIn(diffuseColor.rgb, earthy, at, 1.0 - smoothstep(14.0, 38.0, length(vViewPosition)), uSeason);
+          diffuseColor.rgb = inSeason.rgb;
+          lyingSnow = inSeason.w;
         }`
       );
   };

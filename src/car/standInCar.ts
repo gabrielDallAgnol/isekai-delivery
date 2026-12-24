@@ -28,11 +28,11 @@ const WHEEL_RADIUS = 0.3;
 
 export async function loadStandInCar(base: string): Promise<StandInCar> {
   const root = (await loadModel(`${base}models/car/standin_coupe.glb`)).scene;
-  const paint = toonMaterial({ color: PAINT, glint: 0.55, rimStrength: 0.25 });
-  const glass = toonMaterial({ color: 0x1b2530, glint: 0.4, rimStrength: 0.3, rimColor: 0xbcd4e6 });
-  const dark = toonMaterial({ color: 0x17171b, rimStrength: 0.05 });
-  const metal = toonMaterial({ color: 0xb4bac4, rimStrength: 0.3 });
-  const tyre = toonMaterial({ color: 0x1b1a1d, rimStrength: 0.08 });
+  const paint = toonMaterial({ bare: true, color: PAINT, glint: 0.55, rimStrength: 0.25 });
+  const glass = toonMaterial({ bare: true, color: 0x1b2530, glint: 0.4, rimStrength: 0.3, rimColor: 0xbcd4e6 });
+  const dark = toonMaterial({ bare: true, color: 0x17171b, rimStrength: 0.05 });
+  const metal = toonMaterial({ bare: true, color: 0xb4bac4, rimStrength: 0.3 });
+  const tyre = toonMaterial({ bare: true, color: 0x1b1a1d, rimStrength: 0.08 });
   // The lamps float a hair off a curved skin: drawn a little nearer, or the skin shows through them in patches.
   const lamp = (color: number) => new THREE.MeshBasicMaterial({ color, polygonOffset: true, polygonOffsetFactor: -40, polygonOffsetUnits: -40 });
   const head = lamp(0xfff0c2);

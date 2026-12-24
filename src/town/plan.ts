@@ -399,13 +399,41 @@ export function buildTown(builder: TownBuilder, seed = 1603, most = 170, cells =
     const y = land.height(x, z);
     trees.push(low ? { kind: r() < 0.5 ? 'bush_a' : r() < 0.6 ? 'bush_b' : 'tree_sapling', x, z, y, scale: between(1.2, 2.4), turn: r() * 6.28 } : { kind: r() < 0.6 ? 'tree_pine_b' : 'tree_pine_a', x, z, y, scale: between(0.9, 1.7), turn: r() * 6.28 });
   }
+  // Cherries and maples: a row of cherries along the fields and beside the road that comes down from the pass, and
+  // maples among them. (They have their own dice, so that everything else stands where it always did.)
+  {
+    let own = 90217;
+    const toss = () => (own = (own * 16807) % 2147483647) / 2147483647;
+    const broad = (kind: 'tree_cherry' | 'tree_maple', x: number, z: number, room = 2.6) => {
+      if (!clear(x, z, room) || trees.some((t) => Math.hypot(t.x - x, t.z - z) < 5.5)) return;
+      trees.push({ kind, x, z, y: land.height(x, z), scale: 3.5 + toss() * 1.6, turn: toss() * 6.28 });
+    };
+    // Along the near side of the western fields, and the far side of the eastern ones.
+    for (let z = -60; z < 28; z += 9.5) broad(toss() < 0.8 ? 'tree_cherry' : 'tree_maple', -73.6 + toss() * 1.2, z + toss() * 2);
+    for (let z = 10; z < 84; z += 10.5) broad(toss() < 0.8 ? 'tree_cherry' : 'tree_maple', 73.0 - toss() * 1.2, z + toss() * 2);
+    // Where the road comes in to the south gate, on both sides, and on up the hill.
+    for (let i = 3; i < pass.length - 2; i += 3) {
+      const way = Math.atan2(pass[i + 1].x - pass[i].x, pass[i + 1].z - pass[i].z);
+      for (const s of [-1, 1]) {
+        if (toss() < (i < 14 ? 0.1 : 0.4)) continue;
+        const off = s * (STREET / 2 + 3.4 + toss() * 3);
+        broad(toss() < 0.6 ? 'tree_cherry' : 'tree_maple', pass[i].x + Math.cos(way) * off, pass[i].z - Math.sin(way) * off);
+      }
+    }
+    // One each side of the way in at either gate of the main street, and four round the square.
+    for (const z of [SOUTH + 5, NORTH - 5]) for (const s of [-1, 1]) broad('tree_cherry', s * (STREET / 2 + 3.2), z, 1.4);
+    for (const [x, z] of [[square.x0 + 2.5, square.z0 - 4], [square.x1 - 2.5, square.z0 - 5], [square.x0 + 10, square.z1 + 4], [square.x1 - 3, square.z1 + 9]]) if (!posts.some((p) => Math.hypot(p.x - x, p.z - z) < 2.2)) trees.push({ kind: 'tree_cherry', x, z, y: land.height(x, z), scale: 3.4 + toss(), turn: toss() * 6.28 });
+    // A few in the town, in the corners of the blocks and round the square.
+    for (let i = 0, stood = trees.length; i < 400 && trees.length < stood + 22; i++) broad(toss() < 0.6 ? 'tree_cherry' : 'tree_maple', WEST - 16 + toss() * (EAST - WEST + 32), NORTH + 4 + toss() * (SOUTH - NORTH - 8));
+  }
   for (const t of trees) if (t.kind.startsWith('tree_pine')) posts.push({ x: t.x, z: t.z, radius: 0.35 * t.scale });
+    else if (t.kind === 'tree_cherry' || t.kind === 'tree_maple') posts.push({ x: t.x, z: t.z, radius: 0.09 * t.scale });
 
   // ---- The country: what stands on the hills and along the road down from the pass.
   const on = (x: number, z: number, angle = 0) => here.makeRotationY(angle).setPosition(x, land.height(x, z), z).clone();
   // Woods on the hills: plain dark conifers, hundreds of them for the cost of one thing to draw. (The pines with
   // drawn leaves are kept for beside the road and in the town, where they are seen close.)
-  const needles = [builder.flat(0x3f6b3a, 0.1), builder.flat(0x4d7a40, 0.1), builder.flat(0x355c36, 0.1)];
+  const needles = [builder.flat(0x3f6b3a, 0.1), builder.leaves(0x4d7a40, 0xc9882c, 0.1), builder.flat(0x355c36, 0.1)];
   const bark = builder.flat(0x4a3526, 0.05);
   let woods = 0;
   for (let i = 0; i < 9000 && woods < (most > 150 ? 760 : 420); i++) {

@@ -62,7 +62,7 @@ function lightTail(material: THREE.Material): void {
 
 function drawnCar(gltf: GLTF): StandInCar {
   const root = gltf.scene;
-  const dark = toonMaterial({ color: 0x1b1a1d, rimStrength: 0.08 });
+  const dark = toonMaterial({ bare: true, color: 0x1b1a1d, rimStrength: 0.08 });
   const meshes: THREE.Mesh[] = [];
   root.traverse((obj) => {
     if ((obj as THREE.Mesh).isMesh) meshes.push(obj as THREE.Mesh);
@@ -72,10 +72,10 @@ function drawnCar(gltf: GLTF): StandInCar {
     mesh.castShadow = true;
     if (was.name === 'Body') {
       if (was.map) was.map.anisotropy = 8;
-      mesh.material = toonMaterial({ map: was.map, glint: 0.35, rimStrength: 0.2 });
+      mesh.material = toonMaterial({ bare: true, map: was.map, glint: 0.35, rimStrength: 0.2 });
       lightTail(mesh.material);
       addInk(mesh, 0.024);
-    } else if (was.name === 'Rim') mesh.material = toonMaterial({ map: was.map, rimStrength: 0.1 });
+    } else if (was.name === 'Rim') mesh.material = toonMaterial({ bare: true, map: was.map, rimStrength: 0.1 });
     else mesh.material = dark;
   }
   // The body leans on its springs; the wheels stay on the road.

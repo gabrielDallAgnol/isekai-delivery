@@ -135,6 +135,8 @@ const YAW_MOST = 2.2;
 
 /** How much of a slope's pull the car feels. Less than all of it: a parked car creeps downhill and does not race. */
 const SLOPE_PULL = 0.5;
+/** How quickly a wheel follows a bump, a second. */
+const SPRINGS = 16;
 /** The car's own size on the ground, as a circle. */
 const BODY = 1.25;
 /** The longest step taken at once, seconds. */
@@ -175,6 +177,16 @@ export class LabDrive {
   /** The land's height at a place, if the land is not flat. Read under each wheel, every step. */
   ground: ((x: number, z: number) => number) | null = null;
 
+  /**
+   * Small rises and dips laid over the land (a bank, a field's muddy bed), if there are any. Read under each wheel
+   * every step like the land, but the car's springs take the edge off them.
+   */
+  bumps: ((x: number, z: number) => number) | null = null;
+  /** What the ground takes off the car's speed, a second, for each metre a second it goes: standing water, standing rice. */
+  drag = 0;
+  /** How well the ground holds a tyre, against a dry dirt road (1): less on snow. */
+  hold = 1;
+
   posts: Post[];
   limits: DriveLimits | null;
   /** Buildings and the like. */
@@ -193,6 +205,8 @@ export class LabDrive {
   /** One tyre's answer, kept here so that a step makes nothing to be thrown away. */
   private along = 0;
   private across = 0;
+  /** How high each wheel stands over the land, eased: front left, front right, rear left, rear right. */
+  private lifted = [0, 0, 0, 0];
   /** The car's velocity over the ground, while it is being kept out of things. */
   private wx = 0;
   private wz = 0;
@@ -212,7 +226,7 @@ export class LabDrive {
     this.slip = this.sliding = 0;
     this.lean.side = this.lean.fore = 0;
     this.pushed.side = this.pushed.fore = 0;
-    this.stand();
+    this.stand(1);
   }
 
   step(input: DriveInput, dt: number): void {
@@ -221,8 +235,8 @@ export class LabDrive {
   }
 
   /** Stand the car on the ground: its height, and how the ground tips it, from the height under each wheel. */
-  private stand(): void {
-    if (!this.ground) {
+  private stand(ease: number): void {
+    if (!this.ground && !this.bumps) {
       this.y = this.pitch = this.roll = 0;
       return;
     }
@@ -233,10 +247,14 @@ export class LabDrive {
     const fz = -cos * HALF_BASE;
     const lx = -cos * HALF_TRACK;
     const lz = sin * HALF_TRACK;
-    const frontLeft = this.ground(this.x + fx + lx, this.z + fz + lz);
-    const frontRight = this.ground(this.x + fx - lx, this.z + fz - lz);
-    const rearLeft = this.ground(this.x - fx + lx, this.z - fz + lz);
-    const rearRight = this.ground(this.x - fx - lx, this.z - fz - lz);
+    const under = (wheel: number, x: number, z: number): number => {
+      if (this.bumps) this.lifted[wheel] += (this.bumps(x, z) - this.lifted[wheel]) * ease;
+      return (this.ground?.(x, z) ?? 0) + this.lifted[wheel];
+    };
+    const frontLeft = under(0, this.x + fx + lx, this.z + fz + lz);
+    const frontRight = under(1, this.x + fx - lx, this.z + fz - lz);
+    const rearLeft = under(2, this.x - fx + lx, this.z - fz + lz);
+    const rearRight = under(3, this.x - fx - lx, this.z - fz - lz);
     this.y = (frontLeft + frontRight + rearLeft + rearRight) / 4;
     this.pitch = Math.atan2((frontLeft + frontRight - rearLeft - rearRight) / 2, WHEELBASE);
     const leftUp = Math.sin(Math.atan2((frontLeft + rearLeft - frontRight - rearRight) / 2, HALF_TRACK * 2));
@@ -382,7 +400,7 @@ export class LabDrive {
       const rolls = ahead - turning * HALF_TRACK * side;
       const slides = aside + turning * HALF_BASE;
       const weight = side > 0 ? frontLeft : frontRight;
-      this.tyre(rolls * cos + slides * sin, slides * cos - rolls * sin, weight, GRIP_FRONT * worse(weight), 0, front > 0 ? (holdFront * weight) / front : 0, false);
+      this.tyre(rolls * cos + slides * sin, slides * cos - rolls * sin, weight, this.hold * GRIP_FRONT * worse(weight), 0, front > 0 ? (holdFront * weight) / front : 0, false);
       const fore = this.along * cos - this.across * sin;
       const across = this.along * sin + this.across * cos;
       pushFore += fore;
@@ -393,7 +411,7 @@ export class LabDrive {
     for (let side = -1; side <= 1; side += 2) {
       const weight = side > 0 ? rearLeft : rearRight;
       const share = rear > 0 ? weight / rear : 0;
-      slipping += this.tyre(ahead - turning * HALF_TRACK * side, aside - turning * HALF_BASE, weight, GRIP_REAR * worse(weight), push * share, hold * share, handbrake > 0) / 2;
+      slipping += this.tyre(ahead - turning * HALF_TRACK * side, aside - turning * HALF_BASE, weight, this.hold * GRIP_REAR * worse(weight), push * share, hold * share, handbrake > 0) / 2;
       if (this.along > 0) this.along *= reaches;
       pushFore += this.along;
       pushSide += this.across;
@@ -407,6 +425,9 @@ export class LabDrive {
     ahead += (pushFore + downFore + turning * aside) * dt;
     aside += (pushSide + downSide - turning * was) * dt;
     turning += (twist / TURNING) * dt;
+    const slowed = Math.max(0, 1 - this.drag * dt);
+    ahead *= slowed;
+    aside *= slowed;
     turning -= way * rolling * caught * (CATCH_TURN + CATCH_STEADY * Math.max(0, this.swinging)) * dt;
     turning = Math.min(YAW_MOST, Math.max(-YAW_MOST, turning));
     // (Held on the handbrake at a standstill it stays put, slope or no slope.)
@@ -424,7 +445,7 @@ export class LabDrive {
     // (Back to the car's own frame: what it ran into has taken some of its speed.)
     this.speed = -hs * this.wx - hc * this.wz;
     this.aside = -hc * this.wx + hs * this.wz;
-    this.stand();
+    this.stand(1 - Math.exp(-dt * SPRINGS));
 
     // ---- What the picture and the camera are told.
     const going = Math.hypot(this.speed, this.aside);

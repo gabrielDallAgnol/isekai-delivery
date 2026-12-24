@@ -12,6 +12,8 @@ export const airUniforms = {
   uSunWay: { value: new THREE.Vector3(0, 1, 0) },
   /** 0 by day .. 1 in the evening. */
   uGolden: { value: 0 },
+  /** How much there is of each season: spring, summer, autumn, winter; one in all (season.ts). */
+  uSeason: { value: new THREE.Vector4(0, 1, 0, 0) },
   /** The sky's colour at the horizon, and so the colour of the far air. */
   uSkyLow: { value: new THREE.Color(0x8a93a6) },
   /** The same on the side the evening sun stands. */
@@ -28,6 +30,7 @@ export const airUniforms = {
 export const AIR_PARS = /* glsl */ `
 uniform vec3 uSunWay;
 uniform float uGolden;
+uniform vec4 uSeason;
 uniform vec3 uSkyLow;
 uniform vec3 uAirSun;
 vec3 airAt(vec3 way) {
