@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { inkMaterial, toonMaterial, weldedNormals } from '../look/toon';
 import { pictureTexture } from '../labs/house/pictures';
-import { boards, plasterColour, wallStrip, type BayAsk, type StripOptions, type WallKit } from './bays';
+import { baysOf, boards, plasterColour, wallStrip, type BayAsk, type BayKind, type StripOptions, type WallKit } from './bays';
+import { curtain, paperLantern, within } from './props';
 
 /**
  * Buildings put together from the painted shell's parts: walls that wear the drawn bays (bays.ts), a roof that wears
@@ -44,6 +45,28 @@ export interface BuildingSpec {
   lantern?: boolean;
 }
 
+/**
+ * A building's front as it was made, in the building's own space (its middle at 0, its front toward +z): where its
+ * door is, how far its eaves reach, where a lean-to's posts stand. The things at its door are stood by this (props.ts).
+ */
+export interface Frontage {
+  /** The walls' width and depth, and their height. */
+  w: number;
+  d: number;
+  h: number;
+  /** How far the roof reaches past the walls. */
+  eaves: number;
+  /** Each bay of the front wall, left to right seen from outside: what it is, its middle and its width. */
+  bays: Array<{ kind: BayKind; x: number; width: number }>;
+  /**
+   * A lean-to along the front: how far out from the wall its posts stand and where they are along it, and its roof,
+   * which reaches `reach` from the wall, is `edge` high at its lower edge and climbs `slope` for each metre back.
+   */
+  leanTo?: { line: number; posts: number[]; reach: number; edge: number; slope: number };
+  /** How far in front of the building's middle its footprint's middle is (a lean-to moves the footprint forward). */
+  forward: number;
+}
+
 /** Where a building stands and how much ground it takes, for keeping the car out and for its label. */
 export interface Footprint {
   name: string;
@@ -53,6 +76,8 @@ export interface Footprint {
   halfD: number;
   angle: number;
   height: number;
+  /** How its front was made, for standing things at it. */
+  front?: Frontage;
 }
 
 interface Piece {
@@ -240,8 +265,12 @@ export class TownBuilder {
     return m;
   }
 
-  flat(colour: number, rim = 0.05): THREE.Material {
-    return this.material(`flat${colour}_${rim}`, () => toonMaterial({ color: colour, rimStrength: rim }));
+  /**
+   * A cel material of one colour. `lift` lets it give off a little of its own colour, as the walls do with their
+   * pictures, so a small thing in the shade of an eave can still be read.
+   */
+  flat(colour: number, rim = 0.05, lift = 0): THREE.Material {
+    return this.material(`flat${colour}_${rim}_${lift}`, () => toonMaterial({ color: colour, rimStrength: rim, ...(lift ? { emissive: colour, emissiveIntensity: lift } : {}) }));
   }
 
   /** A flat colour that gives off a little light of its own: paper lanterns, lit screens. */
@@ -249,13 +278,25 @@ export class TownBuilder {
     return this.material(`glow${colour}`, () => toonMaterial({ color: colour, emissive: colour, emissiveIntensity: 0.55, rimStrength: 0 }));
   }
 
-  straw(tint: number, rim: number): THREE.Material {
-    return this.material(`straw${tint}_${rim}`, () => {
+  /** The drawn thatch, tinted. `lift` is for straw that is not a roof: a bale under a lean-to, lifted as the walls are. */
+  straw(tint: number, rim: number, lift = 0): THREE.Material {
+    return this.material(`straw${tint}_${rim}_${lift}`, () => {
       if (!this.thatch) return toonMaterial({ color: new THREE.Color(0xb9ad9c).multiply(new THREE.Color(tint)), rimStrength: 0 });
       // (One picture for every roof; each tone only tints it.)
       this.thatchMap ??= pictureTexture(this.thatch, true);
-      return toonMaterial({ map: this.thatchMap, color: tint, rimStrength: rim });
+      const m = toonMaterial({ map: this.thatchMap, color: tint, rimStrength: rim, ...(lift ? { emissive: tint, emissiveIntensity: lift } : {}) });
+      if (lift) m.emissiveMap = this.thatchMap;
+      return m;
     });
+  }
+
+  /**
+   * Dyed cloth, seen from both sides: curtains, banners, a parasol, and whatever else in the town is the colour of a
+   * dye. The dye is taken down a little toward the colour of unbleached cloth, as cloth takes it: straight from the
+   * number it is louder than anything the owner painted.
+   */
+  cloth(colour: number): THREE.Material {
+    return this.material(`cloth${colour}`, () => toonMaterial({ color: new THREE.Color(colour).lerp(new THREE.Color(0xb7a48c), 0.28), rimStrength: 0, side: THREE.DoubleSide }));
   }
 
   private wall(asks: BayAsk[], options: StripOptions): { material: THREE.Material; width: number; height: number } {
@@ -270,12 +311,14 @@ export class TownBuilder {
     return { material, width: strip.width, height: strip.height };
   }
 
-  /** Planks, as drawn at the foot of the walls: fences, gates, benches. */
+  /** Planks, as drawn at the foot of the walls: fences, gates, benches, staves. Lifted as the walls are, whose boards they are. */
   planks(): THREE.Material {
     return this.material('planks', () => {
       this.boardTile ??= boards(this.kit);
       const map = pictureTexture(this.boardTile, true);
-      return toonMaterial({ map, rimStrength: 0.05 });
+      const m = toonMaterial({ map, rimStrength: 0.05, emissive: 0xffffff, emissiveIntensity: 0.2 });
+      m.emissiveMap = map;
+      return m;
     });
   }
 
@@ -400,6 +443,19 @@ export class TownBuilder {
     // The roof's underside meets the top of the wall at the wall, so the eave hangs lower by the overhang's fall.
     const height = this.roof(at, spec.roof, tw / 2 + overhang, td / 2 + overhang, top - overhang * tan, pitch, spec.roofTone ?? 0, true, spec.roof === 'pyramid' ? 0.3 : 0.42, { halfLong: Math.max(tw, td) / 2, halfShort: Math.min(tw, td) / 2, top });
 
+    // Where each bay of the front is, for whatever is hung or stood by the door.
+    const bays: Frontage['bays'] = [];
+    let left = -w / 2 + this.kit.postWidth;
+    for (const ask of spec.front) {
+      const [kind, which] = ask.split(':') as [BayKind, string | undefined];
+      const of = baysOf(this.kit, kind);
+      const wide = of[Math.min(of.length - 1, Number(which ?? 0))].width;
+      bays.push({ kind, x: left + wide / 2, width: wide });
+      left += wide + this.kit.postWidth;
+    }
+    const door = bays.find((b) => b.kind === 'door')?.x ?? 0;
+    let leanTo: Frontage['leanTo'];
+
     let reach = overhang;
     if (spec.awning) {
       // A lean-to along the front: boards on a rail, on posts.
@@ -417,30 +473,37 @@ export class TownBuilder {
       const posts = Math.max(2, Math.round(w / 3.2) + 1);
       for (let i = 0; i < posts; i++) this.box(timber, at, 0.14, high - fall - 0.04, 0.14, -w / 2 + (i / (posts - 1)) * w, 0, d / 2 + out - 0.15, 0.025);
       this.box(timber, at, w + 0.4, 0.12, 0.12, 0, high - fall - 0.1, d / 2 + out - 0.15);
+      const xs: number[] = [];
+      for (let i = 0; i < posts; i++) xs.push(-w / 2 + (i / (posts - 1)) * w);
+      leanTo = { line: out - 0.15, posts: xs, reach: out, edge: high - fall, slope: fall / out };
       if (spec.awning.cloth !== undefined) {
-        // A shop's curtain: strips of dyed cloth across the top of the doorway.
-        const cloth = this.material(`cloth${spec.awning.cloth}`, () => toonMaterial({ color: spec.awning!.cloth, rimStrength: 0, side: THREE.DoubleSide }));
-        const wide = Math.min(w - 0.6, 3.4);
-        const strips = Math.max(3, Math.round(wide / 0.8));
-        for (let i = 0; i < strips; i++) {
-          const sw = wide / strips - 0.05;
-          const geo = new THREE.PlaneGeometry(sw, 0.72);
-          geo.translate(-wide / 2 + (i + 0.5) * (wide / strips), high - fall - 0.52, d / 2 + out - 0.24);
-          this.add(geo, cloth, at, 0, false, false);
+        // A shop's curtain hangs from the rail between the two posts its door is behind, and its lantern (an inn's
+        // two) from the same rail beside it, where the street can see it (props.ts).
+        let k = 0;
+        for (let i = 0; i + 1 < xs.length; i++) if (door >= xs[i]) k = i;
+        const from = xs[k];
+        const to = xs[k + 1];
+        const lanterns = spec.lantern ? (spec.upper ? 2 : 1) : 0;
+        // (One lantern hangs at the end of the stretch that is nearer the middle of the front.)
+        const inner = Math.abs(from) < Math.abs(to) ? -1 : 1;
+        const room = 0.52;
+        const wide = Math.min(to - from - 0.34 - lanterns * room, 3);
+        const mid = (from + to) / 2 - (lanterns === 1 ? (inner * room) / 2 : 0);
+        curtain(this, within(at, mid, d / 2 + out - 0.24, 0, high - fall - 0.11), wide, 0.74, spec.awning.cloth, Math.abs(Math.round(x * 3 + z)) % 2 ? 'ring' : 'disc');
+        for (let i = 0; i < lanterns; i++) {
+          const side = i ? -inner : inner;
+          paperLantern(this, within(at, (side < 0 ? from : to) - side * 0.33, d / 2 + out - 0.21, 0, high - fall - 0.1));
         }
       }
       reach = Math.max(reach, out);
     }
-    if (spec.lantern) {
-      const paper = this.glow(0xf3dfae);
-      const lx = w / 2 - 0.5;
-      const lz = d / 2 + 0.55;
-      this.rod(paper, at, 0.2, 0.2, 0.5, lx, h - 1.3, lz, 0.02, 9);
-      this.rod(this.flat(0x1d1716, 0), at, 0.13, 0.13, 0.06, lx, h - 0.8, lz);
-      this.rod(this.flat(0x1d1716, 0), at, 0.13, 0.13, 0.06, lx, h - 1.36, lz);
-      this.box(timber, at, 0.07, 0.07, 0.7, lx, h - 0.72, lz - 0.3);
+    if (spec.lantern && !spec.awning) {
+      // With no lean-to to hang from, the lantern is on an arm from the post beside the door, on the side where there is more wall.
+      const side = door > 0 ? -1 : 1;
+      const bay = bays.find((b) => b.kind === 'door');
+      paperLantern(this, within(at, bay ? door + side * (bay.width / 2 + this.kit.postWidth / 2) : w / 2 - 0.5, d / 2, 0, h - 0.74), 0.5);
     }
-    const print: Footprint = { name: spec.name, x, z, halfW: w / 2 + 0.15, halfD: d / 2 + (spec.awning ? 0.95 : 0.15), angle, height };
+    const print: Footprint = { name: spec.name, x, z, halfW: w / 2 + 0.15, halfD: d / 2 + (spec.awning ? 0.95 : 0.15), angle, height, front: { w, d, h, eaves: overhang, bays, leanTo, forward: spec.awning ? 0.8 : 0 } };
     if (spec.awning) {
       // (The awning stands out at the front only: the footprint is moved that way.)
       print.x += Math.sin(angle) * 0.8;
