@@ -103,6 +103,13 @@ What was seen in still pictures (`scratch/shots/house_*.jpg`). The owner has to 
 - **Far off** (about 80 m) the three are hard to tell apart.
 - **Painted scene.** Once fitted, the car stands on the painted yard with its shadow under it and shrinks correctly as it drives toward the house. The lab keeps every picture at 2048 pixels on its longest side (this one was drawn 2576 wide), and at that it stays sharp beside the 3D car on a 1280 page.
 
+## The owner's verdict, 24 December 2026
+
+After driving it on his phone:
+
+- **The painted shell over the generated shape.** "I like more the painted one, not the 3D generated. It looks more clean." Buildings are painted shells from here on, and the town is made of them ([town.md](town.md)). The generated house stays in the lab for comparison; the car stays on its generated body.
+- **The painted scene is the look he wants most.** "I really like the painted scene where you are in the front of it and then you can drive the car... It will give me such an anime kind of vibe where just one thing, the scene is moving but the other things are not." He asked to see the car drive into the house.
+
 ## Known limits of the lab
 
 - The shell's roof is a plain hip. The drawn house has a gable at each end, so the two houses differ in outline.

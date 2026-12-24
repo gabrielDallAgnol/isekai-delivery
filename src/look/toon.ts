@@ -119,7 +119,7 @@ export function inkMaterial(thickness = 0.024, color: THREE.ColorRepresentation 
  * The same shape with its normals averaged wherever corners meet. Without this the ink shape splits open along every
  * hard edge, and a box's line comes apart at its corners.
  */
-function weldedNormals(src: THREE.BufferGeometry): THREE.BufferGeometry {
+export function weldedNormals(src: THREE.BufferGeometry): THREE.BufferGeometry {
   const pos = src.getAttribute('position');
   const nrm = src.getAttribute('normal');
   if (!pos || !nrm) return src;

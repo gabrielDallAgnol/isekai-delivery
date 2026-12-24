@@ -13,6 +13,15 @@ export interface Post {
   radius: number;
 }
 
+/** Something the car cannot drive through: a box on the ground, turned by `angle` (radians, anticlockwise from above). */
+export interface Block {
+  x: number;
+  z: number;
+  halfW: number;
+  halfD: number;
+  angle: number;
+}
+
 export interface DriveLimits {
   /** The car is kept inside this box on the ground. */
   minX: number;
@@ -41,6 +50,9 @@ export class LabDrive {
   steer = 0;
   /** How hard it is turning and speeding up, for the body's lean: sideways and forward, in g. */
   lean = { side: 0, fore: 0 };
+
+  /** Buildings and the like. */
+  blocks: Block[] = [];
 
   constructor(
     public posts: Post[] = [],
@@ -85,6 +97,49 @@ export class LabDrive {
         this.z = post.z + (dz / gap) * least;
         this.speed *= Math.max(0, 1 - dt * 6);
       }
+    }
+    for (const block of this.blocks) {
+      const dx = this.x - block.x;
+      const dz = this.z - block.z;
+      // (Only those near enough to matter.)
+      if (Math.abs(dx) + Math.abs(dz) > block.halfW + block.halfD + BODY * 2) continue;
+      const cos = Math.cos(block.angle);
+      const sin = Math.sin(block.angle);
+      // The car's place in the block's own frame.
+      const lx = dx * cos - dz * sin;
+      const lz = dx * sin + dz * cos;
+      const nx = Math.max(-block.halfW, Math.min(block.halfW, lx));
+      const nz = Math.max(-block.halfD, Math.min(block.halfD, lz));
+      let ox = lx - nx;
+      let oz = lz - nz;
+      let gap = Math.hypot(ox, oz);
+      if (gap >= BODY) continue;
+      if (gap < 1e-4) {
+        // Inside it: out by the nearest side.
+        const toX = block.halfW - Math.abs(lx);
+        const toZ = block.halfD - Math.abs(lz);
+        if (toX < toZ) {
+          ox = Math.sign(lx) || 1;
+          oz = 0;
+          gap = -toX;
+        } else {
+          ox = 0;
+          oz = Math.sign(lz) || 1;
+          gap = -toZ;
+        }
+        const push = BODY - gap;
+        const px = lx + ox * push;
+        const pz = lz + oz * push;
+        this.x = block.x + px * cos + pz * sin;
+        this.z = block.z - px * sin + pz * cos;
+      } else {
+        const push = (BODY - gap) / gap;
+        const px = lx + ox * push;
+        const pz = lz + oz * push;
+        this.x = block.x + px * cos + pz * sin;
+        this.z = block.z - px * sin + pz * cos;
+      }
+      this.speed *= Math.max(0, 1 - dt * 5);
     }
     if (this.limits) {
       const x = Math.min(this.limits.maxX, Math.max(this.limits.minX, this.x));

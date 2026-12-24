@@ -1,0 +1,28 @@
+// npm run play -- "?town" run=scripts/runs/town.js   The town from a command: from above, coming in by the gate, the main street, the middle, the square, a street of shops, the cross street. Pictures in scratch/shots/town_*.jpg.
+const out = g.state();
+g.names(false);
+g.view([95, 135, 150, 0, 0, -25]);
+await shot('town_1_above');
+g.view(null);
+g.place(0, 118, 0);
+go(0.3);
+await shot('town_2_gate');
+g.place(0, 60, 0);
+go(0.3);
+await shot('town_3_street');
+g.place(0, 8, 0);
+go(0.3);
+await shot('town_4_centre');
+g.view([2, 2.2, -10, 28, 3.5, -40]);
+await shot('town_5_square');
+g.view([-2.5, 1.8, 30, 9, 2.2, 14]);
+await shot('town_6_shops');
+g.view(null);
+g.place(-30, -12, 90);
+go(0.3);
+await shot('town_7_cross');
+g.place(-40, 30, 0);
+go(0.3);
+await shot('town_8_lane');
+out.calls = g.state().calls;
+return out;

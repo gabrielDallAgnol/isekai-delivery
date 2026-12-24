@@ -84,6 +84,17 @@ He is never a walkable character in the valley. People come to the window, and a
 - Villages have three authored states. No simulation: states swap by the day.
 - Later, not now: a second door onto the same valley forty years earlier, where what he plants still stands.
 
+### What happens on the road
+
+Added 24 December 2026, from the owner: "it should be a predefined land, but some random stuff should be happening on that land, and that creates some variance on the playthrough. Like imagine some war going on and you need to go through the car in the middle of the war to actually go through and get to the other side."
+
+- **The land stays authored; what is on it today is drawn from a deck.** Each morning a few events are dealt onto places made for them: a battle across the ford, a lord's procession that fills the highway for a kilometre, a festival that closes the post town's main street, a fallen tree, a toll set up by men who are not officials. The roads, the villages and the jobs' ends do not move.
+- **An event is a set piece, not a simulation.** It is authored once, has a place it fits, and plays the same way each time it is dealt. What varies is which are out, where, and what the day's jobs make of them: the same battle is scenery on one run and the only way through on another.
+- **It changes the drive, not the rules.** A battle is a stretch of road with arrows falling, men running across and a line that opens and closes: the question is still how to carry the cargo through whole. Nothing is fought from the car, and the first rule (no enemies) stands: nobody in a battle is the car's enemy.
+- **Roads that join as loops are what make this work.** A blocked highway is a reason to take the rough way round, which the valley already has.
+- **It needs crowds, which the game cannot make yet.** The lab found that flat painted cut-outs pass at a distance and from the side they were drawn from. An army seen from a passing car is exactly that: ranks of painted men and banners on cards, with a few things that really move (arrows, a horse, smoke).
+- Not in the first slice. The first event worth building is the smallest that proves a dealt day feels different: one procession on one road.
+
 ### People
 
 - Identity lives in painted portraits in manga speech panels at the window. That gives women, children, elders and yokai a face now, when the existing pipeline has one male body.

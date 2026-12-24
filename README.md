@@ -2,15 +2,16 @@
 
 A web game, at its start. A man dies under the 1990s Japanese coupe he never finished and is allowed to keep working on it, on one condition: the car must carry things for people, on the roads of a feudal valley that never knew wheels. He delivers by day and comes home to his garage every dusk.
 
-"Isekai Delivery" is a working title. There is no game yet: there is a concept, and a first lab.
+"Isekai Delivery" is a working title. There is no game yet: there is a concept, and two labs.
 
 ```bash
 npm install
-npm run dev          # then open http://127.0.0.1:5174/?house
+npm run dev          # then open http://127.0.0.1:5174/ (the town), or /?house (the house look test)
 ```
 
 | Tool | Where | What it shows | Its doc |
 |---|---|---|---|
+| The town | the page with no switch, or `?town` (`&seed=7`, `&quality=low`) | A whole post town to drive through, every building put together from the one drawn wall sheet and the one thatch square | [docs/town.md](docs/town.md) |
 | The house look test | `?house` (`?house=scene`, `&standins`, `&quality=low`, `&car=built`) | One drawn farmhouse four ways beside the car: a generated shape, a painted shell, a cut-out, a painted scene. To judge whether buildings can be drawn pictures | [docs/house-look-test.md](docs/house-look-test.md) |
 | Play from a command | `npm run play -- "?house" run=scripts/runs/house.js` | A lab with no window: set views saved in `scratch/shots/`, frame times | The top of `scripts/play.mjs` |
 | Cut a car's model sheet | `python3 tools/slice_car_sheet.py art/reference/car/sheet.jpg` | The sheet's four views, cut apart and brought to one scale | [docs/car.md](docs/car.md) |

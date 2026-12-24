@@ -93,7 +93,7 @@ function treeSpots(light: boolean): TreeSpot[] {
   return spots;
 }
 
-export async function startHouseLab(asks: URLSearchParams): Promise<void> {
+export async function startHouseLab(asks: URLSearchParams, change: (lab: string) => void = () => {}): Promise<void> {
   document.title = 'House look test';
   document.body.style.cssText = 'margin:0;overflow:hidden;background:#8a93a6;touch-action:none;user-select:none;-webkit-user-select:none';
   const light = asks.get('quality') === 'low' || (asks.get('quality') !== 'high' && wantsTouch());
@@ -344,6 +344,7 @@ export async function startHouseLab(asks: URLSearchParams): Promise<void> {
     drive.limits = { minX: -half, maxX: half, minZ: -70, maxZ: -7.5 };
   };
 
+  button('town', () => change('town'));
   button('road', () => setMode('road'), () => mode === 'road');
   button('painted scene', () => setMode('scene'), () => mode === 'scene');
   button('cut-out turns to face you', () => ((settings.turning = !settings.turning), keep()), () => settings.turning);
@@ -499,7 +500,7 @@ export async function startHouseLab(asks: URLSearchParams): Promise<void> {
     const missing = SLOT_NAMES.filter((slot) => !drawn.has(slot));
     const lines: string[] = [];
     if (missing.length) lines.push(`Not drawn yet: ${missing.join(', ')}${settings.standIns ? ' (stand-ins made in code are shown in their place)' : ' (a paper note stands in its place; "stand-ins" shows the lab working)'}.`);
-    lines.push(wantsTouch() ? 'Left thumb steers, right thumb brakes; the car goes by itself.' : 'Arrows or WASD drive, Space brakes, R puts the car back.');
+    lines.push(wantsTouch() ? 'Left thumb steers. Right thumb: GAS to go, BRAKE to stop, and held, to reverse.' : 'Arrows or WASD drive, Space brakes, R puts the car back.');
     if (mode === 'scene') lines.push('The picture never moves. Drive along the road and into the yard: does the car stand on the ground, at the right size, with its shadow where shadows fall?');
     else lines.push('Drive past the near houses, then round the back of each, then look across the field at the far ones.');
     info.replaceChildren(...lines.map((line) => Object.assign(document.createElement('div'), { textContent: line })));
