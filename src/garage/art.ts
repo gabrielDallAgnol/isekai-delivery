@@ -1,23 +1,25 @@
 import { clearPaper, findPaper } from '../labs/house/pictures';
 import { decorSheet, partSheet, RIMS, wheelSheet, wheelSheet2 } from './drawn';
-import { DECOR, KINDS, type DecorName, type KindName } from './goods';
+import { DECOR, DECOR_SHEETS, KINDS, type DecorName, type DecorSheet, type KindName } from './goods';
 import { PICTURE } from './place';
 
 /**
- * The garage's pictures. Five are to be drawn (docs/garage.md): the room, and four sheets of things on white. Each is
- * looked for in public/art/garage; until it is there a stand-in made in code is used. A sheet is cut up here: the
+ * The garage's pictures (docs/garage.md): the room, and sheets of things on white. Each is looked for in
+ * public/art/garage. The room, the wheels, the parts and the first sheet of decorations have a stand-in made in code
+ * until then; what is on the other sheets is not in the shop until its sheet is drawn. A sheet is cut up here: the
  * paper is taken off, and each drawing goes to the cell of the grid its middle lies in, trimmed to itself, so drawings
  * need not stand exactly in line.
  */
-export type Slot = 'room' | 'wheels' | 'wheels_2' | 'parts' | 'decor';
-export const SLOTS: Slot[] = ['room', 'wheels', 'wheels_2', 'parts', 'decor'];
-const GRID: Record<Exclude<Slot, 'room'>, [number, number]> = { wheels: [3, 2], wheels_2: [3, 3], parts: [4, 2], decor: [3, 3] };
+export type Slot = 'room' | 'wheels' | 'wheels_2' | 'parts' | DecorSheet;
+export const SLOTS: Slot[] = ['room', 'wheels', 'wheels_2', 'parts', ...DECOR_SHEETS];
+const GRID: Record<Exclude<Slot, 'room'>, [number, number]> = { wheels: [3, 2], wheels_2: [3, 3], parts: [4, 2], decor: [3, 3], small: [3, 3], large: [3, 3], walls: [3, 3], doors: [3, 2], tables: [3, 2] };
 
 export interface Art {
   /** The room as painted, or null: then the stand-in is drawn. */
   room: HTMLCanvasElement | null;
   wheels: Map<string, HTMLCanvasElement>;
   parts: Map<KindName, HTMLCanvasElement>;
+  /** Every decoration that there is a picture of. */
   decor: Map<DecorName, HTMLCanvasElement>;
   /** What each slot came from, and what is wrong with it if anything is. */
   says: Record<Slot, string>;
@@ -98,6 +100,45 @@ function squared(rim: HTMLCanvasElement): HTMLCanvasElement {
   return out;
 }
 
+/** No larger than a phone can use. */
+function small(piece: HTMLCanvasElement): HTMLCanvasElement {
+  const scale = Math.min(1, 640 / Math.max(piece.width, piece.height));
+  if (scale === 1) return piece;
+  const out = blank(piece.width * scale, piece.height * scale);
+  out.getContext('2d')!.drawImage(piece, 0, 0, out.width, out.height);
+  return out;
+}
+
+/** A flat picture made into one painted on a roller door: the slats are laid over it, each lit on top and dark below. */
+function slatted(piece: HTMLCanvasElement): HTMLCanvasElement {
+  const out = blank(768, 654);
+  const g = out.getContext('2d')!;
+  // (The ink round the picture is left off: the door's own rails stand there.)
+  const [inX, inY] = [piece.width * 0.012, piece.height * 0.012];
+  g.drawImage(piece, inX, inY, piece.width - inX * 2, piece.height - inY * 2, 0, 0, out.width, out.height);
+  const slats = 21;
+  const high = out.height / slats;
+  for (let i = 0; i < slats; i++) {
+    const y = i * high;
+    const shade = g.createLinearGradient(0, y, 0, y + high);
+    shade.addColorStop(0, 'rgba(255,244,220,0.16)');
+    shade.addColorStop(0.45, 'rgba(255,244,220,0)');
+    shade.addColorStop(0.8, 'rgba(30,22,20,0.16)');
+    shade.addColorStop(1, 'rgba(30,22,20,0.5)');
+    g.fillStyle = shade;
+    g.fillRect(0, y, out.width, high);
+    g.fillStyle = 'rgba(30,22,20,0.62)';
+    g.fillRect(0, y + high - 2, out.width, 2);
+  }
+  // (The door is in the shade of the box above it.)
+  const box = g.createLinearGradient(0, 0, 0, 90);
+  box.addColorStop(0, 'rgba(24,18,20,0.45)');
+  box.addColorStop(1, 'rgba(24,18,20,0)');
+  g.fillStyle = box;
+  g.fillRect(0, 0, out.width, 90);
+  return out;
+}
+
 async function find(slot: Slot): Promise<HTMLCanvasElement | null> {
   const base = `${import.meta.env.BASE_URL}art/garage/${slot}`;
   let kinds = ['jpg', 'png', 'webp', 'jpeg'];
@@ -141,25 +182,32 @@ export async function toCanvas(blob: Blob): Promise<HTMLCanvasElement> {
 
 /** Everything ready to use. `given` are pictures dropped on the page, which go before those in the folder. */
 export async function loadArt(given: Partial<Record<Slot, HTMLCanvasElement>> = {}): Promise<Art> {
-  const [room, wheels, wheels2, parts, decor] = await Promise.all(SLOTS.map(async (slot) => given[slot] ?? (await find(slot))));
+  const [painted, wheels, wheels2, parts, ...sheets] = await Promise.all(SLOTS.map(async (slot) => given[slot] ?? (await find(slot))));
   const says = {} as Art['says'];
-  const cut = <T extends string>(slot: Exclude<Slot, 'room'>, drawn: HTMLCanvasElement | null, standIn: () => HTMLCanvasElement, names: T[], make = (c: HTMLCanvasElement) => c): Map<T, HTMLCanvasElement> => {
+  const cut = <T extends string>(slot: Exclude<Slot, 'room'>, drawn: HTMLCanvasElement | null, standIn: (() => HTMLCanvasElement) | null, names: T[], make = (c: HTMLCanvasElement) => c): Map<T, HTMLCanvasElement> => {
     const out = new Map<T, HTMLCanvasElement>();
     const fill = (sheet: HTMLCanvasElement) => cutSheet(sheet, ...GRID[slot]).forEach((piece, i) => piece && names[i] && !out.has(names[i]) && out.set(names[i], make(piece)));
     if (drawn) fill(drawn);
     const missing = names.filter((name) => !out.has(name));
-    says[slot] = drawn ? (missing.length ? `drawn, but nothing was found for: ${missing.join(', ')}` : 'drawn') : 'stand-in';
+    says[slot] = drawn ? (missing.length ? `drawn, but nothing was found for: ${missing.join(', ')}` : 'drawn') : standIn ? 'stand-in' : 'not drawn yet';
     // (What a drawn sheet lacks is filled from the stand-in, so nothing in the shop is ever invisible.)
-    if (missing.length) fill(standIn());
+    if (missing.length && standIn) fill(standIn());
     return out;
   };
-  const wide = room ? room.width / room.height / (PICTURE.width / PICTURE.height) : 1;
+  // An image model gives the shape it has nearest to the guide's, and squeezes the picture a little to fit: that is undone.
+  const shape = PICTURE.width / PICTURE.height;
+  const wide = painted ? painted.width / painted.height / shape : 1;
+  let room = painted;
+  if (painted && Math.abs(wide - 1) <= 0.02 && wide !== 1) {
+    room = blank(painted.height * shape, painted.height);
+    room.getContext('2d')!.drawImage(painted, 0, 0, room.width, room.height);
+  }
   says.room = !room ? 'stand-in' : Math.abs(wide - 1) > 0.02 ? 'drawn, but not 4 to 3: the car will not sit right in it' : 'drawn';
   return {
     room,
     wheels: new Map([...cut('wheels', wheels, wheelSheet, RIMS.slice(0, 6), squared), ...cut('wheels_2', wheels2, wheelSheet2, RIMS.slice(6), squared)]),
     parts: cut('parts', parts, partSheet, KINDS.map((k) => k.name)),
-    decor: cut('decor', decor, decorSheet, DECOR.map((d) => d.name)),
+    decor: new Map(DECOR_SHEETS.flatMap((slot, i) => [...cut(slot, sheets[i], slot === 'decor' ? decorSheet : null, DECOR.filter((d) => d.sheet === slot).map((d) => d.name), slot === 'tables' ? squared : slot === 'doors' ? slatted : small)])),
     says,
   };
 }

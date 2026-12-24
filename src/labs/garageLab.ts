@@ -58,7 +58,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
   let busy = false;
   /** What is remembered of the car on the turntable. */
   const mine = (): CarSave => save.cars[save.car]!;
-  const s: Showing = { panel: null, kind: null, stage: 1, tab: 'body', shelf: 'kit', wears: { ...mine().wears }, spot: 'poster', fit: null, note: null, easy: chosenHandling(asks) };
+  const s: Showing = { panel: null, kind: null, stage: 1, tab: 'body', shelf: 'kit', wears: { ...mine().wears }, spot: 'poster', tries: null, fit: null, note: null, easy: chosenHandling(asks) };
   /** A build made to be tried out can fill the tin for nothing. */
   const trial = asks.has('purse') || !!import.meta.env.VITE_LAB;
 
@@ -75,6 +75,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
   };
   const takeOff = () => {
     s.wears = { ...mine().wears };
+    s.tries = null;
     wear();
   };
   /** The car as it drives: its parts, and what the ECU makes of them. */
@@ -122,7 +123,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     if (mode !== 'road') load.show(!!save.job);
     const free = ui.free(!!s.panel);
     road?.cover(innerWidth - free.right, innerHeight - free.bottom);
-    home.furnish(mine().fitted, save.hung);
+    home.furnish(mine().fitted, s.tries && s.panel === 'room' ? { ...save.hung, [s.spot]: s.tries } : save.hung);
     home.say(save.job ? ['LOADED', JOBS.find((j) => j.name === save.job)!.tag] : ['JOBS', '3 NEW']);
     const view: View = mode === 'leaving' ? 'leave' : !s.panel ? 'all' : s.panel === 'room' ? { spot: s.spot } : VIEWS[s.panel];
     const now = JSON.stringify([view, s.panel === 'car' ? turnedFor(s.tab, s.shelf) : 0]);
@@ -347,19 +348,28 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
       if (!trial) return;
       save.money += 100000;
       s.note!.title = `${yen(save.money)} in the tin`;
-    } else if (what === 'spot') s.spot = with_ as SpotName;
+    } else if (what === 'spot') (s.spot = with_ as SpotName), (s.tries = null);
+    else if (what === 'untry') s.tries = null;
     else if (what === 'decor') {
       const decor = decorNamed(with_)!;
-      if (decor.kind !== SPOTS[s.spot].kind) return;
-      if (save.hung[s.spot] === decor.name) delete save.hung[s.spot];
+      if (decor.kind !== SPOTS[s.spot].kind || !art.decor.has(decor.name)) return;
+      // What is not paid for is only tried there, like everything the car wears.
+      if (!save.decor.includes(decor.name)) {
+        if (decor.from) return;
+        s.tries = s.tries === decor.name ? null : decor.name;
+      } else if (save.hung[s.spot] === decor.name) delete save.hung[s.spot];
       else {
-        if (!save.decor.includes(decor.name)) {
-          if (decor.from || !spend(decor.price!)) return;
-          save.decor.push(decor.name);
-        }
         for (const n of SPOT_NAMES) if (save.hung[n] === decor.name) delete save.hung[n];
         save.hung[s.spot] = decor.name;
       }
+      if (save.decor.includes(decor.name)) s.tries = null;
+    } else if (what === 'keep_decor') {
+      const decor = decorNamed(s.tries);
+      if (!decor || !spend(decor.price!)) return;
+      save.decor.push(decor.name);
+      save.hung[s.spot] = decor.name;
+      s.tries = null;
+      ui.say(`${decor.title}: yours`, true, 2);
     } else if (what === 'hang') (s.panel = 'room'), (s.note = null);
     else if (what === 'rack') (s.panel = 'parts'), (s.kind = null), (s.note = null);
     else if (what === 'out') return leave();

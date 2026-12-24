@@ -1,5 +1,5 @@
 import { STOCK, type Tune } from '../car/labDrive';
-import type { SpotName, Spot } from './place';
+import type { SpotKind, SpotName } from './place';
 
 /**
  * What the garage deals in: the jobs, the upgrades and the decorations, each a row in a table. What the car can wear is
@@ -161,28 +161,91 @@ export function fittedFrom(stages: Stages): Fitted {
 }
 
 // ---- Decoration ------------------------------------------------------------------------------------------------------
-export type DecorName = 'sandals' | 'lantern' | 'bell' | 'bowl' | 'radio' | 'fox' | 'poster' | 'pine' | 'fan';
+/**
+ * The sheets the decorations are drawn on, each cut up in the order its things stand below. The first has a stand-in
+ * made in code. What is on the others comes into the shop when its sheet has been drawn, and not before.
+ */
+export type DecorSheet = 'decor' | 'small' | 'large' | 'walls' | 'doors' | 'tables';
+export const DECOR_SHEETS: DecorSheet[] = ['decor', 'small', 'large', 'walls', 'doors', 'tables'];
+export type DecorName = string;
 export interface Decor {
   name: DecorName;
   title: string;
-  kind: Spot['kind'];
+  sheet: DecorSheet;
+  kind: SpotKind;
   /** How tall it is, metres. */
   tall: number;
+  /** How wide it may be, metres, if that is not the usual 0.95. */
+  wide?: number;
   /** What it costs; a keepsake has none, and is given by the job named. */
   price?: number;
   from?: JobName;
+  /** It shines by itself, and is not dimmed with the lamps. */
+  lit?: true;
 }
-/** In the order they are drawn on the sheet, three rows of three. */
+const many = (sheet: DecorSheet, kind: SpotKind, list: Array<[name: string, title: string, price: number, tall: number, more?: Partial<Decor>]>): Decor[] =>
+  list.map(([name, title, price, tall, more]) => ({ name, title, sheet, kind, tall, price, ...more }));
 export const DECOR: Decor[] = [
-  { name: 'sandals', title: 'Straw sandals', kind: 'hook', tall: 0.42, from: 'steep' },
-  { name: 'lantern', title: "The watchman's lantern", kind: 'hook', tall: 0.55, from: 'night' },
-  { name: 'bell', title: 'Wind-bell', kind: 'hook', tall: 0.5, price: 900 },
-  { name: 'bowl', title: 'Mended tea bowl', kind: 'shelf', tall: 0.17, from: 'ford' },
-  { name: 'radio', title: 'Old radio', kind: 'shelf', tall: 0.27, price: 1800 },
-  { name: 'fox', title: 'Clay fox', kind: 'shelf', tall: 0.34, price: 1200 },
-  { name: 'poster', title: 'Poster: the pass at dawn', kind: 'poster', tall: 0.9, price: 700 },
-  { name: 'pine', title: 'Pine in a pot', kind: 'floor', tall: 0.95, price: 2400 },
-  { name: 'fan', title: 'Standing fan', kind: 'floor', tall: 1.15, price: 2000 },
+  { name: 'sandals', title: 'Straw sandals', sheet: 'decor', kind: 'hook', tall: 0.42, from: 'steep' },
+  { name: 'lantern', title: "The watchman's lantern", sheet: 'decor', kind: 'hook', tall: 0.55, from: 'night' },
+  { name: 'bell', title: 'Wind-bell', sheet: 'decor', kind: 'hook', tall: 0.5, price: 900 },
+  { name: 'bowl', title: 'Mended tea bowl', sheet: 'decor', kind: 'shelf', tall: 0.17, from: 'ford' },
+  { name: 'radio', title: 'Old radio', sheet: 'decor', kind: 'shelf', tall: 0.27, price: 1800 },
+  { name: 'fox', title: 'Clay fox', sheet: 'decor', kind: 'shelf', tall: 0.34, price: 1200 },
+  { name: 'poster', title: 'Poster: the pass at dawn', sheet: 'decor', kind: 'poster', tall: 0.9, price: 700 },
+  { name: 'pine', title: 'Pine in a pot', sheet: 'decor', kind: 'floor', tall: 0.95, price: 2400 },
+  { name: 'fan', title: 'Standing fan', sheet: 'decor', kind: 'floor', tall: 1.15, price: 2000 },
+  ...many('small', 'shelf', [
+    ['goldfish', 'Two goldfish', 1600, 0.32],
+    ['telly', 'Little television', 3200, 0.4],
+    ['robot', 'Tin robot', 1500, 0.34],
+    ['wisher', 'Wishing doll', 900, 0.3],
+    ['lucky_cat', 'Lucky cat', 1800, 0.36],
+    ['cat', 'A cat that moved in', 6000, 0.24, { wide: 0.5 }],
+    ['cup', 'Hill-climb cup', 4500, 0.38],
+    ['clock', 'Alarm clock', 800, 0.25],
+    ['farmhouse', 'Model farmhouse', 3600, 0.3, { wide: 0.5 }],
+  ]),
+  ...many('large', 'floor', [
+    ['vending', 'Drinks machine', 28000, 1.85, { wide: 1.1 }],
+    ['arcade', 'Arcade cabinet', 32000, 1.75, { wide: 1.1 }],
+    ['fridge', 'Old fridge', 9000, 1.45],
+    ['capsules', 'Capsule-toy machine', 12000, 1.3],
+    ['stove', 'Oil stove and kettle', 6000, 0.85],
+    ['guitar', 'Guitar and amplifier', 14000, 1.15],
+    ['tanuki', 'Clay tanuki', 8000, 1.05],
+    ['armour', 'Suit of armour', 42000, 1.6, { wide: 1.1 }],
+    ['sofa', 'Old green sofa', 11000, 0.9, { wide: 1.6 }],
+  ]),
+  ...many('walls', 'poster', [
+    ['hare_poster', 'Poster: hare and moon', 900, 0.9],
+    ['rain_poster', 'Poster: red car in the rain', 1200, 0.9],
+    ['sea_poster', 'Poster: the fishing cove', 900, 0.9],
+    ['wave_neon', 'Neon wave', 12000, 0.72, { wide: 1.5, lit: true }],
+    ['hare_neon', 'Neon hare', 14000, 0.72, { wide: 1.5, lit: true }],
+    ['pass_neon', 'Neon mountain road', 16000, 0.72, { wide: 1.5, lit: true }],
+  ]),
+  ...many('walls', 'beam', [
+    ['lanterns', 'String of lanterns', 8000, 0.75, { wide: 3.9, lit: true }],
+    ['carp', 'Carp streamers', 6000, 0.75, { wide: 3.9 }],
+    ['cranes', 'Paper cranes', 5000, 0.75, { wide: 3.9 }],
+  ]),
+  ...many('doors', 'door', [
+    ['door_wave', 'The great wave', 18000, 2.55],
+    ['door_carp', 'Red carp', 20000, 2.55],
+    ['door_cranes', 'Cranes on gold', 26000, 2.55],
+    ['door_night', 'Night road', 18000, 2.55],
+    ['door_tiger', 'Tiger in bamboo', 30000, 2.55],
+    ['door_bands', 'Two cream bands', 7000, 2.55],
+  ]),
+  ...many('tables', 'table', [
+    ['table_checks', 'Black and cream checks', 9000, 1],
+    ['table_waves', 'Blue waves', 12000, 1],
+    ['table_sun', 'Red sun', 10000, 1],
+    ['table_wood', 'Temple boards', 14000, 1],
+    ['table_mat', 'Straw mat', 8000, 1],
+    ['table_dragon', 'Gold dragon', 34000, 1],
+  ]),
 ];
 export const decorNamed = (name: string | null | undefined): Decor | undefined => DECOR.find((d) => d.name === name);
 export type Hung = Partial<Record<SpotName, DecorName>>;

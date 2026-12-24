@@ -28,7 +28,7 @@ npm run dev          # then open http://127.0.0.1:5174/ (the town), or /?house (
 - [docs/house-look-test.md](docs/house-look-test.md): the lab, the pictures it needs and their prompts, and what the first drawings showed
 - [docs/car.md](docs/car.md): the car's model sheet, its prompt, and the car built from it
 - [docs/credits.md](docs/credits.md): everything not made for this repository, and on what terms
-- [docs/garage.md](docs/garage.md): the garage, the jobs, the upgrades and the ECU and what each does to a slide, everything the car can wear, how to add to it, and six prompts
+- [docs/garage.md](docs/garage.md): the garage, the jobs, the upgrades and the ECU and what each does to a slide, everything the car can wear, how to add to it, and the prompts for its pictures
 - [docs/town.md](docs/town.md): the town and its valley, how one wall sheet becomes a hundred buildings, and two prompts for drawings that would add the most
 - [docs/research/](docs/research/): the research behind the concept, and [real places and games to learn from](docs/research/real-places-and-games.md) (whether real cities can be used, and what to take from other games)
 

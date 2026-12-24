@@ -3,7 +3,7 @@ import type { Delivery } from './delivery';
 import { STANCE, STANCE_NAMES, STANDS, isFree, optionsOf, type LookName, type StanceName, type Wears } from '../car/wardrobe';
 import { DECOR, decorNamed, fittedFrom, JOBS, KINDS, kindNamed, MOST_SLIDES, yen, type DecorName, type Job, type KindName } from './goods';
 import type { Free } from './home';
-import { SPOT_NAMES, SPOTS, type SpotName } from './place';
+import { SPOT_KINDS, SPOT_NAMES, SPOTS, type SpotName } from './place';
 import { owns, type Save } from './save';
 import { basket, counts, KIT_CHOICES, kitOf, kitWorn, SHELVES, TABS, type Shelf, type TabName } from './shop';
 import { bars, DIALS, PRESETS, same, setUp, type Dials } from './tuning';
@@ -25,6 +25,8 @@ export interface Showing {
   shelf: Shelf;
   wears: Wears;
   spot: SpotName;
+  /** A decoration being tried in that place, not yet paid for. */
+  tries: DecorName | null;
   /** The part being bolted on: its kind, its stage (0: back to the old one), how many nuts are tight, and how far round the next is. */
   fit: { kind: KindName; stage: number; tight: number; turn: number } | null;
   /** How the car is handled: easy, or drift (src/car/handling.ts). */
@@ -93,7 +95,7 @@ const CSS = `
 .g .paints { display:grid; grid-template-columns:repeat(6,1fr); gap:9px; } .g .paints button { aspect-ratio:1; min-height:44px; border-radius:50%; box-shadow:inset 0 0 0 2px rgba(35,26,22,.55), inset 9px 9px 0 -3px rgba(255,255,255,.22); position:relative; }
 .g .paints .on { outline:3.5px solid var(--red); outline-offset:2.5px; } .g .paints .new::after { content:""; position:absolute; right:0; bottom:0; width:13px; height:13px; border-radius:50%; background:var(--paper); border:2px solid var(--ink); }
 .g .line { display:flex; justify-content:space-between; gap:10px; margin:12px 0 0; align-items:baseline; }
-.g .chips { display:flex; gap:7px; overflow-x:auto; touch-action:pan-x; margin:0 -16px 12px; padding:0 16px 3px; scrollbar-width:none; } .g .chips::-webkit-scrollbar { display:none; } .g .chips button { flex:none; min-height:44px; padding:0 13px; border-radius:22px; background:#e3d3ae; font-weight:700; font-size:13.5px; } .g .chips .on { background:var(--steel); color:#fff7e8; }
+.g .chips { display:flex; gap:7px; overflow-x:auto; touch-action:pan-x; margin:0 -16px 12px; padding:0 16px 3px; scrollbar-width:none; } .g .chips::-webkit-scrollbar { display:none; } .g .chips button { flex:none; min-height:44px; padding:0 13px; border-radius:22px; background:#e3d3ae; font-weight:700; font-size:13.5px; } .g .chips .on { background:var(--steel); color:#fff7e8; } .g .where button { background:none; box-shadow:inset 0 0 0 2px #d3c092; } .g .where .on { background:#d3c092; color:var(--ink); }
 #g-sheet header.tabs { padding:0 2px 0 6px; gap:0; border-bottom:2px solid var(--steel); }
 #g-sheet header.tabs nav { flex:1; display:flex; justify-content:space-between; overflow-x:auto; scrollbar-width:none; }
 #g-sheet header.tabs nav::-webkit-scrollbar { display:none; }
@@ -254,9 +256,9 @@ export class Ui {
     if (mode === 'leaving') this.foot.insertAdjacentHTML('beforeend', `<button data-act="stay" class="up" style="position:fixed;right:12px;top:calc(10px + env(safe-area-inset-top));min-height:44px;padding:0 14px;border-radius:7px;background:rgba(28,22,24,.72);color:#fff7e8">Stay</button>`);
 
     const { sheet } = this;
-    const page = `${s.panel}/${s.panel === 'car' ? s.shelf + s.tab : s.kind ?? ''}`;
+    const page = `${s.panel}/${s.panel === 'car' ? s.shelf + s.tab : s.panel === 'room' ? SPOTS[s.spot].kind : s.kind ?? ''}`;
     const kept = sheet.dataset.page === page ? (sheet.querySelector('.in')?.scrollTop ?? 0) : 0;
-    const chipsAt = sheet.querySelector('.chips, .row')?.scrollLeft ?? 0;
+    const rowsAt = [...sheet.querySelectorAll('.chips, .row')].map((row) => row.scrollLeft);
     sheet.dataset.page = page;
     const tabsAt = sheet.querySelector('nav')?.scrollLeft ?? 0;
     sheet.style.display = s.panel ? 'flex' : 'none';
@@ -270,9 +272,8 @@ export class Ui {
     if (buy) sheet.append(buy);
     sheet.querySelector('.in')!.scrollTop = kept;
     if (tabs) sheet.querySelector('nav')!.scrollLeft = tabsAt;
-    const chips = sheet.querySelector('.chips, .row');
-    if (chips) {
-      chips.scrollLeft = chipsAt;
+    for (const [i, chips] of sheet.querySelectorAll('.chips, .row').entries()) {
+      chips.scrollLeft = rowsAt[i] ?? 0;
       const on = chips.querySelector<HTMLElement>('.on');
       if (on && (on.offsetLeft < chips.scrollLeft || on.offsetLeft + on.offsetWidth > chips.scrollLeft + chips.clientWidth)) chips.scrollLeft = on.offsetLeft - 16;
     }
@@ -402,17 +403,22 @@ export class Ui {
     if (s.panel === 'room') {
       const spot = SPOTS[s.spot];
       const here = save.hung[s.spot];
-      const fits = DECOR.filter((d) => d.kind === spot.kind);
+      // (What has no picture yet is not for sale, and a kind of place with nothing for it is not spoken of.)
+      const drawn = DECOR.filter((d) => this.art.decor.has(d.name));
+      const fits = drawn.filter((d) => d.kind === spot.kind);
+      const kinds = SPOT_KINDS.filter(([kind]) => drawn.some((d) => d.kind === kind));
+      const places = SPOT_NAMES.filter((n) => SPOTS[n].kind === spot.kind);
+      const tried = decorNamed(s.tries);
       return [
         'The room',
-        `<div class="chips">${SPOT_NAMES.map((n) => `<button class="${n === s.spot ? 'on' : ''}" data-act="spot" data-with="${n}">${SPOTS[n].says}</button>`).join('')}</div>
+        `<div class="chips">${kinds.map(([kind, title]) => `<button class="${kind === spot.kind ? 'on' : ''}" data-act="spot" data-with="${SPOT_NAMES.find((n) => SPOTS[n].kind === kind)}">${title}</button>`).join('')}</div>
+        ${places.length > 1 ? `<div class="chips where">${places.map((n) => `<button class="${n === s.spot ? 'on' : ''}" data-act="spot" data-with="${n}">${SPOTS[n].says}${save.hung[n] ? ' •' : ''}</button>`).join('')}</div>` : ''}
         <div class="rack">${fits.map((d) => {
           const mine = save.decor.includes(d.name);
           const job = JOBS.find((j) => j.name === d.from);
           const elsewhere = SPOT_NAMES.some((n) => n !== s.spot && save.hung[n] === d.name);
-          const short = !mine && !d.from && (d.price ?? 0) > save.money;
-          return `<button class="thing ${here === d.name ? 'on' : ''} ${mine || (!d.from && !short) ? '' : 'far'}" data-act="decor" data-with="${d.name}" ${!mine && (d.from || short) ? 'disabled' : ''}><img src="${this.image('decor', d.name)}" alt="">${d.title}<em>${here === d.name ? 'Take it down' : mine ? (elsewhere ? 'Move it here' : 'Put it here') : d.from ? `A gift: ${job!.tag.toLowerCase()} job` : yen(d.price!)}</em></button>`;
-        }).join('')}</div>`,
+          return `<button class="thing ${(s.tries ?? here) === d.name ? 'on' : ''} ${mine || !d.from ? '' : 'far'}" data-act="decor" data-with="${d.name}" ${!mine && d.from ? 'disabled' : ''}><img src="${this.image('decor', d.name)}" alt="">${d.title}<em>${here === d.name ? 'Take it down' : mine ? (elsewhere ? 'Move it here' : 'Put it here') : d.from ? `A gift: ${job!.tag.toLowerCase()} job` : yen(d.price!)}</em></button>`;
+        }).join('')}</div>${tried ? `<div class="buy">${this.pay(save, 'keep_decor', '', 'Buy it', tried.price!)}<button class="plain" data-act="untry">Undo</button></div>` : ''}`,
       ];
     }
     const note = s.note!;

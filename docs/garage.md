@@ -4,7 +4,7 @@
 
 The owner played the first slice the same day and changed its direction: parts should simply be better, with "some kind of ECU configuration where you can fine-tune it" afterwards, "with some presets, but also you can customize every part of the handling"; the garage should be seen wider; and there should be "the most customizations we can make": wheels, neons, spoilers, body kits, heights, with more cars to come. This page describes what stands now. Where [docs/concept.md](concept.md) says that every fitting has a cost, the owner's newer word is the rule.
 
-Every picture in it is a stand-in made in code until the owner draws the real ones: [the prompts](#the-prompts) are at the end.
+The room is the owner's painting; the other pictures are stand-ins made in code until they are drawn: [the prompts](#the-prompts) are at the end.
 
 ## Running it
 
@@ -144,7 +144,7 @@ How it is made:
 
 ### Next
 
-1. **Liveries:** emblems on doors and bonnet, coloured by the player ([sheet 6](#6-the-livery-sheet-later)).
+1. **Liveries:** emblems on doors and bonnet, coloured by the player ([sheet](#5-the-livery-sheet-later)).
 2. **The road's marks:** mud from the ford, dust, straw in the grille, until it is washed.
 3. **Kits earned, not bought:** the smith's and the carpenter's work as thanks for deliveries.
 4. **A second car,** which will show what in the list above was wrong.
@@ -157,7 +157,7 @@ One still picture, 4 to 3, and an eye that never moves. It is seen through a wid
 - **The roller door** is lifted out of the painting itself and slides up behind the painted wall, so whatever door the owner paints is the door that opens.
 - **What is outside** is the real pass, drawn once from where the eye would be. The hill seen through the door is the hill the car comes out on.
 - Driving through uses the painted house's door code. For that, `src/labs/house/rooms.ts` now exports its `between` and `holdToDoor`, `paintedScene.ts` exports `byDay` and gained `look` (the sliding window) and `backdrop`, and `pictures.ts` exports `clearPaper`. The farmhouse's own door was run again afterwards and still works.
-- **Six places** take decorations: over the desk, two on the shelf, two hooks, one floor corner. Nine things to put there: three keepsakes and six to buy.
+- **Eighteen places** take decorations: the roller door, the turntable, four on the walls, three on the rack, the workbench, the red cushion, three on the floor, two beams and two hooks. There are 48 things for them: three keepsakes and 45 to buy, from ¥700 to ¥42,000. Each is tried in its place before it is paid for. A picture on the roller door has the slats laid over it by the game and rolls up with the door; a top on the turntable turns with the car. A thing is one row in `DECOR` (`src/garage/goods.ts`), a place one row in `SPOTS` (`src/garage/place.ts`).
 
 Money, parts, setups, looks, keepsakes, what hangs where, the job taken and money earned but not yet brought home are kept in the browser, under one name (`src/garage/save.ts`). They are kept on that phone only. A save from the first slice is read and turned into the new one.
 
@@ -167,7 +167,9 @@ Money, parts, setups, looks, keepsakes, what hangs where, the job taken and mone
 
 **Only measured:** the tables above. That an old save becomes a new one. That pay does not depend on speed, and that a clean slide is counted (both on 24 December's first version, whose rules are unchanged).
 
-**Nobody has tried:** the upgrades, the ECU or the new shop in the hands, on a real phone. So nobody knows whether the best car is a joy or too much for this short road, whether a preset can be felt, whether the prices are right, or how many frames a second a phone gives. A real drawing has not been through the new sheets.
+**Nobody has tried:** the upgrades, the ECU or the new shop in the hands, on a real phone. So nobody knows whether the best car is a joy or too much for this short road, whether a preset can be felt, whether the prices are right, or how many frames a second a phone gives. A real drawing has not been through the sheets of wheels, parts and decorations.
+
+**The owner's painting (25 December 2026).** The guide's lines were laid over it: the door, desk, rack, turntable and posts lie on them, so nothing was moved. Seen in the game on an upright and a wide page: the car on the turntable, the parts on the painted shelves, the words on the painted screen, the door rolled up. The 18 places were seen filled with plain coloured blocks in place of drawings.
 
 ## Known limits
 
@@ -184,11 +186,12 @@ Money, parts, setups, looks, keepsakes, what hangs where, the job taken and mone
 
 | File, in `public/art/garage/` | What | Prompt |
 |---|---|---|
-| `room.jpg` | The garage, painted over the guide | [1](#1-the-garage-first) |
+| `room.jpg` | The garage, painted over the guide. **Drawn: in the game since 25 December 2026** | [1](#1-the-garage-first) |
 | `wheels.jpg` | The first six rims | [2](#2-the-wheels) |
 | `wheels_2.jpg` | Nine more rims | [3](#3-more-wheels) |
-| `parts.jpg` | Eight performance parts | [4](#4-the-parts) |
-| `decor.jpg` | Nine decorations | [5](#5-the-decorations) |
+| `parts.jpg` | Eight performance parts | [4](#4-everything-that-stands-and-hangs-in-one-prompt) |
+| `decor.jpg` | The first nine decorations | 4 |
+| `small.jpg`, `large.jpg`, `walls.jpg`, `doors.jpg`, `tables.jpg` | 39 more decorations. **No stand-ins:** what is on one of these comes into the shop when its sheet is there | 4 |
 
 `.png` and `.webp` work too. Save a picture there under that name and load the page again. Each works without the others. If something on a sheet is not found, the stand-in is used for that one thing.
 
@@ -322,92 +325,69 @@ RULES
 Return one finished image.
 ```
 
-### 4. The parts
+### 4. Everything that stands and hangs, in one prompt
 
-Attach the decorations sheet, once it is drawn, so that both look drawn by one hand; until then the land style picture. Landscape, 2:1 (or 16:9, if 2:1 is not offered).
+This one prompt makes seven sheets, one at a time, in one conversation, so that all of them look painted by the hand that painted the garage. Attach **the finished garage** (`public/art/garage/room.jpg`). Landscape, 4:3. Paste it once; after each sheet write `next`. If a sheet is wrong, write what is wrong with it before going on; if the style drifts, attach the garage again.
 
-```text
-Draw a sheet of EIGHT car parts for a game. Each will be cut out and stood on a shelf in a painted garage, so eight clean, closed outlines matter more than a beautiful composition.
-
-The attached picture is ONLY a style reference. Copy its style: hand-painted anime look, clean dark ink outlines, flat colour areas with one or two soft shadow tones. Do NOT draw anything from it.
-
-THE EIGHT PARTS, in this order
-TOP ROW, from the left:
-1. One TYRE standing up, seen straight from its side, with short tread blocks round its edge and one short yellow chalk mark on its wall.
-2. A small four-cylinder car ENGINE: a grey block, a red cover on top, four rust-brown pipes curving down at its right side, a belt and two pulleys in front.
-3. A TURBOCHARGER: a silver snail-shaped housing with a small fan in its round mouth, joined to a rust-brown iron housing.
-4. A BRAKE: a flat steel disc with small holes drilled in it, with a mustard-yellow caliper gripping its right edge.
-BOTTOM ROW, from the left:
-5. A pair of thick RED COIL SPRINGS on their dampers, standing up side by side.
-6. A car's DIFFERENTIAL: a round, bolted, grey cast-iron casing with a short stub shaft at each side.
-7. A STEERING WHEEL with three spokes and a red middle, standing on a long steel steering rack with a black rubber boot at each end.
-8. A thin racing SEAT SHELL: red outside, dark cloth inside, with two slots for a belt.
-
-EACH PART MUST HAVE
-- One clean, unbroken dark ink outline round the whole of it. The two springs are joined by a small plain grey plate under their feet.
-- A flat foot to stand on, and a view from straight in front.
-- A shape that can be told from the others when it is as small as a thumbnail.
-
-THEY MUST NOT HAVE
-- Pure white anywhere on them. White is the background and will be cut away. The middle of the tyre and of the steering wheel is filled with plain near-black.
-- Pipes, wires or bolts lying loose beside them.
-- A shadow under them, a shelf, a box, a car or a hand.
-- Writing, letters, numbers, a logo or a real maker's design.
-
-LAYOUT
-One image, 2800 x 1400, a grid of four across and two down, one part in the middle of each square. Each fills about three quarters of its square. Wide empty white space between them: none touch, nothing is cut off.
-
-RULES
-- Soft, even light from the upper left. No black shadows, no shine spots.
-- Plain pure white background (#FFFFFF). No labels, no numbers, no borders, no grid lines.
-
-Return one finished image.
-```
-
-### 5. The decorations
-
-Attach the land style picture. Square.
+| Sheet | Save it in `public/art/garage/` as | What |
+|---|---|---|
+| 1 | `parts.jpg` | The eight parts on the rack |
+| 2 | `decor.jpg` | The first nine decorations, with the three keepsakes |
+| 3 | `small.jpg` | Nine for the shelves, the workbench and the cushion |
+| 4 | `large.jpg` | Nine for the floor |
+| 5 | `walls.jpg` | Three posters, three neon signs, three for the beams |
+| 6 | `doors.jpg` | Six pictures for the roller door |
+| 7 | `tables.jpg` | Six tops for the turntable |
 
 ```text
-Draw a sheet of NINE small objects for a game. Each will be cut out and hung on a wall or stood on a shelf in a painted garage, so nine clean, closed outlines matter more than a beautiful composition.
+You are drawing the things that stand and hang in ONE painted garage, for an anime-style game. There are SEVEN sheets. Draw ONE sheet for each answer, as one image. Draw SHEET 1 now. Each time I write "next", draw the next sheet, in exactly the same style as the sheets before it. Do not put two sheets in one image.
 
-The attached picture is ONLY a style reference. Copy its style: hand-painted anime look, clean dark ink outlines, flat colour areas with one or two soft shadow tones, warm natural colours. Do NOT draw anything from it.
+The attached picture is the finished garage. Everything you draw will be cut out and put into it, so it must look as if the SAME PAINTER painted it on the same day. Copy its style exactly:
+- Hand-drawn dark brown-black ink outlines, a little uneven, thicker outside and thin for the details inside.
+- Soft watercolour colour with visible brush texture, two or three shadow tones, and gentle warm lamplight from above.
+- Slightly faded, natural colours. Real wear: scratches, scuffs, a little rust, rubbed edges.
+- Real, believable objects with real depth and many small true details. NOT flat vector icons, NOT clip art, NOT a glossy 3D render, NOT a photograph.
+Do NOT draw the garage itself, and do not copy any object from it.
 
-THE NINE OBJECTS, in this order
-TOP ROW, three things that hang from a hook. Each hangs from one short cord at its top middle:
-1. A pair of old woven straw sandals tied together, with faded red straps.
-2. A round paper lantern with dark wooden rings at its top and bottom, softly lit from inside, with one plain red spot on it.
-3. A small glass wind-bell, pale blue-green, with a narrow strip of blank paper hanging under it.
-MIDDLE ROW, three things that stand on a shelf. Each has a flat foot:
-4. A dark green tea bowl that was broken and has been mended with thin lines of gold.
-5. A small old table radio, orange-brown with a cream front, a round loudspeaker, a blank dial and two knobs.
-6. A white clay fox sitting up, with its eyes closed and a small red cloth round its neck.
-BOTTOM ROW:
-7. A poster, an upright rectangle seen exactly straight on: a mountain road winding up to a pass at dawn, under a red sun. A thin cream border and NO words.
-8. A small old pine tree trained in a blue pot.
-9. A standing electric fan from long ago, pale green, with a round wire guard and a round foot.
+SHEET 1: CAR PARTS. Eight, four across and two down. Each stands on its own flat foot.
+Top row: 1. a tyre standing up, seen from its side, deep tread blocks round its edge, a dull steel rim inside it, one yellow chalk mark on its wall. 2. a four-cylinder engine: worn grey metal block, wrinkled red cover on top, four rust-brown exhaust pipes, belt and pulleys. 3. a turbocharger: silver snail-shaped housing with a finned wheel in its round mouth, joined to a rust-brown iron housing. 4. a drilled steel brake disc with a mustard-yellow caliper on its right edge.
+Bottom row: 5. a pair of thick red coil springs on their dampers, side by side, joined by a small grey plate under their feet. 6. a differential: round, bolted, cast-iron casing with a short shaft at each side. 7. a three-spoke steering wheel with worn dark leather and a red middle, standing on a steel steering rack with a rubber boot at each end. 8. a racing seat shell: red outside, worn dark cloth inside, two slots for a belt.
 
-EACH OBJECT MUST HAVE
-- One clean, unbroken dark ink outline round the whole of it, with everything joined together in one piece.
-- A view from straight in front, at its own height.
+SHEET 2: OLD THINGS AND GIFTS. Nine, three across and three down.
+Top row, each hanging from one short cord at its top middle: 1. a pair of old woven straw sandals with faded red straps. 2. a round paper lantern with dark wooden rings, softly lit from inside, one red spot on it. 3. a pale blue-green glass wind-bell with a strip of blank paper under it.
+Middle row: 4. a dark green tea bowl mended with thin lines of gold. 5. an old wooden table radio with a cloth loudspeaker, a blank dial and two knobs. 6. a clay fox sitting up, eyes closed, a red cloth round its neck.
+Bottom row: 7. an upright poster seen exactly straight on: a mountain road winding up to a pass at dawn under a red sun, with a thin cream border. 8. an old small pine tree trained in a blue pot. 9. an old pale green standing electric fan with a round wire guard.
 
-THEY MUST NOT HAVE
-- Pure white anywhere on them: use cream or ivory. White is the background and will be cut away.
-- White background showing through a hole in the object: keep loops of cord closed up, and fill the fan's guard with a pale grey-green.
-- A shadow under or behind them, a wall, a shelf, a hook or a table.
-- Writing, letters, numbers, a crest, a logo or a real maker's design.
+SHEET 3: SMALL THINGS FOR A SHELF. Nine, three across and three down. Each has a flat foot.
+1. a round glass bowl of pale blue water with two goldfish. 2. a small old television with two metal aerials and a dark screen. 3. a wind-up tin robot, red and blue, with a key in its side. 4. a round red wishing doll with a stern face, one eye painted in and the other blank. 5. a cream-coloured clay cat sitting up with one paw raised and a red collar. 6. a real tabby cat, curled up asleep. 7. a tarnished silver racing cup with two handles on a dark wooden foot. 8. an old green alarm clock with two bells, two hands and only small lines round its face. 9. a small wooden model of a thatched farmhouse on a board.
 
-LAYOUT
-One square image, 2048 x 2048, a grid of three across and three down, one object in the middle of each square. Each fills about three quarters of its square. Wide empty white space between them: none touch, nothing is cut off.
+SHEET 4: LARGE THINGS FOR THE FLOOR. Nine, three across and three down. Each stands flat on the ground.
+1. a tall old drinks machine, faded red and cream, rows of plain coloured cans behind its lit window. 2. an old upright arcade machine with a dark screen, a joystick and coloured buttons, plain waves painted on its side. 3. a rounded pale blue refrigerator with a chrome handle. 4. two capsule-toy machines, one on top of the other, clear fronts full of coloured balls. 5. a round oil stove with a glowing orange window and an iron kettle on top. 6. a sunburst electric guitar leaning on a small black amplifier, joined to it. 7. a big glazed clay raccoon-dog standing up, with a straw hat and a round belly. 8. a suit of old Japanese armour, black and indigo with red cords, sitting on its wooden box. 9. a worn dark green leather sofa for two with a patched seat.
 
-RULES
-- Soft, even light from the upper left. No black shadows, no shine spots.
-- Plain pure white background (#FFFFFF). No labels, no numbers, no borders, no grid lines.
+SHEET 5: WALLS AND BEAMS. Nine, three across and three down.
+Top row, three upright posters seen exactly straight on, each with a thin cream border: 1. a running hare under a huge full moon. 2. a low red sports car of an invented design, seen from the front in night rain, its lamps lit. 3. a small fishing cove with boats at sunset.
+Middle row, three wide NEON signs seen exactly straight on: bright glass tubes on a dark metal back plate cut to the same shape: 4. one curling blue wave. 5. a running pink hare. 6. a green mountain with an orange road winding up it. The light stays on the plate, with no glow on the white paper.
+Bottom row, three WIDE things to hang from a beam, each about four times as wide as it is tall, all of it joined to one straight cord along its top: 7. a row of seven small paper lanterns, red and cream by turns, lit from inside. 8. three long cloth carp, black, red and blue, swimming to the left. 9. a row of folded paper cranes in many soft colours.
 
-Return one finished image.
+SHEET 6: ROLLER DOOR PAINTINGS. Six, three across and two down. Each is a flat picture in a rectangle a little wider than tall (6 to 5), seen exactly straight on, painted right to its edges, with one thin dark ink line all round it. No door, no slats and no handles: the game adds them.
+1. a great curling blue wave. 2. a huge red carp leaping out of dark water. 3. two white cranes over green pines on a dull gold ground. 4. a mountain road at night under a big moon, one small pair of car lamps on it. 5. a tiger walking through bamboo. 6. a plain deep green ground with two broad cream bands running across it on a slant.
+
+SHEET 7: TURNTABLE TOPS. Six, three across and two down. Each is a perfect circle seen from EXACTLY above, a flat worn design painted on steel, with one dark ink line round its edge. No perspective.
+1. black and cream checks. 2. rings of blue waves running round. 3. a red sun with broad cream rays. 4. dark old wooden boards held by an iron ring. 5. a round woven straw mat with a dark blue cloth edge. 6. a gold dragon curled into a ring on black.
+
+EVERY SHEET
+- Keep the number, the order and the places exactly as written, counting from the left and from the top.
+- Every object is whole, all in one piece, with one closed ink outline round it. It fills about three quarters of its place. Wide empty white space between them: none touch, nothing is cut off.
+- Seen from straight in front, at its own height, unless its sheet says otherwise.
+- Plain pure white background (#FFFFFF) and nothing else on it: no floor, no wall, no shelf, no hook, no shadow under or behind anything, no frames, no grid lines.
+- Pale things are cream or ivory, never pure white, and no white background shows through a hole in an object: fill it with a soft dark or grey tone.
+- NO writing, letters, numbers, labels, badges or logos anywhere, and no copy of any real maker's design.
+- Landscape, 4:3, at the highest resolution you can make.
+
+Draw SHEET 1 now.
 ```
 
-### 6. The livery sheet (later)
+### 5. The livery sheet (later)
 
 **Nothing in the game reads this yet.** It is here so the owner can see where the car is going, and say whether these are the right six. Square.
 

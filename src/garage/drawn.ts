@@ -438,7 +438,7 @@ const DRAWN: Record<string, (g: G) => void> = {
 };
 export function decorSheet(): HTMLCanvasElement {
   const { canvas, g } = onWhite(2048);
-  DECOR.forEach((decor, i) => {
+  DECOR.filter((d) => d.sheet === 'decor').forEach((decor, i) => {
     g.save();
     g.translate(61 + (i % 3) * 682.7, 61 + Math.floor(i / 3) * 682.7);
     DRAWN[decor.name](g);
