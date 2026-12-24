@@ -1,6 +1,6 @@
 # The car
 
-24 December 2026. What exists of the game's car so far: a drawn model sheet, and a first car built from it in code, which the labs drive. A free stand-in ([credits.md](credits.md)) is kept beside it: `&car=standin` in a lab's address shows that one.
+24 December 2026. What exists of the game's car so far: a drawn model sheet, and two cars made from it, both painted with the sheet and both with wheels that steer and spin. One has a body shaped by an image-to-3D service (`generated`); the other a body shaped in code from the drawings alone (`built`). The labs drive the generated one; `&car=built` in a lab's address shows the other, and `&car=standin` a free stand-in ([credits.md](credits.md)).
 
 The owner wants a car in the family of the great Japanese sports coupes of the 1990s. It is an original design that belongs to that family and copies none of them: no maker's badge or name, and no one real car's set of features. A near copy of one real model in a public game is a risk the game does not need ([research/assets-cars.md](research/assets-cars.md)).
 
@@ -47,11 +47,26 @@ Known limits:
 - **The wheels are larger than a real car's** (0.73 m against about 0.63 m) because they are drawn so.
 - The model keeps the stand-in's part names (`Body`, `Wheel_FL` and the rest), nose to +z, so a body made another way can take its place.
 
-## The 3D generator, not yet used
+## The car on a generated shape
 
-The owner's way of making shapes is image-to-3D (Hunyuan3D-2mv, as in evolution). `tools/image_to_3d.sh art/reference/car scratch/car/shape_white.glb` sends the front, back and left views and saves the shape. On 24 December 2026 it could not be run from the cloud session: a guest's free runs were used up for that address ("You have exceeded your ZeroGPU runs limit"), and it asks for a Hugging Face token. It runs on the owner's own computer, where evolution's tool has saved his key, or in a cloud session once a token is saved as a network secret for `tencent-hunyuan3d-2mv.hf.space`.
+`tools/image_to_3d.sh art/reference/car scratch/car/shape_white.glb` sends the front, back and left views to the owner's image-to-3D service (Hunyuan3D-2mv, as in evolution) and saves the shape: 8 MB and 530,000 triangles, of which 232,000 are no triangles at all. `python3 tools/build_car.py --shape scratch/car/shape_white.glb` then makes `public/models/car/car_generated.glb` (1.2 MB, 21,000 triangles in the body):
 
-Before a shape made that way goes into the game: the licence of Hunyuan3D 2.0 and 2.1 says it does not apply in the European Union, the United Kingdom or South Korea ([research/reuse-from-evolution.md](research/reuse-from-evolution.md)). A generated shape would also need its wheels cut away and its paint laid on, which the code-built car already has.
+| Step | What is done |
+|---|---|
+| Made small | The empty triangles and loose bits are dropped and the rest brought down to 30,000 |
+| Brought to the drawings | The shape came 2.86 times as long as tall and 1.69 as wide; the drawings say 3.15 and 1.27. Each way is stretched to the drawings' own measure. Its wheels were already under the drawn ones |
+| Wheels cut out | The wheels the shape comes with are one piece with the body and cannot turn. They are cut away, each arch is lined with a dark drum, and the same four real wheels as the built car's are put in |
+| Painted | One sheet holds the four views and a strip for what faces up. Each triangle takes the view that sees it best: sides from the side views, nose and tail from front and back, what faces up from the strip (glass where the side view has it), the underside and the arches dark |
+
+Against the car built in code, in still pictures (`scratch/shots/car_generated_*.jpg` and `car_built_*.jpg`): the generated body has real mirrors, a wing standing on its posts, and a nose that narrows as a car's does seen from above; the built body is smoother and plainer and has none of the three. Both wear the drawings equally well from the sides. The generated one is what the labs drive.
+
+How getting the shape went, 24 December 2026: from the cloud session a guest's free runs were used up for that address ("You have exceeded your ZeroGPU runs limit"). With a Hugging Face token saved as a network secret for `tencent-hunyuan3d-2mv.hf.space` in the session's environment, the run took nine seconds. On the owner's own computer the tool reads the key evolution's tool saved.
+
+Known limits of the generated car:
+
+- **Where two views meet there is a seam** in the paint, most seen along the shoulders.
+- **The licence.** Hunyuan3D 2.0 and 2.1 say their licence does not apply in the European Union, the United Kingdom or South Korea ([research/reuse-from-evolution.md](research/reuse-from-evolution.md)). The owner has to check it covers him before this file ships in a game. The built car has no such question.
+- From above it is plain, as the built car is: there is no drawn view from above.
 
 ## The prompt
 

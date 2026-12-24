@@ -4,31 +4,38 @@ import { addInk, toonMaterial } from '../look/toon';
 import { loadStandInCar, type StandInCar } from './standInCar';
 
 /**
- * The car the labs drive. It is the car built from the owner's drawings (public/models/car/car.glb, made by
- * tools/build_car.py: docs/car.md) when that file is there, and the stand-in when it is not, or when the address
- * says `&car=standin`.
+ * The car the labs drive: the owner's car, made from its drawings by tools/build_car.py (docs/car.md). There are two
+ * of it, and a stand-in:
  *
- * The drawn car's body keeps its paint: the drawings are its colours, lines and glass. Its wheels are real, and turn.
+ *   generated  the body is a shape an image-to-3D service made from the drawings (car_generated.glb)
+ *   built      the body is shaped in code from the drawings alone (car.glb)
+ *   standin    a free low-poly coupe, not the owner's car
+ *
+ * `&car=built` (or `generated`, or `standin`) in a lab's address says which; with nothing said it is the first of
+ * the three that is there. Both of the owner's keep their paint: the drawings are their colours, lines and glass.
+ * Their wheels are real, and turn.
  */
-export type Car = StandInCar & { drawn: boolean };
+export type Car = StandInCar & { which: 'generated' | 'built' | 'standin' };
 
 const WHEEL_RADIUS_FALLBACK = 0.36;
+const FILES = { generated: 'car_generated.glb', built: 'car.glb' } as const;
 
-export async function loadCar(base: string, standIn = false): Promise<Car> {
-  if (!standIn) {
+export async function loadCar(base: string, asked: string | null = null): Promise<Car> {
+  const order = asked === 'standin' ? [] : asked === 'built' ? (['built', 'generated'] as const) : (['generated', 'built'] as const);
+  for (const which of order) {
     try {
-      const url = `${base}models/car/car.glb`;
+      const url = `${base}models/car/${FILES[which]}`;
       const there = await fetch(url, { method: 'HEAD' });
       // (A missing file can come back as the page itself.)
-      if (there.ok && !(there.headers.get('content-type') ?? '').includes('html')) return await loadDrawnCar(url);
-    } catch {
-      // (Not there, or not a model: the stand-in.)
+      if (there.ok && !(there.headers.get('content-type') ?? '').includes('html')) return { ...(await loadDrawnCar(url)), which };
+    } catch (error) {
+      console.warn(`The ${which} car did not load:`, error);
     }
   }
-  return { ...(await loadStandInCar(base)), drawn: false };
+  return { ...(await loadStandInCar(base)), which: 'standin' };
 }
 
-async function loadDrawnCar(url: string): Promise<Car> {
+async function loadDrawnCar(url: string): Promise<StandInCar> {
   const gltf = await new GLTFLoader().loadAsync(url);
   const root = gltf.scene;
   const dark = toonMaterial({ color: 0x1b1a1d, rimStrength: 0.08 });
@@ -66,7 +73,6 @@ async function loadDrawnCar(url: string): Promise<Car> {
   let rolled = 0;
   return {
     group,
-    drawn: true,
     length: made.length ?? 4.4,
     rollPerMetre: 1 / radius,
     setWheels(steer, rolledBy) {

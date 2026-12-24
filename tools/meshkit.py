@@ -35,6 +35,25 @@ def read_glb(path):
     return points, faces[real]
 
 
+def largest_piece(points, faces):
+    """Only the largest connected piece of the shape: the generator leaves small bits floating beside it."""
+    label = np.arange(len(points))
+    while True:
+        low = label[faces].min(axis=1)
+        new = label.copy()
+        for k in range(3):
+            np.minimum.at(new, faces[:, k], low)
+        new = new[new]  # (jumping to the label's own label: far fewer rounds)
+        if (new == label).all():
+            break
+        label = new
+    of_face = label[faces[:, 0]]
+    names, counts = np.unique(of_face, return_counts=True)
+    faces = faces[of_face == names[counts.argmax()]]
+    used, back = np.unique(faces.reshape(-1), return_inverse=True)
+    return points[used], back.reshape(-1, 3)
+
+
 def simplify(points, faces, target):
     """The same shape in about `target` triangles."""
     try:

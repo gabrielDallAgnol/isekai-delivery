@@ -40,25 +40,6 @@ WALL_HEIGHT = 2.4  # metres from the ground to where the walls meet the eaves: i
 FIT = 192  # the outline is compared at this many pixels a side
 
 
-def largest_piece(points, faces):
-    """Only the largest connected piece of the shape: the generator leaves small bits floating beside it."""
-    label = np.arange(len(points))
-    while True:
-        low = label[faces].min(axis=1)
-        new = label.copy()
-        for k in range(3):
-            np.minimum.at(new, faces[:, k], low)
-        new = new[new]  # (jumping to the label's own label: far fewer rounds)
-        if (new == label).all():
-            break
-        label = new
-    of_face = label[faces[:, 0]]
-    names, counts = np.unique(of_face, return_counts=True)
-    faces = faces[of_face == names[counts.argmax()]]
-    used, back = np.unique(faces.reshape(-1), return_inverse=True)
-    return points[used], back.reshape(-1, 3)
-
-
 def eye(azimuth, elevation):
     """The painter's eye, as three directions in the house's own space: to the picture's right, up the picture, and toward the eye."""
     a, e = np.radians(azimuth), np.radians(elevation)
@@ -96,9 +77,9 @@ def main():
     drawn_corner = near_corner(small)
 
     points, faces = mk.read_glb(SHAPE)
-    points, faces = largest_piece(points, faces)
+    points, faces = mk.largest_piece(points, faces)
     points, faces = mk.simplify(points, faces, TRIANGLES)
-    points, faces = largest_piece(points, faces)
+    points, faces = mk.largest_piece(points, faces)
     faces = mk.outward(points, faces)
 
     # ---- The walls and the eaves: the walls are the part that is the same width all the way up.

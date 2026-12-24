@@ -5,6 +5,9 @@ painted with them, and four real wheels. It is the house's painted shell, done f
 
     python3 tools/build_car.py            # reads art/reference/car/, writes public/models/car/car.glb
     python3 tools/build_car.py --peek     # also writes scratch/car/body_paint.png and rim.png, to look at
+    python3 tools/build_car.py --shape scratch/car/shape_white.glb
+                                          # the body from a shape an image-to-3D service made (tools/image_to_3d.sh),
+                                          # written to public/models/car/car_generated.glb; also needs fast-simplification
 
 Needs the four views cut to one scale (tools/slice_car_sheet.py): left.png (nose to the left), right.png, front.png
 and back.png. Needs Python with numpy and Pillow, nothing else.
@@ -32,12 +35,15 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 HERE = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(HERE / 'tools'))
 VIEWS = HERE / 'art/reference/car'
 OUT = HERE / 'public/models/car/car.glb'
+OUT_FROM_SHAPE = HERE / 'public/models/car/car_generated.glb'
 
 LENGTH = 4.4  # metres, nose to tail: what the drawing's length is taken to be
 WIDTH = 1.78  # metres across the body. The drawn front is wider for its height than the drawn side allows.
 PAPER = 242  # this bright in red, green and blue is paper
+SHAPE_TRIANGLES = 30000  # what a generated body is brought down to
 STATIONS = 140  # slices along the car
 ROUND = 48  # points round each slice
 PAINT_W, PAINT_H = 2048, 1024  # the body's paint: along the car, and round it
@@ -327,6 +333,122 @@ def main():
     if np.dot(np.cross(tri[1] - tri[0], tri[2] - tri[0]), body_nrm[body_idx[0]]) < 0:
         body_idx = body_idx.reshape(-1, 3)[:, ::-1].reshape(-1).copy()
 
+    # ---- Or the body from a shape an image-to-3D service made of the same drawings (tools/image_to_3d.sh).
+    shape_file = next((sys.argv[i + 1] for i, word in enumerate(sys.argv[:-1]) if word == '--shape'), None)
+    fitted = None
+    if shape_file:
+        import meshkit as mk
+
+        pts, tris = mk.read_glb(HERE / shape_file)
+        pts, tris = mk.largest_piece(pts, tris)
+        pts, tris = mk.simplify(pts, tris, SHAPE_TRIANGLES)
+        pts, tris = mk.largest_piece(pts, tris)
+        size = np.ptp(pts, axis=0)
+        if size[0] > size[2]:  # it lies along x: turned a quarter, to lie along z
+            pts = pts[:, [2, 1, 0]] * [-1, 1, 1]
+            size = np.ptp(pts, axis=0)
+        # The roof's top is behind the car's middle: if it is ahead of it, the nose is at the wrong end.
+        roof = pts[pts[:, 1] > pts[:, 1].max() - size[1] * 0.06]
+        if roof[:, 2].mean() > (pts[:, 2].max() + pts[:, 2].min()) / 2:
+            pts = pts * [-1, 1, -1]
+        tris = mk.outward(pts, tris)
+        # Brought to the drawing's own length and height, the nose where the drawing's nose is.
+        was = {'length': float(size[2] / size[1]), 'width': float(size[0] / size[1])}
+        nose_m = nose_z * metre
+        pts[:, 1] = (pts[:, 1] - pts[:, 1].min()) * height / size[1]
+        pts[:, 2] = (pts[:, 2] - pts[:, 2].max()) * LENGTH / size[2] + nose_m
+        # The body's width is taken below the mirrors and above the sills.
+        waist = pts[(pts[:, 1] > height * 0.3) & (pts[:, 1] < height * 0.5)]
+        mid_x = (waist[:, 0].max() + waist[:, 0].min()) / 2
+        pts[:, 0] = (pts[:, 0] - mid_x) * WIDTH / np.ptp(waist[:, 0])
+        # The shape's wheels are brought under the drawing's, so the drawn arches and the real wheels meet the shape's.
+        on_ground = pts[pts[:, 1] < 0.07]
+        own_front = float(on_ground[on_ground[:, 2] > 0][:, 2].mean())
+        own_rear = float(on_ground[on_ground[:, 2] < 0][:, 2].mean())
+        pts[:, 2] = np.interp(pts[:, 2], [nose_m - LENGTH, own_rear, own_front, nose_m], [nose_m - LENGTH, -wheelbase / 2, wheelbase / 2, nose_m])
+
+        # The wheels the shape came with are cut out: they are one piece with the body and cannot turn.
+        cut = radius * 1.12
+        deep = WIDTH / 2 - 0.36
+        mid = pts[tris].mean(axis=1)
+        in_arch = np.zeros(len(tris), bool)
+        for axle in (wheelbase / 2, -wheelbase / 2):
+            in_arch |= ((mid[:, 2] - axle) ** 2 + (mid[:, 1] - radius) ** 2 < cut**2) & (np.abs(mid[:, 0]) > deep)
+        tris = tris[~in_arch]
+        # And each arch is lined: a dark drum behind the wheel, so the hole shows no daylight.
+        liner_p, liner_f = [], []
+        ring_a = np.linspace(0, 2 * np.pi, 25)
+        for axle in (wheelbase / 2, -wheelbase / 2):
+            for side in (1, -1):
+                first = len(pts) + sum(len(q) for q in liner_p)
+                inner = np.stack([np.full(25, side * deep), radius + np.cos(ring_a) * cut, axle + np.sin(ring_a) * cut], axis=1)
+                outer = inner.copy()
+                outer[:, 0] = side * (WIDTH / 2 - 0.02)
+                liner_p += [inner, outer, np.array([[side * deep, radius, axle]])]
+                hub_i = first + 50
+                for k in range(24):
+                    a, b, c, d = first + k, first + k + 1, first + 25 + k, first + 26 + k
+                    liner_f += [[a, c, b], [b, c, d], [hub_i, a, b]]
+        liner_from = len(tris)
+        pts = np.concatenate([pts] + liner_p)
+        tris = np.concatenate([tris, np.array(liner_f)])
+
+        # The paint: one sheet holding the four views and a strip for what faces up. Each triangle takes the view
+        # that sees it best, and each of its corners its place in that view.
+        nrm = mk.point_normals(pts, tris[:liner_from], rounds=2)
+        nrm[len(pts) - sum(len(q) for q in liner_p) :] = [0, 1, 0]
+        facing = mk.unit(nrm[tris].mean(axis=1))
+        LEFT, RIGHT, FRONT, BACK, TOP, UNDER_G = range(6)
+        group = np.where(np.abs(facing[:, 0]) >= np.abs(facing[:, 2]), np.where(facing[:, 0] > 0, LEFT, RIGHT), np.where(facing[:, 2] > 0, FRONT, BACK))
+        group[facing[:, 1] > 0.72] = TOP
+        group[facing[:, 1] < -0.6] = UNDER_G
+        group[liner_from:] = UNDER_G
+        # The lips of the arches look forward, back and down into the dark: no drawing shows them.
+        mid = pts[tris].mean(axis=1)
+        for axle in (wheelbase / 2, -wheelbase / 2):
+            lip = ((mid[:, 2] - axle) ** 2 + (mid[:, 1] - radius) ** 2 < (cut * 1.1) ** 2) & (np.abs(mid[:, 0]) > deep) & (np.abs(facing[:, 0]) < 0.75)
+            group[lip] = UNDER_G
+        sheet_px = 2048
+        k = sheet_px / span
+        cell_h = int(round(tall_px * k))
+        front_w = int(round((fx1 - fx0 + 1) * k))
+        gap = 8
+        top_x0 = 2 * (front_w + gap)
+        top_w = sheet_px - top_x0 - gap
+        sheet = Image.new('RGB', (sheet_px, sheet_px), UNDER)
+
+        def cell(paint, box, at, wide):
+            piece = Image.fromarray(np.clip(paint, 0, 255).astype(np.uint8)).crop(box).resize((wide, cell_h), Image.LANCZOS)
+            sheet.paste(piece, at)
+
+        cell(left_paint, (x0, y0, x1 + 1, ground), (0, 0), sheet_px)
+        cell(right_paint, (rx0, r_ground - tall_px, rx1 + 1, r_ground), (0, cell_h + gap), sheet_px)
+        cell(front_paint, (fx0, f_ground - tall_px, fx1 + 1, f_ground), (0, 2 * (cell_h + gap)), front_w)
+        cell(back_paint, (bx0, b_ground - tall_px, bx1 + 1, b_ground), (front_w + gap, 2 * (cell_h + gap)), front_w)
+        # What faces up: the body's colour, with the glass where the side view has it, nose at the top of the strip.
+        along_car = np.interp(np.linspace(0, span - 1, cell_h), np.arange(span), glassy)[:, None, None]
+        strip = body_colour * (1 - along_car) + glass_colour * along_car
+        sheet.paste(Image.fromarray(np.broadcast_to(strip, (cell_h, top_w, 3)).astype(np.uint8)), (top_x0, 2 * (cell_h + gap)))
+
+        def up_the_cell(p):
+            return (tall_px - p[:, 1] / metre) * k
+
+        def from_nose(p):
+            return np.clip(nose_z - p[:, 2] / metre, 0, span - 1)
+
+        uv_of = {
+            LEFT: lambda p: np.stack([from_nose(p) * k, up_the_cell(p)], axis=1) / sheet_px,
+            RIGHT: lambda p: np.stack([(span - 1 - from_nose(p)) * k, cell_h + gap + up_the_cell(p)], axis=1) / sheet_px,
+            FRONT: lambda p: np.stack([np.clip((centre_f + p[:, 0] / across - fx0) * k, 1, front_w - 2), 2 * (cell_h + gap) + up_the_cell(p)], axis=1) / sheet_px,
+            BACK: lambda p: np.stack([front_w + gap + np.clip((centre_b - p[:, 0] / across - bx0) * k, 1, front_w - 2), 2 * (cell_h + gap) + up_the_cell(p)], axis=1) / sheet_px,
+            TOP: lambda p: np.stack([top_x0 + np.clip(0.5 - p[:, 0] / WIDTH, 0.05, 0.95) * top_w, 2 * (cell_h + gap) + from_nose(p) / span * cell_h], axis=1) / sheet_px,
+            UNDER_G: lambda p: np.full((len(p), 2), (sheet_px - 4) / sheet_px),
+        }
+        body_pos, body_nrm, body_uv, body_idx, _ = mk.split_by_paint(pts, nrm, tris, group, uv_of)
+        body_idx = body_idx.reshape(-1)
+        body_paint = sheet
+        fitted = {'shape': str(shape_file), 'length_was': round(was['length'], 2), 'width_was': round(was['width'], 2), 'wheels_moved': [round(wheelbase / 2 - own_front, 3), round(-wheelbase / 2 - own_rear, 3)]}
+
     # ---- A wheel: a tyre, and on its outer face the drawn rim.
     hub = hubs[0]
     r_px = radius_px
@@ -430,14 +552,15 @@ def main():
         'accessors': accessors,
         'bufferViews': views,
         'buffers': [{'byteLength': len(blob)}],
-        'extras': {'length': LENGTH, 'width': WIDTH, 'height': round(float(height), 3), 'wheelbase': round(float(wheelbase), 3), 'wheel_radius': round(float(radius), 3)},
+        'extras': {'length': LENGTH, 'width': WIDTH, 'height': round(float(height), 3), 'wheelbase': round(float(wheelbase), 3), 'wheel_radius': round(float(radius), 3), **({'from_shape': fitted} if fitted else {})},
     }
     text = json.dumps(gltf, separators=(',', ':')).encode()
     text += b' ' * (-len(text) % 4)
     while len(blob) % 4:
         blob.append(0)
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    with open(OUT, 'wb') as f:
+    out = OUT_FROM_SHAPE if shape_file else OUT
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with open(out, 'wb') as f:
         f.write(struct.pack('<4sII', b'glTF', 2, 12 + 8 + len(text) + 8 + len(blob)))
         f.write(struct.pack('<I4s', len(text), b'JSON'))
         f.write(text)
@@ -448,7 +571,9 @@ def main():
         scratch.mkdir(parents=True, exist_ok=True)
         body_paint.save(scratch / 'body_paint.png')
         rim.save(scratch / 'rim.png')
-    print(f'{OUT.relative_to(HERE)}: {OUT.stat().st_size // 1024} KB, {len(body_idx) // 3} triangles in the body')
+    print(f'{out.relative_to(HERE)}: {out.stat().st_size // 1024} KB, {len(body_idx) // 3} triangles in the body')
+    if fitted:
+        print(f"the shape came {fitted['length_was']} times as long as tall and {fitted['width_was']} as wide (the drawings: {LENGTH / height:.2f} and {WIDTH / height:.2f}); its wheels were moved {fitted['wheels_moved'][0]:+.2f} m and {fitted['wheels_moved'][1]:+.2f} m to stand under the drawn ones")
     print(f'length {LENGTH} m, width {WIDTH} m, height {height:.2f} m, wheelbase {wheelbase:.2f} m, wheels {radius * 2:.2f} m across')
 
 

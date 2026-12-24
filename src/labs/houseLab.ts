@@ -140,7 +140,7 @@ export async function startHouseLab(asks: URLSearchParams): Promise<void> {
   );
 
   const [car, trees, generated] = await Promise.all([
-    loadCar(import.meta.env.BASE_URL, asks.get('car') === 'standin'),
+    loadCar(import.meta.env.BASE_URL, asks.get('car')),
     loadTrees(import.meta.env.BASE_URL).catch(() => null as TreeModels | null),
     loadGeneratedHouse(import.meta.env.BASE_URL),
   ]);
@@ -623,7 +623,7 @@ export async function startHouseLab(asks: URLSearchParams): Promise<void> {
       pictures: Object.fromEntries(SLOT_NAMES.map((slot) => [slot, drawn.get(slot) ? { from: drawn.get(slot)!.from, trouble: drawn.get(slot)!.trouble } : settings.standIns ? { from: 'stand-in', trouble: standIns?.get(slot)?.trouble ?? '' } : null])),
       shell: shell ? { width: +shell.width.toFixed(2), depth: +shell.depth.toFixed(2), height: +shell.height.toFixed(2) } : null,
       generated: generated ? { height: +generated.height.toFixed(2), triangles: generated.triangles } : null,
-      car: { x: +drive.x.toFixed(2), z: +drive.z.toFixed(2), speed: +drive.speed.toFixed(2) },
+      car: { which: car.which, x: +drive.x.toFixed(2), z: +drive.z.toFixed(2), speed: +drive.speed.toFixed(2) },
       drawn: { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles },
     }),
   };
