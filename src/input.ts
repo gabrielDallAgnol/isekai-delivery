@@ -21,7 +21,7 @@ export interface DriveInput {
 }
 
 /** How far a thumb slides for full lock, in CSS pixels. */
-const FULL_LOCK = 70;
+const FULL_LOCK = 95;
 
 export function wantsTouch(): boolean {
   return typeof window !== 'undefined' && (navigator.maxTouchPoints > 0 || 'ontouchstart' in window) && matchMedia('(pointer: coarse)').matches;
@@ -149,7 +149,11 @@ export class Input {
     let throttle = k('ArrowUp', 'KeyW') ? 1 : 0;
     let brake = k('ArrowDown', 'KeyS') ? 1 : 0;
     let handbrake = k('Space') ? 1 : 0;
-    if (this.steerTouch) steer = Math.max(-1, Math.min(1, (this.steerTouch.now - this.steerTouch.from) / FULL_LOCK));
+    if (this.steerTouch) {
+      // (Finer near the middle: half the throw is a third of the lock, so a thumb can hold a gentle bend.)
+      const slid = Math.max(-1, Math.min(1, (this.steerTouch.now - this.steerTouch.from) / FULL_LOCK));
+      steer = Math.sign(slid) * Math.abs(slid) ** 1.6;
+    }
     if (this.gasTouch !== null || this.gasToo) throttle = 1;
     if (this.brakeTouch !== null) brake = 1;
     if (this.driftTouch !== null || this.driftToo) handbrake = 1;

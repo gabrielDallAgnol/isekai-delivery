@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { loadCar } from '../car/car';
 import { makeDust } from '../car/dust';
+import { chosenHandling, setHandling } from '../car/handling';
 import { LabDrive } from '../car/labDrive';
 import { poseCar } from '../car/pose';
 import { Input, wantsTouch } from '../input';
@@ -15,6 +16,7 @@ import { youngRice } from '../look/water';
 import { loadTrees, plantTrees, swayTrees, type TreeModels } from '../look/trees';
 import { takeApart } from '../town/bays';
 import { TownBuilder } from '../town/builder';
+import { buildPass, loadPass } from '../town/pass';
 import { buildTown } from '../town/plan';
 import { loadFolder } from './house/pictures';
 
@@ -28,8 +30,8 @@ import { loadFolder } from './house/pictures';
  *
  * Drawn by the same look as the house test: the same sun, sky, ground, trees and grade.
  */
-export async function startTownLab(asks: URLSearchParams, change: (lab: string) => void): Promise<void> {
-  document.title = 'Isekai Delivery: the town';
+export async function startTownLab(asks: URLSearchParams, change: (lab: string) => void, place: 'town' | 'pass' = 'town'): Promise<void> {
+  document.title = place === 'pass' ? 'Isekai Delivery: a real pass' : 'Isekai Delivery: the town';
   document.body.style.cssText = 'margin:0;overflow:hidden;background:#8a93a6;touch-action:none;user-select:none;-webkit-user-select:none';
   const light = asks.get('quality') === 'low' || (asks.get('quality') !== 'high' && wantsTouch());
 
@@ -59,11 +61,17 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
   if (!walls?.front) throw new Error('the town needs the wall sheet (public/art/house/walls.jpg)');
   const kit = takeApart(walls.front, walls.side, 2.7);
   const builder = new TownBuilder(kit, pictures.get('roof')?.canvas ?? null, light);
-  const plan = buildTown(builder, Number(asks.get('seed')) || 1603, light ? 120 : 190, light ? 170 : 256);
+  // The town in its made-up valley, or a real pass read from a file (tools/real_pass.py).
+  const pass = place === 'pass' ? buildPass(builder, await loadPass(import.meta.env.BASE_URL, asks.get('pass') || 'usui'), light ? 90 : 150, light ? 200 : 300) : null;
+  const plan = pass ?? buildTown(builder, Number(asks.get('seed')) || 1603, light ? 120 : 190, light ? 170 : 256);
   const land = plan.land;
+  if (pass) world.add(pass.beyond);
   const town = builder.finish();
   world.add(town);
-  world.add(mountains({ x: plan.middle.x, z: plan.middle.z }));
+  const horizon = mountains({ x: plan.middle.x, z: plan.middle.z });
+  // (A real pass has its own mountains round it; the far painted ones are kept low behind them.)
+  if (pass) horizon.position.y = -120;
+  world.add(horizon);
   world.add(
     buildGround({
       x: plan.middle.x,
@@ -85,6 +93,7 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
   const drive = new LabDrive(plan.posts, plan.limits);
   drive.blocks = plan.footprints;
   drive.ground = land.height;
+  drive.easy = chosenHandling(asks);
   drive.place(plan.start.x, plan.start.z, plan.start.heading);
 
   // ---- The page: a few buttons, the buildings' names, a line of words.
@@ -108,13 +117,15 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
   };
   let names = false;
   let above = false;
-  button('town', () => {}, () => true);
+  button('town', () => place !== 'town' && change('town'), () => place === 'town');
+  button('real pass', () => place !== 'pass' && change('pass'), () => place === 'pass');
   button('house test', () => change('house'));
   button('dusk', () => (evening = !evening), () => evening);
   button('from above', () => (above = !above), () => above);
   button('names', () => ((names = !names), (labelLayer.style.display = names ? 'block' : 'none')), () => names);
   button('grade', () => (grade.on = !grade.on), () => grade.on);
   button('glow', () => (grade.glowing = !grade.glowing), () => grade.glowing);
+  button('drift handling', () => setHandling(drive, !drive.easy), () => !drive.easy);
 
   const labelLayer = document.createElement('div');
   labelLayer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2;display:none';
@@ -131,7 +142,7 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
   info.style.cssText = 'position:fixed;left:10px;bottom:10px;right:10px;font:12px/1.45 ui-sans-serif,system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.9);pointer-events:none;z-index:3;white-space:pre-line';
   const counts = new Map<string, number>();
   for (const f of plan.footprints) counts.set(f.name, (counts.get(f.name) ?? 0) + 1);
-  info.textContent = `${wantsTouch() ? 'Left thumb steers. Right thumb: GAS to go, BRAKE to stop, and held, to reverse. Roll the thumb up from GAS onto DRIFT for the handbrake: it swings the tail out.' : 'Arrows or WASD drive: up to go, down to brake and then reverse. Space is the handbrake: it swings the tail out. R puts the car back.'}\n${plan.footprints.length} buildings from one wall sheet and one thatch square.`;
+  info.textContent = `${wantsTouch() ? 'Left thumb steers. Right thumb: GAS to go, BRAKE to stop, and held, to reverse. DRIFT starts a slide: keep GAS and the steering on to hold it, let go to end it.' : 'Arrows or WASD drive: up to go, down to brake and then reverse. Space starts a slide: hold the throttle and the steering to keep it. R puts the car back.'}\n${pass ? pass.words : `${plan.footprints.length} buildings from one wall sheet and one thatch square.`}`;
   document.body.appendChild(info);
 
   // ---- Each frame.
@@ -256,6 +267,8 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
     /** Look from [x, y, z] at [x, y, z] (six numbers), or null to follow the car again. */
     view: (to: number[] | null) => (view = to),
     above: (on: boolean) => (above = on),
+    /** The first road's line, for run files that place the car along it. */
+    road: plan.roads[0].points,
     names: (on: boolean) => ((names = on), (labelLayer.style.display = on ? 'block' : 'none')),
     grade: (on: boolean) => (grade.on = on),
     glow: (on: boolean) => (grade.glowing = on),
