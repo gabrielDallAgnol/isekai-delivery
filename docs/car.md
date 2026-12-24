@@ -1,6 +1,6 @@
 # The car
 
-24 December 2026. What exists of the game's car so far: a drawn model sheet. The car in the labs is a free stand-in ([credits.md](credits.md)) wearing the sheet's red.
+24 December 2026. What exists of the game's car so far: a drawn model sheet, and a first car built from it in code, which the labs drive. A free stand-in ([credits.md](credits.md)) is kept beside it: `&car=standin` in a lab's address shows that one.
 
 The owner wants a car in the family of the great Japanese sports coupes of the 1990s. It is an original design that belongs to that family and copies none of them: no maker's badge or name, and no one real car's set of features. A near copy of one real model in a public game is a risk the game does not need ([research/assets-cars.md](research/assets-cars.md)).
 
@@ -22,12 +22,36 @@ What is not right on it, and what was done:
 - **The wing differs a little between views:** on two posts from behind, more of a lip from the side. Whoever builds the shape chooses one.
 - **There is no view from above.** A shape built from these four has to guess the car's outline seen from the top.
 
-## Not done yet
+## The car built from the drawings
 
-Turning the sheet into a 3D car. Two ways are open and neither is tried:
+`python3 tools/build_car.py` reads the four cut views and writes `public/models/car/car.glb` (about 640 KB): a body shaped by the drawings and painted with them, and four separate wheels that steer and spin. It needs Python with numpy and Pillow and nothing else: no 3D program and no outside service. It is the house's painted shell ([house-look-test.md](house-look-test.md)), done for the car.
 
-1. **The owner's pipeline:** the four views through image-to-3D, cleaned in Blender, saved with the stand-in's part names (`Body`, `Wheel_FL` and so on) so it drops into the labs. The risk is known: image-to-3D does cars worst, and its licence needs settling ([research/reuse-from-evolution.md](research/reuse-from-evolution.md)).
-2. **A body built in code that wears the drawings**, as the house's painted shell wears its walls ([house-look-test.md](house-look-test.md)): the side view gives the outline, the front view gives the cross-section, and each drawing is laid on the side it shows. It would look exactly like the sheet from its four sides and be a guess in between. Wheels would be real and round.
+| Part | How it is made |
+|---|---|
+| The outline along the car | From the side view: at every point of the length, how high the top is and how low the body's bottom. Where a wheel hides the bottom, it is carried straight across |
+| The shape across the car | From the front view: how wide the car is at every height, with the mirrors left off (going up from the widest row, the body never widens again; what does is a mirror) |
+| A slice of the body | The front view's shape, cut off at that point's top and bottom, with rounded shoulders. 140 slices, closer together at nose and tail |
+| The shape seen from above | A guess: full width for most of the length, rounded in at both ends. There is no drawn view from above |
+| The paint | One picture wrapped round the body. Each point takes its colour from the view that sees it best: the sides from the side views, nose and tail from front and back. What faces up is flat colour: glass where the side view is dark just under its top outline (windscreen, rear window), the body's red elsewhere |
+| The wheels | Real, round, 0.73 m across (as drawn), each a dark tyre with the drawn rim on its outer face. The drawn wheels on the body's sides are painted over as dark arches |
+
+What it measures from the drawings: 4.4 m long (taken as given), 1.40 m tall, wheelbase 2.55 m. The body is made 1.78 m wide: the drawn front, at the side view's scale, would be 1.93 m, so the front and back drawings are squeezed by 8%.
+
+What was seen in still pictures (`scratch/car_result.jpg`): from the side, the front and the back it is the drawing; from the corners it holds together as one car. The owner has to judge it moving.
+
+Known limits:
+
+- **From above it is plain:** two straight bands of glass across a red top. The pop-up lamps' lids and the bonnet's lines, drawn only in the front view, are not on the bonnet.
+- **No mirrors**, and the wing is part of the body's outline, not a blade on posts.
+- **The wheel arches are paint**, not hollows: the wheels stand a finger's width outside the body's sides.
+- **The wheels are larger than a real car's** (0.73 m against about 0.63 m) because they are drawn so.
+- The model keeps the stand-in's part names (`Body`, `Wheel_FL` and the rest), nose to +z, so a body made another way can take its place.
+
+## The 3D generator, not yet used
+
+The owner's way of making shapes is image-to-3D (Hunyuan3D-2mv, as in evolution). `tools/image_to_3d.sh art/reference/car scratch/car/shape_white.glb` sends the front, back and left views and saves the shape. On 24 December 2026 it could not be run from the cloud session: a guest's free runs were used up for that address ("You have exceeded your ZeroGPU runs limit"), and it asks for a Hugging Face token. It runs on the owner's own computer, where evolution's tool has saved his key, or in a cloud session once a token is saved as a network secret for `tencent-hunyuan3d-2mv.hf.space`.
+
+Before a shape made that way goes into the game: the licence of Hunyuan3D 2.0 and 2.1 says it does not apply in the European Union, the United Kingdom or South Korea ([research/reuse-from-evolution.md](research/reuse-from-evolution.md)). A generated shape would also need its wheels cut away and its paint laid on, which the code-built car already has.
 
 ## The prompt
 

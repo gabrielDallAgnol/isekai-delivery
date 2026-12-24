@@ -7,8 +7,9 @@ Everything in this repository that was not made for it, and on what terms. Add a
 | The stand-in car | `public/models/car/standin_coupe.glb` | "Fogareiro 35" (`rally_coupe_fogareiro.glb`, unchanged) from Rally Cars Low Poly 3D Models by Kayque Rotondo, https://github.com/kayquer/rally-cars-low-poly-3d-models, commit `70d3820`, 13 December 2026. A fictional car: no maker's name or badge | CC0 1.0 (public domain). Credit is not required and is given gladly |
 | Trees and bushes | `public/models/land/*.glb` | The owner's evolution repository (`public/assets/land/`), built from the owner's own drawings by its `tools/blender/build_trees.py` | The owner's own work |
 | The cel look, the sky, the mountains, the ground, the grade | `src/look/` | Brought over from the owner's evolution repository (`src/engine3d/toonMaterial.ts`, `src/game/world/`, `src/game/picture.ts`); each file says where from | The owner's own work |
-| The play harness | `scripts/play.mjs` | Cut down from evolution's `scripts/play.mjs` | The owner's own work |
+| The play harness, the image-to-3D tool | `scripts/play.mjs`, `tools/image_to_3d.sh` | Cut down from evolution's `scripts/play.mjs` and `tools/image_to_3d.sh` | The owner's own work |
 | The farmhouse pictures | `public/art/house/` | Drawn by the owner with Nano Banana from the prompts in [house-look-test.md](house-look-test.md), 24 December 2026 | The owner's own work |
+| The car built from the drawings | `public/models/car/car.glb` | Made by `tools/build_car.py` from the owner's model sheet, 24 December 2026 | The owner's own work |
 | The car's model sheet | `art/reference/car/` | Drawn by the owner with Nano Banana from the prompt in [car.md](car.md), 24 December 2026 | The owner's own work |
 
 Libraries are not copied in; they are installed from `package.json` (three.js, Vite, TypeScript: all MIT or Apache 2.0).

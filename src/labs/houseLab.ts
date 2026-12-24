@@ -10,7 +10,7 @@
  */
 import * as THREE from 'three';
 import { LabDrive, type Post } from '../car/labDrive';
-import { loadStandInCar, ROLL_PER_METRE, type StandInCar } from '../car/standInCar';
+import { loadCar } from '../car/car';
 import { Input, wantsTouch } from '../input';
 import { addDaylight, developPicture, TOWARD_SUN } from '../look/daylight';
 import { Grade } from '../look/grade';
@@ -135,7 +135,7 @@ export async function startHouseLab(asks: URLSearchParams): Promise<void> {
     })
   );
 
-  const [car, trees] = await Promise.all([loadStandInCar(import.meta.env.BASE_URL), loadTrees(import.meta.env.BASE_URL).catch(() => null as TreeModels | null)]);
+  const [car, trees] = await Promise.all([loadCar(import.meta.env.BASE_URL, asks.get('car') === 'standin'), loadTrees(import.meta.env.BASE_URL).catch(() => null as TreeModels | null)]);
   if (trees) world.add(plantTrees(trees, spots));
   const treePosts: Post[] = spots.filter((s) => s.kind.startsWith('tree_pine')).map((s) => ({ x: s.x, z: s.z, radius: 0.35 * s.scale }));
   const drive = new LabDrive(treePosts, LIMITS);
@@ -505,7 +505,7 @@ export async function startHouseLab(asks: URLSearchParams): Promise<void> {
     }
     car.group.position.set(drive.x, 0, drive.z);
     car.group.rotation.y = drive.heading;
-    car.setWheels(drive.steer, drive.speed * dt * ROLL_PER_METRE);
+    car.setWheels(drive.steer, drive.speed * dt * car.rollPerMetre);
     car.setLean(drive.lean.side, drive.lean.fore);
     swayTrees(dt);
 

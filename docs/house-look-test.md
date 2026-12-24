@@ -82,7 +82,7 @@ What was seen in still pictures (`scratch/shots/house_*.jpg`). The owner has to 
 - The shell has no back wall of its own and no drawn edge for the thatch or the ridge: the back is the front mirrored, and edge and ridge are the thatch square made darker.
 - Shadows of trees and of the car do not fall on the shell's walls (see Light, above).
 - Nothing can stand in front of the car in the painted scene: the picture is one flat backdrop. A tree nearer than the road would need a second picture laid over the car.
-- The car is a free stand-in, not the game's car ([credits.md](credits.md)). The trees are evolution's pines, standing in for cedar and red pine.
+- The car is the first one built from the owner's model sheet ([car.md](car.md)); `&car=standin` shows the free stand-in instead. The trees are evolution's pines, standing in for cedar and red pine.
 - The fit's sliders move the camera only. A scene whose road does not run straight across cannot be fitted.
 
 ## What went wrong while building it

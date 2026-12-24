@@ -18,6 +18,8 @@ export interface StandInCar {
   /** Lean the body: sideways and forward, in g. */
   setLean(side: number, fore: number): void;
   length: number;
+  /** How far a wheel turns for a metre of road, radians. */
+  rollPerMetre: number;
 }
 
 /** The red of the car's own model sheet (art/reference/car/sheet.jpg), so the stand-in at least wears its colour. */
@@ -91,6 +93,7 @@ export async function loadStandInCar(base: string): Promise<StandInCar> {
   return {
     group,
     length: size.z,
+    rollPerMetre: 1 / WHEEL_RADIUS,
     setWheels(steer, rolledBy) {
       rolled = (rolled + rolledBy) % (Math.PI * 2);
       for (const wheel of wheels) wheel.rotation.set(rolled, wheel.name.startsWith('Wheel_F') ? steer : 0, 0);
@@ -101,9 +104,6 @@ export async function loadStandInCar(base: string): Promise<StandInCar> {
     },
   };
 }
-
-/** How far a wheel turns for a metre of road. */
-export const ROLL_PER_METRE = 1 / WHEEL_RADIUS;
 
 /** Give a wheel's shape two parts to paint: the tyre (0) and the rim (1). */
 function splitWheel(geo: THREE.BufferGeometry): void {
