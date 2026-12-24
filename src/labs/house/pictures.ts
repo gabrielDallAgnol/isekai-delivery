@@ -11,6 +11,7 @@ export const SLOTS = {
   walls: { says: 'Front wall above, side wall below, both flat, on white', usedBy: 'the painted shell' },
   roof: { says: 'Thatch, a square that repeats', usedBy: 'the painted shell' },
   scene: { says: 'The yard and the road, one wide picture', usedBy: 'the painted scene' },
+  inside: { says: 'Inside the house, from the back of the room toward the open door, one wide picture', usedBy: 'the painted scene, once the car has driven in at the door' },
 } as const;
 
 export type Slot = keyof typeof SLOTS;
@@ -33,6 +34,8 @@ export interface Picture {
   aspect: number;
   /** For the walls: the front wall and the side wall, each trimmed to itself. */
   walls?: { front: HTMLCanvasElement; side: HTMLCanvasElement | null };
+  /** For a scene made in code: its door, which it knows exactly, in the scene's own metres (door.ts). */
+  door?: { z: number; left: number; right: number; top: number };
   /** Where it came from: a file in public/art/house, one dropped on the page, or a stand-in drawn in code. */
   from: 'file' | 'dropped' | 'stand-in';
   /** What is wrong with it, in words for the page; empty when nothing is. */

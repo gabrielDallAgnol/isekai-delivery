@@ -20,13 +20,18 @@ import { mountains } from '../look/horizon';
 import { AIR, addSky } from '../look/sky';
 import { loadTrees, plantTrees, swayTrees, type TreeModels, type TreeSpot } from '../look/trees';
 import { buildCutout } from './house/cutout';
+import { readDoor, type DoorNumbers } from './house/door';
 import { loadGeneratedHouse } from './house/generated';
+import { INSIDE_ASKED, insideView } from './house/insideRoom';
 import { FIT_ASKED, PaintedScene, ROAD, type Fit } from './house/paintedScene';
 import { keepInFolder, keepNumbers, loadFolder, loadNumbers, readPicture, removeFromFolder, SLOT_NAMES, SLOTS, type Picture, type Slot } from './house/pictures';
+import { Rooms, type Room } from './house/rooms';
 import { buildShell, type Shell } from './house/shell';
 import { makeStandIns, sceneView } from './house/standIns';
 
 type Mode = 'road' | 'scene';
+/** The painted scene's two pictures, by their slots: the yard and the inside of the house. */
+type Scene = 'scene' | 'inside';
 
 /** The road runs along z through x = 0; the car starts at its near end and drives toward -z. */
 const ROAD_WIDTH = 5;
@@ -60,13 +65,15 @@ interface Settings {
   labels: boolean;
   cutoutSize: number;
   fit: Fit;
+  /** The fit of the inside of the house, the painted scene's second picture. */
+  fitInside: Fit;
 }
 const KEPT = 'house-lab';
 function kept(): Settings {
-  const plain: Settings = { standIns: false, turning: false, labels: true, cutoutSize: 1, fit: { ...FIT_ASKED } };
+  const plain: Settings = { standIns: false, turning: false, labels: true, cutoutSize: 1, fit: { ...FIT_ASKED }, fitInside: { ...INSIDE_ASKED } };
   try {
     const saved = JSON.parse(localStorage.getItem(KEPT) ?? '{}') as Partial<Settings>;
-    return { ...plain, ...saved, fit: { ...plain.fit, ...(saved.fit ?? {}) } };
+    return { ...plain, ...saved, fit: { ...plain.fit, ...(saved.fit ?? {}) }, fitInside: { ...plain.fitInside, ...(saved.fitInside ?? {}) } };
   } catch {
     return plain;
   }
@@ -163,13 +170,22 @@ export async function startHouseLab(asks: URLSearchParams, change: (lab: string)
   // The painted scene: its own small world, a backdrop and unseen ground.
   // ------------------------------------------------------------------------------------------------------------
   const painted = new PaintedScene(light ? 1024 : 2048);
+  // The house can be driven into: behind the door of that picture is a second one, the inside (house/rooms.ts).
+  const rooms = new Rooms(painted, car, light ? 1024 : 2048, (wears) => insideView(renderer, wears));
   // How the scene is fitted belongs to its picture and is kept beside it (scene.json); failing that, what this
   // browser last had; failing that, what the prompt asks for.
   // A scene made in code (a stand-in) is made from the prompt's eye and is always seen from it.
   const drawn = await loadFolder();
   const fitted = drawn.has('scene') ? await loadNumbers('scene') : null;
   if (fitted) for (const key of ['height', 'pitch', 'fov'] as const) if (typeof fitted[key] === 'number') settings.fit[key] = fitted[key];
-  const useFit = () => painted.setFit(drawn.has('scene') ? settings.fit : FIT_ASKED);
+  const fittedInside = drawn.has('inside') ? await loadNumbers('inside') : null;
+  if (fittedInside) for (const key of ['height', 'pitch', 'fov'] as const) if (typeof fittedInside[key] === 'number') settings.fitInside[key] = fittedInside[key];
+  /** Where the door is on each of the two pictures: four numbers kept beside its fit, or null where none are. */
+  const doors: Record<Scene, DoorNumbers | null> = { scene: readDoor(fitted), inside: readDoor(fittedInside) };
+  const useFit = () => {
+    painted.setFit(drawn.has('scene') ? settings.fit : FIT_ASKED);
+    rooms.inside.setFit(drawn.has('inside') ? settings.fitInside : INSIDE_ASKED);
+  };
   useFit();
 
   // ------------------------------------------------------------------------------------------------------------
@@ -190,6 +206,12 @@ export async function startHouseLab(asks: URLSearchParams, change: (lab: string)
   labelLayer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:1;font:600 13px/1.2 ui-sans-serif,system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.8)';
   document.body.appendChild(labelLayer);
 
+  /** Give the painted scene's two pictures to their scenes, each with its door. (A scene made in code knows its own.) */
+  const showScenes = () => {
+    const scene = picture('scene');
+    painted.setPicture(scene, drawn.has('scene') ? doors.scene : (scene?.door ?? null));
+    rooms.setInside(drawn.get('inside'), doors.inside, picture('walls')?.walls?.side ?? null);
+  };
   const rebuild = () => {
     useFit();
     for (const child of [...houses.children]) {
@@ -239,7 +261,7 @@ export async function startHouseLab(asks: URLSearchParams, change: (lab: string)
     }
     drive.posts = mode === 'road' ? posts : [];
     roadPosts = posts;
-    painted.setPicture(picture('scene'));
+    showScenes();
     showPictures();
     showInfo();
   };
@@ -330,9 +352,12 @@ export async function startHouseLab(asks: URLSearchParams, change: (lab: string)
       chase.position.set(START.x, 2.4, START.z + 7);
     } else {
       drive.posts = [];
+      const had = rooms.standIn;
+      rooms.enter('yard');
+      // (The inside's stand-in is made the first time the painted scene is opened: its row can show it now.)
+      if (rooms.standIn !== had) showPictures();
       sceneLimits();
       drive.place(-Math.min(8, painted.halfWidthAt(ROAD.near) * 0.5), -(ROAD.near + ROAD.far) / 2, -Math.PI / 2);
-      painted.scene.add(car.group);
     }
     layOut();
     labelLayer.style.display = to === 'road' && settings.labels ? 'block' : 'none';
@@ -341,7 +366,13 @@ export async function startHouseLab(asks: URLSearchParams, change: (lab: string)
   /** In the painted scene the car is kept where the page can show it. */
   const sceneLimits = () => {
     const half = Math.max(6, painted.halfWidthAt(ROAD.near) - 1.5);
-    drive.limits = { minX: -half, maxX: half, minZ: -70, maxZ: -7.5 };
+    drive.limits = rooms.room === 'inside' ? rooms.insideLimits() : { minX: -half, maxX: half, minZ: -70, maxZ: -7.5 };
+  };
+  /** The car has driven through the door, into the other picture. */
+  const roomChanged = () => {
+    sceneLimits();
+    for (const show of showFit) show();
+    showInfo();
   };
 
   button('town', () => change('town'));
@@ -351,33 +382,37 @@ export async function startHouseLab(asks: URLSearchParams, change: (lab: string)
   button('names', () => ((settings.labels = !settings.labels), keep(), (labelLayer.style.display = mode === 'road' && settings.labels ? 'block' : 'none')), () => settings.labels);
   button('grade', () => ((gradeOn = !gradeOn), (grade.on = gradeOn)), () => gradeOn);
   button('fit', () => ((fitting = !fitting), layOut()), () => fitting);
-  button('grid', () => (painted.grid.visible = !painted.grid.visible), () => painted.grid.visible);
+  button('grid', () => (rooms.inside.grid.visible = painted.grid.visible = !painted.grid.visible), () => painted.grid.visible);
   button('stand-ins', () => ((settings.standIns = !settings.standIns), keep(), rebuild()), () => settings.standIns);
   button('pictures', () => ((panel.style.display = panel.style.display === 'none' ? 'block' : 'none'), layOut()), () => panel.style.display !== 'none');
 
   const showFit: Array<() => void> = [];
   const fitWords = document.createElement('div');
   fitWords.style.cssText = 'margin-bottom:4px;color:#cfc6b3';
-  fitWords.textContent = 'Fit the unseen ground to the picture. Turn the grid on: the orange lines are the road\'s edges.';
+  fitWords.textContent = 'Fit the unseen ground to the picture being shown. Turn the grid on: the orange lines are the road\'s edges, the blue ones the door.';
   sliders.appendChild(fitWords);
-  let keeping = 0;
-  const fit = (change: Partial<Fit>) => {
-    Object.assign(settings.fit, change);
+  const keeping: Record<Scene, number> = { scene: 0, inside: 0 };
+  /** The picture being shown, whose fit the sliders move: the yard's, or the inside's once the car has driven in. */
+  const showing = (): Scene => (rooms.room === 'inside' ? 'inside' : 'scene');
+  const fitOf = (slot: Scene) => (slot === 'inside' ? settings.fitInside : settings.fit);
+  const fit = (change: Partial<Fit>, slot = showing()) => {
+    Object.assign(fitOf(slot), change);
     useFit();
     // (Only in the scene: on the road these would replace the road's own limits with the scene's small yard.)
     if (mode === 'scene') sceneLimits();
     for (const show of showFit) show();
     keep();
     // (Kept beside the picture once the sliders have rested a moment, not at every step of a drag.)
-    clearTimeout(keeping);
+    clearTimeout(keeping[slot]);
     // (Only beside the folder's own scene: a scene here for this visit must not overwrite the numbers of the one kept there.)
-    keeping = window.setTimeout(() => {
-      if (inFolder.get('scene')) void keepNumbers('scene', { ...settings.fit });
+    // (The door's numbers are kept in the same file, and go back into it with the fit.)
+    keeping[slot] = window.setTimeout(() => {
+      if (inFolder.get(slot)) void keepNumbers(slot, { ...fitOf(slot), ...(doors[slot] ?? {}) });
     }, 400);
   };
-  showFit.push(slider(sliders, 'eye height', 1.5, 12, 0.1, () => settings.fit.height, (v) => fit({ height: v }), ' m'));
-  showFit.push(slider(sliders, 'looking down', 0, 35, 0.1, () => settings.fit.pitch, (v) => fit({ pitch: v }), '°'));
-  showFit.push(slider(sliders, 'lens, top to bottom', 20, 75, 0.1, () => settings.fit.fov, (v) => fit({ fov: v }), '°'));
+  showFit.push(slider(sliders, 'eye height', 1.5, 12, 0.1, () => fitOf(showing()).height, (v) => fit({ height: v }), ' m'));
+  showFit.push(slider(sliders, 'looking down', 0, 35, 0.1, () => fitOf(showing()).pitch, (v) => fit({ pitch: v }), '°'));
+  showFit.push(slider(sliders, 'lens, top to bottom', 20, 75, 0.1, () => fitOf(showing()).fov, (v) => fit({ fov: v }), '°'));
   const sliderButton = (label: string, act: () => void) => {
     const b = document.createElement('button');
     b.textContent = label;
@@ -388,7 +423,7 @@ export async function startHouseLab(asks: URLSearchParams, change: (lab: string)
     };
     sliders.appendChild(b);
   };
-  sliderButton('as the prompt asks', () => fit({ ...FIT_ASKED }));
+  sliderButton('as the prompt asks', () => fit(showing() === 'inside' ? { ...INSIDE_ASKED } : { ...FIT_ASKED }));
   sliderButton('save a guide to paint over', () => {
     const guide = sceneView(renderer, {}, null, true, FIT_ASKED);
     guide.toBlob((blob) => {
@@ -406,8 +441,11 @@ export async function startHouseLab(asks: URLSearchParams, change: (lab: string)
     if (!made) return;
     drawn.set(slot, made);
     inFolder.set(slot, await keepInFolder(slot, file));
-    // (A new scene is a new painter's eye: the old picture's fit does not belong to it.)
-    if (slot === 'scene') fit({ ...FIT_ASKED });
+    // (A new scene is a new painter's eye: the old picture's fit does not belong to it, and nor does its door.)
+    if (slot === 'scene' || slot === 'inside') {
+      doors[slot] = null;
+      fit(slot === 'inside' ? { ...INSIDE_ASKED } : { ...FIT_ASKED }, slot);
+    }
     rebuild();
   };
   const showPictures = () => {
@@ -425,7 +463,7 @@ export async function startHouseLab(asks: URLSearchParams, change: (lab: string)
       thumb.width = 96;
       thumb.height = 72;
       thumb.style.cssText = 'flex:none;width:64px;height:48px;border-radius:4px;background:#efe6d2';
-      const shown = has ?? (settings.standIns ? standIns?.get(slot) : undefined);
+      const shown = has ?? (slot === 'inside' ? rooms.standIn?.picture : settings.standIns ? standIns?.get(slot) : undefined);
       if (shown) {
         const g = thumb.getContext('2d')!;
         const scale = Math.min(96 / shown.canvas.width, 72 / shown.canvas.height);
@@ -433,7 +471,7 @@ export async function startHouseLab(asks: URLSearchParams, change: (lab: string)
       }
       const words = document.createElement('div');
       words.style.cssText = 'flex:1;min-width:0';
-      const state = has ? (inFolder.get(slot) ? 'in public/art/house' : 'for this visit only') : settings.standIns ? 'stand-in (not drawn yet)' : 'not drawn yet';
+      const state = has ? (inFolder.get(slot) ? 'in public/art/house' : 'for this visit only') : settings.standIns || slot === 'inside' ? 'stand-in (not drawn yet)' : 'not drawn yet';
       const name = document.createElement('div');
       name.style.cssText = 'font-weight:600';
       name.textContent = `${slot} · ${state}`;
@@ -455,7 +493,7 @@ export async function startHouseLab(asks: URLSearchParams, change: (lab: string)
         off.style.cssText = 'flex:none;font:inherit;padding:2px 8px;border-radius:5px;border:0;background:#4a3030;color:#fff;cursor:pointer';
         off.onclick = async (e) => {
           e.stopPropagation();
-          if (slot === 'scene') clearTimeout(keeping);
+          if (slot === 'scene' || slot === 'inside') clearTimeout(keeping[slot]);
           if (inFolder.get(slot)) await removeFromFolder(slot);
           drawn.delete(slot);
           inFolder.delete(slot);
@@ -497,12 +535,16 @@ export async function startHouseLab(asks: URLSearchParams, change: (lab: string)
     else panel.style.display = 'block';
   });
   const showInfo = () => {
-    const missing = SLOT_NAMES.filter((slot) => !drawn.has(slot));
+    // (The inside is not counted with the others: until it is drawn a stand-in is always shown, or there would be nowhere to arrive.)
+    const missing = SLOT_NAMES.filter((slot) => !drawn.has(slot) && slot !== 'inside');
     const lines: string[] = [];
     if (missing.length) lines.push(`Not drawn yet: ${missing.join(', ')}${settings.standIns ? ' (stand-ins made in code are shown in their place)' : ' (a paper note stands in its place; "stand-ins" shows the lab working)'}.`);
     lines.push(wantsTouch() ? 'Left thumb steers. Right thumb: GAS to go, BRAKE to stop, and held, to reverse.' : 'Arrows or WASD drive, Space brakes, R puts the car back.');
     if (mode === 'scene') lines.push('The picture never moves. Drive along the road and into the yard: does the car stand on the ground, at the right size, with its shadow where shadows fall?');
     else lines.push('Drive past the near houses, then round the back of each, then look across the field at the far ones.');
+    // (The painted scene has a second picture, behind the house's door.)
+    if (mode === 'scene' && rooms.room === 'inside') lines[lines.length - 1] = `Inside the house${drawn.has('inside') ? '' : ' (a stand-in made in code until "inside" is drawn)'}. The picture never moves. The doorway leads back out to the yard.`;
+    else if (mode === 'scene' && painted.door) lines.push('The big door slides open for the car: drive in at it, and back out again.');
     info.replaceChildren(...lines.map((line) => Object.assign(document.createElement('div'), { textContent: line })));
   };
 
@@ -511,7 +553,7 @@ export async function startHouseLab(asks: URLSearchParams, change: (lab: string)
   // ------------------------------------------------------------------------------------------------------------
   rebuild();
   setMode(mode);
-  if (!wantsTouch() && SLOT_NAMES.some((slot) => !drawn.has(slot))) panel.style.display = 'block';
+  if (!wantsTouch() && SLOT_NAMES.some((slot) => !drawn.has(slot) && slot !== 'inside')) panel.style.display = 'block';
   for (const each of repaint) each();
 
   const size = new THREE.Vector2();
@@ -528,6 +570,7 @@ export async function startHouseLab(asks: URLSearchParams, change: (lab: string)
       chase.aspect = w / h;
       chase.updateProjectionMatrix();
       painted.resize(w / h);
+      rooms.inside.resize(w / h);
       if (mode === 'scene') sceneLimits();
       layOut();
     }
@@ -539,7 +582,10 @@ export async function startHouseLab(asks: URLSearchParams, change: (lab: string)
       const step = Math.min(left, 1 / 120);
       drive.step(asked, step);
       left -= step;
+      // (In the painted scene a wall with a door in it stands in the car's way.)
+      if (mode === 'scene') rooms.hold(drive, step);
     }
+    if (mode === 'scene' && rooms.step(drive, dt)) roomChanged();
     car.group.position.set(drive.x, 0, drive.z);
     car.group.rotation.y = drive.heading;
     car.setWheels(drive.steer, drive.speed * dt * car.rollPerMetre);
@@ -588,8 +634,8 @@ export async function startHouseLab(asks: URLSearchParams, change: (lab: string)
       }
       if (draws) grade.draw(renderer, world, chase);
     } else {
-      painted.daylight.follow(drive.x, drive.z);
-      if (draws) grade.draw(renderer, painted.scene, painted.camera);
+      rooms.shown.daylight.follow(drive.x, drive.z);
+      if (draws) grade.draw(renderer, rooms.shown.scene, rooms.shown.camera);
     }
   };
   // (The clock starts at the first frame and never runs backwards: a frame's own time can be earlier than a time
@@ -616,10 +662,10 @@ export async function startHouseLab(asks: URLSearchParams, change: (lab: string)
     step: (dt = 1 / 60, draws = true) => frame(dt, draws),
     renderer,
     get scene() {
-      return mode === 'road' ? world : painted.scene;
+      return mode === 'road' ? world : rooms.shown.scene;
     },
     get camera() {
-      return mode === 'road' ? chase : painted.camera;
+      return mode === 'road' ? chase : rooms.shown.camera;
     },
     /** 'road' or 'scene'. */
     mode: (to: Mode) => (setMode(to), repaint.forEach((each) => each())),
@@ -634,19 +680,48 @@ export async function startHouseLab(asks: URLSearchParams, change: (lab: string)
     standIns: (on: boolean) => ((settings.standIns = on), rebuild(), repaint.forEach((each) => each())),
     turning: (on: boolean) => (settings.turning = on),
     names: (on: boolean) => ((settings.labels = on), (labelLayer.style.display = mode === 'road' && on ? 'block' : 'none')),
-    grid: (on: boolean) => (painted.grid.visible = on),
+    grid: (on: boolean) => (rooms.inside.grid.visible = painted.grid.visible = on),
     grade: (on: boolean) => (grade.on = gradeOn = on),
     fit: (change: Partial<Fit>) => fit(change),
+    /**
+     * Which room of the painted scene is shown: 'yard' or 'inside'. Given one, the car is put there first: in the yard
+     * as R puts it, inside parked on the floor.
+     */
+    room: (to?: Room): Room => {
+      if (to === 'yard') setMode('scene');
+      else if (to === 'inside') {
+        if (mode !== 'scene') setMode('scene');
+        rooms.enter('inside');
+        const at = rooms.parked;
+        drive.place(at.x, at.z, at.heading);
+        roomChanged();
+      }
+      if (to) repaint.forEach((each) => each());
+      return rooms.room;
+    },
+    /**
+     * Where the door is on the picture being shown: { door_left, door_right, door_top, wall_foot }, each a share of
+     * the picture (docs/house-look-test.md says how to measure them); null for no door. Kept beside the picture.
+     */
+    door: (numbers: Record<string, number> | null) => {
+      const slot = showing();
+      doors[slot] = readDoor(numbers);
+      showScenes();
+      fit({}, slot);
+      return rooms.shown.door;
+    },
     /** The guide to paint the scene over, as a picture's address. */
     guide: () => sceneView(renderer, {}, null, true, FIT_ASKED).toDataURL('image/png'),
     /** What is loaded and what it came to. */
     state: () => ({
       mode,
+      room: mode === 'scene' ? rooms.room : null,
       light,
-      pictures: Object.fromEntries(SLOT_NAMES.map((slot) => [slot, drawn.get(slot) ? { from: drawn.get(slot)!.from, trouble: drawn.get(slot)!.trouble } : settings.standIns ? { from: 'stand-in', trouble: standIns?.get(slot)?.trouble ?? '' } : null])),
+      pictures: Object.fromEntries(SLOT_NAMES.map((slot) => [slot, drawn.get(slot) ? { from: drawn.get(slot)!.from, trouble: drawn.get(slot)!.trouble } : settings.standIns || slot === 'inside' ? { from: 'stand-in', trouble: standIns?.get(slot)?.trouble ?? '' } : null])),
       shell: shell ? { width: +shell.width.toFixed(2), depth: +shell.depth.toFixed(2), height: +shell.height.toFixed(2) } : null,
       generated: generated ? { height: +generated.height.toFixed(2), triangles: generated.triangles } : null,
-      car: { which: car.which, x: +drive.x.toFixed(2), z: +drive.z.toFixed(2), speed: +drive.speed.toFixed(2) },
+      car: { which: car.which, x: +drive.x.toFixed(2), z: +drive.z.toFixed(2), speed: +drive.speed.toFixed(2), degrees: +THREE.MathUtils.radToDeg(drive.heading).toFixed(1) },
+      door: rooms.shown.door && Object.fromEntries(Object.entries(rooms.shown.door).map(([key, value]) => [key, +value.toFixed(2)])),
       drawn: { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles },
     }),
   };
