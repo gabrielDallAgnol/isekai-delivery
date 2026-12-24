@@ -132,7 +132,7 @@ const CSS = `
 #g-road .meter { height:9px; background:#c9b78f; border-radius:3px; margin:5px 0 7px; overflow:hidden; } #g-road .meter i { display:block; height:100%; background:#2f6a4c; }
 #g-road .marks { display:flex; gap:5px; align-items:center; } #g-road .marks i { width:11px; height:11px; transform:rotate(45deg); border:2px solid var(--ink); margin-right:3px; } #g-road .marks i.on { background:var(--red); border-color:var(--red); } #g-road .marks i.now { background:#f2b13c; }
 #g-road .side { display:flex; flex-direction:column; gap:7px; pointer-events:auto; } #g-road .side button { min-height:44px; min-width:76px; padding:0 12px; border-radius:7px; background:rgba(28,22,24,.72); color:#fff7e8; font-weight:700; font-size:13.5px; }
-#g-toast { position:fixed; left:50%; top:22%; transform:translateX(-50%); z-index:5; background:var(--ink); color:#fff2d8; font-weight:750; font-size:17px; padding:9px 18px; border-radius:5px; white-space:nowrap; max-width:92vw; overflow:hidden; text-overflow:ellipsis; pointer-events:none; }
+#g-toast { position:fixed; left:50%; top:max(22%, calc(168px + env(safe-area-inset-top))); transform:translateX(-50%); z-index:5; background:var(--ink); color:#fff2d8; font-weight:750; font-size:17px; padding:9px 18px; border-radius:5px; white-space:nowrap; max-width:92vw; overflow:hidden; text-overflow:ellipsis; pointer-events:none; }
 #g-toast.good { background:var(--red); }
 #g-hint { background:rgba(28,22,24,.78); color:#fff2d8; border-radius:6px; padding:7px 13px; font-size:14px; text-align:center; pointer-events:none!important; }
 #g-black { position:fixed; inset:0; background:#000; z-index:3; pointer-events:none; display:none; }
