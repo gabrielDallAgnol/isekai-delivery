@@ -6,9 +6,12 @@ import { poseCar } from '../car/pose';
 import { Input, wantsTouch } from '../input';
 import { addDaylight, developPicture } from '../look/daylight';
 import { Grade } from '../look/grade';
+import { airUniforms } from '../look/air';
 import { buildGround } from '../look/ground';
 import { mountains } from '../look/horizon';
+import { Hours } from '../look/hour';
 import { AIR, addSky } from '../look/sky';
+import { youngRice } from '../look/water';
 import { loadTrees, plantTrees, swayTrees, type TreeModels } from '../look/trees';
 import { takeApart } from '../town/bays';
 import { TownBuilder } from '../town/builder';
@@ -43,6 +46,11 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
   world.fog = new THREE.Fog(AIR, 70, 560);
   const sky = addSky(world);
   const daylight = addDaylight(world, light ? 34 : 46, light ? 1024 : 2048);
+  // The hour: 0 the day, 1 the evening. The button sends it from one to the other over a few seconds.
+  const hours = new Hours(daylight, grade);
+  let evening = asks.get('hour') === 'dusk';
+  let hour = evening ? 1 : 0;
+  hours.set(hour);
   const chase = new THREE.PerspectiveCamera(52, 16 / 9, 0.3, 7000);
 
   const [car, trees, pictures] = await Promise.all([loadCar(import.meta.env.BASE_URL, asks.get('car')), loadTrees(import.meta.env.BASE_URL).catch(() => null as TreeModels | null), loadFolder()]);
@@ -69,6 +77,7 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
   );
   if (trees) world.add(plantTrees(trees, plan.trees));
   world.add(car.group);
+  if (plan.paddies?.length) world.add(youngRice(plan.paddies, light ? 4 : 6));
   const dust = makeDust();
   world.add(dust.mesh);
 
@@ -100,9 +109,11 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
   let above = false;
   button('town', () => {}, () => true);
   button('house test', () => change('house'));
+  button('dusk', () => (evening = !evening), () => evening);
   button('from above', () => (above = !above), () => above);
   button('names', () => ((names = !names), (labelLayer.style.display = names ? 'block' : 'none')), () => names);
   button('grade', () => (grade.on = !grade.on), () => grade.on);
+  button('glow', () => (grade.glowing = !grade.glowing), () => grade.glowing);
 
   const labelLayer = document.createElement('div');
   labelLayer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2;display:none';
@@ -158,6 +169,10 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
     car.setWheels(drive.steer, drive.speed * dt * car.rollPerMetre);
     car.setLean(drive.lean.side, drive.lean.fore);
     swayTrees(dt);
+    if (hour !== Number(evening)) {
+      hour = THREE.MathUtils.clamp(hour + (evening ? dt : -dt) / 3.5, 0, 1);
+      hours.set(hour * hour * (3 - 2 * hour));
+    }
 
     const lag = 1 - Math.exp(-dt * 3.2);
     // (It swings round to where the car is going more than to where its nose points, so a slide is seen from the side.)
@@ -206,7 +221,7 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
         }
       }
     }
-    if (draws) grade.draw(renderer, world, chase);
+    if (draws) grade.draw(renderer, world, chase, airUniforms.uSunWay.value);
   };
   let last = -1;
   const tick = (now: number) => {
@@ -242,6 +257,13 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
     above: (on: boolean) => (above = on),
     names: (on: boolean) => ((names = on), (labelLayer.style.display = on ? 'block' : 'none')),
     grade: (on: boolean) => (grade.on = on),
+    glow: (on: boolean) => (grade.glowing = on),
+    /** 0 the day .. 1 the evening, at once. */
+    hour: (t: number) => {
+      evening = t >= 0.5;
+      hour = t;
+      hours.set(t);
+    },
     state: () => ({
       car: { which: car.which, x: +drive.x.toFixed(2), z: +drive.z.toFixed(2), speed: +drive.speed.toFixed(2) },
       buildings: Object.fromEntries(counts),

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { breathe, inAir } from './air';
 import { NOISE_PARS } from './sky';
 
 /**
@@ -190,7 +191,7 @@ export function buildGround(plan: GroundPlan, seedStart = 7411): THREE.Group {
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const group = new THREE.Group();
   group.name = 'Ground';
-  const base = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), new THREE.MeshLambertMaterial({ color: 0x66793f }));
+  const base = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), inAir(new THREE.MeshLambertMaterial({ color: 0x66793f })));
   base.rotation.x = -Math.PI / 2;
   base.receiveShadow = true;
   base.name = 'Ground_Base';
@@ -302,8 +303,11 @@ function paintedClose(mat: THREE.MeshLambertMaterial): void {
   tiles ??= groundTiles();
   const { turf, earth, mould } = tiles;
   mat.onBeforeCompile = (shader) => {
+    breathe(shader);
     Object.assign(shader.uniforms, { uTurf: { value: turf }, uEarth: { value: earth }, uMould: { value: mould } });
     shader.fragmentShader = shader.fragmentShader
+      // (A low sun only grazes the ground, and would leave it darker than it is ever painted: an evening's sunlit ground is gold.)
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 1.0 + 1.35 * uGolden;')
       .replace(
         '#include <common>',
         `#include <common>

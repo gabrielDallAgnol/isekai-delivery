@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { breathe } from './air';
 
 /**
  * The horizon: mountains far off, as a painter puts them behind a landscape, and the far air that makes them far.
@@ -27,7 +28,12 @@ const HAZE = /* glsl */ `
 #ifdef USE_FOG
   // Air between here and there: thinner than the fog the near world uses, and grown with it.
   float haze = 1.0 - exp(-vFogDepth * uHaze / fogFar);
-  gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, clamp(haze, 0.0, 1.0));
+  // (In the evening the light is behind them: they lose their own colour and stand one behind the other.)
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.42, 0.38, 0.56), uGolden * 0.75);
+  haze = mix(haze, 0.12 + 0.88 * haze, uGolden);
+  // (Thicker toward their feet, where the valley's mist is.)
+  haze = max(haze, uGolden * exp(-max(cameraPosition.y + vAirWay.y, 0.0) / 80.0));
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, linearToOutputTexel(vec4(airAt(vAirWay), 1.0)).rgb, clamp(haze, 0.0, 1.0));
 #endif
 `;
 
@@ -36,10 +42,26 @@ export function hazed<M extends THREE.Material>(material: M, thickness = 1): M {
   (material as unknown as { fog: boolean }).fog = true;
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uHaze = { value: 0.62 * thickness };
-    shader.fragmentShader = shader.fragmentShader.replace('#include <fog_fragment>', HAZE).replace('void main() {', 'uniform float uHaze;\nvoid main() {');
+    breathe(shader, HAZE);
+    shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'uniform float uHaze;\nvoid main() {');
   };
   material.customProgramCacheKey = () => `hazed${thickness}`;
   return material;
+}
+
+/** How high each of the three ridges stands, all the way round, seen from the middle: a climb (up over along) for each, nearest in red. */
+const RIDGE_WIDE = 1024;
+const ridgeHeights = new Float32Array(RIDGE_WIDE * 4).fill(-1);
+let ridges: THREE.DataTexture | null = null;
+
+/** That as a picture one pixel high, for water to mirror. North (-z) is its middle, and +x is to the right. */
+export function ridgeLine(): THREE.DataTexture {
+  if (!ridges) {
+    ridges = new THREE.DataTexture(ridgeHeights, RIDGE_WIDE, 1, THREE.RGBAFormat, THREE.FloatType);
+    ridges.wrapS = THREE.RepeatWrapping;
+  }
+  ridges.needsUpdate = true;
+  return ridges;
 }
 
 export function mountains(centre = { x: 0, z: 0 }): THREE.Group {
@@ -75,6 +97,7 @@ export function mountains(centre = { x: 0, z: 0 }): THREE.Group {
       const snowy = k === 2 ? Math.min(1, Math.max(0, (h - layer.top * 0.8) / (layer.top * 0.3))) : 0;
       const cap = k === 2 ? (40 + 220 * snowy) * (0.6 + 0.8 * noise(p * 3.1, 2)) : 30 + h * 0.15;
       const topY = BELOW - 90 + (130 + h) * side;
+      for (let u = Math.max(0, Math.floor(((a - layer.reach / n) / (Math.PI * 2) + 0.5) * RIDGE_WIDE)); u <= ((a + layer.reach / n) / (Math.PI * 2) + 0.5) * RIDGE_WIDE && u < RIDGE_WIDE; u++) ridgeHeights[u * 4 + k] = topY / layer.r;
       position.push(x, BELOW - 200, z, x, topY - cap, z, x, topY, z);
       c.set(layer.color).multiplyScalar(0.9);
       colors.push(c.r, c.g, c.b);
@@ -97,5 +120,6 @@ export function mountains(centre = { x: 0, z: 0 }): THREE.Group {
     mesh.frustumCulled = false;
     group.add(mesh);
   });
+  if (ridges) ridges.needsUpdate = true;
   return group;
 }

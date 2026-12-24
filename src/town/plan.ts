@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Paddy } from '../look/water';
 import type { RoadPoint } from '../look/ground';
 import type { TreeSpot } from '../look/trees';
 import { widthOf, type BayAsk } from './bays';
@@ -31,6 +32,8 @@ export interface TownPlan {
   roads: Array<{ points: RoadPoint[]; width: number }>;
   yards: Array<{ x: number; z: number; halfX: number; halfZ: number }>;
   trees: TreeSpot[];
+  /** The flooded fields, for planting rice in, if there are any. */
+  paddies?: Paddy[];
   /** Where the car starts, and which way it faces. */
   start: { x: number; z: number; heading: number };
   /** The box the car is kept in. */
@@ -105,34 +108,6 @@ function kinds(r: () => number): Record<string, () => BuildingSpec> {
     shed: () => ({ name: 'shed', front: ['door'], side: ['plaster'], roof: r() < 0.5 ? 'pyramid' : 'hip', pitch: 44, overhang: 0.6, roofTone: age() }),
     teahouse: () => ({ name: 'tea house', front: ['shoji', 'plaster:3'], side: ['shoji'], roof: 'hip', pitch: 40, overhang: 0.8, roofTone: 0, awning: { cloth: 0x9a2c28 } }),
   };
-}
-
-/** A rice field seen from above, as a square that repeats: still water with rows of young rice. */
-function paddyTile(): HTMLCanvasElement {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 128;
-  const g = canvas.getContext('2d')!;
-  g.fillStyle = 'rgb(126,168,170)';
-  g.fillRect(0, 0, 128, 128);
-  // (A paler streak of sky in the water.)
-  g.fillStyle = 'rgba(206,224,218,0.3)';
-  g.fillRect(0, 36, 128, 30);
-  g.strokeStyle = 'rgb(72,118,52)';
-  g.lineCap = 'round';
-  g.lineWidth = 3.4;
-  for (let row = 0; row < 8; row++) {
-    for (let col = 0; col < 8; col++) {
-      const x = col * 16 + 8;
-      const y = row * 16 + 10;
-      g.beginPath();
-      g.moveTo(x - 2, y + 3);
-      g.lineTo(x - 3, y - 4);
-      g.moveTo(x + 1, y + 3);
-      g.lineTo(x + 3, y - 5);
-      g.stroke();
-    }
-  }
-  return canvas;
 }
 
 /** Lay the town out and build it. */
@@ -271,18 +246,21 @@ export function buildTown(builder: TownBuilder, seed = 1603, most = 170, cells =
   // ---- A gate at each end of the main street: two great posts, two beams, a roof.
   for (const gz of [SOUTH + 10, NORTH - 10]) gate(builder, at(0, gz, 0), posts);
 
-  // ---- Rice fields on the flat ground either side of the town: flooded squares between low banks of earth.
+  // ---- Rice fields on the flat ground either side of the town: flooded squares between low banks of earth. The water
+  // mirrors the sky (look/water.ts), and the rice that stands in it is planted by whoever shows the town.
+  const paddies: Paddy[] = [];
   {
-    const water = builder.patterned('paddy', paddyTile(), 0.5);
+    const water = builder.water();
     const bank = builder.flat(0x9c8763, 0.04);
     const field = (x0: number, z0: number, w: number, d: number) => {
       const m = at(x0 + w / 2, z0 + d / 2);
       const sheet = new THREE.PlaneGeometry(w - 0.5, d - 0.5);
       sheet.rotateX(-Math.PI / 2);
       const uv = sheet.getAttribute('uv');
-      for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * (w / 3.5), uv.getY(k) * (d / 3.5));
+      for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * (w - 0.5), (1 - uv.getY(k)) * (d - 0.5));
       sheet.translate(0, 0.07, 0);
       builder.add(sheet, water, m, 0, false, true);
+      paddies.push({ x: x0 + 0.25, z: z0 + 0.25, w: w - 0.5, d: d - 0.5, y: 0.07 });
       for (const s of [-1, 1]) {
         builder.box(bank, m, w + 0.5, 0.2, 0.55, 0, 0, s * (d / 2));
         builder.box(bank, m, 0.55, 0.2, d + 0.5, s * (w / 2), 0, 0);
@@ -537,6 +515,7 @@ export function buildTown(builder: TownBuilder, seed = 1603, most = 170, cells =
     roads,
     yards,
     trees,
+    paddies,
     start: { x: pass[top].x, z: pass[top].z, heading },
     limits: { minX: middle.x - size * 0.42, maxX: middle.x + size * 0.42, minZ: middle.z - size * 0.42, maxZ: middle.z + size * 0.42 },
     middle,

@@ -6,6 +6,7 @@
 
 - `npm run dev`, then `http://127.0.0.1:5174/` (the page with no switch is the town; `?town` says it outright, `?house` is the house look test). The buttons **town** and **house test** change between them.
 - `&seed=7` lays out another town. With no seed it is always the same one (1603).
+- **dusk** turns the day into a golden evening and back, over about four seconds; `&hour=dusk` starts there. **glow** leaves out the evening's glow alone, for a slow phone. See [The evening](#the-evening).
 - **from above** lifts the camera to look down on the town. **names** says what each building is.
 - Arrows or WASD: up to go, down to brake and then reverse, Space for the handbrake, R to be put back. On a phone the left thumb steers and the right thumb has three pedals: GAS, BRAKE (held at a standstill, it reverses) and, on top of GAS, a smaller one, DRIFT, which is the handbrake. The thumb rolls up from GAS onto DRIFT and holds both. A gamepad: left stick, the two triggers, A or the right bumper for the handbrake, Y to be put back. The car does nothing by itself (it used to drive on its own on a phone; the owner asked for this instead).
 - The car can be slid: see [The drive](#the-drive).
@@ -166,6 +167,35 @@ Also measured: at rest nothing moves. Backing up for 3 s with full lock turns th
 - How it feels. All of the above is numbers and still pictures. The owner has to drive it.
 - A real phone, and a real thumb rolling from GAS onto DRIFT.
 - A gamepad.
+
+## The evening
+
+24 December 2026. The owner sent twelve pictures of a desert racing reel, each naming one rendering technique ("Fresnel rim light", "volumetric fog"), and asked how much of it makes sense here while the game stays anime. Four were already here (noise in the ground, soft shadows, an edge light, ACES). What the reel does not name is what changes it most: halfway through, a blue midday becomes a low golden sun. That is what was built, with the techniques that serve it in a drawn version.
+
+| Technique | Here | Where |
+|---|---|---|
+| Low sun | 15 degrees up, ahead and to the left on the main street, a plain round disc. By day it is 50 degrees up, behind | `src/look/hour.ts`, the table of hours |
+| Edge light | Gold, only on edges turned to the sun and not in shadow | `EVENING` in `src/look/toon.ts` |
+| Subsurface scattering | A number for each material, `through`: cloth, leaves and rice are lit when the sun is behind them | the same |
+| Emissive | Paper screens (found in the drawn walls by their paleness), paper lanterns and the car's four tail lamps light up late in the change | `paperOf` in `src/town/bays.ts`, `lightTail` in `src/car/car.ts` |
+| Bloom, sun shafts | Made from the finished picture at a quarter size and less; only what is bright and warm spills | `src/look/grade.ts` |
+| Volumetric fog | Far air that is gold toward the sun and rose away from it, thicker near the ground, so hills stand one behind the other | `src/look/air.ts` |
+| Planar reflection | The rice fields ask the sky's own formula what they mirror, and look up how high the mountains stand that way. Nothing is drawn twice | `src/look/water.ts` |
+
+**Left out on purpose:** normal maps and roughness maps (they break up the flat bands that make it look drawn, and the car is meant to be the only glossy thing), ambient occlusion over the whole picture, and caustics (there is no shallow water yet).
+
+**The day did not change**, except the rice fields, which were flat green-blue tiles and are now water with young rice standing in it, by day as well. Four views from before and after were compared pixel by pixel: only the fields differ.
+
+**What it costs.** From the middle of the main street on a phone's settings: 515 draw calls by day and 527 in the evening. The glow is ten small passes. In the evening some surfaces also read the shadow map once more.
+
+**Not done, not checked**
+
+- Not run on a real phone. The glow button is there to find out whether the glow is what costs.
+- What stands close to a field (trees, houses, the car) is not mirrored in it, only a dark band along the far bank.
+- Every paper screen is lit. Nobody is ever out.
+- The hour does not move by itself. The concept's clock is the sun; this is the two ends of it.
+
+Pictures: `npm run play -- "?town&blind" run=scripts/runs/hour.js`, saved as `scratch/shots/day_*.jpg` and `dusk_*.jpg`.
 
 ## What was seen
 
