@@ -9,6 +9,7 @@ Everything in this repository that was not made for it, and on what terms. Add a
 | The cel look, the sky, the mountains, the ground, the grade | `src/look/` | Brought over from the owner's evolution repository (`src/engine3d/toonMaterial.ts`, `src/game/world/`, `src/game/picture.ts`); each file says where from | The owner's own work |
 | The play harness, the image-to-3D tool | `scripts/play.mjs`, `tools/image_to_3d.sh` | Cut down from evolution's `scripts/play.mjs` and `tools/image_to_3d.sh` | The owner's own work |
 | The farmhouse pictures | `public/art/house/` | Drawn by the owner with Nano Banana from the prompts in [house-look-test.md](house-look-test.md), 24 December 2026 | The owner's own work |
+| The generated house | `public/models/house/house.glb` | A shape made from the owner's cut-out drawing by Tencent's Hunyuan3D-2mv (the public Space, with the owner's own key), made small and painted with that drawing by `tools/build_house.py`, 24 December 2026 | The drawing is the owner's. The shape comes under the Hunyuan3D licence, which says it does not apply in the European Union, the United Kingdom or South Korea: the owner has to check it covers him before this file ships in a game |
 | The car built from the drawings | `public/models/car/car.glb` | Made by `tools/build_car.py` from the owner's model sheet, 24 December 2026 | The owner's own work |
 | The car's model sheet | `art/reference/car/` | Drawn by the owner with Nano Banana from the prompt in [car.md](car.md), 24 December 2026 | The owner's own work |
 

@@ -2,10 +2,11 @@
 
 24 December 2026. A lab that answers one question before any village is built: **can buildings be drawn pictures instead of 3D models?** Drawing is the strong half of the owner's pipeline and image-to-3D the weak half, so if drawn buildings hold up, every building in the game can come from Nano Banana under one style.
 
-One farmhouse is shown three ways beside the car.
+One farmhouse is shown four ways beside the car. The first three were the test as planned; the fourth was added the same day, when the owner asked whether his image-to-3D generator could make the houses.
 
 | Way | What is drawn | Where it should hold | Where it should break |
 |---|---|---|---|
+| **Generated shape** | One drawing of the house. An image-to-3D service makes a shape from it, and the same drawing is laid back on the shape as its paint ([below](#the-generated-house)) | From any side, with a camera that moves | The sides the drawing does not show: they are painted as mirrors of the sides it does |
 | **Painted shell** | The walls, flat, and a square of thatch. They are wrapped on a simple solid: four walls and a hipped roof. Eaves, posts, the beam and the ridge are real pieces | From any side, with a camera that moves | Very close, where a painted door has no depth |
 | **Cut-out** | The whole house as one picture, standing in the world like a sign | From the side it was drawn from, and from far off | Passed closely or seen from behind |
 | **Painted scene** | One whole picture of a place. The camera never moves and the real car drives in it | Wherever the camera is fixed: a village stop, the garage | The moment the camera moves |
@@ -20,10 +21,10 @@ npm run dev          # then open http://127.0.0.1:5174/?house
 - `?house` opens on the road. `?house=scene` opens in the painted scene. `&standins` shows it working with pictures made in code, before anything is drawn. `&quality=low` is what a phone gets.
 - Keys: arrows or WASD drive, Space brakes, R puts the car back. On a phone the car goes by itself: the left thumb steers, the right thumb brakes.
 - Buttons, left to right: **road**, **painted scene**, **cut-out turns to face you** (the cut-out as a sign that swivels, to see whether that helps or looks worse), **names** (the labels over the houses), **grade** (the storybook colour, on and off), **fit** and **grid** (the painted scene's camera, below), **stand-ins**, **pictures**.
-- On the road there are four houses, all to the right: the painted shell, then the cut-out, each close to the road; and across a field a second shell and a second cut-out, to compare them from far off.
+- On the road there are six houses, all to the right: the generated shape, the painted shell and the cut-out, each close to the road; and across a field a second of each, to compare them from far off.
 - The driving is a plain stand-in (`src/car/labDrive.ts`): the car goes where it is steered and never slides. It is not the game's handling and should not be judged.
 
-From a command, with no window: `npm run play -- "?house" run=scripts/runs/house.js` saves eleven set views in `scratch/shots/house_*.jpg` and prints what the lab made of the pictures. It takes about a minute where there is no graphics chip.
+From a command, with no window: `npm run play -- "?house" run=scripts/runs/house.js` saves fourteen set views in `scratch/shots/house_*.jpg` and prints what the lab made of the pictures. It takes about a minute where there is no graphics chip.
 
 From a script, the page gives `__HOUSE__` (also as `__LAB__`): `mode('road' | 'scene')`, `place(x, z, degrees)`, `view([x, y, z, tx, ty, tz] | null)`, `turning(on)`, `names(on)`, `grid(on)`, `grade(on)`, `standIns(on)`, `fit({ height, pitch, fov })`, `guide()`, `state()`, and `ready`, `manual`, `step(seconds)` for `npm run play`.
 
@@ -58,6 +59,31 @@ The car stands in the picture when the lab's unseen camera is where the painter'
 - The numbers are saved beside the picture as `scene.json` (while `npm run dev` runs), so they go wherever the picture goes. A new scene picture starts again from the prompt's numbers.
 - **Save a guide to paint over** gives a plain picture of the same ground, road and house from the prompt's camera. Attached as Image 1 with "paint over this, keep the horizon, the road and the house exactly where they are", it should make a scene come back already fitted. Not yet tried.
 
+## The generated house
+
+Added 24 December 2026. `python3 tools/build_house.py` makes `public/models/house/house.glb` (36,000 triangles, 1.6 MB) from two things: the cut-out drawing, and the shape the image-to-3D service made from that drawing.
+
+1. **The shape.** `tools/image_to_3d.sh` sends the drawing and saves the shape in `scratch/` (it is 13 MB and 870,000 triangles as it comes; it is not kept in git). The service asks for a named view, so the one drawing is given as its "front"; it turned the house square-on by itself. It needs a Hugging Face key ([car.md](car.md) says how that went).
+2. **Made small.** Nearly half the shape's triangles are no triangles (three corners at one point) and are dropped; small bits floating beside the house are dropped; the rest is brought down to 36,000.
+3. **Sized.** The walls are the part that is the same width all the way up; where the shape widens, the eaves begin. The house is sized so the walls are 2.4 m high.
+4. **The painter's eye found.** The shape is turned and tilted until its outline lies on the drawing's outline, and its near corner stands where the drawing's does. Its depth is fitted too, because one drawing does not say how deep a house is and the service guessed deeper than drawn.
+5. **Painted.** Every point that looks toward the front, the right or up takes the colour the drawing shows there. What looks left is painted as its mirror point on the right, and what looks back as its mirror point at the front.
+
+What it found for this house: the eye turned 29 degrees from the front and tilted 4; the house made 0.8 times as deep; outlines overlapping 0.91. Walls 8.6 m by 5.6 m, 7.1 m to the ridge.
+
+What was tried that did not work:
+
+- **Fitting the outline alone.** The outline was covered best (0.95) from 52 degrees round, which put the front wall's screens round the corner onto the side wall. The near corner had to be fitted as well.
+- **Fitting the corner without the depth.** The eye then came round to 17 degrees, nearly square on, and the side wall's paint was smeared. With the depth free, front and side both land.
+- **The service's own paint.** Its shape-and-paint run fails on its side ("Unknown format for load: ply"), so there is no paint to compare with.
+
+Known limits:
+
+- **The back has the front's door**, and the far side is the near side mirrored. A house that must be right from behind needs a second drawing.
+- **Dark streaks along the roof's hips and gables**, most seen from behind: faces the eye saw edge on take a stretched line of the drawing.
+- **One drawing, one house.** Every variation is a run of the service (it counts against the key's quota) and a minute of this tool.
+- It takes no shadows (its paint has the shade under the eaves drawn in) and is 36,000 triangles, against a few hundred for the shell.
+
 ## The first drawings, 24 December 2026
 
 All four came back usable at the first attempt, from the prompts below.
@@ -71,9 +97,10 @@ All four came back usable at the first attempt, from the prompts below.
 
 What was seen in still pictures (`scratch/shots/house_*.jpg`). The owner has to judge it moving.
 
+- **Generated shape.** From the front and the drawn side it is the best of the four: the painter's roof and walls on a shape with real eaves and a sagging ridge. From behind it is rougher (see its limits, above).
 - **Painted shell.** Reads as a building from every side, and the drawn walls come through clearly. Its outline is plainer than the drawing's: a straight-edged roof with a plain band for its cut edge, where the painter's roof sags and frays.
 - **Cut-out.** From the road as it is approached it passes for the house. To Claude's eye it is the better-looking of the two from that side, because the whole of it is the painter's and not a solid dressed in a drawing. From behind it is the same picture the wrong way round, and edge-on it is a line. Turned to face the camera it never goes edge-on, but the house then swivels as the car passes.
-- **Far off** (about 80 m) the two are hard to tell apart.
+- **Far off** (about 80 m) the three are hard to tell apart.
 - **Painted scene.** Once fitted, the car stands on the painted yard with its shadow under it and shrinks correctly as it drives toward the house. The picture is 2576 pixels wide and stays sharp beside the 3D car on a 1280 page.
 
 ## Known limits of the lab

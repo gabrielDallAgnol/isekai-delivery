@@ -1,10 +1,11 @@
 /**
  * The house look test: `?house` (add `&standins` to see it working before anything is drawn).
  *
- * One farmhouse shown three ways beside the car, to judge which ways of making buildings from drawn pictures hold up:
- * a painted shell (drawn walls and thatch on a simple solid), a cut-out (one flat picture standing in the world), and
- * a painted scene (one whole picture behind a camera that never moves, with the car driving in it). The pictures are
- * looked for in public/art/house, or dropped on the page. What to draw, and what to look at: docs/house-look-test.md.
+ * One farmhouse shown four ways beside the car, to judge which ways of making buildings from drawn pictures hold up:
+ * a generated shape (made from the one drawing by an image-to-3D service, and painted with that drawing), a painted
+ * shell (drawn walls and thatch on a simple solid), a cut-out (one flat picture standing in the world), and a painted
+ * scene (one whole picture behind a camera that never moves, with the car driving in it). The pictures are looked for
+ * in public/art/house, or dropped on the page. What to draw, and what to look at: docs/house-look-test.md.
  *
  * From a script: `__HOUSE__` (see the end of this file).
  */
@@ -19,6 +20,7 @@ import { mountains } from '../look/horizon';
 import { AIR, addSky } from '../look/sky';
 import { loadTrees, plantTrees, swayTrees, type TreeModels, type TreeSpot } from '../look/trees';
 import { buildCutout } from './house/cutout';
+import { loadGeneratedHouse } from './house/generated';
 import { FIT_ASKED, PaintedScene, ROAD, type Fit } from './house/paintedScene';
 import { keepInFolder, keepNumbers, loadFolder, loadNumbers, readPicture, removeFromFolder, SLOT_NAMES, SLOTS, type Picture, type Slot } from './house/pictures';
 import { buildShell, type Shell } from './house/shell';
@@ -28,15 +30,17 @@ type Mode = 'road' | 'scene';
 
 /** The road runs along z through x = 0; the car starts at its near end and drives toward -z. */
 const ROAD_WIDTH = 5;
-const START = { x: 0, z: 54 };
+const START = { x: 0, z: 66 };
 /** The houses stand to the right of the road, fronts to it. Near ones are passed closely; far ones are across a field. */
 const NEAR_X = 14.5;
 const FAR_X = 78;
 const PLACES = {
-  shell: { x: NEAR_X, z: 8, says: 'painted shell' },
-  cutout: { x: NEAR_X, z: -36, says: 'cut-out' },
-  farShell: { x: FAR_X, z: -92, says: 'far: painted shell' },
-  farCutout: { x: FAR_X, z: -126, says: 'far: cut-out' },
+  generated: { x: NEAR_X + 1.5, z: 26, says: 'generated shape' },
+  shell: { x: NEAR_X, z: -16, says: 'painted shell' },
+  cutout: { x: NEAR_X, z: -56, says: 'cut-out' },
+  farGenerated: { x: FAR_X, z: -92, says: 'far: generated shape' },
+  farShell: { x: FAR_X, z: -128, says: 'far: painted shell' },
+  farCutout: { x: FAR_X, z: -160, says: 'far: cut-out' },
 };
 /**
  * A house's front faces the road, turned a little toward whoever drives up it: houses seldom stand square to a road,
@@ -48,7 +52,7 @@ const FRONT_TO_ROAD = -Math.PI / 2 + THREE.MathUtils.degToRad(32);
  * of these proportions that is 36.6 degrees off the front. The card stands square to that line of sight.
  */
 const CARD_TURN = FRONT_TO_ROAD + THREE.MathUtils.degToRad(36.6);
-const LIMITS = { minX: -85, maxX: 112, minZ: -190, maxZ: 78 };
+const LIMITS = { minX: -85, maxX: 112, minZ: -200, maxZ: 90 };
 
 interface Settings {
   standIns: boolean;
@@ -79,9 +83,9 @@ function treeSpots(light: boolean): TreeSpot[] {
     const z = LIMITS.minZ - 20 + rand() * (LIMITS.maxZ - LIMITS.minZ + 40);
     if (Math.abs(x) < ROAD_WIDTH / 2 + 3.5) continue;
     // The near houses and their yards.
-    if (x > 0 && x < NEAR_X + 13 && ((z > PLACES.shell.z - 14 && z < PLACES.shell.z + 14) || (z > PLACES.cutout.z - 14 && z < PLACES.cutout.z + 14))) continue;
+    if (x > 0 && x < NEAR_X + 15 && [PLACES.generated, PLACES.shell, PLACES.cutout].some((p) => z > p.z - 15 && z < p.z + 15)) continue;
     // The open field across which the far houses are seen.
-    if (x > 0 && x < FAR_X + 14 && z < PLACES.farShell.z + 34 && z > PLACES.farCutout.z - 24) continue;
+    if (x > 0 && x < FAR_X + 14 && z < PLACES.farGenerated.z + 34 && z > PLACES.farCutout.z - 24) continue;
     const low = rand() < 0.22;
     if (low) spots.push({ kind: rand() < 0.5 ? 'bush_a' : rand() < 0.6 ? 'bush_b' : 'tree_sapling', x, z, scale: 1.2 + rand() * 1.4, turn: rand() * 6.28 });
     else spots.push({ kind: rand() < 0.62 ? 'tree_pine_b' : 'tree_pine_a', x, z, scale: 0.9 + rand() * 0.7, turn: rand() * 6.28 });
@@ -126,16 +130,31 @@ export async function startHouseLab(asks: URLSearchParams): Promise<void> {
   world.add(
     buildGround({
       x: 12,
-      z: -56,
-      size: 300,
+      z: -58,
+      size: 330,
       pixels: light ? 1024 : 2048,
-      roads: [{ points: [{ x: 0, z: 110 }, { x: 0, z: -210 }], width: ROAD_WIDTH }],
-      yards: [PLACES.shell, PLACES.cutout].map((p) => ({ x: (p.x + ROAD_WIDTH / 2) / 2 + 2, z: p.z, halfX: (p.x - ROAD_WIDTH / 2) / 2 + 4, halfZ: 9 })),
+      roads: [{ points: [{ x: 0, z: 125 }, { x: 0, z: -235 }], width: ROAD_WIDTH }],
+      yards: [PLACES.generated, PLACES.shell, PLACES.cutout].map((p) => ({ x: (p.x + ROAD_WIDTH / 2) / 2 + 2, z: p.z, halfX: (p.x - ROAD_WIDTH / 2) / 2 + 4, halfZ: 9 })),
       trees: spots,
     })
   );
 
-  const [car, trees] = await Promise.all([loadCar(import.meta.env.BASE_URL, asks.get('car') === 'standin'), loadTrees(import.meta.env.BASE_URL).catch(() => null as TreeModels | null)]);
+  const [car, trees, generated] = await Promise.all([
+    loadCar(import.meta.env.BASE_URL, asks.get('car') === 'standin'),
+    loadTrees(import.meta.env.BASE_URL).catch(() => null as TreeModels | null),
+    loadGeneratedHouse(import.meta.env.BASE_URL),
+  ]);
+  // The generated house is a model, not made from the pictures on the page: it stands where it is whatever is dropped.
+  const generatedPosts: Post[] = [];
+  if (generated) {
+    for (const place of [PLACES.generated, PLACES.farGenerated]) {
+      const house = place === PLACES.generated ? generated.group : generated.group.clone();
+      house.position.set(place.x, 0, place.z);
+      house.rotation.y = FRONT_TO_ROAD;
+      world.add(house);
+      generatedPosts.push({ x: place.x, z: place.z, radius: generated.reach * 0.8 });
+    }
+  }
   if (trees) world.add(plantTrees(trees, spots));
   const treePosts: Post[] = spots.filter((s) => s.kind.startsWith('tree_pine')).map((s) => ({ x: s.x, z: s.z, radius: 0.35 * s.scale }));
   const drive = new LabDrive(treePosts, LIMITS);
@@ -187,7 +206,7 @@ export async function startHouseLab(asks: URLSearchParams): Promise<void> {
     labels.length = 0;
     const walls = picture('walls')?.walls;
     const wears = { front: walls?.front, side: walls?.side, thatch: picture('roof')?.canvas };
-    const posts: Post[] = [...treePosts];
+    const posts: Post[] = [...treePosts, ...generatedPosts];
     const label = (says: string, x: number, y: number, z: number) => {
       const el = document.createElement('div');
       el.textContent = says;
@@ -195,6 +214,7 @@ export async function startHouseLab(asks: URLSearchParams): Promise<void> {
       labelLayer.appendChild(el);
       labels.push({ el, at: new THREE.Vector3(x, y, z) });
     };
+    if (generated) for (const place of [PLACES.generated, PLACES.farGenerated]) label(place.says, place.x, generated.height + 0.8, place.z);
     for (const place of [PLACES.shell, PLACES.farShell]) {
       const built = buildShell(wears);
       built.group.position.set(place.x, 0, place.z);
@@ -464,7 +484,7 @@ export async function startHouseLab(asks: URLSearchParams): Promise<void> {
     if (missing.length) lines.push(`Not drawn yet: ${missing.join(', ')}${settings.standIns ? ' (stand-ins made in code are shown in their place)' : ' (a paper note stands in its place; "stand-ins" shows the lab working)'}.`);
     lines.push(wantsTouch() ? 'Left thumb steers, right thumb brakes; the car goes by itself.' : 'Arrows or WASD drive, Space brakes, R puts the car back.');
     if (mode === 'scene') lines.push('The picture never moves. Drive along the road and into the yard: does the car stand on the ground, at the right size, with its shadow where shadows fall?');
-    else lines.push('Drive past both near houses, then round the back of each, then look across the field at the far pair.');
+    else lines.push('Drive past the near houses, then round the back of each, then look across the field at the far ones.');
     info.replaceChildren(...lines.map((line) => Object.assign(document.createElement('div'), { textContent: line })));
   };
 
@@ -602,6 +622,7 @@ export async function startHouseLab(asks: URLSearchParams): Promise<void> {
       light,
       pictures: Object.fromEntries(SLOT_NAMES.map((slot) => [slot, drawn.get(slot) ? { from: drawn.get(slot)!.from, trouble: drawn.get(slot)!.trouble } : settings.standIns ? { from: 'stand-in', trouble: standIns?.get(slot)?.trouble ?? '' } : null])),
       shell: shell ? { width: +shell.width.toFixed(2), depth: +shell.depth.toFixed(2), height: +shell.height.toFixed(2) } : null,
+      generated: generated ? { height: +generated.height.toFixed(2), triangles: generated.triangles } : null,
       car: { x: +drive.x.toFixed(2), z: +drive.z.toFixed(2), speed: +drive.speed.toFixed(2) },
       drawn: { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles },
     }),

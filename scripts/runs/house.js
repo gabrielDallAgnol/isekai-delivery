@@ -2,39 +2,46 @@
 document.getElementById('house-pictures').style.display = 'none';
 g.names(true);
 
-// The road, from the driver's seat: coming up to the painted shell, then to the cut-out.
+// The road, from the driver's seat: coming up to each near house in turn.
 g.mode('road');
-g.place(0, 34, 0);
+g.place(0, 52, 0);
 go(0.3);
-await shot('house_1_drive_to_shell');
-g.place(0, -8, 0);
+await shot('house_1_drive_to_generated');
+g.place(0, 10, 0);
 go(0.3);
-await shot('house_2_drive_to_cutout');
+await shot('house_2_drive_to_shell');
+g.place(0, -28, 0);
+go(0.3);
+await shot('house_3_drive_to_cutout');
 
 // Each from the side it was drawn from, then from where a flat picture gives itself away.
-g.view([-5, 1.9, 22, 14.5, 2.4, 8]);
-await shot('house_3_shell_front');
-g.view([30, 1.9, 22, 14.5, 2.4, 8]);
-await shot('house_4_shell_back');
-g.view([-4, 1.9, -20, 14.5, 2.6, -36]);
-await shot('house_5_cutout_front');
-g.view([1, 1.9, -52, 14.5, 2.6, -36]);
-await shot('house_6_cutout_behind');
+g.view([-6, 1.9, 42, 16, 2.6, 26]);
+await shot('house_4_generated_front');
+g.view([34, 1.9, 40, 16, 2.6, 26]);
+await shot('house_5_generated_back');
+g.view([-5, 1.9, -2, 14.5, 2.4, -16]);
+await shot('house_6_shell_front');
+g.view([30, 1.9, -2, 14.5, 2.4, -16]);
+await shot('house_7_shell_back');
+g.view([-4, 1.9, -40, 14.5, 2.6, -56]);
+await shot('house_8_cutout_front');
+g.view([1, 1.9, -72, 14.5, 2.6, -56]);
+await shot('house_9_cutout_behind');
 g.turning(true);
-await shot('house_7_cutout_behind_turning');
+await shot('house_10_cutout_behind_turning');
 g.turning(false);
-g.view([0, 2.2, -70, 78, 3, -108]);
-await shot('house_8_far_pair');
+g.view([0, 2.2, -84, 78, 3, -128]);
+await shot('house_11_far_three');
 g.view(null);
 
 // The painted scene: the car on the road, then up in the yard by the house, then with the fit's grid.
 g.mode('scene');
 go(0.3);
-await shot('house_9_scene_road');
+await shot('house_12_scene_road');
 g.place(3, -15, -90);
 go(0.3);
-await shot('house_10_scene_yard');
+await shot('house_13_scene_yard');
 g.grid(true);
-await shot('house_11_scene_grid');
+await shot('house_14_scene_grid');
 g.grid(false);
 return g.state();

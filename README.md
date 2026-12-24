@@ -11,10 +11,11 @@ npm run dev          # then open http://127.0.0.1:5174/?house
 
 | Tool | Where | What it shows | Its doc |
 |---|---|---|---|
-| The house look test | `?house` (`?house=scene`, `&standins`, `&quality=low`, `&car=standin`) | One drawn farmhouse three ways beside the car: a painted shell, a cut-out, a painted scene. To judge whether buildings can be drawn pictures | [docs/house-look-test.md](docs/house-look-test.md) |
+| The house look test | `?house` (`?house=scene`, `&standins`, `&quality=low`, `&car=standin`) | One drawn farmhouse four ways beside the car: a generated shape, a painted shell, a cut-out, a painted scene. To judge whether buildings can be drawn pictures | [docs/house-look-test.md](docs/house-look-test.md) |
 | Play from a command | `npm run play -- "?house" run=scripts/runs/house.js` | A lab with no window: set views saved in `scratch/shots/`, frame times | The top of `scripts/play.mjs` |
 | Cut a car's model sheet | `python3 tools/slice_car_sheet.py art/reference/car/sheet.jpg` | The sheet's four views, cut apart and brought to one scale | [docs/car.md](docs/car.md) |
 | Build the car | `python3 tools/build_car.py` (`--peek` to see its paint) | The car as a model, shaped and painted from its four drawn views, with wheels that turn | [docs/car.md](docs/car.md) |
+| Build a house | `python3 tools/build_house.py` (`--peek` to see how the drawing was fitted) | A house as a model: a generated shape, made small and painted with the one drawing it was made from | [docs/house-look-test.md](docs/house-look-test.md#the-generated-house) |
 | Image to 3D | `tools/image_to_3d.sh art/reference/car scratch/car/shape_white.glb` | A 3D shape from drawn views, by an outside service. Needs a Hugging Face key | [docs/car.md](docs/car.md) |
 
 - [docs/concept.md](docs/concept.md): the proposed concept, what to build first, and the decisions still open
