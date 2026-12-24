@@ -1,0 +1,161 @@
+import * as THREE from 'three';
+
+/**
+ * The cel look: light in four hard bands, a soft rim, a drawn shine for the car's paint, and the dark ink line round a
+ * shape. Brought over from evolution (src/engine3d/toonMaterial.ts) so both games are lit the same way; what is left
+ * out is what only evolution has (the water's light, wetness, skinned bodies).
+ */
+
+let sharedRamp: THREE.DataTexture | null = null;
+
+/** Light in four bands, from deep shadow to full. The floor is lifted so a painted picture never crushes to black. */
+export function toonRamp(): THREE.DataTexture {
+  if (sharedRamp) return sharedRamp;
+  const bands = new Uint8Array([108, 108, 108, 255, 166, 166, 166, 255, 222, 222, 222, 255, 255, 255, 255, 255]);
+  const tex = new THREE.DataTexture(bands, 4, 1, THREE.RGBAFormat);
+  tex.minFilter = THREE.NearestFilter;
+  tex.magFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  tex.needsUpdate = true;
+  sharedRamp = tex;
+  return tex;
+}
+
+export interface ToonOptions {
+  color?: THREE.ColorRepresentation;
+  map?: THREE.Texture | null;
+  transparent?: boolean;
+  alphaTest?: number;
+  side?: THREE.Side;
+  rimColor?: THREE.ColorRepresentation;
+  rimStrength?: number;
+  /** A drawn shine near the top left, as seen: 0 (none) to 1 (white). The car's paint has it; nothing else does. */
+  glint?: number;
+  emissive?: THREE.ColorRepresentation;
+  emissiveIntensity?: number;
+  /**
+   * For a flat picture standing in the world (a cut-out): light it as if every part of it faced this way, in world
+   * space, so the picture keeps the light it was drawn with and does not go dark when the card turns from the sun.
+   */
+  facing?: THREE.Vector3;
+}
+
+export function toonMaterial(o: ToonOptions = {}): THREE.MeshToonMaterial {
+  const mat = new THREE.MeshToonMaterial({
+    color: o.color ?? 0xffffff,
+    map: o.map ?? null,
+    transparent: o.transparent ?? false,
+    alphaTest: o.alphaTest ?? 0,
+    side: o.side ?? THREE.FrontSide,
+    gradientMap: toonRamp(),
+    emissive: o.emissive ?? 0x000000,
+    emissiveIntensity: o.emissiveIntensity ?? 0,
+  });
+  const uniforms = {
+    uRimColor: { value: new THREE.Color(o.rimColor ?? 0xffe9c8) },
+    uRimStrength: { value: o.rimStrength ?? 0.2 },
+    uGlint: { value: o.glint ?? 0 },
+    uFacing: { value: o.facing ?? new THREE.Vector3(0, 1, 0) },
+  };
+  mat.userData.uniforms = uniforms;
+  const flat = Boolean(o.facing);
+  mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 uRimColor;\nuniform float uRimStrength;\nuniform float uGlint;\nuniform vec3 uFacing;')
+      .replace(
+        '#include <normal_fragment_maps>',
+        flat ? '#include <normal_fragment_maps>\nnormal = normalize((viewMatrix * vec4(uFacing, 0.0)).xyz);' : '#include <normal_fragment_maps>'
+      )
+      .replace(
+        '#include <dithering_fragment>',
+        flat
+          ? '#include <dithering_fragment>'
+          : `vec3 rimN = normalize(vNormal) * (gl_FrontFacing ? 1.0 : -1.0);
+        vec3 rimV = normalize(vViewPosition);
+        float rimAmt = 1.0 - max(dot(rimN, rimV), 0.0);
+        gl_FragColor.rgb += uRimColor * smoothstep(0.68, 0.84, rimAmt) * uRimStrength;
+        if (uGlint > 0.0) {
+          // One long spot and a small one under it, with hard edges: ink and paint, not a reflection.
+          vec2 spot = rimN.xy - vec2(-0.46, 0.60);
+          spot = vec2(dot(spot, vec2(0.79, 0.61)), dot(spot, vec2(-0.61, 0.79)));
+          float shine = 1.0 - smoothstep(0.9, 1.1, length(spot / vec2(0.19, 0.085)));
+          shine = max(shine, 1.0 - smoothstep(0.85, 1.15, length((rimN.xy - vec2(-0.69, 0.33)) / 0.055)));
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0), shine * uGlint * step(0.0, rimN.z));
+        }
+        #include <dithering_fragment>`
+      );
+  };
+  mat.customProgramCacheKey = () => `toon-${flat ? 'flat' : 'round'}`;
+  return mat;
+}
+
+/**
+ * The ink line: the shape drawn again inside out, a little larger and dark. The line thins with distance down to a
+ * floor, so a far thing keeps a hairline and a near one is not a slab of black.
+ */
+export function inkMaterial(thickness = 0.024, color: THREE.ColorRepresentation = 0x151113, alphaCut?: THREE.Texture): THREE.MeshBasicMaterial {
+  const mat = new THREE.MeshBasicMaterial({ color, side: THREE.BackSide, ...(alphaCut ? { map: alphaCut, alphaTest: 0.5 } : {}) });
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uInk = { value: thickness };
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uInk;')
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        float inkDist = length((modelViewMatrix * vec4(transformed, 1.0)).xyz);
+        transformed += normalize(normal) * (uInk * clamp(inkDist / 3.8, 0.22, 1.0));`
+      );
+    if (alphaCut) {
+      // The picture only cuts the line's shape; the line stays one flat colour.
+      shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', '#ifdef USE_MAP\n  diffuseColor.a *= texture2D( map, vMapUv ).a;\n#endif');
+    }
+  };
+  mat.customProgramCacheKey = () => `ink-${alphaCut ? 'cut' : 'solid'}`;
+  return mat;
+}
+
+/**
+ * The same shape with its normals averaged wherever corners meet. Without this the ink shape splits open along every
+ * hard edge, and a box's line comes apart at its corners.
+ */
+function weldedNormals(src: THREE.BufferGeometry): THREE.BufferGeometry {
+  const pos = src.getAttribute('position');
+  const nrm = src.getAttribute('normal');
+  if (!pos || !nrm) return src;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', pos);
+  const uv = src.getAttribute('uv');
+  if (uv) geo.setAttribute('uv', uv);
+  if (src.index) geo.setIndex(src.index);
+  const sums = new Map<string, [number, number, number]>();
+  const keys = new Array<string>(pos.count);
+  for (let i = 0; i < pos.count; i++) {
+    const k = `${Math.round(pos.getX(i) * 1e4)},${Math.round(pos.getY(i) * 1e4)},${Math.round(pos.getZ(i) * 1e4)}`;
+    keys[i] = k;
+    const acc = sums.get(k) ?? sums.set(k, [0, 0, 0]).get(k)!;
+    acc[0] += nrm.getX(i);
+    acc[1] += nrm.getY(i);
+    acc[2] += nrm.getZ(i);
+  }
+  const smooth = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) {
+    const acc = sums.get(keys[i])!;
+    const len = Math.hypot(acc[0], acc[1], acc[2]) || 1;
+    smooth.set([acc[0] / len, acc[1] / len, acc[2] / len], i * 3);
+  }
+  geo.setAttribute('normal', new THREE.BufferAttribute(smooth, 3));
+  return geo;
+}
+
+/** Give a mesh its ink line. Returns the line, so it can be hidden. */
+export function addInk(mesh: THREE.Mesh, thickness = 0.022, color: THREE.ColorRepresentation = 0x141013): THREE.Mesh {
+  const line = new THREE.Mesh(weldedNormals(mesh.geometry), inkMaterial(thickness, color));
+  line.name = `${mesh.name}_ink`;
+  line.castShadow = false;
+  line.receiveShadow = false;
+  line.renderOrder = -1;
+  line.userData.ink = true;
+  mesh.add(line);
+  return line;
+}
