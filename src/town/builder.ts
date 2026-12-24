@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { inkMaterial, toonMaterial, weldedNormals } from '../look/toon';
+import { mirrorWater } from '../look/water';
 import { pictureTexture } from '../labs/house/pictures';
 import { baysOf, boards, plasterColour, wallStrip, type BayAsk, type BayKind, type StripOptions, type WallKit } from './bays';
 import { curtain, paperLantern, within } from './props';
@@ -275,7 +276,7 @@ export class TownBuilder {
 
   /** A flat colour that gives off a little light of its own: paper lanterns, lit screens. */
   glow(colour: number): THREE.Material {
-    return this.material(`glow${colour}`, () => toonMaterial({ color: colour, emissive: colour, emissiveIntensity: 0.55, rimStrength: 0 }));
+    return this.material(`glow${colour}`, () => toonMaterial({ color: colour, emissive: colour, emissiveIntensity: 0.55, rimStrength: 0, lamp: true }));
   }
 
   /** The drawn thatch, tinted. `lift` is for straw that is not a roof: a bale under a lean-to, lifted as the walls are. */
@@ -296,7 +297,7 @@ export class TownBuilder {
    * number it is louder than anything the owner painted.
    */
   cloth(colour: number): THREE.Material {
-    return this.material(`cloth${colour}`, () => toonMaterial({ color: new THREE.Color(colour).lerp(new THREE.Color(0xb7a48c), 0.28), rimStrength: 0, side: THREE.DoubleSide }));
+    return this.material(`cloth${colour}`, () => toonMaterial({ color: new THREE.Color(colour).lerp(new THREE.Color(0xb7a48c), 0.28), rimStrength: 0, side: THREE.DoubleSide, through: 1 }));
   }
 
   private wall(asks: BayAsk[], options: StripOptions): { material: THREE.Material; width: number; height: number } {
@@ -304,7 +305,8 @@ export class TownBuilder {
     const material = this.material(`wall${asks.join(',')}|${options.storey ?? 'ground'}|${options.whiten ?? 0}`, () => {
       const map = pictureTexture(strip.canvas);
       // (Lifted a little by its own picture, so the side of a street that is turned from the sun still shows its drawing.)
-      const m = toonMaterial({ map, rimStrength: 0.06, emissive: 0xffffff, emissiveIntensity: 0.2 });
+      const lampMap = strip.paper ? new THREE.CanvasTexture(strip.paper) : undefined;
+      const m = toonMaterial({ map, rimStrength: 0.06, emissive: 0xffffff, emissiveIntensity: 0.2, shadowed: true, lampMap });
       m.emissiveMap = map;
       return m;
     });
@@ -322,9 +324,9 @@ export class TownBuilder {
     });
   }
 
-  /** A small picture that repeats, lit flat: water with rice in it, and the like. `shine` is how much it glints. */
-  patterned(key: string, tile: HTMLCanvasElement, shine = 0): THREE.Material {
-    return this.material(`pattern_${key}`, () => toonMaterial({ map: pictureTexture(tile, true), rimStrength: 0.02, glint: shine }));
+  /** Still water that mirrors the sky. */
+  water(): THREE.Material {
+    return this.material('water', () => mirrorWater());
   }
 
   /** Keep a piece, moved to where it stands. `ink` is how thick its outline is; 0 leaves it without one. */

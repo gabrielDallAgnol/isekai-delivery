@@ -36,6 +36,8 @@ export interface WallKit {
 /** A wall put together from bays. */
 export interface WallStrip {
   canvas: HTMLCanvasElement;
+  /** White where the wall is paper, so a lamp can be behind it in the evening; none if it has no paper. */
+  paper?: HTMLCanvasElement;
   /** Metres. */
   width: number;
   height: number;
@@ -243,9 +245,36 @@ export function wallStrip(kit: WallKit, asks: BayAsk[], options: StripOptions = 
     g.fillStyle = shade;
     g.fillRect(0, 0, canvas.width, canvas.height * 0.36);
   }
-  const strip = { canvas, width: wide / kit.scale, height: kit.height * share };
+  const strip: WallStrip = { canvas, paper: paperOf(kit, bays, wide, sourceHigh), width: wide / kit.scale, height: kit.height * share };
   made.set(key, strip);
   return strip;
+}
+
+/** Which of a wall is paper: the pale parts of its bays of screens, inside their bars. Small, for it is only a glow. */
+function paperOf(kit: WallKit, bays: Bay[], wide: number, sourceHigh: number): HTMLCanvasElement | undefined {
+  if (!bays.some((bay) => bay.kind === 'shoji')) return undefined;
+  const shrink = 0.5;
+  const out = document.createElement('canvas');
+  out.width = Math.max(2, Math.round(wide * shrink));
+  out.height = Math.max(2, Math.round(sourceHigh * shrink));
+  const g = out.getContext('2d', { willReadFrequently: true })!;
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, out.width, out.height);
+  let x = kit.post.width;
+  for (const bay of bays) {
+    if (bay.kind === 'shoji') g.drawImage(bay.canvas, 0, 0, bay.canvas.width, sourceHigh, x * shrink, 0, bay.canvas.width * shrink, out.height);
+    x += bay.canvas.width + kit.post.width;
+  }
+  const image = g.getImageData(0, 0, out.width, out.height);
+  const d = image.data;
+  for (let i = 0; i < d.length; i += 4) {
+    // (The panels above the screens are plaster, and stay dark.)
+    const y = Math.floor(i / 4 / out.width) / (sourceHigh === kit.pixelsHigh ? out.height : out.height / UPPER_SHARE);
+    const luma = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11;
+    d[i] = d[i + 1] = d[i + 2] = y > 0.2 ? 255 * Math.min(1, Math.max(0, (luma - 165) / 45)) : 0;
+  }
+  g.putImageData(image, 0, 0);
+  return out;
 }
 
 /** The boards at the foot of a plastered bay, as a tile that repeats sideways: for fences and gates. */

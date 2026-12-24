@@ -10,6 +10,9 @@ import * as THREE from 'three';
 export const SUN_OFFSET = new THREE.Vector3(-9, 18, 12);
 /** The way to the sun. */
 export const TOWARD_SUN = SUN_OFFSET.clone().normalize();
+/** The same by its name in the table of hours, and where the sun of a golden evening is: low, ahead and to the left. */
+export const DAY_SUN = TOWARD_SUN;
+export const EVENING_SUN = new THREE.Vector3(-0.42, 0.272, -0.91).normalize();
 
 export function developPicture(renderer: THREE.WebGLRenderer): void {
   renderer.shadowMap.enabled = true;
@@ -25,12 +28,21 @@ export interface Daylight {
   follow(x: number, z: number, y?: number): void;
 }
 
+/** Daylight out of doors, whose sun can be moved. */
+export interface OpenDaylight extends Daylight {
+  /** What the sky gives from above and the ground from below. */
+  sky: THREE.HemisphereLight;
+  /** Move the sun: the way to it, one unit long. */
+  turn(way: THREE.Vector3): void;
+}
+
 /**
  * @param reach half the width of the ground the sun's shadows cover, in metres
  * @param mapSize the shadow map's side in pixels
  */
-export function addDaylight(scene: THREE.Scene, reach: number, mapSize: number): Daylight {
-  scene.add(new THREE.HemisphereLight(0xc4d0e6, 0x4a433c, 1.7));
+export function addDaylight(scene: THREE.Scene, reach: number, mapSize: number): OpenDaylight {
+  const sky = new THREE.HemisphereLight(0xc4d0e6, 0x4a433c, 1.7);
+  scene.add(sky);
   const sun = new THREE.DirectionalLight(0xfff0dc, 2.3);
   sun.castShadow = true;
   sun.shadow.mapSize.set(mapSize, mapSize);
@@ -46,21 +58,29 @@ export function addDaylight(scene: THREE.Scene, reach: number, mapSize: number):
   // The sun is kept far enough back that tall things near the edge of its reach are still in front of it, and it
   // moves in steps of one shadow pixel so a shadow's edge does not crawl as the car moves. The steps are taken along
   // the shadow picture's own two axes, which lie across and up the sun's view and not along the world's x and z.
-  const back = TOWARD_SUN.clone().multiplyScalar(far * 0.5 + reach);
+  const way = TOWARD_SUN.clone();
+  const back = new THREE.Vector3();
   const step = (reach * 2) / mapSize;
-  const across = new THREE.Vector3(0, 1, 0).cross(TOWARD_SUN).normalize();
-  const up = TOWARD_SUN.clone().cross(across).normalize();
+  const across = new THREE.Vector3();
+  const up = new THREE.Vector3();
+  const turn = (to: THREE.Vector3) => {
+    way.copy(to);
+    back.copy(way).multiplyScalar(far * 0.5 + reach);
+    across.set(0, 1, 0).cross(way).normalize();
+    up.copy(way).cross(across).normalize();
+  };
+  turn(TOWARD_SUN);
   const at = new THREE.Vector3();
   const follow = (x: number, z: number, y = 0) => {
     at.set(x, y, z);
     const a = Math.round(at.dot(across) / step) * step;
     const b = Math.round(at.dot(up) / step) * step;
-    const c = at.dot(TOWARD_SUN);
-    at.set(0, 0, 0).addScaledVector(across, a).addScaledVector(up, b).addScaledVector(TOWARD_SUN, c);
+    const c = at.dot(way);
+    at.set(0, 0, 0).addScaledVector(across, a).addScaledVector(up, b).addScaledVector(way, c);
     sun.target.position.copy(at);
     sun.position.copy(at).add(back);
     sun.target.updateMatrixWorld();
   };
   follow(0, 0);
-  return { sun, follow };
+  return { sun, sky, turn, follow };
 }

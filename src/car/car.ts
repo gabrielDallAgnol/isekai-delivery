@@ -34,6 +34,32 @@ export async function loadCar(base: string, asked: string | null = null): Promis
   return { ...(await loadStandInCar(base)), which: 'standin' };
 }
 
+/**
+ * The four round tail lamps, lit when the town's lamps are. They are painted on the body, so the light is put where
+ * they are painted: this far to each side of the middle and this high (measured off the car seen square from behind).
+ */
+const LAMPS = { inner: 0.458, outer: 0.673, high: 0.766, radius: 0.066 };
+function lightTail(material: THREE.Material): void {
+  const inner = material.onBeforeCompile;
+  const key = material.customProgramCacheKey();
+  material.onBeforeCompile = (shader, renderer) => {
+    inner.call(material, shader, renderer);
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBodyAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBodyAt = position;');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBodyAt;').replace(
+      '#include <opaque_fragment>',
+      `if (uLamp > 0.0 && vBodyAt.z < -1.6) {
+        float tailFar = min(distance(vec2(abs(vBodyAt.x), vBodyAt.y), vec2(${LAMPS.inner}, ${LAMPS.high})), distance(vec2(abs(vBodyAt.x), vBodyAt.y), vec2(${LAMPS.outer}, ${LAMPS.high})));
+        float tailLit = 1.0 - smoothstep(${LAMPS.radius} * 0.82, ${LAMPS.radius}, tailFar);
+        float tailCore = 1.0 - smoothstep(0.0, ${LAMPS.radius} * 0.75, tailFar);
+        outgoingLight = mix(outgoingLight, vec3(1.1, 0.02, 0.01) + vec3(1.5, 0.24, 0.05) * tailCore, uLamp * tailLit);
+        outgoingLight += uLamp * vec3(0.35, 0.02, 0.0) * exp(-tailFar * 13.0);
+      }
+      #include <opaque_fragment>`
+    );
+  };
+  material.customProgramCacheKey = () => `tail:${key}`;
+}
+
 function drawnCar(gltf: GLTF): StandInCar {
   const root = gltf.scene;
   const dark = toonMaterial({ color: 0x1b1a1d, rimStrength: 0.08 });
@@ -47,6 +73,7 @@ function drawnCar(gltf: GLTF): StandInCar {
     if (was.name === 'Body') {
       if (was.map) was.map.anisotropy = 8;
       mesh.material = toonMaterial({ map: was.map, glint: 0.35, rimStrength: 0.2 });
+      lightTail(mesh.material);
       addInk(mesh, 0.024);
     } else if (was.name === 'Rim') mesh.material = toonMaterial({ map: was.map, rimStrength: 0.1 });
     else mesh.material = dark;

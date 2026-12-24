@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { breathe } from './air';
 
 /**
  * The cel look: light in four hard bands, a soft rim, a drawn shine for the car's paint, and the dark ink line round a
@@ -7,6 +8,9 @@ import * as THREE from 'three';
  */
 
 let sharedRamp: THREE.DataTexture | null = null;
+
+/** The four bands by day, and in the evening, when what is turned from a low sun is properly in shade. */
+const BANDS = { day: [108, 166, 222, 255], evening: [44, 84, 226, 255] };
 
 /** Light in four bands, from deep shadow to full. The floor is lifted so a painted picture never crushes to black. */
 export function toonRamp(): THREE.DataTexture {
@@ -19,6 +23,14 @@ export function toonRamp(): THREE.DataTexture {
   tex.needsUpdate = true;
   sharedRamp = tex;
   return tex;
+}
+
+/** Move the bands between the day's (0) and the evening's (1). Every cel material shares them. */
+export function setBands(evening: number): void {
+  const tex = toonRamp();
+  const data = tex.image.data as Uint8Array;
+  for (let i = 0; i < 4; i++) data.fill(Math.round(BANDS.day[i] + (BANDS.evening[i] - BANDS.day[i]) * evening), i * 4, i * 4 + 3);
+  tex.needsUpdate = true;
 }
 
 export interface ToonOptions {
@@ -38,7 +50,46 @@ export interface ToonOptions {
    * space, so the picture keeps the light it was drawn with and does not go dark when the card turns from the sun.
    */
   facing?: THREE.Vector3;
+  /** How much of an evening sun comes through it from behind: cloth, leaves, rice. 0 none. */
+  through?: number;
+  /** For a wall, which takes no shadows by day (its shade is drawn on it): let an evening's long shadows fall on it. */
+  shadowed?: boolean;
+  /** Which parts of the picture are paper with a lamp behind it in the evening: white is lit, laid as `map` is. */
+  lampMap?: THREE.Texture;
+  /** The whole thing is a lamp: a paper lantern. */
+  lamp?: boolean;
 }
+
+/** What an evening does to a cel surface, worked out only when there is one. Laid before the picture is developed. */
+const EVENING = /* glsl */ `
+if (uGolden > 0.0) {
+  vec3 evN = normalize(normal);
+  vec3 evSun = normalize((viewMatrix * vec4(uSunWay, 0.0)).xyz);
+  float evFace = dot(evN, evSun);
+  float evEdge = smoothstep(0.42, 0.6, 1.0 - max(dot(evN, normalize(vViewPosition)), 0.0)) * smoothstep(0.02, 0.2, evFace) * uEdge;
+  float evThrough = smoothstep(0.0, 0.35, -evFace) * uThrough;
+  float evLit = 1.0;
+  #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+    if (evEdge + evThrough + uShadowed > 0.0) {
+      DirectionalLightShadow evS = directionalLightShadows[0];
+      evLit = getShadow(directionalShadowMap[0], evS.shadowMapSize, evS.shadowIntensity, evS.shadowBias, evS.shadowRadius, vDirectionalShadowCoord[0]);
+    }
+  #endif
+  outgoingLight -= reflectedLight.directDiffuse * uShadowed * uGolden * (1.0 - evLit) * 0.85;
+  outgoingLight += uGolden * evLit * uSunEdge * (evEdge * (0.16 + 0.9 * diffuseColor.rgb) + evThrough * diffuseColor.rgb * 1.5);
+}
+#ifdef LAMP_MAP
+  if (uLamp > 0.0) {
+    // A lamp stands on the floor behind the paper: brightest low down, and not as bright in every room.
+    float evRoom = 0.55 + 0.45 * sin((cameraPosition.x + vAirWay.x) * 0.23 + 1.0) * cos((cameraPosition.z + vAirWay.z) * 0.19);
+    float evGlow = texture2D(uLampMap, vMapUv).r * (0.55 + 0.6 * (1.0 - smoothstep(0.1, 0.85, vMapUv.y)));
+    outgoingLight = mix(outgoingLight, diffuseColor.rgb * vec3(1.5, 0.42, 0.05) * (0.62 + 0.6 * evRoom), clamp(uLamp * evGlow, 0.0, 1.0));
+  }
+#endif
+#ifdef LAMP
+  outgoingLight = mix(outgoingLight, diffuseColor.rgb * vec3(2.4, 0.74, 0.1), uLamp);
+#endif
+`;
 
 export function toonMaterial(o: ToonOptions = {}): THREE.MeshToonMaterial {
   const mat = new THREE.MeshToonMaterial({
@@ -56,13 +107,21 @@ export function toonMaterial(o: ToonOptions = {}): THREE.MeshToonMaterial {
     uRimStrength: { value: o.rimStrength ?? 0.2 },
     uGlint: { value: o.glint ?? 0 },
     uFacing: { value: o.facing ?? new THREE.Vector3(0, 1, 0) },
+    uEdge: { value: o.rimStrength === 0 ? 0 : 1 },
+    uThrough: { value: o.through ?? 0 },
+    uShadowed: { value: o.shadowed ? 1 : 0 },
+    ...(o.lampMap ? { uLampMap: { value: o.lampMap } } : {}),
   };
   mat.userData.uniforms = uniforms;
   const flat = Boolean(o.facing);
+  if (o.lampMap) mat.defines = { ...mat.defines, LAMP_MAP: '' };
+  if (o.lamp) mat.defines = { ...mat.defines, LAMP: '' };
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
+    breathe(shader);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uRimColor;\nuniform float uRimStrength;\nuniform float uGlint;\nuniform vec3 uFacing;')
+      .replace('#include <opaque_fragment>', flat ? '#include <opaque_fragment>' : `${EVENING}\n#include <opaque_fragment>`)
+      .replace('#include <common>', '#include <common>\nuniform vec3 uRimColor;\nuniform float uRimStrength;\nuniform float uGlint;\nuniform vec3 uFacing;\nuniform float uEdge;\nuniform float uThrough;\nuniform float uShadowed;\n#ifdef LAMP_MAP\n  uniform sampler2D uLampMap;\n#endif')
       .replace(
         '#include <normal_fragment_maps>',
         flat ? '#include <normal_fragment_maps>\nnormal = normalize((viewMatrix * vec4(uFacing, 0.0)).xyz);' : '#include <normal_fragment_maps>'
@@ -97,6 +156,7 @@ export function toonMaterial(o: ToonOptions = {}): THREE.MeshToonMaterial {
 export function inkMaterial(thickness = 0.024, color: THREE.ColorRepresentation = 0x151113, alphaCut?: THREE.Texture): THREE.MeshBasicMaterial {
   const mat = new THREE.MeshBasicMaterial({ color, side: THREE.BackSide, ...(alphaCut ? { map: alphaCut, alphaTest: 0.5 } : {}) });
   mat.onBeforeCompile = (shader) => {
+    breathe(shader);
     shader.uniforms.uInk = { value: thickness };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nuniform float uInk;')

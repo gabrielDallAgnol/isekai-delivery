@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { inAir } from '../look/air';
 import type { LabDrive } from './labDrive';
 
 /**
@@ -37,7 +38,7 @@ export function makeDust(most = 56): Dust {
   shape.setAttribute('life', lives);
   shape.instanceCount = 0;
 
-  const paint = new THREE.ShaderMaterial({
+  const paint = inAir(new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
     fog: true,
@@ -86,13 +87,13 @@ export function makeDust(most = 56): Dust {
         float dark = smoothstep(0.80, 0.84, length(vAt - vec2(-0.27, 0.31)) / rim);
         // It comes quickly and goes slowly.
         float seen = min(1.0, vLife.x * 9.0) * pow(1.0 - vLife.x, 1.2) * 0.86 * vNear;
-        gl_FragColor = vec4(mix(pale, shade, dark), inside * seen);
+        gl_FragColor = vec4(mix(pale, shade, dark) * mix(vec3(1.0), vec3(1.0, 0.74, 0.55), uGolden), inside * seen);
         if (gl_FragColor.a < 0.004) discard;
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         #include <fog_fragment>
       }`,
-  });
+  }));
 
   const mesh = new THREE.Mesh(shape, paint);
   mesh.name = 'dust';

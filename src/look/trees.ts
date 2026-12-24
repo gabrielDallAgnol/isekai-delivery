@@ -80,7 +80,7 @@ export async function loadTrees(base: string): Promise<TreeModels> {
         const orig = m.material as THREE.MeshStandardMaterial;
         if (Array.isArray(orig)) continue;
         const leaves = orig.alphaTest > 0; // painted with their own ink edge and shade
-        const toon = toonMaterial({ color: orig.color ? orig.color.clone() : 0xffffff, map: orig.map, transparent: orig.transparent, alphaTest: orig.alphaTest, side: orig.side, rimStrength: leaves ? 0 : undefined });
+        const toon = toonMaterial({ color: orig.color ? orig.color.clone() : 0xffffff, map: orig.map, transparent: orig.transparent, alphaTest: orig.alphaTest, side: orig.side, rimStrength: leaves ? 0 : undefined, through: leaves ? 0.35 : 0 });
         toon.vertexColors = orig.vertexColors;
         m.material = toon;
         if (leaves) {
