@@ -35,9 +35,9 @@ await take('door_5_arriving');
 // (Let it roll on to the middle of the room before braking.)
 until(() => g.state().car.z > door.z - 5 || g.state().car.speed < 4, 2);
 until(() => g.state().car.z > g.state().door.z + 1.1, 4);
-key('Space', true);
+key('KeyS', true);
 until(() => Math.abs(g.state().car.speed) < 0.3, 4);
-key('Space', false);
+key('KeyS', false);
 go(0.3);
 await take('door_6_inside');
 
