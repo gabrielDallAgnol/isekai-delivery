@@ -10,6 +10,7 @@
  * From a script: `__HOUSE__` (see the end of this file).
  */
 import * as THREE from 'three';
+import { chosenHandling, setHandling } from '../car/handling';
 import { LabDrive, type Post } from '../car/labDrive';
 import { loadCar } from '../car/car';
 import { makeDust } from '../car/dust';
@@ -167,6 +168,7 @@ export async function startHouseLab(asks: URLSearchParams, change: (lab: string)
   if (trees) world.add(plantTrees(trees, spots));
   const treePosts: Post[] = spots.filter((s) => s.kind.startsWith('tree_pine')).map((s) => ({ x: s.x, z: s.z, radius: 0.35 * s.scale }));
   const drive = new LabDrive(treePosts, LIMITS);
+  drive.easy = chosenHandling(asks);
   const dust = makeDust();
   world.add(dust.mesh);
 
@@ -295,6 +297,8 @@ export async function startHouseLab(asks: URLSearchParams, change: (lab: string)
   const repaint: Array<() => void> = [];
   const info = document.createElement('div');
   info.style.cssText = 'position:fixed;left:8px;bottom:8px;right:8px;z-index:3;font:12px/1.4 ui-sans-serif,system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.85);pointer-events:none';
+  // (On a phone the words go up under the buttons: at the foot they ran under the pedals.)
+  if (wantsTouch()) Object.assign(info.style, { bottom: 'auto', top: '118px', fontSize: '11px' });
   document.body.appendChild(info);
   const panel = document.createElement('div');
   panel.id = 'house-pictures';
@@ -385,6 +389,7 @@ export async function startHouseLab(asks: URLSearchParams, change: (lab: string)
   button('cut-out turns to face you', () => ((settings.turning = !settings.turning), keep()), () => settings.turning);
   button('names', () => ((settings.labels = !settings.labels), keep(), (labelLayer.style.display = mode === 'road' && settings.labels ? 'block' : 'none')), () => settings.labels);
   button('grade', () => ((gradeOn = !gradeOn), (grade.on = gradeOn)), () => gradeOn);
+  button('drift handling', () => setHandling(drive, !drive.easy), () => !drive.easy);
   button('fit', () => ((fitting = !fitting), layOut()), () => fitting);
   button('grid', () => (rooms.inside.grid.visible = painted.grid.visible = !painted.grid.visible), () => painted.grid.visible);
   button('stand-ins', () => ((settings.standIns = !settings.standIns), keep(), rebuild()), () => settings.standIns);
@@ -543,7 +548,7 @@ export async function startHouseLab(asks: URLSearchParams, change: (lab: string)
     const missing = SLOT_NAMES.filter((slot) => !drawn.has(slot) && slot !== 'inside');
     const lines: string[] = [];
     if (missing.length) lines.push(`Not drawn yet: ${missing.join(', ')}${settings.standIns ? ' (stand-ins made in code are shown in their place)' : ' (a paper note stands in its place; "stand-ins" shows the lab working)'}.`);
-    lines.push(wantsTouch() ? 'Left thumb steers. Right thumb: GAS to go, BRAKE to stop, and held, to reverse; DRIFT is the handbrake.' : 'Arrows or WASD drive: up to go, down to brake and then reverse. Space is the handbrake. R puts the car back.');
+    lines.push(wantsTouch() ? 'Left thumb steers. Right thumb: GAS, BRAKE (held: reverse); roll up onto DRIFT and hold to slide.' : 'Arrows or WASD drive, hold Space with the throttle to slide, R puts the car back.');
     if (mode === 'scene') lines.push('The picture never moves. Drive along the road and into the yard: does the car stand on the ground, at the right size, with its shadow where shadows fall?');
     else lines.push('Drive past the near houses, then round the back of each, then look across the field at the far ones.');
     // (The painted scene has a second picture, behind the house's door.)

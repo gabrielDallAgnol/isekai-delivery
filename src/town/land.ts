@@ -16,8 +16,13 @@ export interface LandPlan {
   size: number;
   /** How many squares the grid has along a side. */
   cells: number;
-  /** The ground that is kept flat: the town and its fields. */
+  /** The ground that is kept flat: the town and its fields. (Not used when `wild` is given.) */
   flat: { x0: number; x1: number; z0: number; z1: number };
+  /**
+   * The land as it lies before any road is cut, if it is a real place read from a file: left out, the land is the
+   * made-up valley (flat in the middle, hills round it, a ridge to the south).
+   */
+  wild?: (x: number, z: number) => number;
   /** Roads. Each is cut level across its width, and follows the land's own rise and fall, smoothed, along its length. */
   roads: Array<{ points: RoadPoint[]; width: number }>;
   seed?: number;
@@ -72,7 +77,7 @@ export class Land {
     const { flat } = plan;
     const half = plan.size / 2;
     /** The land as it lies before any road is cut. */
-    const wild = (x: number, z: number) => {
+    const madeUp = (x: number, z: number) => {
       // Flat in the town, rising over a hundred metres into the hills.
       const out = Math.hypot(Math.max(flat.x0 - x, 0, x - flat.x1), Math.max(flat.z0 - z, 0, z - flat.z1));
       const open = smooth(8, 120, out);
@@ -84,6 +89,7 @@ export class Land {
       const ridge = 30 * smooth(flat.z1 + 20, flat.z1 + 250, z) * (0.72 + 0.4 * noise(x / 150 + 20, z / 150 + 4));
       return (hills + ridge) * open * rim;
     };
+    const wild = plan.wild ?? madeUp;
 
     // The roads: close points along each, the wild land's height at each, smoothed along the road.
     const lines: Line[] = [];

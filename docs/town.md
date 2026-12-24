@@ -107,7 +107,33 @@ Pictures: `scratch/shots/props_*.jpg` and `close_*.jpg`, from `scripts/runs/prop
 
 24 December 2026. The owner drove the town on his phone and said: "let's make the car able to drift since is the nice part". Until then the car went where it was steered and never slid. `src/car/labDrive.ts` is now a small model of a rear-driven car on a dirt road, and both labs drive it. It is not yet the game's handling ([concept.md](concept.md), "The verb": cargo, the bell and a physics body are still to come).
 
-**How to slide it.** Any of these swings the tail out; the faster the car, the more readily.
+**Two handlings (added the same evening).** The owner drove it and said the car was "a bit hard to handle", and asked whether it was tuned for professional drivers. It was tuned for sliding: any firm steering with the throttle down was taken as asking for a slide of about 30 degrees, and on keys or a thumb, steering is nearly all or nothing. A clumsy driver was written to measure it (`scripts/runs/novice.js`: keys only, a slow reaction, no counter-steer, no handbrake, following the real pass down):
+
+| The clumsy driver, on the real pass | Drift handling | Easy handling |
+|---|---|---|
+| At a gentle pace (11 m/s) | Reached the foot; slid for 26 s of 157, to 82 degrees | Reached the foot; slid for 1.2 s; hit one thing |
+| At a brisk pace (16 m/s) | Left the road and stayed stuck in the trees | Reached the foot; slid for 0.3 s; hit one thing; never stuck |
+| At a fast pace (21 m/s) | Left the road and stayed stuck | Reached the foot; hit five things; stuck for 2.4 s in all |
+| With the throttle never lifted | Left the road and stayed stuck | Reached the foot in 122 s; hit three things; stuck for 2.5 s in all |
+
+So the car now has **easy handling** unless asked otherwise, and the old tuning is the **drift handling** button (or `&handling=drift`), remembered between visits.
+
+- **Easy: the car holds its line.** Full lock with the throttle held slides it 2 to 5 degrees, where the drift handling slides it 34 to 38. The power comes off as the tail steps out, the wheels are turned to bring it back, lifting off slows all four wheels and the brakes are more at the front. The engine is a little weaker and the top speed is 20 m/s where the drift handling's is 26. The steering follows a key a little late, so a tap is a nudge (a thumb or a stick is followed at once).
+- **Easy: it lifts for a bend.** A pedal on a phone is all or nothing, and nothing else slowed the car for a bend. With the wheel held far over the power comes off and the engine holds the car back, down to about 10 m/s, whatever the pedal says.
+- **Easy: a slide is held, not started.** Hold the handbrake (Space, or roll the thumb up from GAS onto DRIFT) with the throttle and the steering, and the car slides for as long as it is held: 15 to 31 degrees, never under 9 m/s in eight seconds, or 18 to 23 degrees with the steering held against the slide. Let the handbrake go and it is straight in half a second. The handbrake locks the rear wheels only for the first 0.4 s, to swing the tail out. Brushing DRIFT by mistake for 0.3 s in a bend costs 0.3 s of slide, where at first it put the car into the drift tuning for the rest of the bend.
+- **Drift:** as described below. Its eight manoeuvres measure the same, but for the two things changed for everyone.
+
+**Changed for everyone, in both handlings** (found by two testers who measured the first easy handling):
+
+- **A hill cannot run away with it.** Past its top speed the engine holds the car back: down a 10 degree slope with the throttle held it does 20.5 m/s, where it did 40 and was still gaining.
+- **It stands where it stops.** With no pedal down the car does not roll back down a climb.
+- **It comes away from what it hits.** Held on the throttle against a tree or a wall, the nose is turned along it and the car comes off; it used to stay there until it was reversed. Scraping along a wall takes off much less speed. If the car does stand still on the throttle for a second and a half, the page says how to back up.
+- **A stop is a stop.** After braking to a stop the brake has to be held half a second more before it backs the car up.
+- **The pedals.** A thumb can slide from GAS to BRAKE and back without lifting. DRIFT has to be touched well inside its edge (it is three pixels from GAS), and lets go when the thumb leaves it. A steering thumb that lands near the left edge of the screen can still reach full left lock. On a phone the help words are under the buttons, where the pedals do not cover them.
+
+Not changed, and still true: two fingers on one pedal, or a second steering thumb, are not handled well; the late steering on keys costs about a tenth of a second in a swerve; none of this has been felt by anyone but the owner.
+
+**How to slide it, in the drift handling.** Any of these swings the tail out; the faster the car, the more readily.
 
 - Turn in hard and lift off the throttle.
 - Turn and brake (a gentler one).
@@ -227,7 +253,11 @@ A season is four numbers that always add up to one (`src/look/season.ts`), which
 
 **What it costs.** From the middle of the main street on a phone's settings: 319 draw calls in any season, where the evening alone was 527. (Tree leaves used to be drawn even out of sight; now they are not, and the new trees are drawn all at once.) In water it is three more.
 
-**Checked:** the drive on dry ground measures exactly as in [The drive](#the-drive). In winter, by the same run, the tail comes out sooner, a slide holds at 35 degrees and still never spins round, and a stop from the handbrake takes 2.7 s and not 2.2.
+**Checked:** the drive on dry ground measures exactly as in [The drive](#the-drive). (That is the drift handling.) In winter, by the same run, the tail comes out sooner, a slide holds at 35 degrees and still never spins round, and a stop from the handbrake takes 2.7 s and not 2.2.
+
+With easy handling, the clumsy driver of `scripts/runs/novice.js` was sent down the real pass in snow: it reached the foot at all four paces, with 0, 3, 6 and 5 things hit, where in summer it was 1, 1, 5 and 3. It was stuck for 3.5 s at the most.
+
+**On the real pass** the seasons turn the ground, the light, what falls and the grip. Its trees are plain cones and stay green, with snow on the ones by the road, and there are no fields.
 
 **Not done, not checked**
 
