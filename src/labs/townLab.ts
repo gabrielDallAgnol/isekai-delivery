@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { loadCar } from '../car/car';
+import { makeDust } from '../car/dust';
 import { LabDrive } from '../car/labDrive';
+import { poseCar } from '../car/pose';
 import { Input, wantsTouch } from '../input';
 import { addDaylight, developPicture } from '../look/daylight';
 import { Grade } from '../look/grade';
@@ -67,9 +69,12 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
   );
   if (trees) world.add(plantTrees(trees, plan.trees));
   world.add(car.group);
+  const dust = makeDust();
+  world.add(dust.mesh);
 
   const drive = new LabDrive(plan.posts, plan.limits);
   drive.blocks = plan.footprints;
+  drive.ground = land.height;
   drive.place(plan.start.x, plan.start.z, plan.start.heading);
 
   // ---- The page: a few buttons, the buildings' names, a line of words.
@@ -114,7 +119,7 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
   info.style.cssText = 'position:fixed;left:10px;bottom:10px;right:10px;font:12px/1.45 ui-sans-serif,system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.9);pointer-events:none;z-index:3;white-space:pre-line';
   const counts = new Map<string, number>();
   for (const f of plan.footprints) counts.set(f.name, (counts.get(f.name) ?? 0) + 1);
-  info.textContent = `${wantsTouch() ? 'Left thumb steers. Right thumb: GAS to go, BRAKE to stop, and held, to reverse.' : 'Arrows or WASD drive: up to go, down to brake and then reverse. R puts the car back.'}\n${plan.footprints.length} buildings from one wall sheet and one thatch square.`;
+  info.textContent = `${wantsTouch() ? 'Left thumb steers. Right thumb: GAS to go, BRAKE to stop, and held, to reverse. Roll the thumb up from GAS onto DRIFT for the handbrake: it swings the tail out.' : 'Arrows or WASD drive: up to go, down to brake and then reverse. Space is the handbrake: it swings the tail out. R puts the car back.'}\n${plan.footprints.length} buildings from one wall sheet and one thatch square.`;
   document.body.appendChild(info);
 
   // ---- Each frame.
@@ -146,17 +151,17 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
       drive.step(asked, step);
       left -= step;
     }
-    car.group.position.set(drive.x, 0, drive.z);
-    car.group.rotation.y = drive.heading;
-    // (The land's height under the car.)
-    const high = land.height(drive.x, drive.z);
-    car.group.position.y = high;
+    poseCar(car.group, drive);
+    dust.update(drive, dt);
+    // (The land's height under the car: the drive reads it under each wheel.)
+    const high = drive.y;
     car.setWheels(drive.steer, drive.speed * dt * car.rollPerMetre);
     car.setLean(drive.lean.side, drive.lean.fore);
     swayTrees(dt);
 
     const lag = 1 - Math.exp(-dt * 3.2);
-    let turn = drive.heading - behind;
+    // (It swings round to where the car is going more than to where its nose points, so a slide is seen from the side.)
+    let turn = drive.heading + drive.slip * 0.8 - behind;
     turn = Math.atan2(Math.sin(turn), Math.cos(turn));
     behind += turn * lag;
     // (On an upright phone the view is narrow: the camera stands further back and a little higher.)
@@ -176,7 +181,7 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
       // (Over the land: as high above its own ground as it would be on the flat, and never under a rise behind the car.)
       spot.y += Math.max(high, land.height(spot.x, spot.z) - 1.2);
       chase.position.lerp(spot, 1 - Math.exp(-dt * 9));
-      ahead.set(drive.x - Math.sin(drive.heading) * 3.2, 1.05, drive.z - Math.cos(drive.heading) * 3.2);
+      ahead.set(drive.x - Math.sin(drive.heading + drive.slip) * 3.2, 1.05, drive.z - Math.cos(drive.heading + drive.slip) * 3.2);
       ahead.y += land.height(ahead.x, ahead.z);
       chase.lookAt(ahead);
     }
@@ -225,6 +230,7 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
     step: (dt = 1 / 60, draws = true) => frame(dt, draws),
     renderer,
     scene: world,
+    drive,
     /** Put the car somewhere, facing a way (degrees, 0 is north, growing to the left). */
     place: (x: number, z: number, degrees = 0) => {
       drive.place(x, z, THREE.MathUtils.degToRad(degrees));

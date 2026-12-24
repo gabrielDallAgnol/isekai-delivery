@@ -7,7 +7,8 @@
 - `npm run dev`, then `http://127.0.0.1:5174/` (the page with no switch is the town; `?town` says it outright, `?house` is the house look test). The buttons **town** and **house test** change between them.
 - `&seed=7` lays out another town. With no seed it is always the same one (1603).
 - **from above** lifts the camera to look down on the town. **names** says what each building is.
-- Arrows or WASD: up to go, down to brake and then reverse, R to be put back. On a phone the left thumb steers and the right thumb has two pedals, GAS and BRAKE; held at a standstill, BRAKE reverses. The car does nothing by itself (it used to drive on its own on a phone; the owner asked for this instead).
+- Arrows or WASD: up to go, down to brake and then reverse, Space for the handbrake, R to be put back. On a phone the left thumb steers and the right thumb has three pedals: GAS, BRAKE (held at a standstill, it reverses) and, on top of GAS, a smaller one, DRIFT, which is the handbrake. The thumb rolls up from GAS onto DRIFT and holds both. A gamepad: left stick, the two triggers, A or the right bumper for the handbrake, Y to be put back. The car does nothing by itself (it used to drive on its own on a phone; the owner asked for this instead).
+- The car can be slid: see [The drive](#the-drive).
 - For a phone: `npm run build:portable`, or the artifact the owner was given.
 
 ## How one sheet becomes a town
@@ -44,6 +45,72 @@ Also made from the same parts: a gate at each end of the main street, the well a
 **The town is laid out from a number** (`src/town/plan.ts`): a main street with a cross street through its middle and a square at the crossing, two lanes behind the main street and two more joining them, so there are blocks. Shops and inns stand at the middle, houses further out, storehouses and sheds inside the blocks, twelve farmhouses outside.
 
 **Everything that shares a material is joined into one mesh.** 103 buildings and all their things are 96 meshes. Measured in the lab (software drawing, so only the counts mean anything): about 520 draw calls and 290,000 triangles a frame on a phone's settings, about 870 and 530,000 on a desktop's. Most of both are the trees, not the town.
+
+## The drive
+
+24 December 2026. The owner drove the town on his phone and said: "let's make the car able to drift since is the nice part". Until then the car went where it was steered and never slid. `src/car/labDrive.ts` is now a small model of a rear-driven car on a dirt road, and both labs drive it. It is not yet the game's handling ([concept.md](concept.md), "The verb": cargo, the bell and a physics body are still to come).
+
+**How to slide it.** Any of these swings the tail out; the faster the car, the more readily.
+
+- Turn in hard and lift off the throttle.
+- Turn and brake (a gentler one).
+- Turn and pull the handbrake (Space, or DRIFT).
+- Hold the steering and the throttle out of a slow corner.
+
+Then hold the throttle and keep the steering held, either way: into the turn for a deep slide, against it for a shallow one. Let the steering go and the car straightens under power. Let everything go and it straightens sooner.
+
+**What the model is**
+
+- One body on the ground with a speed along its nose, a speed sideways and a rate of turning. Half its weight is on each axle at rest. The weight moves back under power, forward under brakes and to the outside of a turn, and each of the four tyres can push only as hard as the weight on it allows.
+- A tyre pushes against whichever way it is slipping over the ground. The push rises quickly with a little slip and then bends over; it never falls, so grip comes back as smoothly as it went. A tyre has one budget: what it spends on driving or braking it cannot spend on holding the car's line. Every slide comes from that one rule.
+- The engine drives the rear wheels. Its push fades to nothing at 26 m/s, and it answers the pedal a little late, so a tap of a key is not a kick. Lifting off slows the car through the rear wheels.
+- The brake pedal works on all four wheels, half front and half rear, and never locks one. The handbrake locks the rear two.
+- Steering lock is 32 degrees at a standstill and falls to about 8 at top speed.
+- A slope pulls the car downhill at half its true strength, so a parked car creeps and does not race. The land is given to the model as one function, `drive.ground`; with none set the ground is flat. The model gives back the car's height, pitch and roll, and `poseCar` (`src/car/pose.ts`) puts the picture there.
+- Buildings, posts and the edge of the land take away the car's speed into them and rub off the rest. They never push it back.
+
+**Measured** by `npm run play -- "?town&blind" run=scripts/runs/drift.js`, which drives each manoeuvre through the lab's own keys on open flat ground. These are the numbers from the last run. Nobody has yet felt any of them.
+
+| Manoeuvre | Wanted | Measured |
+|---|---|---|
+| 1. Full throttle in a straight line | About 26 m/s, in about 8 s, with no wander | 20 m/s in 4.3 s, 25 m/s in 7.4 s, 25.3 m/s after 8 s, 26.0 m/s at most. It did not leave its line at all |
+| 2. A steady bend at half lock and 12 m/s | Slip under about 6 degrees | 1 degree, cornering at 0.63 g |
+| 3. At 18 m/s, full lock and lift off; then throttle and opposite lock; then everything let go | Slip passes 20 degrees, stays between 20 and 45 for at least 2 s, and is back under 5 within 2 s | 15 degrees after 0.8 s of the lift. With throttle and opposite lock it passed 20 after 0.6 s and stayed between 20 and 25 for the remaining 3.4 s, at 15 m/s or more. Let go, it was under 5 for good after 0.6 s and did not swing the other way |
+| 4. Handbrake turn from 14 m/s, full lock, held to a stop | Turns at least 90 degrees, not past about 200 | 114 degrees in 2.2 s. The slide reached 63 degrees. The car never moved tail first |
+| 5. Full lock and full throttle from rest, 6 s | It circles with the tail out and does not spin on the spot | A circle 11 m across, 433 degrees round in 6 s, the tail 13 to 29 degrees out from the third second on |
+| 6. At 20 m/s, full lock and throttle held 5 s, keys only, no counter-steer | It does not end up going backwards | The slide reached 38 degrees and held at 34. Speed along the nose never fell under 11.7 m/s |
+| 7. Into a wall at 15 m/s, 30 degrees off its path | It stops or slides along, and is not thrown | It lost 2.7 m/s at the hit, went on 2 m along the wall and stopped against it. It never gained speed and did not pass through |
+| 8. A 10 degree slope | Left alone it creeps at under 1.5 m/s after 3 s; it climbs under throttle | 1.1 m/s after 3 s and 2.2 m/s after 15 s. Under throttle it climbed 9 m in 5 s. Across the slope it slid 2 cm in 3 s. On the handbrake it did not move |
+
+Also measured: at rest nothing moves. Backing up for 3 s with full lock turns the car 121 degrees, the same way as before (the old drive turned it 126). Braking from 20 m/s takes 2.4 s and 24 m.
+
+**What helps the player.** A real car would do none of this.
+
+1. **The counter-steer is done for them.** As the tail comes out, the front wheels are turned toward where the car is going, as a driver's hands would turn them. The picture shows it.
+2. **A slide has an angle it settles at.** With the throttle (or handbrake) and the steering both held, the front wheels are worked to bring the slide to about 25 degrees with the steering held against it and about 33 with it held into the turn, and to keep it from rocking. So the keys' all-or-nothing steering cannot over-correct, and steering against a slide holds it and does not snap the car the other way.
+3. **Letting go ends it.** With the steering let go the front wheels only follow the car, and the rear tyres pull it straight: in about a second with the throttle still held, and in 0.6 to 0.8 s with nothing held.
+4. **The engine does not run out of breath in a slide.** In a slide that is being asked for, the rear wheels are kept spinning whatever the speed. The car is pushed no harder for it.
+5. **It is caught before it comes round.** Past 40 degrees of slide (54 on the handbrake) the front wheels are turned right out and the car is turned back by a hand no real car has. It also cannot turn faster than 126 degrees a second.
+6. **A little steering asks for nothing.** Under a quarter of the lock no slide is held, so a gentle bend at full throttle is only a bend.
+7. The tyres never lose grip suddenly, and the brake pedal never locks a wheel.
+
+**Seeing it.** Pale dust comes from the rear wheels while they slide, and a little from a hard start and from hard braking (`src/car/dust.ts`: one draw call, and nothing drawn or worked out when there is none). The camera swings round to where the car is going more than to where its nose points, so a slide is seen from the side. The body leans harder in a slide. Pictures: `npm run play -- "?town" run=scripts/runs/drift_shots.js`, saved as `scratch/shots/drift_*.jpg`.
+
+**Not modelled**
+
+- Gears, revs and any sound.
+- The road. Grass, earth and the street all grip the same.
+- The wheels' own turning. In the picture the rear wheels roll at road speed even when they are spinning or locked.
+- Springs. The body leans, but a bump is not felt and the car cannot leave the ground.
+- A slope moves no weight between the tyres.
+- A hit. The car is a circle to the buildings, as before: a wall takes speed away and never turns the car or marks it.
+- Cargo, the bell and everything else in "The verb".
+
+**Not checked**
+
+- How it feels. All of the above is numbers and still pictures. The owner has to drive it.
+- A real phone, and a real thumb rolling from GAS onto DRIFT.
+- A gamepad.
 
 ## What was seen
 

@@ -12,6 +12,8 @@
 import * as THREE from 'three';
 import { LabDrive, type Post } from '../car/labDrive';
 import { loadCar } from '../car/car';
+import { makeDust } from '../car/dust';
+import { poseCar } from '../car/pose';
 import { Input, wantsTouch } from '../input';
 import { addDaylight, developPicture, TOWARD_SUN } from '../look/daylight';
 import { Grade } from '../look/grade';
@@ -165,6 +167,8 @@ export async function startHouseLab(asks: URLSearchParams, change: (lab: string)
   if (trees) world.add(plantTrees(trees, spots));
   const treePosts: Post[] = spots.filter((s) => s.kind.startsWith('tree_pine')).map((s) => ({ x: s.x, z: s.z, radius: 0.35 * s.scale }));
   const drive = new LabDrive(treePosts, LIMITS);
+  const dust = makeDust();
+  world.add(dust.mesh);
 
   // ------------------------------------------------------------------------------------------------------------
   // The painted scene: its own small world, a backdrop and unseen ground.
@@ -539,7 +543,7 @@ export async function startHouseLab(asks: URLSearchParams, change: (lab: string)
     const missing = SLOT_NAMES.filter((slot) => !drawn.has(slot) && slot !== 'inside');
     const lines: string[] = [];
     if (missing.length) lines.push(`Not drawn yet: ${missing.join(', ')}${settings.standIns ? ' (stand-ins made in code are shown in their place)' : ' (a paper note stands in its place; "stand-ins" shows the lab working)'}.`);
-    lines.push(wantsTouch() ? 'Left thumb steers. Right thumb: GAS to go, BRAKE to stop, and held, to reverse.' : 'Arrows or WASD drive, Space brakes, R puts the car back.');
+    lines.push(wantsTouch() ? 'Left thumb steers. Right thumb: GAS to go, BRAKE to stop, and held, to reverse; DRIFT is the handbrake.' : 'Arrows or WASD drive: up to go, down to brake and then reverse. Space is the handbrake. R puts the car back.');
     if (mode === 'scene') lines.push('The picture never moves. Drive along the road and into the yard: does the car stand on the ground, at the right size, with its shadow where shadows fall?');
     else lines.push('Drive past the near houses, then round the back of each, then look across the field at the far ones.');
     // (The painted scene has a second picture, behind the house's door.)
@@ -586,8 +590,8 @@ export async function startHouseLab(asks: URLSearchParams, change: (lab: string)
       if (mode === 'scene') rooms.hold(drive, step);
     }
     if (mode === 'scene' && rooms.step(drive, dt)) roomChanged();
-    car.group.position.set(drive.x, 0, drive.z);
-    car.group.rotation.y = drive.heading;
+    poseCar(car.group, drive);
+    if (mode === 'road') dust.update(drive, dt);
     car.setWheels(drive.steer, drive.speed * dt * car.rollPerMetre);
     car.setLean(drive.lean.side, drive.lean.fore);
     swayTrees(dt);
@@ -595,7 +599,7 @@ export async function startHouseLab(asks: URLSearchParams, change: (lab: string)
     if (mode === 'road') {
       // The camera sits behind the car and swings round after it, a little late.
       const lag = 1 - Math.exp(-dt * 3.2);
-      let turn = drive.heading - behind;
+      let turn = drive.heading + drive.slip * 0.8 - behind;
       turn = Math.atan2(Math.sin(turn), Math.cos(turn));
       behind += turn * lag;
       // On a tall screen (a phone held upright) the view is narrow, and the car would fill it: the camera stands
@@ -608,7 +612,7 @@ export async function startHouseLab(asks: URLSearchParams, change: (lab: string)
       } else {
         spot.set(drive.x + Math.sin(behind) * back, 2.35 * (1 + 0.3 * (tall - 1)), drive.z + Math.cos(behind) * back);
         chase.position.lerp(spot, 1 - Math.exp(-dt * 9));
-        ahead.set(drive.x - Math.sin(drive.heading) * 3.2, 1.05, drive.z - Math.cos(drive.heading) * 3.2);
+        ahead.set(drive.x - Math.sin(drive.heading + drive.slip) * 3.2, 1.05, drive.z - Math.cos(drive.heading + drive.slip) * 3.2);
         chase.lookAt(ahead);
       }
       const wide = 52 + 8 * Math.min(1, Math.abs(drive.speed) / 20);
@@ -661,6 +665,7 @@ export async function startHouseLab(asks: URLSearchParams, change: (lab: string)
     },
     step: (dt = 1 / 60, draws = true) => frame(dt, draws),
     renderer,
+    drive,
     get scene() {
       return mode === 'road' ? world : rooms.shown.scene;
     },
