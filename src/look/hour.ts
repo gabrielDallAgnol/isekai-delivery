@@ -28,7 +28,9 @@ export class Hours {
   private at = -1;
   constructor(
     private daylight: OpenDaylight,
-    private grade: Grade
+    private grade: Grade,
+    /** The scene's own fog, for any material that does not read the air: it gets the horizon's colour at least. */
+    private fog?: THREE.Fog
   ) {}
 
   /** 0 the day .. 1 the evening. Costs nothing when nothing has changed. */
@@ -38,6 +40,7 @@ export class Hours {
     const mix = (key: 'low' | 'high' | 'cloud' | 'sun' | 'above' | 'below', into: THREE.Color) => into.set(DAY[key]).lerp(new THREE.Color(EVENING[key]), t);
     const between = (key: 'overcast' | 'sunPower' | 'fill') => DAY[key] + (EVENING[key] - DAY[key]) * t;
     mix('low', airUniforms.uSkyLow.value);
+    this.fog?.color.copy(airUniforms.uSkyLow.value);
     mix('high', skyUniforms.uSkyHigh.value);
     mix('cloud', skyUniforms.uCloud.value);
     skyUniforms.uOvercast.value = between('overcast');

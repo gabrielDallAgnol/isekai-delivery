@@ -47,7 +47,7 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
   const sky = addSky(world);
   const daylight = addDaylight(world, light ? 34 : 46, light ? 1024 : 2048);
   // The hour: 0 the day, 1 the evening. The button sends it from one to the other over a few seconds.
-  const hours = new Hours(daylight, grade);
+  const hours = new Hours(daylight, grade, world.fog);
   let evening = asks.get('hour') === 'dusk';
   let hour = evening ? 1 : 0;
   hours.set(hour);
