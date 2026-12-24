@@ -27,12 +27,39 @@ export interface Art {
 
 const blank = (w: number, h: number): HTMLCanvasElement => Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(w)), height: Math.max(1, Math.round(h)) });
 
-/** Cut a sheet into its cells, left to right and down. A cell with nothing in it is null. */
-export function cutSheet(sheet: HTMLCanvasElement, across: number, down: number): Array<HTMLCanvasElement | null> {
+/**
+ * The paper seen through a hole in a drawing (between the spokes of a steering wheel) is not joined to the paper round
+ * it, so it is looked for by itself: a patch of the paper's own colour, too even and too large to be a shine.
+ */
+function clearHoles(data: Uint8ClampedArray, w: number, h: number, paper: Uint8Array, colour: [number, number, number]): void {
+  const near = (p: number) => !paper[p] && Math.abs(data[p * 4] - colour[0]) <= 7 && Math.abs(data[p * 4 + 1] - colour[1]) <= 7 && Math.abs(data[p * 4 + 2] - colour[2]) <= 7;
+  const least = w * h * 0.000007;
+  const seen = new Uint8Array(w * h);
+  const patch: number[] = [];
+  for (let start = 0; start < w * h; start++) {
+    if (seen[start] || !near(start)) continue;
+    patch.length = 0;
+    patch.push(start);
+    seen[start] = 1;
+    for (let i = 0; i < patch.length; i++) {
+      const p = patch[i];
+      for (const [next, on] of [[p - 1, p % w > 0], [p + 1, p % w < w - 1], [p - w, p >= w], [p + w, p < w * (h - 1)]] as const) {
+        if (!on || seen[next] || !near(next)) continue;
+        seen[next] = 1;
+        patch.push(next);
+      }
+    }
+    if (patch.length >= least) for (const p of patch) paper[p] = 1;
+  }
+}
+
+/** Cut a sheet into its cells, left to right and down. A cell with nothing in it is null. `holes`: see clearHoles. */
+export function cutSheet(sheet: HTMLCanvasElement, across: number, down: number, holes = false): Array<HTMLCanvasElement | null> {
   const { width: w, height: h } = sheet;
   const g = sheet.getContext('2d', { willReadFrequently: true })!;
   const image = g.getImageData(0, 0, w, h);
   const { paper, colour } = findPaper(image.data, w, h);
+  if (holes) clearHoles(image.data, w, h, paper, colour);
   // Which drawings there are, found on a coarse copy: a square is drawn if any of it is.
   const coarse = 4;
   const cw = Math.ceil(w / coarse);
@@ -186,7 +213,9 @@ export async function loadArt(given: Partial<Record<Slot, HTMLCanvasElement>> = 
   const says = {} as Art['says'];
   const cut = <T extends string>(slot: Exclude<Slot, 'room'>, drawn: HTMLCanvasElement | null, standIn: (() => HTMLCanvasElement) | null, names: T[], make = (c: HTMLCanvasElement) => c): Map<T, HTMLCanvasElement> => {
     const out = new Map<T, HTMLCanvasElement>();
-    const fill = (sheet: HTMLCanvasElement) => cutSheet(sheet, ...GRID[slot]).forEach((piece, i) => piece && names[i] && !out.has(names[i]) && out.set(names[i], make(piece)));
+    // (A rim's gaps are drawn dark, and a picture for the door or the turntable may have a white moon in it.)
+    const holes = slot === 'parts' || slot === 'decor' || slot === 'small' || slot === 'large' || slot === 'walls';
+    const fill = (sheet: HTMLCanvasElement) => cutSheet(sheet, ...GRID[slot], holes).forEach((piece, i) => piece && names[i] && !out.has(names[i]) && out.set(names[i], make(piece)));
     if (drawn) fill(drawn);
     const missing = names.filter((name) => !out.has(name));
     says[slot] = drawn ? (missing.length ? `drawn, but nothing was found for: ${missing.join(', ')}` : 'drawn') : standIn ? 'stand-in' : 'not drawn yet';

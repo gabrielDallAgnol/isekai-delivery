@@ -193,8 +193,8 @@ export const DECOR: Decor[] = [
   { name: 'radio', title: 'Old radio', sheet: 'decor', kind: 'shelf', tall: 0.27, price: 1800 },
   { name: 'fox', title: 'Clay fox', sheet: 'decor', kind: 'shelf', tall: 0.34, price: 1200 },
   { name: 'poster', title: 'Poster: the pass at dawn', sheet: 'decor', kind: 'poster', tall: 0.9, price: 700 },
-  { name: 'pine', title: 'Pine in a pot', sheet: 'decor', kind: 'floor', tall: 0.95, price: 2400 },
-  { name: 'fan', title: 'Standing fan', sheet: 'decor', kind: 'floor', tall: 1.15, price: 2000 },
+  { name: 'pine', title: 'Pine in a pot', sheet: 'decor', kind: 'floor', tall: 0.85, price: 2400 },
+  { name: 'fan', title: 'Old fan', sheet: 'decor', kind: 'shelf', tall: 0.44, price: 2000 },
   ...many('small', 'shelf', [
     ['goldfish', 'Two goldfish', 1600, 0.32],
     ['telly', 'Little television', 3200, 0.4],
