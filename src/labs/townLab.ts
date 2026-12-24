@@ -142,8 +142,15 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
   info.style.cssText = 'position:fixed;left:10px;bottom:10px;right:10px;font:12px/1.45 ui-sans-serif,system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.9);pointer-events:none;z-index:3;white-space:pre-line';
   const counts = new Map<string, number>();
   for (const f of plan.footprints) counts.set(f.name, (counts.get(f.name) ?? 0) + 1);
-  info.textContent = `${wantsTouch() ? 'Left thumb steers. Right thumb: GAS to go, BRAKE to stop, and held, to reverse. DRIFT starts a slide: keep GAS and the steering on to hold it, let go to end it.' : 'Arrows or WASD drive: up to go, down to brake and then reverse. Space starts a slide: hold the throttle and the steering to keep it. R puts the car back.'}\n${pass ? pass.words : `${plan.footprints.length} buildings from one wall sheet and one thatch square.`}`;
+  info.textContent = `${wantsTouch() ? 'Left thumb steers. Right thumb: GAS to go, BRAKE to stop, and held, to reverse. To slide: roll the thumb up from GAS onto DRIFT and hold it there; steer against the slide to keep it; slide back down to GAS to end it.' : 'Arrows or WASD drive: up to go, down to brake and then reverse. Hold Space with the throttle and the steering to slide; let it go to end the slide. R puts the car back.'}\n${pass ? pass.words : `${plan.footprints.length} buildings from one wall sheet and one thatch square.`}`;
+  // (On a phone the words go up under the buttons: at the foot they ran under the pedals.)
+  if (wantsTouch()) Object.assign(info.style, { bottom: 'auto', top: '84px', fontSize: '11px' });
   document.body.appendChild(info);
+  // Held on the throttle and going nowhere: say how to back up, which on a phone is not to be guessed.
+  const stuck = document.createElement('div');
+  stuck.textContent = wantsTouch() ? 'Stuck? Hold BRAKE to back up.' : 'Stuck? Hold the down arrow to back up.';
+  stuck.style.cssText = 'position:fixed;left:50%;top:38%;transform:translateX(-50%);padding:6px 12px;border-radius:8px;background:rgba(20,22,30,.78);color:#fff;font:600 14px ui-sans-serif,system-ui,sans-serif;pointer-events:none;z-index:4;display:none';
+  document.body.appendChild(stuck);
 
   // ---- Each frame.
   const size = new THREE.Vector2();
@@ -176,6 +183,7 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
     }
     poseCar(car.group, drive);
     dust.update(drive, dt);
+    stuck.style.display = drive.pinned > 1.4 ? 'block' : 'none';
     // (The land's height under the car: the drive reads it under each wheel.)
     const high = drive.y;
     car.setWheels(drive.steer, drive.speed * dt * car.rollPerMetre);

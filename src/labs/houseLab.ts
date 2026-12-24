@@ -297,6 +297,8 @@ export async function startHouseLab(asks: URLSearchParams, change: (lab: string)
   const repaint: Array<() => void> = [];
   const info = document.createElement('div');
   info.style.cssText = 'position:fixed;left:8px;bottom:8px;right:8px;z-index:3;font:12px/1.4 ui-sans-serif,system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.85);pointer-events:none';
+  // (On a phone the words go up under the buttons: at the foot they ran under the pedals.)
+  if (wantsTouch()) Object.assign(info.style, { bottom: 'auto', top: '118px', fontSize: '11px' });
   document.body.appendChild(info);
   const panel = document.createElement('div');
   panel.id = 'house-pictures';
@@ -546,7 +548,7 @@ export async function startHouseLab(asks: URLSearchParams, change: (lab: string)
     const missing = SLOT_NAMES.filter((slot) => !drawn.has(slot) && slot !== 'inside');
     const lines: string[] = [];
     if (missing.length) lines.push(`Not drawn yet: ${missing.join(', ')}${settings.standIns ? ' (stand-ins made in code are shown in their place)' : ' (a paper note stands in its place; "stand-ins" shows the lab working)'}.`);
-    lines.push(wantsTouch() ? 'Left thumb steers. Right thumb: GAS to go, BRAKE to stop, and held, to reverse; DRIFT starts a slide.' : 'Arrows or WASD drive, Space starts a slide, R puts the car back.');
+    lines.push(wantsTouch() ? 'Left thumb steers. Right thumb: GAS, BRAKE (held: reverse); roll up onto DRIFT and hold to slide.' : 'Arrows or WASD drive, hold Space with the throttle to slide, R puts the car back.');
     if (mode === 'scene') lines.push('The picture never moves. Drive along the road and into the yard: does the car stand on the ground, at the right size, with its shadow where shadows fall?');
     else lines.push('Drive past the near houses, then round the back of each, then look across the field at the far ones.');
     // (The painted scene has a second picture, behind the house's door.)
