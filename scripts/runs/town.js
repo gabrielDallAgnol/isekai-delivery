@@ -1,9 +1,16 @@
-// npm run play -- "?town" run=scripts/runs/town.js   The town from a command: from above, coming in by the gate, the main street, the middle, the square, a street of shops, the cross street. Pictures in scratch/shots/town_*.jpg.
+// npm run play -- "?town" run=scripts/runs/town.js   The town and its valley from a command: the start at the pass, the road down, the valley from a hill, the gate, the main street, the middle, the square, shops, a lane, the rice fields. Pictures in scratch/shots/town_*.jpg.
 const out = g.state();
 g.names(false);
-g.view([95, 135, 150, 0, 0, -25]);
-await shot('town_1_above');
+go(0.3);
+await shot('town_0_pass');
+g.view([150, 120, 420, 0, 5, 150]);
+await shot('town_1_road_down');
+g.view([-170, 60, 60, -40, 0, -20]);
+await shot('town_1b_valley');
 g.view(null);
+g.place(46, 272, 200);
+go(0.3);
+await shot('town_1c_bend');
 g.place(0, 118, 0);
 go(0.3);
 await shot('town_2_gate');
@@ -24,5 +31,8 @@ await shot('town_7_cross');
 g.place(-40, 30, 0);
 go(0.3);
 await shot('town_8_lane');
+g.view([-150, 9, -70, -100, 0, -20]);
+await shot('town_9_rice');
+g.view(null);
 out.calls = g.state().calls;
 return out;

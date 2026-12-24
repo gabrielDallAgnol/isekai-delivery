@@ -3,6 +3,7 @@ import type { RoadPoint } from '../look/ground';
 import type { TreeSpot } from '../look/trees';
 import { widthOf, type BayAsk } from './bays';
 import type { BuildingSpec, Footprint, TownBuilder } from './builder';
+import { Land, winding } from './land';
 
 /**
  * The town: a post town on a highway, laid out once from a number, so it is the same town on every visit.
@@ -33,9 +34,11 @@ export interface TownPlan {
   start: { x: number; z: number; heading: number };
   /** The box the car is kept in. */
   limits: { minX: number; maxX: number; minZ: number; maxZ: number };
-  /** The middle of it all and how far it reaches, for the ground's painted sheet and a view from above. */
+  /** The middle of the land and the length of its side, for the ground's painted sheet. */
   middle: { x: number; z: number };
-  reach: number;
+  size: number;
+  /** The land's shape: flat under the town, hills round it, the roads cut into them. */
+  land: Land;
 }
 
 function seeded(seed: number): () => number {
@@ -103,8 +106,36 @@ function kinds(r: () => number): Record<string, () => BuildingSpec> {
   };
 }
 
+/** A rice field seen from above, as a square that repeats: still water with rows of young rice. */
+function paddyTile(): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const g = canvas.getContext('2d')!;
+  g.fillStyle = 'rgb(126,168,170)';
+  g.fillRect(0, 0, 128, 128);
+  // (A paler streak of sky in the water.)
+  g.fillStyle = 'rgba(206,224,218,0.3)';
+  g.fillRect(0, 36, 128, 30);
+  g.strokeStyle = 'rgb(72,118,52)';
+  g.lineCap = 'round';
+  g.lineWidth = 3.4;
+  for (let row = 0; row < 8; row++) {
+    for (let col = 0; col < 8; col++) {
+      const x = col * 16 + 8;
+      const y = row * 16 + 10;
+      g.beginPath();
+      g.moveTo(x - 2, y + 3);
+      g.lineTo(x - 3, y - 4);
+      g.moveTo(x + 1, y + 3);
+      g.lineTo(x + 3, y - 5);
+      g.stroke();
+    }
+  }
+  return canvas;
+}
+
 /** Lay the town out and build it. */
-export function buildTown(builder: TownBuilder, seed = 1603, most = 170): TownPlan {
+export function buildTown(builder: TownBuilder, seed = 1603, most = 170, cells = 256): TownPlan {
   const r = seeded(seed);
   const make = kinds(r);
   const kit = builder.kit;
@@ -263,6 +294,31 @@ export function buildTown(builder: TownBuilder, seed = 1603, most = 170): TownPl
     builder.roof(m, 'gable', 6.6, 1.25, 4.6, 30, 1, true, 0.3);
   }
 
+  // ---- Rice fields on the flat ground either side of the town: flooded squares between low banks of earth.
+  {
+    const water = builder.patterned('paddy', paddyTile(), 0.5);
+    const bank = builder.flat(0x9c8763, 0.04);
+    const field = (x0: number, z0: number, w: number, d: number) => {
+      const m = at(x0 + w / 2, z0 + d / 2);
+      const sheet = new THREE.PlaneGeometry(w - 0.5, d - 0.5);
+      sheet.rotateX(-Math.PI / 2);
+      const uv = sheet.getAttribute('uv');
+      for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * (w / 3.5), uv.getY(k) * (d / 3.5));
+      sheet.translate(0, 0.07, 0);
+      builder.add(sheet, water, m, 0, false, true);
+      for (const s of [-1, 1]) {
+        builder.box(bank, m, w + 0.5, 0.2, 0.55, 0, 0, s * (d / 2));
+        builder.box(bank, m, 0.55, 0.2, d + 0.5, s * (w / 2), 0, 0);
+      }
+    };
+    for (const [fx, fz, cols, rows] of [[-131, -64, 3, 6], [78, 8, 3, 5]] as const) {
+      const w = 17.5;
+      const d = 15;
+      for (let cx = 0; cx < cols; cx++) for (let cz = 0; cz < rows; cz++) field(fx + cx * w, fz + cz * d, w, d);
+      built.push({ x: fx + (cols * w) / 2, z: fz + (rows * d) / 2, hx: (cols * w) / 2 + 2, hz: (rows * d) / 2 + 2 });
+    }
+  }
+
   // ---- Inside the blocks: storehouses and sheds, wherever there is room behind the houses.
   const taken = (x: number, z: number, radius: number) => !fits(x, z, radius, radius, 0);
   const lining = builder.footprints.length;
@@ -355,30 +411,178 @@ export function buildTown(builder: TownBuilder, seed = 1603, most = 170): TownPl
     yards.push({ x: f.x, z: f.z, halfX: f.halfW * cos + f.halfD * sin + 2.2, halfZ: f.halfW * sin + f.halfD * cos + 2.2 });
   }
   const roads: TownPlan['roads'] = [];
+  // The highway comes down to the south gate from a pass in the hills, in bends: the one stretch of road in this
+  // lab that is a road to drive and not a street to look at.
+  const pass = winding([
+    { x: 0, z: SOUTH },
+    { x: 0, z: SOUTH + 26 },
+    { x: 0, z: SOUTH + 56 },
+    { x: 9, z: SOUTH + 88 },
+    { x: 36, z: SOUTH + 112 },
+    { x: 60, z: SOUTH + 142 },
+    { x: 46, z: SOUTH + 176 },
+    { x: 8, z: SOUTH + 194 },
+    { x: -34, z: SOUTH + 206 },
+    { x: -58, z: SOUTH + 234 },
+    { x: -44, z: SOUTH + 268 },
+    { x: -8, z: SOUTH + 284 },
+    { x: 28, z: SOUTH + 298 },
+    { x: 42, z: SOUTH + 330 },
+    { x: 24, z: SOUTH + 364 },
+    { x: 0, z: SOUTH + 396 },
+  ]);
   for (const s of streets) {
     // (The two old roads run on out of the town; the lanes stop at its edge.)
-    const out = s.width >= STREET - 1 ? 170 : 4;
+    const old = s.width >= STREET - 1;
+    const out = old ? 190 : 4;
     const a = Math.min(s.from, s.to) - out;
     const b = Math.max(s.from, s.to) + out;
-    roads.push({ points: s.along === 'z' ? [{ x: s.at, z: a }, { x: s.at, z: b }] : [{ x: a, z: s.at }, { x: b, z: s.at }], width: s.width });
+    if (s.along === 'z' && s.at === 0) roads.push({ points: [{ x: 0, z: a }, ...pass], width: s.width });
+    else roads.push({ points: s.along === 'z' ? [{ x: s.at, z: a }, { x: s.at, z: b }] : [{ x: a, z: s.at }, { x: b, z: s.at }], width: s.width });
     const mid = (s.from + s.to) / 2;
     const half = Math.abs(s.to - s.from) / 2 + 3;
     yards.push(s.along === 'z' ? { x: s.at, z: mid, halfX: s.width / 2 + 3.5, halfZ: half } : { x: mid, z: s.at, halfX: half, halfZ: s.width / 2 + 3.5 });
   }
 
-  // ---- Trees: woods round about, and a pine here and there among the houses.
+  // ---- The land: flat under the town and its farms, hills beyond, the roads cut into them.
+  const middle = { x: 0, z: 90 };
+  const size = 900;
+  const land = new Land({ x: middle.x, z: middle.z, size, cells, flat: { x0: -136, x1: 136, z0: NORTH - 60, z1: SOUTH + 54 }, roads: roads.filter((road) => road.width >= STREET - 1), seed });
+
+  // ---- Trees: woods on the hills, thickest along the road down from the pass, and a pine here and there among
+  // the houses.
   const trees: TreeSpot[] = [];
-  const clear = (x: number, z: number, room: number) => !taken(x, z, room);
-  for (let i = 0; i < 900 && trees.length < most; i++) {
-    const x = between(-200, 200);
-    const z = between(NORTH - 150, SOUTH + 150);
+  const onRoad = (x: number, z: number, room: number) => roads.some((road) => road.points.some((p, i) => i % 2 === 0 && Math.hypot(p.x - x, p.z - z) < road.width / 2 + room)) || (Math.abs(x) < STREET / 2 + room && z < SOUTH + 60 && z > NORTH - 200) || (Math.abs(z - CROSS) < STREET / 2 + room && Math.abs(x) < 300);
+  const clear = (x: number, z: number, room: number) => !taken(x, z, room) && !onRoad(x, z, room);
+  for (let i = 0; i < 2400 && trees.length < most; i++) {
+    let x: number;
+    let z: number;
+    if (r() < 0.45) {
+      // Beside the road down from the pass.
+      const p = pass[Math.floor(between(12, pass.length - 1))];
+      x = p.x + between(-46, 46);
+      z = p.z + between(-30, 30);
+    } else {
+      x = between(-330, 330);
+      z = between(NORTH - 190, SOUTH + 330);
+    }
+    if (Math.hypot(x - middle.x, z - middle.z) > size * 0.4) continue;
     const inTown = x > WEST - 24 && x < EAST + 24 && z > NORTH - 4 && z < SOUTH + 4;
     if (inTown && r() < 0.8) continue;
-    if (!clear(x, z, inTown ? 4.5 : 3)) continue;
-    const low = r() < 0.25;
-    trees.push(low ? { kind: r() < 0.5 ? 'bush_a' : r() < 0.6 ? 'bush_b' : 'tree_sapling', x, z, scale: between(1.2, 2.4), turn: r() * 6.28 } : { kind: r() < 0.6 ? 'tree_pine_b' : 'tree_pine_a', x, z, scale: between(0.9, 1.7), turn: r() * 6.28 });
+    if (!clear(x, z, inTown ? 4.5 : 3.5)) continue;
+    const low = r() < 0.22;
+    const y = land.height(x, z);
+    trees.push(low ? { kind: r() < 0.5 ? 'bush_a' : r() < 0.6 ? 'bush_b' : 'tree_sapling', x, z, y, scale: between(1.2, 2.4), turn: r() * 6.28 } : { kind: r() < 0.6 ? 'tree_pine_b' : 'tree_pine_a', x, z, y, scale: between(0.9, 1.7), turn: r() * 6.28 });
   }
   for (const t of trees) if (t.kind.startsWith('tree_pine')) posts.push({ x: t.x, z: t.z, radius: 0.35 * t.scale });
+
+  // ---- The country: what stands on the hills and along the road down from the pass.
+  const on = (x: number, z: number, angle = 0) => here.makeRotationY(angle).setPosition(x, land.height(x, z), z).clone();
+  // Woods on the hills: plain dark conifers, hundreds of them for the cost of one thing to draw. (The pines with
+  // drawn leaves are kept for beside the road and in the town, where they are seen close.)
+  const needles = [builder.flat(0x3f6b3a, 0.1), builder.flat(0x4d7a40, 0.1), builder.flat(0x355c36, 0.1)];
+  const bark = builder.flat(0x4a3526, 0.05);
+  let woods = 0;
+  for (let i = 0; i < 9000 && woods < (most > 150 ? 760 : 420); i++) {
+    const x = between(middle.x - size * 0.43, middle.x + size * 0.43);
+    const z = between(middle.z - size * 0.43, middle.z + size * 0.43);
+    const high = land.height(x, z);
+    // (They keep to the high ground and the slopes, in clumps, and leave the valley floor and the roadsides open.)
+    const clump = Math.sin(x * 0.031 + 1.7) * Math.cos(z * 0.027 - 0.6) + Math.sin(x * 0.011 - z * 0.017);
+    if (high < 2.2 || clump < 0.15 || onRoad(x, z, 9)) continue;
+    const tall = between(5.5, 10.5);
+    const wide = tall * between(0.2, 0.27);
+    const m = on(x, z, r() * 6.28);
+    const green = needles[Math.floor(r() * needles.length)];
+    builder.rod(bark, m, wide * 0.16, wide * 0.22, tall * 0.3, 0, 0, 0, 0, 5);
+    for (let k = 0; k < 3; k++) {
+      const cone = new THREE.ConeGeometry(wide * (1 - k * 0.24), tall * 0.4, 7);
+      cone.translate(0, tall * (0.36 + k * 0.22), 0);
+      builder.add(cone, green, m, k === 0 ? 0.05 : 0);
+    }
+    woods++;
+  }
+  // Rocks, on the slopes and at the roadside.
+  const rock = [builder.flat(0x8f8b84, 0.08), builder.flat(0x7b7872, 0.08)];
+  for (let i = 0; i < 900; i++) {
+    const beside = r() < 0.5;
+    const p = pass[Math.floor(between(14, pass.length - 1))];
+    const x = beside ? p.x + between(-22, 22) : between(middle.x - size * 0.4, middle.x + size * 0.4);
+    const z = beside ? p.z + between(-22, 22) : between(middle.z - size * 0.4, middle.z + size * 0.4);
+    if (land.height(x, z) < 1.2 || onRoad(x, z, 2.2) || r() < 0.72) continue;
+    const big = between(0.5, 1.9);
+    const stone = new THREE.DodecahedronGeometry(big, 0);
+    stone.scale(1, between(0.5, 0.8), between(0.7, 1.1));
+    stone.translate(0, big * 0.22, 0);
+    builder.add(stone, rock[i % 2], on(x, z, r() * 6.28), 0.04);
+    if (big > 1) posts.push({ x, z, radius: big * 0.8 });
+  }
+  // Along the road down from the pass: a post-and-rail fence on the outside of every hard bend, and a marker stone
+  // every so often.
+  const stoneGrey = builder.flat(0x9a968e, 0.06);
+  let lastPost: { i: number; x: number; y: number; z: number; side: number } | null = null;
+  for (let i = 16; i + 3 < pass.length; i += 1) {
+    const [a, b, c] = [pass[i - 3], pass[i], pass[i + 3]];
+    const way = Math.atan2(c.x - a.x, c.z - a.z);
+    // (How hard the road bends here, and which way: positive bends toward +x of the way it runs.)
+    const bend = Math.atan2(c.x - b.x, c.z - b.z) - Math.atan2(b.x - a.x, b.z - a.z);
+    const hard = Math.atan2(Math.sin(bend), Math.cos(bend));
+    const outside = hard > 0 ? -1 : 1;
+    const ox = Math.cos(way) * outside;
+    const oz = -Math.sin(way) * outside;
+    if (Math.abs(hard) > 0.2 && i % 2 === 0) {
+      const px = b.x + ox * (STREET / 2 + 1.3);
+      const pz = b.z + oz * (STREET / 2 + 1.3);
+      const py = land.height(px, pz);
+      builder.box(paleWood, on(px, pz, way), 0.16, 1.0, 0.16, 0, 0, 0, 0.025);
+      posts.push({ x: px, z: pz, radius: 0.25 });
+      // Two rails back to the post before, if the fence was already running.
+      if (lastPost && lastPost.i === i - 2 && lastPost.side === outside) {
+        const dx = px - lastPost.x;
+        const dy = py - lastPost.y;
+        const dz = pz - lastPost.z;
+        const run = Math.hypot(dx, dz);
+        for (const high of [0.42, 0.76]) {
+          const rail = new THREE.BoxGeometry(0.09, 0.12, Math.hypot(run, dy));
+          rail.rotateX(-Math.atan2(dy, run));
+          rail.rotateY(Math.atan2(dx, dz));
+          rail.translate((px + lastPost.x) / 2, (py + lastPost.y) / 2 + high, (pz + lastPost.z) / 2);
+          builder.add(rail, paleWood, new THREE.Matrix4());
+        }
+      }
+      lastPost = { i, x: px, y: py, z: pz, side: outside };
+    }
+    if (i % 22 === 0) {
+      const mx = b.x - ox * (STREET / 2 + 0.9);
+      const mz = b.z - oz * (STREET / 2 + 0.9);
+      const m = on(mx, mz, way + 0.2);
+      builder.box(stoneGrey, m, 0.34, 0.85, 0.3, 0, 0, 0, 0.03);
+      builder.box(stoneGrey, m, 0.42, 0.14, 0.38, 0, 0.85, 0);
+    }
+  }
+
+  // The car starts at the top of the pass, looking down the road at the town. A red gate stands over the road there.
+  let top = pass.length - 2;
+  for (let i = Math.floor(pass.length / 2); i < pass.length - 1; i++) if (land.height(pass[i].x, pass[i].z) > land.height(pass[top].x, pass[top].z)) top = i;
+  top = Math.max(4, top - 3);
+  const heading = Math.atan2(-(pass[top - 1].x - pass[top].x), -(pass[top - 1].z - pass[top].z));
+  {
+    const g = pass[top - 6];
+    const m = on(g.x, g.z, Math.atan2(pass[top - 5].x - pass[top - 7].x, pass[top - 5].z - pass[top - 7].z));
+    const red = builder.flat(0xc4402f, 0.08);
+    const black = builder.flat(0x2a2422, 0.05);
+    for (const s of [-1, 1]) {
+      builder.rod(red, m, 0.26, 0.3, 5.2, s * 4.6, 0, 0, 0.035, 10);
+      builder.rod(black, m, 0.36, 0.38, 0.5, s * 4.6, 0, 0, 0.02, 10);
+      const side = new THREE.Vector3(s * 4.6, 0, 0).applyMatrix4(m);
+      posts.push({ x: side.x, z: side.z, radius: 0.5 });
+    }
+    builder.box(red, m, 10.6, 0.36, 0.42, 0, 4.2, 0, 0.03);
+    builder.box(red, m, 12.4, 0.4, 0.5, 0, 5.1, 0, 0.035);
+    builder.box(black, m, 13.0, 0.2, 0.62, 0, 5.5, 0, 0.03);
+    builder.box(red, m, 0.36, 0.55, 0.3, 0, 4.56, 0);
+  }
+
 
   return {
     footprints: builder.footprints,
@@ -386,9 +590,10 @@ export function buildTown(builder: TownBuilder, seed = 1603, most = 170): TownPl
     roads,
     yards,
     trees,
-    start: { x: 0, z: SOUTH + 46, heading: 0 },
-    limits: { minX: -190, maxX: 190, minZ: NORTH - 140, maxZ: SOUTH + 140 },
-    middle: { x: 0, z: (SOUTH + NORTH) / 2 },
-    reach: 150,
+    start: { x: pass[top].x, z: pass[top].z, heading },
+    limits: { minX: middle.x - size * 0.42, maxX: middle.x + size * 0.42, minZ: middle.z - size * 0.42, maxZ: middle.z + size * 0.42 },
+    middle,
+    size,
+    land,
   };
 }

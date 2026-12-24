@@ -93,29 +93,29 @@ export function groundTiles(): { turf: THREE.Texture; earth: THREE.Texture; moul
       });
     }
   });
-  // Earth: dry crust in flat dabs, with stones set in it, each with its line of ink below.
+  // Earth: packed and swept, as a street or a yard is. Soft flat dabs, long strokes of the brush lying one way, and a
+  // few small stones, each with its line of ink below. (It was a stony crust, which read as rubble under a town.)
   const earth = tile((g, each) => {
-    g.fillStyle = 'rgb(128,112,88)';
+    g.fillStyle = 'rgb(128,114,92)';
     g.fillRect(0, 0, PX, PX);
-    each(420, 110, (c) => blob(c, 16 + rand() * 60, 0.65, pick(['rgba(100,84,64,.4)', 'rgba(152,134,104,.4)', 'rgba(118,104,84,.45)'])));
-    each(700, 30, (c) => blob(c, 3 + rand() * 8, 0.6, pick(['rgba(88,72,54,.6)', 'rgba(168,150,118,.6)'])));
-    each(60, 60, (c) => {
-      c.strokeStyle = 'rgba(70,56,42,.5)';
-      c.lineWidth = 1.6;
+    each(360, 120, (c) => blob(c, 24 + rand() * 70, 0.6, pick(['rgba(112,98,78,.3)', 'rgba(146,132,106,.32)', 'rgba(124,110,90,.34)'])));
+    each(520, 90, (c) => {
+      const l = 30 + rand() * 70;
+      c.strokeStyle = pick(['rgba(104,90,70,.22)', 'rgba(156,142,114,.26)', 'rgba(140,126,100,.2)']);
+      c.lineWidth = 1.5 + rand() * 3;
+      c.lineCap = 'round';
       c.beginPath();
-      c.moveTo(-40, 0);
-      c.lineTo(-12, 6 - rand() * 12);
-      c.lineTo(10, 4 - rand() * 8);
-      c.lineTo(40, 10 - rand() * 20);
+      c.moveTo(-l, 0);
+      c.quadraticCurveTo(0, (rand() - 0.5) * 8, l, (rand() - 0.5) * 6);
       c.stroke();
     });
-    each(210, 40, (c) => {
-      const r = 5 + rand() ** 2 * 20;
-      c.rotate(-0.0);
-      blob(c, r * 1.14, 0.76, 'rgba(58,48,38,.75)');
-      blob(c, r, 0.72, pick(['rgb(142,136,122)', 'rgb(120,116,104)', 'rgb(160,150,130)']));
+    each(260, 30, (c) => blob(c, 2 + rand() * 5, 0.6, pick(['rgba(96,82,62,.4)', 'rgba(162,148,120,.45)'])));
+    each(46, 30, (c) => {
+      const r = 3 + rand() ** 2 * 9;
+      blob(c, r * 1.16, 0.76, 'rgba(70,58,46,.6)');
+      blob(c, r, 0.72, pick(['rgb(146,140,126)', 'rgb(128,122,108)', 'rgb(158,150,132)']));
       c.translate(-r * 0.15, -r * 0.16);
-      blob(c, r * 0.6, 0.6, 'rgba(192,184,164,.7)');
+      blob(c, r * 0.55, 0.6, 'rgba(190,182,164,.6)');
     });
   });
   // Leaf mould: leaves over leaves, going brown into the ground, and needles.
@@ -171,7 +171,18 @@ export interface GroundPlan {
   yards: Array<{ x: number; z: number; halfX: number; halfZ: number }>;
   /** Where trees stand, and how big: the ground is darker under them. */
   trees: Array<{ x: number; z: number; scale: number }>;
+  /**
+   * The land's own shape, if it is not flat: corners where they stand in the world, with the sheet laid over them
+   * edge to edge (src/town/land.ts makes one). Left out, the ground is a flat sheet.
+   */
+  shape?: THREE.BufferGeometry;
 }
+
+/** The colours of the ground from far off: fresh grass and pale swept earth, taken from the owner's painted yard. */
+const GRASS = 'rgb(102,124,64)';
+const GRASSES = ['118,138,72', '88,112,56', '112,120,68', '94,106,58', '128,142,78', '82,104,54'];
+const EARTHS = ['172,152,114', '160,140,104'];
+const RUT = '194,174,134';
 
 /** The ground: a plain base as far as the eye goes, and the painted sheet over the part that is driven on. */
 export function buildGround(plan: GroundPlan, seedStart = 7411): THREE.Group {
@@ -179,7 +190,7 @@ export function buildGround(plan: GroundPlan, seedStart = 7411): THREE.Group {
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const group = new THREE.Group();
   group.name = 'Ground';
-  const base = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), new THREE.MeshLambertMaterial({ color: 0x5f6649 }));
+  const base = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), new THREE.MeshLambertMaterial({ color: 0x66793f }));
   base.rotation.x = -Math.PI / 2;
   base.receiveShadow = true;
   base.name = 'Ground_Base';
@@ -204,15 +215,21 @@ export function buildGround(plan: GroundPlan, seedStart = 7411): THREE.Group {
     g.fillStyle = grad;
     g.fillRect(X(x) - r * k, Z(z) - r * k, 2 * r * k, 2 * r * k);
   };
-  g.fillStyle = 'rgb(82,88,56)';
+  g.fillStyle = GRASS;
   g.fillRect(0, 0, px, px);
-  const tones = ['98,106,62', '70,80,46', '92,80,54', '78,66,46', '108,112,66', '62,72,44'];
-  const dabs = Math.round(2600 * (size / 144) ** 2);
-  for (let i = 0; i < dabs; i++) dab(plan.x + (rand() - 0.5) * size, plan.z + (rand() - 0.5) * size, 0.6 + rand() * 2.6, tones[Math.floor(rand() * tones.length)], 0.3 + rand() * 0.3);
+  // (On a sheet with few pixels to a metre the dabs are made bigger and fewer: the same cover for less work.)
+  const coarse = Math.min(3, Math.max(1, 6 / k));
+  const dabs = Math.round((2600 * (size / 144) ** 2) / coarse ** 2);
+  for (let i = 0; i < dabs; i++) dab(plan.x + (rand() - 0.5) * size, plan.z + (rand() - 0.5) * size, (0.6 + rand() * 2.6) * coarse, GRASSES[Math.floor(rand() * GRASSES.length)], 0.3 + rand() * 0.3);
+  // Broad patches, so that a hillside is meadow, deeper grass and dry grass and not one green.
+  for (let i = 0; i < Math.round((size / 30) ** 2); i++) {
+    const tone = rand();
+    dab(plan.x + (rand() - 0.5) * size, plan.z + (rand() - 0.5) * size, 7 + rand() * 20, tone < 0.4 ? '74,104,54' : tone < 0.75 ? '148,158,84' : '134,132,80', 0.16 + rand() * 0.18);
+  }
   // Yards: trodden earth, worn most in the middle.
   for (const yard of plan.yards) {
-    const count = Math.round(yard.halfX * yard.halfZ * 5);
-    for (let i = 0; i < count; i++) dab(yard.x + (rand() - 0.5) * 2 * yard.halfX, yard.z + (rand() - 0.5) * 2 * yard.halfZ, 0.6 + rand() * 1.4, rand() < 0.5 ? '101,90,68' : '92,78,58', 0.34);
+    const count = Math.round(yard.halfX * yard.halfZ * 6);
+    for (let i = 0; i < count; i++) dab(yard.x + (rand() - 0.5) * 2 * yard.halfX, yard.z + (rand() - 0.5) * 2 * yard.halfZ, 0.7 + rand() * 1.5, EARTHS[i % 2], 0.4);
   }
   // Roads: packed earth from edge to edge, two paler ruts where the wheels of carts go, a frayed edge.
   for (const road of plan.roads) {
@@ -224,9 +241,9 @@ export function buildGround(plan: GroundPlan, seedStart = 7411): THREE.Group {
         const [cx, cz] = [a.x + ux * s, a.z + uz * s];
         for (let n = 0; n < 5; n++) {
           const off = (rand() - 0.5) * road.width * 0.96;
-          dab(cx - uz * off, cz + ux * off, 0.7 + rand() * 0.9, rand() < 0.5 ? '101,90,68' : '92,78,58', 0.36);
+          dab(cx - uz * off, cz + ux * off, 0.7 + rand() * 0.9, EARTHS[n % 2], 0.42);
         }
-        for (const rut of [-0.72, 0.72]) dab(cx - uz * (rut + (rand() - 0.5) * 0.3), cz + ux * (rut + (rand() - 0.5) * 0.3), 0.35 + rand() * 0.4, '118,106,82', 0.3);
+        for (const rut of [-0.72, 0.72]) dab(cx - uz * (rut + (rand() - 0.5) * 0.3), cz + ux * (rut + (rand() - 0.5) * 0.3), 0.35 + rand() * 0.4, RUT, 0.3);
       }
     }
   }
@@ -244,9 +261,9 @@ export function buildGround(plan: GroundPlan, seedStart = 7411): THREE.Group {
   g.imageSmoothingQuality = 'high';
   g.drawImage(small, 0, 0, px, px);
   // Flecks that read as earth and leaf mould close up.
-  const flecks = ['40,36,24', '58,50,34', '138,136,88', '122,104,70'];
-  for (let i = 0; i < 70000; i++) {
-    g.fillStyle = `rgba(${flecks[Math.floor(rand() * flecks.length)]},${0.1 + rand() * 0.22})`;
+  const flecks = ['62,70,40', '84,74,52', '150,156,96', '150,132,96'];
+  for (let i = 0; i < 70000 * (px / 2048) ** 2; i++) {
+    g.fillStyle = `rgba(${flecks[Math.floor(rand() * flecks.length)]},${0.08 + rand() * 0.16})`;
     g.beginPath();
     g.ellipse(rand() * px, rand() * px, 0.7 + rand() * 2.4, 0.6 + rand() * 1.1, rand() * Math.PI, 0, Math.PI * 2);
     g.fill();
@@ -262,11 +279,16 @@ export function buildGround(plan: GroundPlan, seedStart = 7411): THREE.Group {
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 8;
-  const mat = new THREE.MeshLambertMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  // A flat sheet lies a hair over the plain ground and leaves no depth behind. Land with hills has to hide what is
+  // behind a hill, itself included, so it keeps its depth; the plain ground under it was drawn first and kept none.
+  const flat = !plan.shape;
+  const mat = new THREE.MeshLambertMaterial({ map, transparent: true, depthWrite: !flat, ...(flat ? { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 } : {}) });
   paintedClose(mat);
-  const sheet = new THREE.Mesh(new THREE.PlaneGeometry(size, size), mat);
-  sheet.rotation.x = -Math.PI / 2;
-  sheet.position.set(plan.x, 0.008, plan.z);
+  const sheet = new THREE.Mesh(plan.shape ?? new THREE.PlaneGeometry(size, size), mat);
+  if (flat) {
+    sheet.rotation.x = -Math.PI / 2;
+    sheet.position.set(plan.x, 0.008, plan.z);
+  } else sheet.renderOrder = -0.5;
   sheet.receiveShadow = true;
   sheet.name = 'Ground_Sheet';
   group.add(sheet);

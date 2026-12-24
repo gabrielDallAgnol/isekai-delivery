@@ -22,7 +22,7 @@ export function developPicture(renderer: THREE.WebGLRenderer): void {
 export interface Daylight {
   sun: THREE.DirectionalLight;
   /** Keep the sun's shadows round this point on the ground. */
-  follow(x: number, z: number): void;
+  follow(x: number, z: number, y?: number): void;
 }
 
 /**
@@ -51,8 +51,8 @@ export function addDaylight(scene: THREE.Scene, reach: number, mapSize: number):
   const across = new THREE.Vector3(0, 1, 0).cross(TOWARD_SUN).normalize();
   const up = TOWARD_SUN.clone().cross(across).normalize();
   const at = new THREE.Vector3();
-  const follow = (x: number, z: number) => {
-    at.set(x, 0, z);
+  const follow = (x: number, z: number, y = 0) => {
+    at.set(x, y, z);
     const a = Math.round(at.dot(across) / step) * step;
     const b = Math.round(at.dot(up) / step) * step;
     const c = at.dot(TOWARD_SUN);

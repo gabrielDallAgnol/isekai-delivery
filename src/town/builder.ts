@@ -279,6 +279,11 @@ export class TownBuilder {
     });
   }
 
+  /** A small picture that repeats, lit flat: water with rice in it, and the like. `shine` is how much it glints. */
+  patterned(key: string, tile: HTMLCanvasElement, shine = 0): THREE.Material {
+    return this.material(`pattern_${key}`, () => toonMaterial({ map: pictureTexture(tile, true), rimStrength: 0.02, glint: shine }));
+  }
+
   /** Keep a piece, moved to where it stands. `ink` is how thick its outline is; 0 leaves it without one. */
   add(geometry: THREE.BufferGeometry, material: THREE.Material, at: THREE.Matrix4, ink = 0, cast = true, receive = true): void {
     const geo = solid(geometry);

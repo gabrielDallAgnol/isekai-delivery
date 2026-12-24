@@ -18,6 +18,8 @@ export interface TreeSpot {
   scale: number;
   /** Turned about its own trunk, radians. */
   turn: number;
+  /** How high the ground is there, if it is not flat. */
+  y?: number;
 }
 
 const uniforms = { uForestTime: { value: 0 } };
@@ -100,7 +102,7 @@ export function plantTrees(models: TreeModels, spots: TreeSpot[]): THREE.Group {
   group.name = 'Trees';
   for (const spot of spots) {
     const tree = models[spot.kind].clone();
-    tree.position.set(spot.x, 0, spot.z);
+    tree.position.set(spot.x, spot.y ?? 0, spot.z);
     tree.rotation.y = spot.turn;
     tree.scale.setScalar(spot.scale);
     group.add(tree);

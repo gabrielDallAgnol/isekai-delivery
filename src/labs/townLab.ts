@@ -48,7 +48,8 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
   if (!walls?.front) throw new Error('the town needs the wall sheet (public/art/house/walls.jpg)');
   const kit = takeApart(walls.front, walls.side, 2.7);
   const builder = new TownBuilder(kit, pictures.get('roof')?.canvas ?? null, light);
-  const plan = buildTown(builder, Number(asks.get('seed')) || 1603, light ? 110 : 170);
+  const plan = buildTown(builder, Number(asks.get('seed')) || 1603, light ? 120 : 190, light ? 170 : 256);
+  const land = plan.land;
   const town = builder.finish();
   world.add(town);
   world.add(mountains({ x: plan.middle.x, z: plan.middle.z }));
@@ -56,8 +57,9 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
     buildGround({
       x: plan.middle.x,
       z: plan.middle.z,
-      size: 420,
-      pixels: light ? 1024 : 2048,
+      size: plan.size,
+      pixels: light ? 2048 : 4096,
+      shape: land.geometry(),
       roads: plan.roads,
       yards: plan.yards,
       trees: plan.trees,
@@ -122,7 +124,7 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
   let behind = plan.start.heading;
   let manual = false;
   let view: number[] | null = null;
-  chase.position.set(plan.start.x, 2.4, plan.start.z + 7);
+  chase.position.set(plan.start.x + Math.sin(plan.start.heading) * 7, 2.4 + land.height(plan.start.x, plan.start.z), plan.start.z + Math.cos(plan.start.heading) * 7);
   const frame = (dt: number, draws = true) => {
     renderer.info.reset();
     const w = innerWidth;
@@ -146,6 +148,9 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
     }
     car.group.position.set(drive.x, 0, drive.z);
     car.group.rotation.y = drive.heading;
+    // (The land's height under the car.)
+    const high = land.height(drive.x, drive.z);
+    car.group.position.y = high;
     car.setWheels(drive.steer, drive.speed * dt * car.rollPerMetre);
     car.setLean(drive.lean.side, drive.lean.fore);
     swayTrees(dt);
@@ -162,14 +167,17 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
       chase.lookAt(view[3], view[4], view[5]);
     } else if (above) {
       // High over the car, looking down the street: the town as a map that is also a picture.
-      spot.set(drive.x + Math.sin(behind) * 46, 58, drive.z + Math.cos(behind) * 46);
+      spot.set(drive.x + Math.sin(behind) * 46, high + 58, drive.z + Math.cos(behind) * 46);
       chase.position.lerp(spot, 1 - Math.exp(-dt * 5));
-      ahead.set(drive.x - Math.sin(behind) * 14, 0, drive.z - Math.cos(behind) * 14);
+      ahead.set(drive.x - Math.sin(behind) * 14, high, drive.z - Math.cos(behind) * 14);
       chase.lookAt(ahead);
     } else {
       spot.set(drive.x + Math.sin(behind) * back, 2.35 * (1 + 0.3 * (tall - 1)), drive.z + Math.cos(behind) * back);
+      // (Over the land: as high above its own ground as it would be on the flat, and never under a rise behind the car.)
+      spot.y += Math.max(high, land.height(spot.x, spot.z) - 1.2);
       chase.position.lerp(spot, 1 - Math.exp(-dt * 9));
       ahead.set(drive.x - Math.sin(drive.heading) * 3.2, 1.05, drive.z - Math.cos(drive.heading) * 3.2);
+      ahead.y += land.height(ahead.x, ahead.z);
       chase.lookAt(ahead);
     }
     // (From above the haze is pushed back, or it would hide the far half of the town.)
@@ -181,7 +189,7 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
     }
     chase.updateMatrixWorld();
     sky.update(dt, chase);
-    daylight.follow(drive.x, drive.z);
+    daylight.follow(drive.x, drive.z, high);
     if (names) {
       for (const { el, at } of labels) {
         spot.copy(at).project(chase);
@@ -221,7 +229,7 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
     place: (x: number, z: number, degrees = 0) => {
       drive.place(x, z, THREE.MathUtils.degToRad(degrees));
       behind = drive.heading;
-      chase.position.set(x + Math.sin(behind) * 6.4, 2.35, z + Math.cos(behind) * 6.4);
+      chase.position.set(x + Math.sin(behind) * 6.4, 2.35 + land.height(x, z), z + Math.cos(behind) * 6.4);
     },
     /** Look from [x, y, z] at [x, y, z] (six numbers), or null to follow the car again. */
     view: (to: number[] | null) => (view = to),
