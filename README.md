@@ -25,6 +25,7 @@ npm run dev          # then open http://127.0.0.1:5174/ (the town), or /?house (
 - [docs/house-look-test.md](docs/house-look-test.md): the lab, the pictures it needs and their prompts, and what the first drawings showed
 - [docs/car.md](docs/car.md): the car's model sheet, its prompt, and the car built from it
 - [docs/credits.md](docs/credits.md): everything not made for this repository, and on what terms
-- [docs/research/](docs/research/): the research behind the concept
+- [docs/town.md](docs/town.md): the town and its valley, how one wall sheet becomes a hundred buildings, and two prompts for drawings that would add the most
+- [docs/research/](docs/research/): the research behind the concept, and [real places and games to learn from](docs/research/real-places-and-games.md) (whether real cities can be used, and what to take from other games)
 
 Where things are: `src/look/` is how the world is drawn (brought over from the `evolution` repo), `src/car/` the car and a plain way to drive it, `src/labs/` every lab, `public/art/` drawn pictures the labs load, `art/reference/` drawings that models are made from, `public/models/` models.
