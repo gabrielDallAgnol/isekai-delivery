@@ -33,18 +33,73 @@
 | Farmhouse | plaster, door, screens, plaster | hipped and gabled, steep | 18 |
 | Long farmhouse | plaster, screens, door, screens, plaster | hipped and gabled | 10 |
 | Row house | door and screens (or plaster), two to four homes long | gabled, low | 10 |
-| Shop | door and screens, a lean-to on posts along the front with a dyed curtain, sometimes a lantern | gabled or hipped | 18 |
-| Inn | two storeys, screens above and below, a skirt of roof between them, curtain and lantern | hipped and gabled | 4 |
+| Shop | door and screens, a lean-to on posts along the front with a dyed curtain over the way in, sometimes a lantern | gabled or hipped | 18 |
+| Inn | two storeys, screens above and below, a skirt of roof between them, curtain and lanterns | hipped and gabled | 4 |
 | Merchant's house | two storeys, slatted windows above | gabled, or hipped and gabled | 2 |
 | Storehouse | pale plaster, one door, walls made taller | gabled, dark boards | 18 |
 | Shed | one door | a point, or hipped | 22 |
 | Tea house | screens, a red curtain; a bench under a red parasol beside it | hipped | 1 |
 
-Also made from the same parts: a gate at each end of the main street, the well and the watch tower in the square, board fences round the farmyards, straw stacks, barrels, rice bales, crates and banners.
+Also made from the same parts, and from a few flat colours: a gate at each end of the main street, everything in the square, and what stands at each door. These are "The small things", below.
 
 **The town is laid out from a number** (`src/town/plan.ts`): a main street with a cross street through its middle and a square at the crossing, two lanes behind the main street and two more joining them, so there are blocks. Shops and inns stand at the middle, houses further out, storehouses and sheds inside the blocks, twelve farmhouses outside.
 
-**Everything that shares a material is joined into one mesh.** 103 buildings and all their things are 96 meshes. Measured in the lab (software drawing, so only the counts mean anything): about 520 draw calls and 290,000 triangles a frame on a phone's settings, about 870 and 530,000 on a desktop's. Most of both are the trees, not the town.
+**Everything that shares a material is joined into one mesh.** 103 buildings and all their things are 86 meshes (96 before the small things were made properly: they use fewer colours than the boxes they replaced). Measured in the lab from the car in the middle of the main street (software drawing, so only the counts mean anything): 535 draw calls and 369,000 triangles a frame on a phone's settings, 699 and 458,000 on a desktop's. Most of both are the trees, not the town. `npm run play -- "?town&quality=low&blind" run=scripts/runs/props.js` gives the numbers again.
+
+## The small things
+
+24 December 2026, the same day. The owner drove the town on his phone and asked for the small things to look better. They had been made in a hurry from plain boxes, rods and cones, and most of them read as dark blobs. They are now made one by one in `src/town/props.ts`, each a plain function that takes the builder and a place.
+
+**What there is.** Every one is cel shapes with an ink outline, as the buildings are.
+
+| Thing | What it is made of |
+|---|---|
+| Barrel, tub, bucket | staves (the owner's boards), dark hoops, a pale lid or blue water; the bucket has its bar handle |
+| Rain barrel | a barrel under a board with three buckets stood on it, as a street kept against fire |
+| Sake cask | the owner's thatch as straw matting, two turns of rope, a pale lid with a rope across |
+| Rice bale | a drum of his thatch whose dark courses are its ropes, a round straw cap on each end |
+| Crate | his boards, a batten near the foot and the top, a lid |
+| Handcart | two spoked wheels, a bed of boards on two beams that run on as the shafts, a bar to pull by; it rests on its shafts and can carry bales or crates |
+| Stone lantern | a foot, a shaft, a table, a lit box between four posts, a wide cap, a jewel |
+| Paper lantern | lit paper, three dark ribs, a dark cap at each end, hung from the lean-to's rail beside the curtain |
+| Shop's curtain | one cloth along the top, slit into strips below, a white disc or ring on each strip |
+| Banner | a pole, a bar at the top, ties, a band of a second colour |
+| Signboard | a pale plank under a strip of roof, standing on the lean-to, one plain shape painted on it |
+| Well | a ring of sixteen stone blocks in two courses, a roof on two posts, a pulley and rope, two buckets |
+| Watch tower | braced legs, a railed floor, a ladder, a roof, and a bell hung out under the eave; a rain barrel at its foot |
+| Notice board | on a bank of stone by the highway: two posts, a strip of roof, a wall of boards, four blank slips |
+| Tea house's seat | a bench under red felt with a pale edge, a tray of tea, a red parasol on pale ribs |
+| Gate | as before, with braces, a paper lantern under each end of the beam and a wing of fence to each side |
+| Fence | his boards under a rail, a post every few strides |
+| Straw stack | his thatch as a skirt of sheaves with a hat of straw tied over the pole |
+| Firewood | a dark block that is the shadow between the logs, their cut ends pale or weathered, a row of logs along the top |
+| By a door | a ladder against a wall, a broom, a stone to step up by with clogs on it, a pine in a blue pot, a trough, persimmons drying on strings under an eave |
+
+Nothing is written anywhere, and a crest is a plain disc or a ring.
+
+**The palette is small on purpose**, because a new colour is one more thing to draw each frame: the owner's boards and thatch; the buildings' dark timber; a worn wood, a pale wood, a grey stone, a near-black; four dyes (indigo, madder red, moss green, persimmon), which also colour water, pine needles and fruit; and lit paper. The dyes are taken down a little from their numbers, or they are louder than anything painted. The boards, the straw and the three plain colours give off a little of their own colour, as the walls do, so they can be read in the shade of a lean-to.
+
+**Where they stand.** Each kind of building has what belongs to it (`dress` in props.ts):
+
+- A shop: its goods between the posts of its lean-to and its wall, in the stretch that is not before the door (barrels, bales, crates, a cask and a tub, or a pine and a barrel); a signboard on the lean-to over the way in; at some a banner beside an end post.
+- An inn: a lantern at each end of its curtain, three casks, a bench, and a barrel, a tub or a crate.
+- The tea house: a bench and a tray under its lean-to, and its seat under the parasol in the square.
+- A merchant's house: a curtain on the wall over its door, a pine at each side, firewood or a low crate.
+- A storehouse: three bales by the door (on a lane, where there is no room, at the side, with two low chests by the door), a ladder up one wall at six in ten, a cart at some.
+- A shed: firewood along one side, or a tub, a bucket or a ladder.
+- A row of houses: at each door a stepping stone; between doors a broom, a bucket, a pine or firewood; at one end the rain barrel.
+- A farmhouse: firewood under the eave, at half of them persimmons drying over the screens, a bucket or a broom by the door. Outside the town it also has its fence and its straw stacks, and seven farms in ten have a cart or a trough in the yard.
+- The square: the well, the watch tower, the notice board turned to the crossing, the tea house's seat, a cart before the inn, a stone lantern at each side of the way to the inn's door.
+
+**The street is kept clear.** Nothing stands nearer the middle of a street than 0.45 m past its edge, which is where the nearest lean-to post can be; goods stand between a lean-to's posts and its wall. A house with no lean-to has only half a metre before that line, so what stands at its wall is slim. Measured for three towns (seeds 1603, 7 and 42): none of the circles the car is kept out of is nearer.
+
+**What the car cannot drive through.** Anything bigger than a bucket, a broom or a stepping stone has a circle in the plan's list: about 510 circles where there were 88, most of them along the fences, which had none. What stands under a lean-to has none of its own, because the building's box already covers it.
+
+**What it costs.** A frame from the middle of the main street went from 548 draw calls to 535 and from 313,000 triangles to 369,000 on a phone's settings (712 to 699 and 401,000 to 458,000 on a desktop's). A triangle is counted once when drawn, once more if it throws a shadow, once more for its outline, so hoops, ropes, ribs and caps do neither.
+
+**The town did not move.** The dice of the houses that trade and of the farms' stacks are still thrown in the plan, one for one as before, so every building and every tree stands where it stood (checked for seed 1603). Everything else about the small things is thrown from where the building stands.
+
+Pictures: `scratch/shots/props_*.jpg` and `close_*.jpg`, from `scripts/runs/props.js`.
 
 ## The drive
 
@@ -118,6 +173,8 @@ In still pictures (`scratch/shots/town_*.jpg`); the owner has to judge it moving
 
 - It reads as one town drawn by one hand. The joins between bays do not show.
 - The shops' lean-tos, curtains and banners do most of the work of making a street look lived in, and they are flat colour, not drawings.
+- With the small things made properly a shop reads as a shop from the street: its curtain's crests, its signboard and the goods under its lean-to. The lanes and the farmyards changed most, having had nothing.
+- A flat mark on cloth (a crest) is read at once in a picture shrunk to the size a phone shows it. Persimmons on strings and clogs on a stone are only seen from a stopped car.
 - The side of a street turned from the sun went too dark to read, so each wall is lifted a little by its own picture.
 - From far off the roofs are what is seen, and they are all one thatch. That is the first thing a new drawing would change.
 
@@ -127,8 +184,10 @@ In still pictures (`scratch/shots/town_*.jpg`); the owner has to judge it moving
 - **Thatch on everything.** Storehouses and town houses had tile or board roofs. The dark tone is the thatch drawing tinted, and reads as old thatch.
 - **No people, no animals, nothing moving but the car** and the trees.
 - The back of a building is its front the other way round. Nothing can be driven into.
-- The car is kept out of buildings by a circle round itself and a box round each building; narrow gaps between houses cannot be driven through.
-- The curtains, banners, bench and parasol are flat colours chosen in code. They are the only things in the town the owner did not draw.
+- The car is kept out of buildings by a circle round itself and a box round each building; narrow gaps between houses cannot be driven through. Small things are circles, and none of them can be knocked over.
+- The small things are shapes and flat colours chosen in code, wearing the owner's boards and thatch where they have boards or straw. Cloth, stone, lanterns and signs are not his drawing. A sheet of small things in his hand is the drawing that would change them most.
+- A farm can be laid out on one of the two roads that run on out of the town (in the town of seed 1603, the farm east of it on the cross street). The house itself then stands in the road, as it did before. Its fence now stops short of the road and a straw stack that would stand in the road is left out. Where the farms go is the plan's, and was not changed.
+- A pine can be planted in a road outside the town, as before (seed 1603: on the highway north of the far gate).
 - Not run on a real phone yet.
 
 ## Two drawings that would add the most

@@ -4,6 +4,7 @@ import type { TreeSpot } from '../look/trees';
 import { widthOf, type BayAsk } from './bays';
 import type { BuildingSpec, Footprint, TownBuilder } from './builder';
 import { Land, winding } from './land';
+import { DYES, dress, farmyard, gate, handcart, noticeBoard, stoneLantern, teaSeat, townGround, watchTower, well, type Stack } from './props';
 
 /**
  * The town: a post town on a highway, laid out once from a number, so it is the same town on every visit.
@@ -52,7 +53,7 @@ function seeded(seed: number): () => number {
   };
 }
 
-const CLOTHS = [0x2c3e6e, 0x8e2f2a, 0x39603f, 0xb9702c, 0x4a3a66, 0x23404a];
+const CLOTHS = DYES;
 
 /** The kinds of building, each a way of using the same bays. `r` picks between its variations. */
 function kinds(r: () => number): Record<string, () => BuildingSpec> {
@@ -228,71 +229,47 @@ export function buildTown(builder: TownBuilder, seed = 1603, most = 170, cells =
   stand(tea, square.x1 - widthOf(kit, tea.side) / 2 - 2.6, (square.z0 + square.z1) / 2 + 6, -Math.PI / 2);
   kept.unshift({ x: (square.x0 + square.x1) / 2, z: (square.z0 + square.z1) / 2, hx: (square.x1 - square.x0) / 2, hz: (square.z0 - square.z1) / 2 });
 
+  // What ground is free for the small things (props.ts): off the streets, out of the buildings, clear of each other.
+  const ground = townGround(
+    builder.footprints,
+    streets.map((s) => {
+      // (The two old roads run on out of the town; the lanes stop at its edge.)
+      const out = s.width >= STREET - 1 ? 170 : 4;
+      const a = Math.min(s.from, s.to) - out;
+      const b = Math.max(s.from, s.to) + out;
+      return s.along === 'z' ? { x0: s.at, z0: a, x1: s.at, z1: b, width: s.width } : { x0: a, z0: s.at, x1: b, z1: s.at, width: s.width };
+    }),
+    posts
+  );
   // The well: a stone ring under a little roof on two posts.
   {
     const wx = (square.x0 + square.x1) / 2 - 4;
     const wz = (square.z0 + square.z1) / 2 + 6;
-    const m = at(wx, wz, 0.3);
-    builder.rod(stone, m, 0.95, 1.0, 0.75, 0, 0, 0, 0.03, 12);
-    builder.rod(builder.flat(0x1a1c22, 0), m, 0.72, 0.72, 0.02, 0, 0.74, 0);
-    for (const s of [-1, 1]) builder.box(timber, m, 0.16, 2.5, 0.16, s * 1.15, 0, 0, 0.025);
-    builder.box(timber, m, 2.6, 0.14, 0.14, 0, 2.2, 0);
-    builder.rod(paleWood, m, 0.2, 0.17, 0.3, 0.2, 0.78, 0.1, 0.02, 8);
-    builder.roof(m, 'gable', 1.7, 1.15, 2.35, 34, 1, true, 0.24);
-    posts.push({ x: wx, z: wz, radius: 1.5 });
+    well(builder, at(wx, wz, 0.3), posts);
   }
   // The watch tower: four tall legs, a floor with a rail, a ladder, a little roof and a bell.
   {
     const tx = square.x0 + 5;
     const tz = square.z1 + 6;
-    const m = at(tx, tz, 0.1);
-    const high = 8.2;
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) builder.box(timber, m, 0.24, high, 0.24, sx * 1.05, 0, sz * 1.05, 0.03);
-    for (const y of [2.6, 5.2]) {
-      for (const s of [-1, 1]) {
-        builder.box(timber, m, 2.3, 0.14, 0.12, 0, y, s * 1.05);
-        builder.box(timber, m, 0.12, 0.14, 2.3, s * 1.05, y, 0);
-      }
-    }
-    builder.box(builder.planks(), m, 3.0, 0.14, 3.0, 0, 6.3, 0, 0.03);
-    for (const s of [-1, 1]) {
-      builder.box(timber, m, 3.0, 0.1, 0.1, 0, 7.2, s * 1.45);
-      builder.box(timber, m, 0.1, 0.1, 3.0, s * 1.45, 7.2, 0);
-    }
-    // The ladder leans on the south side.
-    for (const s of [-1, 1]) builder.box(paleWood, m, 0.08, 6.6, 0.08, s * 0.3, 0, 1.55);
-    for (let y = 0.5; y < 6.4; y += 0.5) builder.box(paleWood, m, 0.6, 0.06, 0.06, 0, y, 1.55);
-    builder.rod(builder.flat(0x4c4f45, 0.2), m, 0.16, 0.26, 0.42, 0, 7.5, 0, 0.02, 9);
-    builder.roof(m, 'pyramid', 2.1, 2.1, high, 36, 3, true, 0.22);
-    posts.push({ x: tx, z: tz, radius: 1.7 });
+    watchTower(builder, at(tx, tz, 0.1), posts);
   }
   // The tea house's bench under a red parasol.
   {
     const bx = square.x1 - 11;
     const bz = (square.z0 + square.z1) / 2 + 4;
-    const m = at(bx, bz, 0.25);
-    const red = builder.flat(0xb3332b, 0.04);
-    builder.box(red, m, 1.9, 0.1, 0.75, 0, 0.42, 0, 0.02);
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) builder.box(timber, m, 0.08, 0.42, 0.08, sx * 0.8, 0, sz * 0.28);
-    builder.rod(timber, m, 0.04, 0.04, 2.5, 1.3, 0, -0.5);
-    const shade = new THREE.ConeGeometry(1.5, 0.5, 14, 1, true);
-    shade.translate(1.3, 2.45, -0.5);
-    builder.add(shade, builder.flat(0xc23a2e, 0.06), m, 0.03);
-    posts.push({ x: bx, z: bz, radius: 1.1 });
+    teaSeat(builder, at(bx, bz, 0.25), posts);
+  }
+  // The board the town's notices hang on, turned to the crossing; a cart left standing before the inn; and a stone
+  // lantern at each side of the way to the inn's door.
+  {
+    noticeBoard(builder, at(square.x0 + 3.2, square.z0 - 19, -Math.PI / 4), posts);
+    handcart(builder, at(square.x1 - 9.5, square.z1 + 15.5, 2.3), 'crates', posts);
+    const lz = square.z1 + widthOf(kit, inn.side) + 5.3;
+    for (const s of [-1, 1]) stoneLantern(builder, at((square.x0 + square.x1) / 2 + 3 + s * 3.4, lz, 0), posts);
   }
 
   // ---- A gate at each end of the main street: two great posts, two beams, a roof.
-  for (const gz of [SOUTH + 10, NORTH - 10]) {
-    const m = at(0, gz, 0);
-    for (const s of [-1, 1]) {
-      builder.box(timber, m, 0.5, 4.7, 0.5, s * 5.1, 0, 0, 0.04);
-      builder.box(stone, m, 0.8, 0.3, 0.8, s * 5.1, 0, 0, 0.02);
-      posts.push({ x: s * 5.1, z: gz, radius: 0.5 });
-    }
-    builder.box(timber, m, 12.2, 0.42, 0.42, 0, 4.1, 0, 0.035);
-    builder.box(timber, m, 10.6, 0.26, 0.3, 0, 3.4, 0);
-    builder.roof(m, 'gable', 6.6, 1.25, 4.6, 30, 1, true, 0.3);
-  }
+  for (const gz of [SOUTH + 10, NORTH - 10]) gate(builder, at(0, gz, 0), posts);
 
   // ---- Rice fields on the flat ground either side of the town: flooded squares between low banks of earth.
   {
@@ -345,63 +322,33 @@ export function buildTown(builder: TownBuilder, seed = 1603, most = 170, cells =
     yards.push({ x, z, halfX: 11, halfZ: 10 });
     const m = at(x, z, angle);
     const w = widthOf(kit, spec.front);
-    // A fence across the front of the yard, with a gap to come in by.
-    const planks = builder.planks();
-    for (const s of [-1, 1]) {
-      const run = w / 2 + 2.5;
-      const geo = new THREE.BoxGeometry(run, 1.05, 0.08);
-      const uv = geo.getAttribute('uv');
-      for (let k = 0; k < uv.count; k++) uv.setX(k, uv.getX(k) * (run / 1.8));
-      geo.translate(s * (run / 2 + 2.2), 0.525, 9.5);
-      builder.add(geo, planks, m, 0.025);
-      builder.box(timber, m, 0.16, 1.25, 0.16, s * 2.2, 0, 9.5, 0.02);
-    }
-    // Straw stacks and a shed's worth of things by the wall.
-    const straw = builder.straw(0xe9dcae, 0.08);
+    // A fence across the front of the yard, with a gap to come in by, stacks of straw, and what a farm leaves out of
+    // doors (props.ts). Where the stacks stand and how big they are is thrown here, as it always was.
+    const stacks: Stack[] = [];
     for (let k = 0; k < 2 + Math.floor(r() * 3); k++) {
-      const stack = new THREE.ConeGeometry(between(0.9, 1.3), between(1.5, 2.1), 9);
-      stack.translate(-w / 2 - between(2, 5), 0.9, between(-3, 5));
-      builder.add(stack, straw, m, 0.03);
+      const radius = between(0.9, 1.3);
+      const high = between(1.5, 2.1);
+      stacks.push({ radius, high, x: -w / 2 - between(2, 5), z: between(-3, 5) });
     }
+    farmyard(builder, m, w, stacks, ground);
   }
 
-  // ---- Things in the street: barrels, bales, crates and banners outside the shops.
-  const barrel = builder.flat(0x6b4f3a, 0.08);
-  const bale = builder.straw(0xf0e2b4, 0.06);
+  // ---- Things in the street: what stands at each door, under each eave and before each shop (props.ts). The dice
+  // of the houses that trade are thrown here, one for one as they always were, so that everything laid out after
+  // them stays where it was.
   for (const f of [...builder.footprints]) {
-    if (!['shop', 'inn', "merchant's house", 'tea house'].includes(f.name)) continue;
     const m = at(f.x, f.z, f.angle);
-    const frontZ = f.halfD + 0.1;
-    const what = r();
-    const sx = (r() < 0.5 ? -1 : 1) * (f.halfW - 0.7);
-    if (what < 0.3) {
-      for (let k = 0; k < 2 + Math.floor(r() * 2); k++) builder.rod(barrel, m, 0.36, 0.33, 0.82, sx - Math.sign(sx) * k * 0.8, 0, frontZ + (k % 2) * 0.1 - 0.5, 0.025, 10);
-    } else if (what < 0.55) {
-      // Rice bales, stacked three and two.
-      for (let k = 0; k < 5; k++) {
-        const geo = new THREE.CylinderGeometry(0.3, 0.3, 0.95, 10);
-        geo.rotateX(Math.PI / 2);
-        geo.translate(sx - Math.sign(sx) * (k < 3 ? k * 0.62 : (k - 3) * 0.62 + 0.31), k < 3 ? 0.3 : 0.83, frontZ - 0.55);
-        builder.add(geo, bale, m, 0.022);
-      }
-    } else if (what < 0.75) {
-      for (let k = 0; k < 2; k++) builder.box(builder.planks(), m, 0.8, 0.6, 0.7, sx - Math.sign(sx) * k * 0.9, 0, frontZ - 0.5, 0.025, between(-0.2, 0.2));
-      builder.box(builder.planks(), m, 0.7, 0.5, 0.6, sx - Math.sign(sx) * 0.4, 0.6, frontZ - 0.5, 0.025, 0.3);
+    if (!['shop', 'inn', "merchant's house", 'tea house'].includes(f.name)) {
+      dress(builder, m, f, ground);
+      continue;
     }
-    if (r() < 0.45) {
-      // A banner on a pole.
-      const px = -sx * 1.02;
-      const cloth = builder.flat(CLOTHS[Math.floor(r() * CLOTHS.length)], 0);
-      builder.rod(timber, m, 0.04, 0.05, 4.6, px, 0, frontZ + 0.25, 0, 6);
-      builder.box(timber, m, 0.75, 0.05, 0.05, px + 0.33, 4.4, frontZ + 0.25);
-      const flag = new THREE.PlaneGeometry(0.62, 2.9);
-      flag.translate(px + 0.36, 2.9, frontZ + 0.25);
-      builder.add(flag, builder.flat((cloth as THREE.MeshToonMaterial).color.getHex(), 0), m, 0, false, false);
-      const backSide = new THREE.PlaneGeometry(0.62, 2.9);
-      backSide.rotateY(Math.PI);
-      backSide.translate(px + 0.36, 2.9, frontZ + 0.25);
-      builder.add(backSide, cloth, m, 0, false, false);
-    }
+    const goods = r();
+    const side = r() < 0.5 ? -1 : 1;
+    let count = 0;
+    if (goods < 0.3) while (count < 2 + Math.floor(r() * 2)) count++;
+    const turns = goods >= 0.55 && goods < 0.75 ? [between(-0.2, 0.2), between(-0.2, 0.2)] : [];
+    const banner = r() < 0.45 ? CLOTHS[Math.floor(r() * CLOTHS.length)] : undefined;
+    dress(builder, m, f, ground, { goods, side, count, turns, banner });
   }
 
   // ---- The ground under it: trodden earth along the streets and under every building.
