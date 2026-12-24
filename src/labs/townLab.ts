@@ -166,7 +166,13 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
   for (const f of plan.footprints) counts.set(f.name, (counts.get(f.name) ?? 0) + 1);
   info.textContent = `${wantsTouch() ? 'Left thumb steers. Right thumb: GAS to go, BRAKE to stop, and held, to reverse. To slide: roll the thumb up from GAS onto DRIFT and hold it there; steer against the slide to keep it; slide back down to GAS to end it.' : 'Arrows or WASD drive: up to go, down to brake and then reverse. Hold Space with the throttle and the steering to slide; let it go to end the slide. R puts the car back.'}\n${pass ? pass.words : `${plan.footprints.length} buildings from one wall sheet and one thatch square.`}`;
   // (On a phone the words go up under the buttons: at the foot they ran under the pedals.)
-  if (wantsTouch()) Object.assign(info.style, { bottom: 'auto', top: '84px', fontSize: '11px' });
+  if (wantsTouch()) {
+    Object.assign(info.style, { bottom: 'auto', fontSize: '11px' });
+    // (Under the buttons, however many rows of them this screen needs.)
+    const under = () => (info.style.top = `${bar.offsetHeight + 4}px`);
+    new ResizeObserver(under).observe(bar);
+    under();
+  }
   document.body.appendChild(info);
   // Held on the throttle and going nowhere: say how to back up, which on a phone is not to be guessed.
   const stuck = document.createElement('div');
