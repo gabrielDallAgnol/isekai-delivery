@@ -73,4 +73,4 @@ const run = (pace) => {
   keys([]);
   return { pace, reachedTheFoot: at >= road.length - 8, seconds: +seconds.toFixed(1), fastest: +fastest.toFixed(1), strayedMost: +strayedMost.toFixed(1), secondsOffTheRoad: +offRoad.toFixed(1), slidMost: +slidMost.toFixed(0), secondsSliding: +sliding.toFixed(1), secondsBackwards: +backwards.toFixed(1), secondsStuck: +stuck.toFixed(1), hits };
 };
-return { handling: drive.easy === undefined ? 'drift (the only one)' : drive.easy ? 'easy' : 'drift', gentle: run(11), brisk: run(16), fast: run(21) };
+return { handling: drive.easy === undefined ? 'drift (the only one)' : drive.easy ? 'easy' : 'drift', gentle: run(11), brisk: run(16), fast: run(21), throttleNeverLifted: run(99) };

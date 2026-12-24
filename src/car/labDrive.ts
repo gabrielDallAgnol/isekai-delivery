@@ -138,10 +138,10 @@ const YAW_MOST = 2.2;
  * The drift tuning above takes any firm steering with the throttle down as asking for a slide. That is right for
  * someone who came to slide, and it puts everyone else into the trees: a driver on keys, whose steering is all or
  * nothing, was measured sliding at up to 82 degrees at a gentle pace and leaving the road for good at a brisk one
- * (scripts/runs/novice.js). With `easy` set a slide has to be started, with the handbrake. Until one is, the car
- * is helped to hold its line: the power is taken off as the tail steps out, the wheels are turned to bring it back,
- * lifting off slows all four wheels and not the rear two, and the brakes are more at the front. Once a slide is
- * started it is held and ended exactly as in the drift tuning.
+ * (scripts/runs/novice.js). With `easy` set a slide is asked for by holding the handbrake, and lasts as long as
+ * it is held. Otherwise the car is helped to hold its line: the power is taken off as the tail steps out and for a
+ * bend, the wheels are turned to bring the tail back, lifting off slows all four wheels and not the rear two, and
+ * the brakes are more at the front.
  */
 /** The help comes in between these two angles of tail-out when no slide has been asked for. */
 const EASY_FROM = (4 * Math.PI) / 180;
@@ -149,8 +149,6 @@ const EASY_FULL = (10 * Math.PI) / 180;
 /** The power comes off between these two. */
 const POWER_OFF_FROM = (3 * Math.PI) / 180;
 const POWER_OFF_FULL = (9 * Math.PI) / 180;
-/** A slide that was asked for is over once the tail is back inside this, with the handbrake off. */
-const SLIDE_OVER = (5 * Math.PI) / 180;
 /** The engine's push and the top speed, as shares of the drift tuning's; and the brakes' share at the front. */
 const EASY_ENGINE = 0.78;
 const EASY_TOP = 0.77;
@@ -158,6 +156,36 @@ const EASY_BRAKES_FRONT = 0.64;
 /** Keys are all or nothing: the steering follows them this fast going on, and coming off (a second). */
 const HAND_ON = 5;
 const HAND_OFF = 11;
+/**
+ * In easy handling a slide lasts for as long as the handbrake is held, and no longer: brushing the pedal by mistake
+ * costs a moment and not the rest of the bend. So that a held handbrake does not simply stop the car, it locks the
+ * rear wheels only for this long (seconds) when the throttle is down, which is enough to swing the tail out; after
+ * that it only says "keep sliding". With the throttle up it is a handbrake for as long as it is held.
+ */
+const KICK = 0.4;
+/** The slide a held handbrake settles to in easy handling, and how far the steering moves it: shallower than the drift tuning's, so the speed is kept. */
+const EASY_HELD = (29 * Math.PI) / 180;
+const EASY_SWING = (4 * Math.PI) / 180;
+/**
+ * With the wheel held far over and the throttle down, easy handling lifts for the player: a pedal on a phone is all
+ * or nothing, and nothing else slows the car for a bend. The power comes off, and the engine holds the car back,
+ * between these two shares of the lock, above this speed.
+ */
+const BEND_FROM = 0.45;
+const BEND_FULL = 0.9;
+const BEND_SLOW = 9;
+const BEND_FAST = 13;
+
+// ---- For anyone, in either handling.
+/** Past its top speed the engine holds the car back this hard for each metre a second over: a hill cannot run away with it. */
+const OVER_TOP = 1.8;
+/** After braking to a stop, the brake has to be held this long before it backs the car up. */
+const BEFORE_BACKING = 0.45;
+/** With no pedal down the car stands still below this speed, on a slope too. */
+const STANDS = 0.5;
+/** Pushed against something at less than this speed, the nose is turned along it this fast (radians a second), so the car comes away. */
+const COMES_AWAY_UNDER = 3;
+const COMES_AWAY = 1.3;
 
 /** How much of a slope's pull the car feels. Less than all of it: a parked car creeps downhill and does not race. */
 const SLOPE_PULL = 0.5;
@@ -223,6 +251,13 @@ export class LabDrive {
   private swinging = 0;
   /** The steering as the hands have it, which follows the keys a little late in easy handling. */
   private hand = 0;
+  /** How long the handbrake has been held this time, seconds. */
+  private pulled = 0;
+  /** Whether the car was braked to a stop and the brake not yet let go, and for how long it has stood so. */
+  private brakedToRest = false;
+  private stoodFor = 0;
+  /** How long the throttle has been down with the car going nowhere, seconds: the page says how to back up. */
+  pinned = 0;
   /** What the tyres are doing to the car, eased: it is what moves the weight about. */
   private pushed = { fore: 0, side: 0 };
   /** One tyre's answer, kept here so that a step makes nothing to be thrown away. */
@@ -245,6 +280,8 @@ export class LabDrive {
     this.outBefore = this.swinging = 0;
     this.steer = this.hand = 0;
     this.drifting = false;
+    this.pulled = this.stoodFor = this.pinned = 0;
+    this.brakedToRest = false;
     this.slip = this.sliding = 0;
     this.lean.side = this.lean.fore = 0;
     this.pushed.side = this.pushed.fore = 0;
@@ -340,8 +377,9 @@ export class LabDrive {
     const easy = this.easy;
     // (In easy handling the steering follows a key a little late, so a tap is a nudge and not a lurch.)
     const wantHand = Math.min(1, Math.max(-1, input.steer));
-    if (easy) this.hand += (wantHand - this.hand) * Math.min(1, dt * (Math.abs(wantHand) > Math.abs(this.hand) ? HAND_ON : HAND_OFF));
+    if (easy && input.keys) this.hand += (wantHand - this.hand) * Math.min(1, dt * (Math.abs(wantHand) > Math.abs(this.hand) ? HAND_ON : HAND_OFF));
     else this.hand = wantHand;
+    this.pulled = handbrake > 0.2 ? this.pulled + dt : 0;
     const steerAsked = this.hand;
 
     // ---- The steering. Out of a slide the wheels go where they are told, with less lock the faster the car goes.
@@ -359,10 +397,8 @@ export class LabDrive {
     const rolling = smooth(Math.hypot(ahead, aside), 2.5, 6) * smooth(ahead, -1.5, 0.5);
     const held = Math.min(1, Math.abs(steerAsked));
     // Easy handling: a slide is started with the handbrake, and lasts until the tail is back in line.
-    if (easy) {
-      if (handbrake > 0.2 && rolling > 0.5) this.drifting = true;
-      else if (this.drifting && handbrake <= 0.2 && (out < SLIDE_OVER || rolling < 0.2)) this.drifting = false;
-    } else this.drifting = false;
+    // Easy handling: a slide is asked for by holding the handbrake, and for no longer than it is held.
+    this.drifting = easy && handbrake > 0.2 && rolling > 0.5;
     const wanted = !easy || this.drifting;
     const helped = wanted
       ? rolling * smooth(out, FREE_FROM + (HELP_FROM - FREE_FROM) * held, FREE_FULL + (HELP_FULL - FREE_FULL) * held)
@@ -373,8 +409,10 @@ export class LabDrive {
     // until a slide has been started.)
     const asked = wanted ? smooth(held, 0.25, 0.85) : 0;
     const powered = Math.max(this.gas, handbrake);
-    const settle = asked * (powered * (HELD + SWING * into) + handbrake * DEEPER + (1 - powered) * LIFTED * Math.max(0, Math.sign(into)));
-    const caught = smooth(out - handbrake * DEEPER, CATCH_FROM, CATCH_FULL);
+    // (In easy handling the slide is shallower and the handbrake does not deepen it: it is held down all through.)
+    const deeper = easy ? 0 : handbrake * DEEPER;
+    const settle = asked * (powered * (easy ? EASY_HELD + EASY_SWING * into : HELD + SWING * into) + deeper + (1 - powered) * LIFTED * Math.max(0, Math.sign(into)));
+    const caught = smooth(out - deeper, CATCH_FROM, CATCH_FULL);
     this.swinging += ((out - this.outBefore) / dt - this.swinging) * Math.min(1, dt * 25);
     this.outBefore = out;
     // (With no slide asked for, the wheels may be turned outside the car's way whichever way the steering is held:
@@ -389,10 +427,12 @@ export class LabDrive {
     let push = 0;
     /** How much of the rear wheels' push reaches the car: all of it, but for the extra spin of a slide. */
     let reaches = 1;
-    let hold = handbrake * HANDBRAKE;
+    // (In easy handling, with the throttle down, the handbrake locks the wheels only to start the slide.)
+    let hold = handbrake * HANDBRAKE * (easy && throttle > 0.3 ? 1 - smooth(this.pulled, KICK * 0.7, KICK) : 1);
     let holdFront = 0;
     // Easy handling with no slide asked for: the power comes off as the tail steps out.
-    const power = wanted ? throttle : throttle * (1 - 0.92 * rolling * smooth(out, POWER_OFF_FROM, POWER_OFF_FULL));
+    const forBend = wanted ? 0 : smooth(held, BEND_FROM, BEND_FULL) * smooth(ahead, BEND_SLOW, BEND_FAST);
+    const power = wanted ? throttle : throttle * (1 - 0.92 * rolling * smooth(out, POWER_OFF_FROM, POWER_OFF_FULL)) * (1 - forBend);
     const engine = easy ? ENGINE * EASY_ENGINE : ENGINE;
     const top = easy ? TOP_SPEED * EASY_TOP : TOP_SPEED;
     const brakesFront = easy && !wanted ? EASY_BRAKES_FRONT : BRAKES_FRONT;
@@ -415,10 +455,20 @@ export class LabDrive {
       if (ahead > 0.3) {
         hold += brake * BRAKES * (1 - brakesFront);
         holdFront += brake * BRAKES * brakesFront;
-      } else push -= brake * REVERSE * Math.min(1, Math.max(0, BACK_SPEED + ahead));
-    }
+        this.brakedToRest = true;
+        this.stoodFor = 0;
+      } else {
+        // Braked to a stop with the brake still held: it stands a moment before it backs up, so that a stop is a stop.
+        if (this.brakedToRest && (this.stoodFor += dt) > BEFORE_BACKING) this.brakedToRest = false;
+        if (this.brakedToRest) {
+          hold += BRAKES * 0.5;
+          holdFront += BRAKES * 0.5;
+        } else push -= brake * REVERSE * Math.min(1, Math.max(0, BACK_SPEED + ahead));
+      }
+    } else this.brakedToRest = false;
     // (With no pedal down the engine holds the car back.)
-    const coast = (1 - Math.max(throttle, brake)) * Math.min(COAST_MOST, COAST_STILL * Math.tanh(Math.abs(ahead) / 0.6) + COAST_FAST * Math.abs(ahead));
+    // (The pedal as the engine has it: in easy handling it has been lifted for a bend.)
+    const coast = (1 - Math.max(wanted ? throttle : power, brake)) * Math.min(COAST_MOST, COAST_STILL * Math.tanh(Math.abs(ahead) / 0.6) + COAST_FAST * Math.abs(ahead)) + Math.max(0, ahead - top) * OVER_TOP;
     // (Through the rear wheels, which is what lets a lift of the throttle start a slide; in easy handling with no
     // slide asked for, through all four, which does not.)
     if (wanted) hold += coast;
@@ -477,6 +527,9 @@ export class LabDrive {
     turning = Math.min(YAW_MOST, Math.max(-YAW_MOST, turning));
     // (Held on the handbrake at a standstill it stays put, slope or no slope.)
     if (handbrake > 0 && throttle === 0 && brake === 0 && Math.hypot(ahead, aside) < 0.12 && Math.abs(turning) < 0.1) ahead = aside = turning = 0;
+    // With no pedal down at all it stands where it has stopped, and does not roll back down a hill.
+    if (throttle === 0 && brake === 0 && handbrake === 0 && Math.hypot(ahead, aside) < STANDS && Math.abs(turning) < 0.3) ahead = aside = turning = 0;
+    this.pinned = throttle > 0.5 && Math.hypot(ahead, aside) < 0.5 ? this.pinned + dt : 0;
 
     this.heading += turning * dt;
     const hs = Math.sin(this.heading);
@@ -516,6 +569,24 @@ export class LabDrive {
     this.wx *= kept;
     this.wz *= kept;
     this.turning *= kept;
+    // Pushed against it and going nowhere, the nose is turned along it, away from where it is pressing: holding the
+    // throttle against a tree or a wall then brings the car off it, where it used to stay for good.
+    const speed = Math.hypot(this.wx, this.wz);
+    if (this.gas > 0.3 && speed < COMES_AWAY_UNDER) {
+      const noseX = -Math.sin(this.heading);
+      const noseZ = -Math.cos(this.heading);
+      const pressing = -(noseX * nx + noseZ * nz);
+      if (pressing > 0.05) {
+        // (The way along the thing that the nose is already leaning; dead square, the steering says which, or left.)
+        let lean = noseX * -nz + noseZ * nx;
+        if (Math.abs(lean) < 0.08) lean = this.hand !== 0 ? -this.hand : 1;
+        const tx = -nz * Math.sign(lean);
+        const tz = nx * Math.sign(lean);
+        // (Turning the heading up turns the nose to its own left.)
+        const toLeft = tx * -Math.cos(this.heading) + tz * Math.sin(this.heading);
+        this.heading += Math.sign(toLeft) * COMES_AWAY * dt * (1 - speed / COMES_AWAY_UNDER);
+      }
+    }
   }
 
   /** Keep the car out of the posts and the blocks, and inside its limits. */
@@ -528,7 +599,7 @@ export class LabDrive {
       if (gap < least && gap > 1e-4) {
         this.x = post.x + (dx / gap) * least;
         this.z = post.z + (dz / gap) * least;
-        this.touch(dx / gap, dz / gap, dt, 6);
+        this.touch(dx / gap, dz / gap, dt, 2.5);
       }
     }
     for (const block of this.blocks) {
@@ -571,7 +642,7 @@ export class LabDrive {
       const pz = lz + oz * push;
       this.x = block.x + px * cos + pz * sin;
       this.z = block.z - px * sin + pz * cos;
-      this.touch(ox * cos + oz * sin, -ox * sin + oz * cos, dt, 5);
+      this.touch(ox * cos + oz * sin, -ox * sin + oz * cos, dt, 2.2);
     }
     if (this.limits) {
       const x = Math.min(this.limits.maxX, Math.max(this.limits.minX, this.x));
