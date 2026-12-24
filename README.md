@@ -12,6 +12,7 @@ npm run dev          # then open http://127.0.0.1:5174/ (the town), or /?house (
 | Tool | Where | What it shows | Its doc |
 |---|---|---|---|
 | The town | the page with no switch, or `?town` (`&seed=7`, `&quality=low`) | A whole post town to drive through, every building put together from the one drawn wall sheet and the one thatch square | [docs/town.md](docs/town.md) |
+| Things to break | `?town&proving` | In place of the town, a yard with rows of barrels, a fence, one of each small thing, two shops and a shed, to drive through and see broken | [docs/town.md](docs/town.md#things-break) |
 | A real pass | `?pass`, or the town's **real pass** button | 1.6 km of a real Japanese mountain road on the real shape of its hills, to see whether real land is good to drift on | [docs/real-pass.md](docs/real-pass.md) |
 | The house look test | `?house` (`?house=scene`, `&standins`, `&quality=low`, `&car=built`) | One drawn farmhouse four ways beside the car: a generated shape, a painted shell, a cut-out, a painted scene. To judge whether buildings can be drawn pictures | [docs/house-look-test.md](docs/house-look-test.md) |
 | Play from a command | `npm run play -- "?house" run=scripts/runs/house.js` | A lab with no window: set views saved in `scratch/shots/`, frame times | The top of `scripts/play.mjs` |
