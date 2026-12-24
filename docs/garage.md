@@ -2,15 +2,18 @@
 
 24 December 2026. Home: a small garage in present-day Japan, where the car is kept, tuned and painted, and where the work comes in on an old computer. Its roller door is the crossing: driving out through it arrives under the red gate on the pass, and driving back up through the red gate comes home. The owner asked for "NFS customization style", with his mechanic "on current world Japan", missions that arrive "as a computer mission where he get money to be able to tune his car more", and "something similar" to the painted house "so it can decorate and everything".
 
-This is the first slice, end to end and rough. Every picture in it is a stand-in made in code until the owner draws the real ones: [the prompts](#the-prompts) are at the end.
+The owner played the first slice the same day and changed its direction: parts should simply be better, with "some kind of ECU configuration where you can fine-tune it" afterwards, "with some presets, but also you can customize every part of the handling"; the garage should be seen wider; and there should be "the most customizations we can make": wheels, neons, spoilers, body kits, heights, with more cars to come. This page describes what stands now. Where [docs/concept.md](concept.md) says that every fitting has a cost, the owner's newer word is the rule.
+
+Every picture in it is a stand-in made in code until the owner draws the real ones: [the prompts](#the-prompts) are at the end.
 
 ## Running it
 
 - `npm run dev`, then `http://127.0.0.1:5174/?garage`. (`#garage` works too, for a host that drops the `?`.) The town page has no button to it yet, because another session is working in that file.
+- `&purse` lets the money tag be tapped for ¥100,000, to try things without earning them. The build made for a phone has it on by itself; **it must come off before the game is given to players**.
 - `&fresh` starts with a new save and forgets the old one. `&quality=low` is what a phone gets by itself.
-- On a phone held upright: tap the computer, the rack, the car or a hook to go to it, or use the four buttons. Slide a thumb along the wall to look along the room, and over the car to turn it on its turntable. On the road it drives as the town does ([docs/town.md](town.md), "The drive").
+- On a phone held upright: tap the computer, the rack, the car or a hook to go to it, or use the five buttons. Slide a thumb along the wall to look along the room, and over the car to turn it on its turntable. On the road it drives as the town does ([docs/town.md](town.md), "The drive").
 - For a phone: `npm run build:portable -- dist-portable garage` makes a page that opens the garage by itself, or use the artifact the owner was given.
-- From a command, with pictures of every step in `scratch/shots/garage_*.jpg`: the line is at the top of `scripts/runs/garage.js`. What the parts do, measured: `npm run play -- "?garage&quality=low&blind" run=scripts/runs/garage_parts.js`. The guide picture: `npm run play -- "?garage" run=scripts/runs/garage_guide.js`.
+- From a command, with pictures of every step in `scratch/shots/garage_*.jpg`: the line is at the top of `scripts/runs/garage.js`. Every paper in the shop: `scripts/runs/garage_shop.js`. The night job with everything lit, and the ECU opened on the road: `scripts/runs/garage_night.js`. What parts and dials do, measured: `scripts/runs/garage_parts.js`. The guide picture: `npm run play -- "?garage" run=scripts/runs/garage_guide.js`.
 
 ## The loop
 
@@ -20,7 +23,7 @@ This is the first slice, end to end and rough. Every picture in it is a stand-in
 4. **Back** up through the red gate, which now has the garage in it, or straight home with a button.
 5. **Paid at home.** The first load of each job that comes at least 60% whole also brings a keepsake to hang up.
 
-"Drive out" with no job taken is just the road: for trying a part.
+"Drive out" with no job taken is just the road: for trying a part or a setup.
 
 | Job | What the road asks | Pays, if whole | Each clean slide | Keepsake |
 |---|---|---|---|---|
@@ -32,80 +35,123 @@ This is the first slice, end to end and rough. Every picture in it is a stand-in
 
 Pay is the job's price times how whole the load is, plus the clean slides, up to four. **Time is not looked at anywhere.** The load is hurt by hitting things, by speed off the road, and by going into the ford faster than 7 m/s. The road's own bumps and sliding do not hurt it. A slide is clean when the tail is out by more than 15 degrees for 0.8 seconds at a fair pace, is gathered up again on the road without touching anything, and is on a stretch that has not been slid on before, so turning in circles pays once.
 
-## The parts
+## Upgrades: better, plainly
 
-Six parts for four places on the car. None is only better. A part is bought at the rack and then bolted on by hand: hold until a nut bites, let go, hold for the next. A part that comes off is kept, and changing back is free.
+Eight kinds, three stages each, from ¥3,000 to ¥52,000; the best of everything comes to ¥289,000. Any stage can be bought at once. A part is still bolted on by hand: hold until a nut bites, let go, hold for the next.
 
-The town's two handlings ([docs/town.md](town.md), "Two handlings") are used here too, and the choice is shared: easy unless the player asks for drift, with a switch under the parts on the rack. Measured on flat, open ground, with the same hands on the same pedals each time.
+| Kind | Stages | What it gives |
+|---|---|---|
+| Tyres | Fresh road, soft-shouldered, pass-day | Grip at both ends, and a handbrake to match, so the best tyres still slide |
+| Engine | Intake and pipe, hot cams, built | Pull, and top speed |
+| Turbo | Small, middling, big | A shove that wakes after a moment |
+| Brakes | Pads, discs, calipers | Stops shorter |
+| Suspension | Dampers, matched springs, coilovers | Flatter, and kinder to the load |
+| Differential | Tightened, plate, two-way | A deeper, steadier slide |
+| Steering | Bushes, quick rack, rally rack | Answers sooner, turns further |
+| Weight | Back seat out, stripped, light panels | A little of everything |
 
-**Easy handling** (the handbrake held all through the slide):
+Measured on flat, open ground with the same hands on the same pedals:
 
-| Part | Slide with half the steering | Radius of a full slide | Nose comes round in 0.6 s | 10 to 18 m/s | Stops from 15 m/s | A knock reaching the load |
+| | 10 to 18 m/s | Stops from 15 m/s | Nose comes round in 0.6 s | Slide with half the steering | Radius of a full slide | A knock reaching the load |
 |---|---|---|---|---|---|---|
-| As it came | 16° | 14.6 m | 16.2° | 3.2 s | 13.1 m | 100% |
-| Soft tyres | **2°: it will not slide** | 14.6 m | 16.0° | 3.2 s | **11.9 m** | 100% |
-| Hard tyres | **19°** | 15.2 m | 16.8° | 3.2 s | **14.6 m** | 100% |
-| Locked differential | **23°** | **6.7 m** | **14.6°** | 3.2 s | 13.3 m | 100% |
-| Long soft springs | 16° | 13.6 m | 16.9° | 3.2 s | 13.0 m | **50%** |
-| Short stiff springs | 16° | 15.7 m | 15.9° | 3.2 s | 13.1 m | **150%** |
-| Turbo | 18° | 14.6 m | 16.2° | **1.9 s** | 13.1 m | 100% |
+| **Easy handling**, as it came | 3.2 s | 13.1 m | 16° | 16° | 14.6 m | 100% |
+| Everything at stage 1 | 2.1 s | 12.2 m | 18° | 19° | 12.5 m | 88% |
+| Everything at stage 2 | 1.4 s | 11.2 m | 20° | 20° | 10.2 m | 75% |
+| Everything at stage 3 | 1.0 s | 10.3 m | 22° | 20° | 7.7 m | 62% |
+| **Drift handling**, as it came | 1.7 s | 13.2 m | 18° | 22° | 8.2 m | 100% |
+| Everything at stage 3 | 1.0 s | 10.3 m | 24° | 25° | 3.6 m | 62% |
 
-**Drift handling** (a dab of the handbrake to start it, then the throttle):
+- In drift handling, full steering in the best car winds the slide up very tight and slow (3.6 m). Less steering, or the ECU's "On rails" (11.2 m), opens it out.
+- A clumsy driver written in code (`novice.js`) reached the foot of the pass in the best car at every pace, sooner than in the plain one in all four runs, and hit more things in three of them.
+- The first set of brakes did nothing at all when measured, because the tyres let go first. Brakes now bring a little grip as well.
 
-| Part | Slide with half the steering | Radius of a full slide | Nose comes round in 0.6 s | 10 to 18 m/s | Stops from 15 m/s |
-|---|---|---|---|---|---|
-| As it came | 22° | 8.2 m | 18.3° | 1.7 s | 13.2 m |
-| Soft tyres | **18°** | **12.9 m** | 17.8° | 1.7 s | **12.5 m** |
-| Hard tyres | 23° (full steering: **36°**, was 30°) | 8.8 m | 19.3° | 1.8 s | **14.7 m** |
-| Locked differential | **28°** | **5.9 m** | **16.3°** | 1.7 s | 13.4 m |
-| Long soft springs | 22° | 9.0 m | 19.2° | 1.7 s | 13.1 m |
-| Short stiff springs | 22° | 8.2 m | 17.9° | 1.7 s | 13.3 m |
-| Turbo | 22° | 8.3 m | 18.4° | **1.3 s** | 13.3 m |
+## The ECU: how she feels
 
-- The turbo is slower for the first second from rest (2.9 m/s reached against 3.8 in easy handling, 3.8 against 4.8 in drift), then shoves.
-- The tyres and the differential change the slide plainly. **The springs hardly do**: what they change is the load and how far the body leans. If they should be felt in the hands as well, the drive needs a body that rolls, which is not something a multiplier can add.
+**The parts say the most the car can do; the ECU says how much of it is used, and in what manner.** It is free, and can be opened at home or on the road, where time stops while it is open. (`src/garage/tuning.ts`.)
+
+- **Seven presets:** Workshop, On rails, Sideways, Long slide, Carrying eggs, Hairpins, Wet night.
+- **Thirteen dials:** power, top speed, turbo, foot off the gas; front grip, rear grip, springs; how far it turns, how fast it answers; the angle of a slide, the handbrake; the brakes, and which end brakes.
+- **Three setups of the player's own,** kept with the car.
+- **Easy or drift handling** ([docs/town.md](town.md), "Two handlings"), the same choice as the town's.
+- **Six bars** (go, grip, turn, slide, stop, load) move with the dials. They are a rough guide worked out from the numbers, not a measurement.
+
+A dial that would make the car better for nothing (power, top speed, grip, handbrake, brakes) only goes down from where the parts put it. A dial that is a matter of taste goes both ways. So money buys the car, and the ECU makes it one's own.
+
+What the presets do to the best car, in easy handling:
+
+| Preset | Slide with half the steering | Radius of a full slide | 10 to 18 m/s | A knock reaching the load |
+|---|---|---|---|---|
+| Workshop | 20° | 7.7 m | 1.0 s | 62% |
+| On rails | 16° | 21.1 m | 1.0 s | 76% |
+| Sideways | 25° | 3.5 m | 1.2 s | 62% |
+| Long slide | 29° | 3.0 m | 1.1 s | 50% |
+| Carrying eggs | 20° | 6.7 m | 1.1 s | 37% |
+| Hairpins | 22° | 4.7 m | 1.0 s | 94% |
+| Wet night | 17° | 13.3 m | 1.9 s | 50% |
 
 ### The one change to `src/car/labDrive.ts`
 
-Marked `PARTS` wherever it is. A new exported `Tune` (six numbers) and `STOCK` (all 1), and a property on the drive, `tune`, which starts as `STOCK`. Each number multiplies one of the drive's own numbers where it is used:
+Marked `PARTS` wherever it is. An exported `Tune` (twelve numbers) and `STOCK` (all 1), and a property on the drive, `tune`, which starts as `STOCK`. Each number multiplies one of the drive's own numbers where it is used:
 
 | `tune.` | Multiplies |
 |---|---|
-| `turnIn` | the steering by hand (`byHand`), out of a slide |
-| `hold` | the angle a held slide settles to (`settle`) |
-| `push` | `ENGINE` |
 | `front`, `rear` | `GRIP_FRONT`, `GRIP_REAR` |
+| `push`, `top` | `ENGINE`, and the top speed |
+| `coast` | how the engine holds the car back with no pedal down |
 | `settles` | `SETTLES` |
+| `hold` | the angle a held slide settles to (`settle`) |
+| `turnIn`, `quick` | the steering by hand (`byHand`), and how fast the wheels follow it |
+| `brakes`, `balance` | `BRAKES`, and the front wheels' share of them (never above 0.95) |
+| `handbrake` | `HANDBRAKE` |
 
-Nothing else in that file was touched. With `STOCK` the car drives as it does on `main`: `scripts/runs/drift.js` (with `&handling=drift`) and `scripts/runs/novice.js` (easy handling) gave the same output with and without the change, to the last figure. The turbo is not in the drive: `src/garage/turbo.ts` changes `tune.push` as it wakes.
+Nothing else in that file was touched. With `STOCK` the car drives as it does on `main`: `scripts/runs/drift.js` (with `&handling=drift`) and `scripts/runs/novice.js` (easy handling) were run on both and printed the same, to the last figure. The turbo is not in the drive: `src/garage/turbo.ts` changes `tune.push` as it wakes.
 
 ## The car's looks
 
-Looks touch nothing the drive reads, so there can be as many as anyone cares to draw.
+Looks touch nothing the drive reads, so there can be as many as anyone cares to make. Anything can be tried on for nothing; one button buys all that is being tried, and another takes it off again.
 
-- **Paint.** The car's colours are a drawing wrapped round its body. A new colour is not laid over that: wherever the drawing is the car's red, the red is taken out, how light or dark the painter made it is kept, and the new colour is put in. The ink, glass, lamps and shine stay as drawn. Twelve colours; a colour is one line in `src/garage/goods.ts`.
-- **Wheels.** A real tyre with a flat drawing of a rim on it. The dark gaps between the spokes are found and cut out, and a brake disc turns behind them, so one flat drawing has depth. The metal is a second choice, laid over the drawn silver: six rims times six metals is 36 wheels from one sheet.
-- **Height.** The body moves, the wheels stay on the ground. Free.
+| Tab | What is there |
+|---|---|
+| Body | Five kits (Street, Pass, Broad, Trail, Smith's), bought whole or mixed: front, skirts, rear, arches; and five bonnets |
+| Paint | 24 colours; gloss, satin, matt, metal flake, pearl; nine patterns in a second colour |
+| Wheels | 16 rims, nine metals, three sizes, four tyre walls |
+| Extras | Eight wings (one is none at all), seven roofs, six exhausts, four ways with the lamps |
+| Glow | Nine under-glows, steady, breathing, running round or flickering |
+| Stance | Front and rear height from 7 cm down to 12 cm up, wheels out, wheels leaning in; five ready-made. Free |
 
-That is already 12 × 37 × 4, or 1,776 cars that look different.
+The bodies alone can be mixed in more than seven million ways, though nobody will look at them all: a few dozen have been seen.
 
-### Where this can go
+**What makes it this game's own** is what comes from the other world: the Smith's iron plates and brass rivets, the carpenter's plank for a wing and his roof rack, a wing that is the red gate, paper lanterns, bamboo exhausts. Today they are bought like the rest. They would be worth more as things that people in the town make for the player.
 
-In the order worth doing it: what gives the most difference for the least drawing comes first.
+How it is made:
 
-| Step | What it gives | What the owner draws | What it needs |
-|---|---|---|---|
-| 1. Two colours | Roof, bonnet, lower body or stripes in a second paint | Nothing | The shader already knows where on the body it is: each is a rule about place |
-| 2. Livery | Flowers, waves, a hare, a delivery house's crest on doors and bonnet; colours chosen by the player | [Sheet 5](#5-the-livery-sheet-later) | Laying a flat drawing on the body from the side and from above |
-| 3. Bolt-ons | Roof rack, bumper lips, wings, lamps, mudguards, a paper lantern on the tail | [Sheet 6](#6-the-bolt-ons-sheet-later) | Fixed places on the body, like the hooks on the wall; simple shapes made in code from the drawings |
-| 4. The road's marks | Mud from the ford, dust, straw caught in the grille, until it is washed | Nothing | A third layer in the same shader |
-| 5. Wide body | Flared arches and wider wheels | A new model sheet, as in [docs/car.md](car.md) | A second body: the dear one, so last |
+- **Shapes** (`src/car/kit.ts`) are built in code to fit the car, not modelled by hand. `src/car/measure.ts` reads the body: where its nose, sills, arches, roof and tail are.
+- **Paint.** The car's colours are a drawing wrapped round its body. Wherever that is the car's red, the red is taken out, how light or dark the painter made it is kept, and the new colour is put in. Everything bolted on is sprayed with the same two colours.
+- **Wheels.** A real tyre with a flat drawing of a rim on it. The dark gaps between the spokes are cut out, and a brake disc stands behind them.
+- **The shop's pictures** are photographs of the real car, taken as the shop is opened (`src/garage/studio.ts`), so they never need drawing and are right for any car.
 
-One rule is worth keeping from the start: **what the other world adds should show on the car.** A roof rack made by the town's carpenter, lamps with paper shades, a dyed cloth over the load. Any garage game can sell a wing; only this one can sell that.
+### Adding to it
+
+| To add | Do this |
+|---|---|
+| A paint, a metal, an under-glow | One line in `src/car/wardrobe.ts` |
+| A wing, a bumper, a roof piece | One line there, and a few in `kit.ts` that say its shape |
+| A rim | One line there, and a cell on a sheet of wheels |
+| A dial or a preset | One entry in `src/garage/tuning.ts` |
+| A car | A line in `src/car/cars.ts`, its model, and a way to choose it. Bumpers, skirts, arches and glow are measured to fit. The save already keeps parts, setups and looks for each car, and paints and wheels once for all |
+
+**The second car has not been tried.** Two things are still written for this one: the red that the paint replaces, and where the tail lamps are. A new car's drawing should use the same red, or bring its own two numbers. The page for choosing a car is not built, because there is nothing to choose yet.
+
+### Next
+
+1. **Liveries:** emblems on doors and bonnet, coloured by the player ([sheet 6](#6-the-livery-sheet-later)).
+2. **The road's marks:** mud from the ford, dust, straw in the grille, until it is washed.
+3. **Kits earned, not bought:** the smith's and the carpenter's work as thanks for deliveries.
+4. **A second car,** which will show what in the list above was wrong.
 
 ## The room
 
-One still picture, 4 to 3, and an eye that never moves. On an upright phone the page is a window that slides over the picture, as over a large print, so the desk, the rack and the wheel being worked on each fill the page without another picture having to be drawn.
+One still picture, 4 to 3, and an eye that never moves. It is seen through a wide lens (68 degrees, where the first was 50) and the room is 10.6 metres across, where it was 7.4. An upright phone shows the middle third of it at once, and a thumb slides to the rest: a raised corner of mats and paper doors on the left, the workbench on the right. On an upright phone the page is a window that slides over the picture, as over a large print, so the desk, the rack and the wheel being worked on each fill the page without another picture having to be drawn.
 
 - `src/garage/place.ts` holds every position. The grey guide, the stand-in, the car, the parts on the rack and the decorations are all placed from it, so a picture painted over the guide needs no fitting.
 - **The roller door** is lifted out of the painting itself and slides up behind the painted wall, so whatever door the owner paints is the door that opens.
@@ -113,23 +159,23 @@ One still picture, 4 to 3, and an eye that never moves. On an upright phone the 
 - Driving through uses the painted house's door code. For that, `src/labs/house/rooms.ts` now exports its `between` and `holdToDoor`, `paintedScene.ts` exports `byDay` and gained `look` (the sliding window) and `backdrop`, and `pictures.ts` exports `clearPaper`. The farmhouse's own door was run again afterwards and still works.
 - **Six places** take decorations: over the desk, two on the shelf, two hooks, one floor corner. Nine things to put there: three keepsakes and six to buy.
 
-Money, parts, looks, keepsakes, what hangs where, the job taken and money earned but not yet brought home are kept in the browser, under one name (`src/garage/save.ts`). They are kept on that phone only.
+Money, parts, setups, looks, keepsakes, what hangs where, the job taken and money earned but not yet brought home are kept in the browser, under one name (`src/garage/save.ts`). They are kept on that phone only. A save from the first slice is read and turned into the new one.
 
 ## What was checked, and how
 
-**Seen**, in pictures taken by a machine: every step of the loop on an upright page (390 × 844), and the same with real touch events on an emulated phone (tapping, turning the car, sliding the wall, holding GAS, holding the nuts), with the room after a reload. A small phone (360 × 640) and a phone on its side were seen in the garage only, not on the road, and before the handling switch was added to the rack.
+**Seen**, in pictures taken by a machine: every step of the loop on an upright page (390 × 844); every tab of the shop; the night job with neon and the ECU opened on the road; the garage and the shop on a wide page. With touches on an emulated phone: dragging a dial, keeping a setup, trying on and buying a kit, raising the car, all still there after a reload. Every kit, wing, roof, bonnet, arch and rim, one at a time, in a plain studio; only some of them in the garage, and few on the road.
 
-**Seen, with made-up drawings:** the guide used as the room, and the stand-in sheets spoiled a little on purpose (off-white paper, moved, shrunk, saved as a poor JPEG), served as if the owner had drawn them. All were cut up and placed correctly. A real drawing has not been through it.
+**Only measured:** the tables above. That an old save becomes a new one. That pay does not depend on speed, and that a clean slide is counted (both on 24 December's first version, whose rules are unchanged).
 
-**Only measured:** the parts tables. The load: drivers written in code who kept to the road arrived with 100%, at 10 m/s and at 16, for the same pay; driving into the ford at 15 m/s left 63%. Clean slides: such a driver, made to slide in the bends, was counted one clean slide in four runs of five with easy handling and one in its one run with drift, with nothing broken. No run earned more than one, so the road may be too short for the four that are allowed.
-
-**Nobody has tried:** any of it in the hands, on a real phone. So nobody knows whether the slides feel fair, whether the parts can be felt or only measured, whether holding the nuts is a pleasure or a chore the fifth time, whether the prices are right, or how many frames a second a phone gives.
+**Nobody has tried:** the upgrades, the ECU or the new shop in the hands, on a real phone. So nobody knows whether the best car is a joy or too much for this short road, whether a preset can be felt, whether the prices are right, or how many frames a second a phone gives. A real drawing has not been through the new sheets.
 
 ## Known limits
 
 - The first drive out takes a few seconds (about seven on the machine that made the pictures): the whole town is built then, and only once.
 - The road is short, and the same one three times with another hour and a stream.
-- The part bolted on is not drawn on the car: the wheel does not come off, the turbo cannot be seen.
+- A performance part cannot be seen on the car: the wheel does not come off, the turbo is under the bonnet.
+- The cut edges of the body show where the car's own wing comes off and where a bumper meets it, close up. The model was not made to be taken apart.
+- The best of everything takes about eighteen deliveries, on one short road. The looks are on top of that.
 - No sound at all. A ratchet, a roller door and a bell would do more than any picture.
 - The car in the garage is lit by one plain light, whatever the painting's light does. That may need tuning once the painting is there.
 - "Go home" on the road asks nothing first. The job is kept, but the run is lost.
@@ -139,9 +185,10 @@ Money, parts, looks, keepsakes, what hangs where, the job taken and money earned
 | File, in `public/art/garage/` | What | Prompt |
 |---|---|---|
 | `room.jpg` | The garage, painted over the guide | [1](#1-the-garage-first) |
-| `wheels.jpg` | Six rims | [2](#2-the-wheels) |
-| `decor.jpg` | Nine decorations | [3](#3-the-decorations) |
-| `parts.jpg` | Six performance parts | [4](#4-the-parts) |
+| `wheels.jpg` | The first six rims | [2](#2-the-wheels) |
+| `wheels_2.jpg` | Nine more rims | [3](#3-more-wheels) |
+| `parts.jpg` | Eight performance parts | [4](#4-the-parts) |
+| `decor.jpg` | Nine decorations | [5](#5-the-decorations) |
 
 `.png` and `.webp` work too. Save a picture there under that name and load the page again. Each works without the others. If something on a sheet is not found, the stand-in is used for that one thing.
 
@@ -158,31 +205,32 @@ Image 1 (attached) is the GUIDE: a plain grey model of the room. Keep EXACTLY th
 Image 2 (attached) is ONLY a style reference. Copy its style: hand-painted anime look, clean dark ink outlines, flat colour areas with one or two soft shadow tones, warm natural colours. Do NOT draw anything from it.
 
 THE ROOM
-One man's own workshop: old, cheap and well looked after. A steel frame, corrugated metal walls, a concrete floor. It is late and quiet, two tube lights are on, and he will be up for hours yet.
+One mechanic's workshop and home under one roof: old, cheap and well looked after. A timber frame with posts, beams and roof trusses, older than the corrugated metal sheets nailed to it, and a concrete floor. It is late and quiet, four hanging lamps are lit, and there are hours of work still to do.
 
 IT MUST HAVE
-- The metal ROLLER DOOR in the middle of the far wall, SHUT, exactly as large as in the guide: plain grey horizontal slats, a little worn, with its box above it and its two steel posts at its sides.
-- The big round steel TURNTABLE in the floor, seen as the same flat oval as in the guide: worn grey metal with plain rings round its middle, the same all the way round.
-- A bare concrete floor with a few old oil stains and joints.
-- On the left of the door: the wooden desk with an old, bulky, cream-coloured computer from the 1990s, its dark screen facing the viewer and switched off; a keyboard, a small green desk lamp that is lit, a mug and a round red stool.
-- On the right of the door: the open shelf rack with its two shelves and its top board, all three completely EMPTY.
-- Two small empty hooks on the left wall, and two small nails high on the far wall above the desk, with bare wall round them.
-- The red tool drawers and the blue oil drum on the left, the workbench with paint tins and the board of hand tools on the right, and the small window with a dark blue night and a few lit windows far away.
-- Corrugated walls, cream above and faded green below, with a little rust. Grey-blue steel posts and beams.
-- Cool white light from the two tubes and a warm pool of light round the desk lamp.
+- The metal ROLLER DOOR in the middle of the far wall, SHUT, exactly as large as in the guide: grey horizontal slats, a little worn, with one large, faded red sun and a simple mountain painted on it by hand; its long box above it and its two steel rails at its sides.
+- The big round steel TURNTABLE in the floor, seen as the same flat oval as in the guide: worn grey metal with plain rings round its middle, the same all the way round, and a worn yellow line painted on the floor round it.
+- A smooth concrete floor with old oil stains, joints and faint tyre marks, softly shining under the lamps.
+- FOUR HANGING LAMPS with dark green enamel shades, all lit, warm.
+- Left of the door: the wooden desk with an old, bulky, cream-coloured computer from the 1990s, its dark screen facing the viewer and switched off; a keyboard, a small red desk lamp that is lit, a mug, a few folders and a round red stool. A short indigo cloth with one plain white ring hangs high in the corner beside it.
+- Right of the door: the open shelf rack with its two shelves and its top board, all three completely EMPTY.
+- On the left: a raised wooden floor with two straw mats, a red cushion and a low round table with an iron kettle; behind it three sliding PAPER DOORS glowing softly from the room behind them; on the stone step in front, one pair of sandals. Past it a blue oil drum, and near the viewer the edge of a red tool chest.
+- Two small empty wooden hooks on the left wall past the paper doors, and two small dark clips high on the far wall above the desk, with bare wall round them.
+- On the right: the long workbench with a vice, paint tins and boxes under it; the board of hand tools with a strip lamp over it; four old tyres on a rail; and the window with a dark blue night, a moon and a few lit houses far away.
+- Corrugated walls, warm cream above and faded green below, with a little rust. Brown timber. Planks and a wrapped bundle kept up in the beams.
 
 IT MUST NOT HAVE
-- A car, any part of a car, a motorbike or a bicycle.
+- A car, any part of a car except the old tyres on their rail, a motorbike or a bicycle.
 - Anything standing on the turntable or on the floor in front of it, or between it and the door.
-- Anything on the shelves, on the hooks, on the nails or on the empty wall above the desk.
+- Anything on the shelves, on the hooks, on the clips or on the empty wall above the desk.
 - A strong shadow across the floor, the turntable or the door.
 - People or animals.
-- Writing, numbers, signs, posters, calendars, flags, logos or symbols anywhere, and nothing on the computer's screen.
+- Writing, numbers, signs, posters, calendars or logos anywhere, and nothing on the computer's screen.
 - An open door, or any light coming under it.
 - A moved, wider, higher or tilted view.
 
 RULES
-- Even, readable light: nothing is lost in black.
+- Warm lamplight, brightest over the turntable, and readable everywhere: the roof may be dim, but nothing is lost in black.
 - No blur, no haze, no lens effects, no darkened corners, no border, no text.
 - The picture fills the whole image to its edges.
 
@@ -230,7 +278,93 @@ RULES
 Return one finished image.
 ```
 
-### 3. The decorations
+### 3. More wheels
+
+Attach the first sheet of wheels, once it is drawn, so that both look drawn by one hand; until then the car's model sheet. Square.
+
+```text
+Draw a sheet of NINE car wheel rims for a game. Each will be cut out and laid flat on a round 3D tyre, so a perfect circle seen exactly straight on matters more than a beautiful composition.
+
+The attached picture is ONLY a style reference, for its clean dark ink line and its flat colours with one or two soft tones. Do NOT copy any wheel from it and do NOT draw a car.
+
+THE NINE RIMS
+All are bright plain SILVER metal, all exactly the same size, each an invented design of its own. In this order:
+1. TOP LEFT: straight bars crossing at right angles, like the wooden lattice of an old Japanese window.
+2. TOP MIDDLE: one smooth, slightly domed full disc like a full moon, with only a thin dark ring near its edge.
+3. TOP RIGHT: nine curved blades, all sweeping the same way, like a whirlwind.
+4. MIDDLE LEFT: sixteen narrow round-ended petals round the middle, like a chrysanthemum.
+5. CENTRE: a wooden cart's wheel made in metal: twelve plain straight spokes and a thick inner ring.
+6. MIDDLE RIGHT: ten very thin, straight spokes, like needles.
+7. BOTTOM LEFT: a sharp six-pointed star whose points reach the edge.
+8. BOTTOM MIDDLE: four broad spokes, each shaped like a small shrine gate: two posts and two beams.
+9. BOTTOM RIGHT: rows of overlapping half circles, like fish scales, with small gaps between them.
+
+EACH RIM MUST HAVE
+- A perfectly round outer edge with one clean, unbroken dark ink outline.
+- A small plain round cap in the middle and wheel nuts round it.
+- Every gap filled with plain, flat, near-black (#17161A), with nothing seen in it. The game cuts these gaps out.
+- Light silver on the metal, with one soft grey tone for its shaded sides.
+
+THEY MUST NOT HAVE
+- A tyre, rubber, a brake, a car, an axle or a shadow under them.
+- Any colour other than silver and grey: the game paints them.
+- Dark grey or black on the metal itself: only the gaps are dark.
+- Perspective, a tilt or an oval shape.
+- Letters, numbers, a badge, a crest, a logo or a symbol, on the cap or anywhere else. No copy of any real maker's wheel.
+
+LAYOUT
+One square image, 2400 x 2400, a grid of three across and three down, one rim in the middle of each square. Each rim fills about four fifths of its square. Wide empty white space between them: none touch, nothing is cut off.
+
+RULES
+- Soft, even light from the upper left. No strong shine and no reflections of a place.
+- Plain pure white background (#FFFFFF). No labels, no numbers, no borders, no grid lines.
+
+Return one finished image.
+```
+
+### 4. The parts
+
+Attach the decorations sheet, once it is drawn, so that both look drawn by one hand; until then the land style picture. Landscape, 2:1 (or 16:9, if 2:1 is not offered).
+
+```text
+Draw a sheet of EIGHT car parts for a game. Each will be cut out and stood on a shelf in a painted garage, so eight clean, closed outlines matter more than a beautiful composition.
+
+The attached picture is ONLY a style reference. Copy its style: hand-painted anime look, clean dark ink outlines, flat colour areas with one or two soft shadow tones. Do NOT draw anything from it.
+
+THE EIGHT PARTS, in this order
+TOP ROW, from the left:
+1. One TYRE standing up, seen straight from its side, with short tread blocks round its edge and one short yellow chalk mark on its wall.
+2. A small four-cylinder car ENGINE: a grey block, a red cover on top, four rust-brown pipes curving down at its right side, a belt and two pulleys in front.
+3. A TURBOCHARGER: a silver snail-shaped housing with a small fan in its round mouth, joined to a rust-brown iron housing.
+4. A BRAKE: a flat steel disc with small holes drilled in it, with a mustard-yellow caliper gripping its right edge.
+BOTTOM ROW, from the left:
+5. A pair of thick RED COIL SPRINGS on their dampers, standing up side by side.
+6. A car's DIFFERENTIAL: a round, bolted, grey cast-iron casing with a short stub shaft at each side.
+7. A STEERING WHEEL with three spokes and a red middle, standing on a long steel steering rack with a black rubber boot at each end.
+8. A thin racing SEAT SHELL: red outside, dark cloth inside, with two slots for a belt.
+
+EACH PART MUST HAVE
+- One clean, unbroken dark ink outline round the whole of it. The two springs are joined by a small plain grey plate under their feet.
+- A flat foot to stand on, and a view from straight in front.
+- A shape that can be told from the others when it is as small as a thumbnail.
+
+THEY MUST NOT HAVE
+- Pure white anywhere on them. White is the background and will be cut away. The middle of the tyre and of the steering wheel is filled with plain near-black.
+- Pipes, wires or bolts lying loose beside them.
+- A shadow under them, a shelf, a box, a car or a hand.
+- Writing, letters, numbers, a logo or a real maker's design.
+
+LAYOUT
+One image, 2800 x 1400, a grid of four across and two down, one part in the middle of each square. Each fills about three quarters of its square. Wide empty white space between them: none touch, nothing is cut off.
+
+RULES
+- Soft, even light from the upper left. No black shadows, no shine spots.
+- Plain pure white background (#FFFFFF). No labels, no numbers, no borders, no grid lines.
+
+Return one finished image.
+```
+
+### 5. The decorations
 
 Attach the land style picture. Square.
 
@@ -273,45 +407,7 @@ RULES
 Return one finished image.
 ```
 
-### 4. The parts
-
-Attach the decorations sheet, once it is drawn, so that both look drawn by one hand; until then the land style picture. Landscape, 3:2.
-
-```text
-Draw a sheet of SIX car parts for a game. Each will be cut out and stood on a shelf in a painted garage, so six clean, closed outlines matter more than a beautiful composition.
-
-The attached picture is ONLY a style reference. Copy its style: hand-painted anime look, clean dark ink outlines, flat colour areas with one or two soft shadow tones. Do NOT draw anything from it.
-
-THE SIX PARTS, in this order
-1. TOP LEFT: one tyre with DEEP, chunky tread, standing up, seen straight from its side, with one short YELLOW chalk mark on its wall.
-2. TOP MIDDLE: one tyre exactly the same size but nearly SMOOTH, seen the same way, with one short WHITE chalk mark on its wall.
-3. TOP RIGHT: a car's differential: a round, bolted, grey cast-iron casing with a short stub shaft at each side.
-4. BOTTOM LEFT: a pair of LONG, slim, BLUE coil springs on their dampers, standing up side by side.
-5. BOTTOM MIDDLE: a pair of SHORT, thick, RED coil springs on their dampers, standing up side by side, clearly shorter than the blue pair.
-6. BOTTOM RIGHT: a turbocharger: a silver snail-shaped housing with a small fan in its round mouth, joined to a rust-brown iron housing.
-
-EACH PART MUST HAVE
-- One clean, unbroken dark ink outline round the whole of it. The two springs of a pair are joined by a small plain grey plate under their feet.
-- A flat foot to stand on, and a view from straight in front.
-- A shape that can be told from the others when it is as small as a thumbnail.
-
-THEY MUST NOT HAVE
-- Pure white anywhere on them. White is the background and will be cut away. The middle of each tyre is filled with plain near-black.
-- Pipes, wires or bolts lying loose beside them.
-- A shadow under them, a shelf, a box, a car or a hand.
-- Writing, letters, numbers, a logo or a real maker's design.
-
-LAYOUT
-One image, 2400 x 1600, a grid of three across and two down, one part in the middle of each square. Each fills about three quarters of its square. Wide empty white space between them: none touch, nothing is cut off.
-
-RULES
-- Soft, even light from the upper left. No black shadows, no shine spots.
-- Plain pure white background (#FFFFFF). No labels, no numbers, no borders, no grid lines.
-
-Return one finished image.
-```
-
-### 5. The livery sheet (later)
+### 6. The livery sheet (later)
 
 **Nothing in the game reads this yet.** It is here so the owner can see where the car is going, and say whether these are the right six. Square.
 
@@ -341,43 +437,6 @@ One image, 2400 x 1600, a grid of three across and two down, one emblem in the m
 
 RULES
 - Completely flat. No perspective, no light, no shadow.
-- Plain pure white background (#FFFFFF). No labels, no numbers, no borders, no grid lines.
-
-Return one finished image.
-```
-
-### 6. The bolt-ons sheet (later)
-
-**Nothing in the game reads this yet.** Attach the car's model sheet as Image 1. Landscape, 3:2.
-
-```text
-Draw a sheet of SIX things that bolt onto the car in Image 1, for a game. They will be the plans for simple 3D shapes, so a clear shape matters more than a beautiful composition.
-
-Image 1 (attached) shows the car. Copy its drawing style, and make each thing the right size and curve for this car. Do NOT draw the car.
-
-THE SIX THINGS, in this order. They were made by the carpenter, the smith and the dyer of an old Japanese mountain town for a car they had never seen the like of:
-1. TOP LEFT: a low ROOF RACK of dark, bent wood tied with cord.
-2. TOP MIDDLE: a pair of round FRONT LAMPS with small, dark iron hoods.
-3. TOP RIGHT: a simple REAR WING: one thin curved wooden board on two iron feet.
-4. BOTTOM LEFT: a low FRONT LIP of split bamboo bound with iron.
-5. BOTTOM MIDDLE: a set of two MUDGUARDS of thick indigo-dyed cloth with a wooden bar along the top.
-6. BOTTOM RIGHT: a small paper TAIL LANTERN on a short, curved iron arm.
-
-EACH THING MUST HAVE
-- One clean, unbroken dark ink outline, and flat colours with one soft shadow tone.
-- A view from its front and a little above, so that its depth can be seen.
-- Plain, solid shapes that could really be made, with the feet or bolts that hold it on.
-
-THEY MUST NOT HAVE
-- Pure white anywhere on them. White is the background and will be cut away.
-- The car, any part of the car, a hand, a tool or a shadow.
-- Writing, letters, numbers, a crest or a logo.
-
-LAYOUT
-One image, 2400 x 1600, a grid of three across and two down, one thing in the middle of each square. Each fills about three quarters of its square. None touch, nothing is cut off.
-
-RULES
-- Soft, even light from the upper left. No shine spots.
 - Plain pure white background (#FFFFFF). No labels, no numbers, no borders, no grid lines.
 
 Return one finished image.

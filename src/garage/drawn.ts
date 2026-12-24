@@ -1,7 +1,8 @@
-import { DECOR, PARTS, WHEELS } from './goods';
+import { optionsOf } from '../car/wardrobe';
+import { DECOR, KINDS } from './goods';
 
 /**
- * Stand-ins for the three sheets the owner is to draw: the wheels, the parts and the decorations. Each is drawn here
+ * Stand-ins for the sheets the owner is to draw: the wheels (two sheets), the parts and the decorations. Each is drawn here
  * with the 2D canvas laid out as its prompt asks (docs/garage.md), on white, and is then cut up by the same code as a
  * drawn sheet (art.ts): so what works for these works for the real ones. They are not art and are never kept as files.
  */
@@ -41,7 +42,7 @@ const poly = (...p: number[]) => (g: G) => {
   g.closePath();
 };
 
-// ---- Wheels: six rims seen square on, three across and two down, silver, the gaps between the spokes near-black.
+// ---- Wheels: rims seen square on, six on the first sheet (three across, two down) and nine on the second (three by three), silver, the gaps between the spokes near-black.
 const GAP = '#17161a';
 function rim(g: G, name: string, r: number): void {
   const spokes = (n: number, inner: number, outer: number, wide: (out: number) => number, fill = '#c2c7cc', from = 0) => {
@@ -103,26 +104,137 @@ function rim(g: G, name: string, r: number): void {
     }
     shape(g, null, disc(0, 0, r * 0.52), 4);
     hub(0.2, 5);
-  } else {
+  } else if (name === 'split') {
     lip(0.15);
     for (const lean of [-0.12, 0.12]) spokes(8, 0.16, 0.87, () => 0.034, '#c2c7cc', lean);
     hub(0.23, 5);
+  } else if (name === 'lattice') {
+    // The joinery of a paper window: six-sided stars let into one another.
+    lip(0.1);
+    g.save();
+    g.beginPath();
+    g.arc(0, 0, r * 0.9, 0, 6.2832);
+    g.clip();
+    const a = r * 0.36;
+    const line = (x0: number, y0: number, x1: number, y1: number, wide: number) => {
+      const long = Math.hypot(x1 - x0, y1 - y0);
+      const [nx, ny] = [(-(y1 - y0) / long) * wide, ((x1 - x0) / long) * wide];
+      shape(g, '#c2c7cc', poly(x0 - nx, y0 - ny, x1 - nx, y1 - ny, x1 + nx, y1 + ny, x0 + nx, y0 + ny), 3);
+    };
+    for (let q = -4; q <= 4; q++) {
+      for (let w = -4; w <= 4; w++) {
+        const [cx, cy] = [a * 1.732 * (q + w / 2), a * 1.5 * w];
+        if (Math.hypot(cx, cy) > r * 1.3) continue;
+        for (let i = 0; i < 3; i++) line(cx, cy, cx + a * Math.sin(i * 2.0944), cy - a * Math.cos(i * 2.0944), r * 0.036);
+        for (let i = 0; i < 3; i++) line(cx, cy, cx + a * Math.sin(i * 2.0944 + 1.0472) , cy - a * Math.cos(i * 2.0944 + 1.0472), r * 0.022);
+      }
+    }
+    g.restore();
+    shape(g, null, disc(0, 0, r * 0.9), 8);
+    hub(0.24, 5);
+  } else if (name === 'moon') {
+    lip(0.05);
+    shape(g, '#cfd3d6', disc(0, 0, r * 0.93), 5);
+    shape(g, '#b4babf', (c) => (c.arc(0, 0, r * 0.93, 0.35, Math.PI * 0.95), c.quadraticCurveTo(r * 0.1, r * 0.55, r * 0.86, r * 0.32)), 0);
+    shape(g, 'rgba(250,250,248,0.8)', oval(-r * 0.36, -r * 0.44, r * 0.34, r * 0.1, -0.7), 0);
+    shape(g, null, disc(0, 0, r * 0.72), 4);
+    for (let i = 0; i < 3; i++) shape(g, '#5b6067', disc(Math.sin(i * 2.094) * r * 0.82, -Math.cos(i * 2.094) * r * 0.82, r * 0.035), 4);
+  } else if (name === 'fan') {
+    lip(0.09);
+    for (let i = 0; i < 9; i++) {
+      g.save();
+      g.rotate((i / 9) * 6.2832);
+      shape(g, '#c2c7cc', (c) => (c.moveTo(-r * 0.05, -r * 0.2), c.quadraticCurveTo(-r * 0.02, -r * 0.62, r * 0.36, -r * 0.88), c.lineTo(r * 0.52, -r * 0.78), c.quadraticCurveTo(r * 0.16, -r * 0.56, r * 0.12, -r * 0.18)), 4);
+      shape(g, 'rgba(250,250,248,0.75)', (c) => (c.moveTo(0, -r * 0.26), c.quadraticCurveTo(r * 0.04, -r * 0.6, r * 0.38, -r * 0.85), c.quadraticCurveTo(r * 0.1, -r * 0.58, r * 0.04, -r * 0.24)), 0);
+      g.restore();
+    }
+    hub(0.25, 5);
+  } else if (name === 'petal') {
+    lip(0.08);
+    for (const [n, out, fill] of [[16, 0.92, '#b9bfc4'], [16, 0.62, '#d2d6d8']] as const) {
+      for (let i = 0; i < n; i++) {
+        g.save();
+        g.rotate(((i + (out < 0.7 ? 0.5 : 0)) / n) * 6.2832);
+        const w = out * r * 0.15;
+        shape(g, fill, (c) => (c.moveTo(0, -r * 0.14), c.lineTo(-w * 0.86, -r * out * 0.84), c.quadraticCurveTo(0, -r * out * 1.13, w * 0.86, -r * out * 0.84)), 4);
+        g.restore();
+      }
+      if (out > 0.7) shape(g, GAP, disc(0, 0, r * 0.6), 4);
+    }
+    hub(0.2, 5);
+  } else if (name === 'cart') {
+    // An ox-cart's wheel: a thick rim in pieces, and stout spokes that swell in the middle.
+    lip(0.04);
+    shape(g, '#b7bdc2', disc(0, 0, r * 0.95), 5);
+    shape(g, GAP, disc(0, 0, r * 0.74), 5);
+    for (let i = 0; i < 8; i++) shape(g, null, (c) => (c.moveTo(Math.sin(i * 0.785 + 0.39) * r * 0.75, -Math.cos(i * 0.785 + 0.39) * r * 0.75), c.lineTo(Math.sin(i * 0.785 + 0.39) * r * 0.95, -Math.cos(i * 0.785 + 0.39) * r * 0.95)), 5);
+    for (let i = 0; i < 8; i++) {
+      g.save();
+      g.rotate((i / 8) * 6.2832);
+      shape(g, '#c6cbcf', (c) => (c.moveTo(-r * 0.05, -r * 0.2), c.quadraticCurveTo(-r * 0.1, -r * 0.48, -r * 0.045, -r * 0.76), c.lineTo(r * 0.045, -r * 0.76), c.quadraticCurveTo(r * 0.1, -r * 0.48, r * 0.05, -r * 0.2)), 4);
+      g.restore();
+    }
+    hub(0.29, 4);
+  } else if (name === 'ten') {
+    lip(0.06);
+    spokes(10, 0.12, 0.95, (o) => 0.05 - o * 0.012);
+    hub(0.21, 5);
+  } else if (name === 'star') {
+    lip(0.12);
+    for (let i = 0; i < 6; i++) {
+      g.save();
+      g.rotate((i / 6) * 6.2832);
+      shape(g, '#c2c7cc', poly(0, -r * 0.92, -r * 0.2, -r * 0.34, 0, -r * 0.1, r * 0.2, -r * 0.34), 4);
+      shape(g, 'rgba(250,250,248,0.75)', poly(0, -r * 0.88, -r * 0.17, -r * 0.34, 0, -r * 0.12), 0);
+      g.restore();
+    }
+    hub(0.24, 6);
+  } else if (name === 'gate') {
+    // Four of the red gate, foot to foot: two posts and two beams each.
+    lip(0.09);
+    for (let i = 0; i < 4; i++) {
+      g.save();
+      g.rotate((i / 4) * 6.2832);
+      for (const x of [-0.21, 0.21]) shape(g, '#c2c7cc', rect(x * r - r * 0.05, -r * 0.86, r * 0.1, r * 0.7), 4);
+      shape(g, '#c2c7cc', rect(-r * 0.27, -r * 0.6, r * 0.54, r * 0.075), 4);
+      shape(g, '#d6d9da', (c) => (c.moveTo(-r * 0.4, -r * 0.83), c.quadraticCurveTo(0, -r * 0.74, r * 0.4, -r * 0.83), c.lineTo(r * 0.36, -r * 0.72), c.quadraticCurveTo(0, -r * 0.645, -r * 0.36, -r * 0.72)), 4);
+      g.restore();
+    }
+    hub(0.27, 4);
+  } else {
+    // Scales, row behind row, as waves are drawn.
+    lip(0.08);
+    shape(g, '#b0b6bb', disc(0, 0, r * 0.92), 5);
+    for (const [n, far, size] of [[14, 0.8, 0.2], [14, 0.62, 0.17], [10, 0.45, 0.15]] as const) {
+      for (let i = 0; i < n; i++) {
+        const a = ((i + (far === 0.62 ? 0.5 : 0)) / n) * 6.2832;
+        const [x, y] = [Math.sin(a) * r * far, -Math.cos(a) * r * far];
+        shape(g, '#cfd4d7', disc(x, y, r * size), 4);
+        shape(g, GAP, disc(x, y, r * size * 0.62), 4);
+        shape(g, '#c2c7cc', disc(x, y, r * size * 0.26), 3);
+      }
+    }
+    hub(0.3, 5);
   }
 }
-export function wheelSheet(): HTMLCanvasElement {
-  const { canvas, g } = onWhite(2400, 1600);
-  WHEELS.slice(1).forEach((wheel, i) => {
+const sheetOf = (names: string[], down: number): HTMLCanvasElement => {
+  const { canvas, g } = onWhite(2400, down * 800);
+  names.forEach((name, i) => {
     g.save();
     g.translate(400 + (i % 3) * 800, 400 + Math.floor(i / 3) * 800);
-    rim(g, wheel.name, 330);
+    rim(g, name, 330);
     g.restore();
   });
   return canvas;
-}
+};
+/** The rims in the order they are drawn: the first six, and the nine after them. */
+export const RIMS = optionsOf('wheel').slice(1).map((o) => o.name);
+export const wheelSheet = (): HTMLCanvasElement => sheetOf(RIMS.slice(0, 6), 2);
+export const wheelSheet2 = (): HTMLCanvasElement => sheetOf(RIMS.slice(6), 3);
 
-// ---- Parts, three across and two down. Each is drawn in a square 600 across with its foot at y = 560.
+// ---- Parts, four across and two down. Each is drawn in a square 600 across with its foot at y = 560.
 function part(g: G, name: string): void {
-  if (name === 'grip' || name === 'slide') {
+  if (name === 'tyres') {
     shape(g, '#2b2a30', disc(300, 300, 260), 9);
     shape(g, '#3d3c44', disc(300, 300, 205), 5);
     shape(g, '#18171b', disc(300, 300, 150), 7);
@@ -130,21 +242,21 @@ function part(g: G, name: string): void {
     shape(g, '#18171b', oval(300, 330, 116, 104), 0);
     for (let i = 0; i < 30; i++) {
       const a = (i / 30) * 6.283;
-      const deep = name === 'grip' ? 0.86 : 0.96;
+      const deep = 0.86;
       shape(g, null, (c) => (c.moveTo(300 + Math.sin(a) * 258, 300 - Math.cos(a) * 258), c.lineTo(300 + Math.sin(a + 0.05) * 258 * deep, 300 - Math.cos(a + 0.05) * 258 * deep)), 7);
     }
-    // (A band of colour chalked on the wall tells the two apart.)
-    g.strokeStyle = name === 'grip' ? '#e5b13a' : '#d9d5cc';
+    // (A band of colour chalked on the wall.)
+    g.strokeStyle = '#e5b13a';
     g.lineWidth = 15;
     g.beginPath();
     g.arc(300, 300, 180, -2.4, -0.7);
     g.stroke();
-  } else if (name === 'locked') {
+  } else if (name === 'diff') {
     const all: Shape[] = [['#6b747c', rect(40, 270, 520, 60, 14)], ['#8d979f', (c) => (c.moveTo(150, 300), c.bezierCurveTo(150, 90, 450, 90, 450, 300), c.bezierCurveTo(450, 560, 150, 560, 150, 300))], ['#b5bdc3', disc(300, 310, 118)], ['#5a626a', disc(300, 310, 62)], ['#c9ced1', disc(300, 310, 28)], ['#5a626a', rect(24, 250, 44, 100, 8)], ['#5a626a', rect(532, 250, 44, 100, 8)]];
     for (const [fill, path] of all) shape(g, fill, path, 8);
     for (let i = 0; i < 8; i++) shape(g, '#3a4047', disc(300 + Math.sin(i * 0.785) * 92, 310 - Math.cos(i * 0.785) * 92, 10), 4);
-  } else if (name === 'soft' || name === 'stiff') {
-    const [top, coils, fill, wide] = name === 'soft' ? [70, 6, '#4f8fa8', 104] : [210, 5, '#c94b39', 104];
+  } else if (name === 'springs') {
+    const [top, coils, fill, wide] = [130, 6, '#c94b39', 104];
     for (const x of [170, 430]) {
       shape(g, '#8d979f', rect(x - 13, top - 40, 26, 560 - top + 40, 8), 6);
       const step = (520 - top) / coils;
@@ -163,6 +275,47 @@ function part(g: G, name: string): void {
       shape(g, '#5a626a', rect(x - 90, 520, 180, 40, 10), 7);
       shape(g, '#5a626a', rect(x - 82, top - 18, 164, 34, 10), 7);
     }
+  } else if (name === 'engine') {
+    const all: Shape[] = [['#6b747c', rect(110, 300, 380, 230, 18)], ['#8d979f', rect(80, 210, 440, 110, 14)], ['#b8432f', rect(100, 110, 400, 110, 26)], ['#5a626a', rect(170, 530, 260, 40, 12)], ['#4a5158', disc(150, 450, 66)], ['#aab1b7', disc(150, 450, 34)], ['#4a5158', disc(300, 420, 40)]];
+    for (const [fill, path] of all) shape(g, fill, path, 8);
+    for (let i = 0; i < 4; i++) {
+      shape(g, '#2b2a30', rect(140 + i * 88, 76, 40, 50, 8), 6);
+      shape(g, '#a65f3c', (c) => (c.moveTo(500, 238 + i * 14), c.quadraticCurveTo(570, 250 + i * 22, 560, 350 + i * 34), c.lineTo(530, 350 + i * 34), c.quadraticCurveTo(536, 280 + i * 20, 500, 262 + i * 14)), 5);
+    }
+    shape(g, null, (c) => (c.moveTo(96, 408), c.lineTo(260, 390), c.moveTo(150, 516), c.lineTo(310, 460)), 9);
+    for (const x of [130, 470]) for (const y of [240, 290]) shape(g, '#dfe2e2', disc(x, y, 9), 4);
+  } else if (name === 'brakes') {
+    shape(g, '#aab1b7', disc(280, 300, 240), 9);
+    shape(g, '#c7ccd0', disc(280, 300, 222), 4);
+    for (let i = 0; i < 14; i++) for (const [far, lean] of [[190, 0], [158, 0.1], [128, 0.2]]) shape(g, '#4a5158', disc(280 + Math.sin(i * 0.4488 + lean) * far, 300 - Math.cos(i * 0.4488 + lean) * far, 9), 0);
+    shape(g, '#6b747c', disc(280, 300, 96), 7);
+    shape(g, '#2a2b31', disc(280, 300, 36), 6);
+    for (let i = 0; i < 5; i++) shape(g, '#dfe2e2', disc(280 + Math.sin(i * 1.2566) * 66, 300 - Math.cos(i * 1.2566) * 66, 12), 4);
+    shape(g, '#e0b13c', (c) => (c.moveTo(438, 110), c.quadraticCurveTo(580, 210, 560, 420), c.lineTo(452, 440), c.quadraticCurveTo(470, 280, 380, 190)), 9);
+    for (const [x, y] of [[470, 200], [510, 300], [508, 390]]) shape(g, '#c08f24', disc(x, y, 24), 5);
+  } else if (name === 'steering') {
+    shape(g, '#8d979f', rect(30, 392, 540, 34, 16), 7);
+    shape(g, '#59626b', rect(190, 366, 220, 86, 20), 8);
+    for (const x of [130, 470]) for (let i = 0; i < 4; i++) shape(g, '#2a2b31', oval(x - 42 + i * 28, 409, 15, 40 - Math.abs(i - 1.5) * 6), 5);
+    for (const x of [26, 574]) shape(g, '#c7ccd0', disc(x, 409, 24), 7);
+    shape(g, '#6b747c', rect(284, 250, 32, 124, 8), 7);
+    g.strokeStyle = INK;
+    g.lineWidth = 52;
+    g.beginPath();
+    g.ellipse(300, 170, 176, 108, 0, 0, 6.2832);
+    g.stroke();
+    g.strokeStyle = '#3d3c44';
+    g.lineWidth = 36;
+    g.stroke();
+    for (const x of [-1, 0, 1]) shape(g, '#aab1b7', poly(300 + x * 20 - 12, 176, 300 + x * 150 - 12, x ? 190 : 262, 300 + x * 150 + 12, x ? 164 : 262, 300 + x * 20 + 12, 158), 6);
+    shape(g, '#c94b39', oval(300, 172, 44, 30), 7);
+  } else if (name === 'shell') {
+    // A thin shell of a seat, with holes for a belt.
+    shape(g, '#c94b39', (c) => (c.moveTo(170, 60), c.quadraticCurveTo(290, 10, 390, 62), c.quadraticCurveTo(440, 190, 430, 360), c.lineTo(512, 470), c.quadraticCurveTo(500, 560, 400, 560), c.lineTo(180, 560), c.quadraticCurveTo(80, 556, 78, 470), c.lineTo(134, 360), c.quadraticCurveTo(122, 190, 170, 60)), 9);
+    shape(g, '#2f2e35', (c) => (c.moveTo(200, 100), c.quadraticCurveTo(290, 60, 362, 100), c.quadraticCurveTo(396, 220, 384, 366), c.lineTo(430, 470), c.quadraticCurveTo(300, 530, 150, 470), c.lineTo(182, 366), c.quadraticCurveTo(172, 220, 200, 100)), 6);
+    for (const x of [232, 332]) shape(g, '#e9e6dc', rect(x - 24, 128, 48, 22, 11), 5);
+    shape(g, null, (c) => (c.moveTo(186, 372), c.quadraticCurveTo(284, 410, 382, 372)), 6);
+    for (let y = 200; y < 350; y += 36) shape(g, null, (c) => (c.moveTo(200, y), c.lineTo(368, y)), 3);
   } else {
     const all: Shape[] = [['#59626b', rect(330, 220, 210, 190, 22)], ['#a65f3c', rect(470, 180, 86, 270, 18)], ['#c7ccd0', disc(235, 330, 205)], ['#aab1b7', disc(235, 330, 148)], ['#c7ccd0', rect(20, 80, 160, 150, 14)], ['#2a2b31', disc(235, 330, 88)]];
     for (const [fill, path] of all) shape(g, fill, path, 8);
@@ -175,10 +328,10 @@ function part(g: G, name: string): void {
   }
 }
 export function partSheet(): HTMLCanvasElement {
-  const { canvas, g } = onWhite(2400, 1600);
-  PARTS.forEach((p, i) => {
+  const { canvas, g } = onWhite(2800, 1400);
+  KINDS.forEach((p, i) => {
     g.save();
-    g.translate(100 + (i % 3) * 800, 100 + Math.floor(i / 3) * 800);
+    g.translate(50 + (i % 4) * 700, 50 + Math.floor(i / 4) * 700);
     part(g, p.name);
     g.restore();
   });

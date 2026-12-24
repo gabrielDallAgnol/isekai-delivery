@@ -61,6 +61,8 @@ export class Road {
   length = 1;
   off = 0;
   wet = false;
+  /** How strongly the under-glow shows at this hour. */
+  private shine = 0.3;
   handed = false;
   private behind = 0;
   private hours: Hours;
@@ -107,7 +109,7 @@ export class Road {
     world.add(builder.finish(), mountains({ x: plan.middle.x, z: plan.middle.z }));
     world.add(buildGround({ x: plan.middle.x, z: plan.middle.z, size: plan.size, pixels: light ? 2048 : 4096, shape: plan.land.geometry(), roads: plan.roads, yards: plan.yards, trees: plan.trees }));
     if (trees) world.add(plantTrees(trees, plan.trees));
-    if (plan.paddies?.length) world.add(youngRice(plan.paddies, light ? 4 : 6));
+    if (plan.paddies?.length) world.add(youngRice(plan.paddies, light ? 4 : 6).mesh);
     world.add(road.dust.mesh, road.spray.mesh);
     drive.posts = plan.posts;
     drive.limits = plan.limits;
@@ -252,6 +254,8 @@ export class Road {
   }
   private prepare(job: Job | null): void {
     this.setHour(job?.hour ?? 'day');
+    this.shine = { day: 0.3, dusk: 0.65, night: 1.1 }[job?.hour ?? 'day'];
+    this.lamps.color.set(this.looks.lampColour());
     this.stream.visible = !!job?.water;
     this.ring.visible = !!job;
   }
@@ -261,9 +265,9 @@ export class Road {
     const c = Object.assign(document.createElement('canvas'), { width: 860, height: 420 });
     const g = c.getContext('2d')!;
     // (The middle of the garage's picture, with its edges let go into the air of the gate.)
-    const w = room.width * 0.86;
+    const w = room.width * 0.62;
     const h = (w * 420) / 860;
-    g.drawImage(room, (room.width - w) / 2, room.height * 0.62 - h / 2, w, h, 0, 0, 860, 420);
+    g.drawImage(room, (room.width - w) / 2, room.height * 0.55 - h / 2, w, h, 0, 0, 860, 420);
     g.globalCompositeOperation = 'destination-in';
     for (const [x0, y0, x1, y1] of [[0, 0, 860, 0], [0, 0, 0, 420]]) {
       const soft = g.createLinearGradient(x0, y0, x1, y1);
@@ -294,6 +298,13 @@ export class Road {
     drive.speed = speed;
     drive.steer = steer;
     this.settle();
+  }
+  /** Another setting of the car, on the way: the ECU was opened by the roadside. */
+  retune(fitted: Fitted): void {
+    this.fitted = fitted;
+    this.turbo = new Turbo(fitted);
+    this.drive.tune = { ...fitted.tune };
+    this.delivery.springs = fitted.cargo;
   }
   private settle(): void {
     const { drive, chase } = this;
@@ -378,6 +389,7 @@ export class Road {
     const { body } = this.looks;
     body.rotation.z *= this.fitted.roll;
     body.rotation.x *= this.fitted.roll;
+    this.looks.glow(dt, this.shine);
     // A hurt load has slipped on its ropes.
     this.load.slip(1 - this.delivery.whole);
     this.ring.scale.setScalar(1 + 0.04 * Math.sin((this.clock += dt) * 4));

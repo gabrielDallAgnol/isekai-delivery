@@ -39,7 +39,7 @@ export class Delivery {
   constructor(
     readonly job: Job | null,
     /** How much of a knock reaches the load (the springs). */
-    private springs: number
+    public springs: number
   ) {}
 
   private hurt(by: number): void {

@@ -12,7 +12,7 @@ npm run dev          # then open http://127.0.0.1:5174/ (the town), or /?house (
 | Tool | Where | What it shows | Its doc |
 |---|---|---|---|
 | The town | the page with no switch, or `?town` (`&seed=7`, `&quality=low`) | A whole post town to drive through, every building put together from the one drawn wall sheet and the one thatch square | [docs/town.md](docs/town.md) |
-| The garage | `?garage` (`&fresh`, `&quality=low`) | Home, and the first whole loop: a job on the computer, out through the roller door onto the pass, a delivery, back, pay, and parts, paint, wheels and decorations to spend it on | [docs/garage.md](docs/garage.md) |
+| The garage | `?garage` (`&fresh`, `&quality=low`) | Home, and the first whole loop: a job on the computer, out through the roller door onto the pass, a delivery, back, pay, and upgrades, an ECU, body kits, paint, wheels, glow and decorations | [docs/garage.md](docs/garage.md) |
 | A real pass | `?pass`, or the town's **real pass** button | 1.6 km of a real Japanese mountain road on the real shape of its hills, to see whether real land is good to drift on | [docs/real-pass.md](docs/real-pass.md) |
 | The house look test | `?house` (`?house=scene`, `&standins`, `&quality=low`, `&car=built`) | One drawn farmhouse four ways beside the car: a generated shape, a painted shell, a cut-out, a painted scene. To judge whether buildings can be drawn pictures | [docs/house-look-test.md](docs/house-look-test.md) |
 | Play from a command | `npm run play -- "?house" run=scripts/runs/house.js` | A lab with no window: set views saved in `scratch/shots/`, frame times | The top of `scripts/play.mjs` |
@@ -28,7 +28,7 @@ npm run dev          # then open http://127.0.0.1:5174/ (the town), or /?house (
 - [docs/house-look-test.md](docs/house-look-test.md): the lab, the pictures it needs and their prompts, and what the first drawings showed
 - [docs/car.md](docs/car.md): the car's model sheet, its prompt, and the car built from it
 - [docs/credits.md](docs/credits.md): everything not made for this repository, and on what terms
-- [docs/garage.md](docs/garage.md): the garage, the jobs, the parts and what each does to a slide, how the car can be made one's own, and six prompts
+- [docs/garage.md](docs/garage.md): the garage, the jobs, the upgrades and the ECU and what each does to a slide, everything the car can wear, how to add to it, and six prompts
 - [docs/town.md](docs/town.md): the town and its valley, how one wall sheet becomes a hundred buildings, and two prompts for drawings that would add the most
 - [docs/research/](docs/research/): the research behind the concept, and [real places and games to learn from](docs/research/real-places-and-games.md) (whether real cities can be used, and what to take from other games)
 

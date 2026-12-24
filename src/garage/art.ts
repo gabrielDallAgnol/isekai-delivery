@@ -1,23 +1,23 @@
 import { clearPaper, findPaper } from '../labs/house/pictures';
-import { decorSheet, partSheet, wheelSheet } from './drawn';
-import { DECOR, PARTS, WHEELS, type DecorName, type PartName, type WheelName } from './goods';
+import { decorSheet, partSheet, RIMS, wheelSheet, wheelSheet2 } from './drawn';
+import { DECOR, KINDS, type DecorName, type KindName } from './goods';
 import { PICTURE } from './place';
 
 /**
- * The garage's pictures. Four are to be drawn (docs/garage.md): the room, and three sheets of things on white. Each is
+ * The garage's pictures. Five are to be drawn (docs/garage.md): the room, and four sheets of things on white. Each is
  * looked for in public/art/garage; until it is there a stand-in made in code is used. A sheet is cut up here: the
  * paper is taken off, and each drawing goes to the cell of the grid its middle lies in, trimmed to itself, so drawings
  * need not stand exactly in line.
  */
-export type Slot = 'room' | 'wheels' | 'parts' | 'decor';
-export const SLOTS: Slot[] = ['room', 'wheels', 'parts', 'decor'];
-const GRID: Record<Exclude<Slot, 'room'>, [number, number]> = { wheels: [3, 2], parts: [3, 2], decor: [3, 3] };
+export type Slot = 'room' | 'wheels' | 'wheels_2' | 'parts' | 'decor';
+export const SLOTS: Slot[] = ['room', 'wheels', 'wheels_2', 'parts', 'decor'];
+const GRID: Record<Exclude<Slot, 'room'>, [number, number]> = { wheels: [3, 2], wheels_2: [3, 3], parts: [4, 2], decor: [3, 3] };
 
 export interface Art {
   /** The room as painted, or null: then the stand-in is drawn. */
   room: HTMLCanvasElement | null;
-  wheels: Map<WheelName, HTMLCanvasElement>;
-  parts: Map<PartName, HTMLCanvasElement>;
+  wheels: Map<string, HTMLCanvasElement>;
+  parts: Map<KindName, HTMLCanvasElement>;
   decor: Map<DecorName, HTMLCanvasElement>;
   /** What each slot came from, and what is wrong with it if anything is. */
   says: Record<Slot, string>;
@@ -141,7 +141,7 @@ export async function toCanvas(blob: Blob): Promise<HTMLCanvasElement> {
 
 /** Everything ready to use. `given` are pictures dropped on the page, which go before those in the folder. */
 export async function loadArt(given: Partial<Record<Slot, HTMLCanvasElement>> = {}): Promise<Art> {
-  const [room, wheels, parts, decor] = await Promise.all(SLOTS.map(async (slot) => given[slot] ?? (await find(slot))));
+  const [room, wheels, wheels2, parts, decor] = await Promise.all(SLOTS.map(async (slot) => given[slot] ?? (await find(slot))));
   const says = {} as Art['says'];
   const cut = <T extends string>(slot: Exclude<Slot, 'room'>, drawn: HTMLCanvasElement | null, standIn: () => HTMLCanvasElement, names: T[], make = (c: HTMLCanvasElement) => c): Map<T, HTMLCanvasElement> => {
     const out = new Map<T, HTMLCanvasElement>();
@@ -157,8 +157,8 @@ export async function loadArt(given: Partial<Record<Slot, HTMLCanvasElement>> = 
   says.room = !room ? 'stand-in' : Math.abs(wide - 1) > 0.02 ? 'drawn, but not 4 to 3: the car will not sit right in it' : 'drawn';
   return {
     room,
-    wheels: cut('wheels', wheels, wheelSheet, WHEELS.slice(1).map((w) => w.name), squared),
-    parts: cut('parts', parts, partSheet, PARTS.map((p) => p.name)),
+    wheels: new Map([...cut('wheels', wheels, wheelSheet, RIMS.slice(0, 6), squared), ...cut('wheels_2', wheels2, wheelSheet2, RIMS.slice(6), squared)]),
+    parts: cut('parts', parts, partSheet, KINDS.map((k) => k.name)),
     decor: cut('decor', decor, decorSheet, DECOR.map((d) => d.name)),
     says,
   };

@@ -8,7 +8,7 @@ import { byDay, PaintedScene } from '../labs/house/paintedScene';
 import { pictureTexture } from '../labs/house/pictures';
 import { holdToDoor } from '../labs/house/rooms';
 import type { Art } from './art';
-import { DECOR, PARTS, type DecorName, type Hung, type PartName } from './goods';
+import { DECOR, KINDS, type DecorName, type Hung, type KindName, type Stages } from './goods';
 import { DESK, DOOR, GARAGE_FIT, garageCamera, RACK, rackPlace, SCREEN, SPOT_NAMES, SPOTS, TABLE, type SpotName } from './place';
 
 /**
@@ -50,13 +50,21 @@ export class Home {
   driving = false;
   /** How far one side is off the floor, on a jack, metres. */
   jack = 0;
+  /** The way the car is wanted turned while it is being dressed, or null for the way it usually stands. */
+  turned: number | null = null;
+  /** How far the lamps are turned down, so that what shines under the car is seen: 0 is as painted. */
+  dark = 0;
+  private dimmed = 0;
+  /** Everything that is a picture, with its colour in full light; and the lamps, with their strength. */
+  private pictures: Array<{ paint: THREE.MeshBasicMaterial; full: THREE.Color }> = [];
+  private lamps: Array<{ light: THREE.Light; full: number }> = [];
   private jacked = 0;
   private bounce = 0;
   private rolling: { from: number; t: number } | null = null;
   private leaf: THREE.Mesh;
   private outside: THREE.Mesh;
   private sun: THREE.DirectionalLight;
-  private racked = new Map<PartName, THREE.Mesh>();
+  private racked = new Map<KindName, THREE.Mesh>();
   private kept = new Map<DecorName, THREE.Mesh>();
   private screen: { g: CanvasRenderingContext2D; tex: THREE.CanvasTexture; words: string };
   private eye = garageCamera();
@@ -132,11 +140,11 @@ export class Home {
       scene.add(mesh);
       return mesh;
     };
-    PARTS.forEach((part, i) => {
-      const mesh = cut(art.parts.get(part.name)!, 0.46, 0.52, 0.86);
+    KINDS.forEach((kind, i) => {
+      const mesh = cut(art.parts.get(kind.name)!, 0.5, 0.52, 0.86);
       mesh.position.copy(rackPlace(i));
       mesh.position.y += mesh.userData.high / 2 + 0.03;
-      this.racked.set(part.name, mesh);
+      this.racked.set(kind.name, mesh);
     });
     for (const decor of DECOR) this.kept.set(decor.name, cut(art.decor.get(decor.name)!, decor.tall, 0.95, 0.92));
 
@@ -149,8 +157,15 @@ export class Home {
     scene.add(glass);
     this.say(['JOBS', '3 NEW']);
 
-    this.drive = new LabDrive([], { minX: -2.2, maxX: 2.2, minZ: DOOR.z - 30, maxZ: TABLE.z + 0.6 });
+    this.drive = new LabDrive([], { minX: -2.6, maxX: 2.6, minZ: DOOR.z - 30, maxZ: TABLE.z + 0.6 });
     this.stand();
+    const back = this.painted.scene.children.flatMap((c) => ((c as THREE.Mesh).isMesh ? [(c as THREE.Mesh).material as THREE.MeshBasicMaterial] : []));
+    for (const paint of back) if (paint.isMeshBasicMaterial && paint.map && paint.map !== tex) this.pictures.push({ paint, full: paint.color.clone() });
+    this.painted.camera.traverse((c) => {
+      const paint = (c as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined;
+      if (paint?.isMeshBasicMaterial && paint.map) this.pictures.push({ paint, full: paint.color.clone() });
+    });
+    for (const light of scene.children) if (light instanceof THREE.Light) this.lamps.push({ light, full: light.intensity });
   }
 
   /** What the computer in the picture shows. */
@@ -190,9 +205,9 @@ export class Home {
     paint.needsUpdate = true;
   }
 
-  /** Which parts stand on the rack (one that is on the car does not), and what hangs where. */
-  furnish(onCar: PartName[], hung: Hung): void {
-    for (const [name, mesh] of this.racked) mesh.visible = !onCar.includes(name);
+  /** Which parts stand on the rack (a kind whose best is on the car has nothing left there), and what hangs where. */
+  furnish(onCar: Stages, hung: Hung): void {
+    for (const [name, mesh] of this.racked) mesh.visible = (onCar[name] ?? 0) < 3;
     for (const mesh of this.kept.values()) mesh.visible = false;
     for (const spot of SPOT_NAMES) {
       const name = hung[spot];
@@ -230,7 +245,11 @@ export class Home {
     if (view === 'all') return { u0: 0.32, v0: 0, u1: 0.68, v1: 1 };
     if (view === 'desk') return this.round([v(DESK.x - 0.75, 0.4, DESK.z), v(DESK.x + 0.75, 1.5, DESK.z)], 0.012);
     if (view === 'rack') return this.round([v(RACK.x - RACK.wide / 2, 0.1, RACK.z), v(RACK.x + RACK.wide / 2, RACK.top + 0.05, RACK.z)], 0.012);
-    if (view === 'car') return this.round([v(-1.9, 0, TABLE.z + 1.3), v(1.9, 0, TABLE.z + 1.3), v(0, 1.45, TABLE.z)], 0.015);
+    if (view === 'car') {
+      // (As wide as the car is, the way it is turned: side on it is more than twice as wide as nose on.)
+      const half = Math.max(1.9, 0.15 + 2.25 * Math.abs(Math.sin(this.rests)) + 0.95 * Math.abs(Math.cos(this.rests)));
+      return this.round([v(-half, 0, TABLE.z + 0.9), v(half, 0, TABLE.z + 0.9), v(0, 1.45, TABLE.z)], 0.015);
+    }
     if (view === 'leave') return this.round([v(-1.75, 0, TABLE.z + 2.2), v(1.75, 0, TABLE.z + 2.2), v(0, DOOR.top + 0.45, DOOR.z)], 0.01);
     if (view === 'work') return this.round([this.work.clone().add(v(-0.75, -0.42, 0)), this.work.clone().add(v(0.75, 0.55, 0))], 0);
     const spot = SPOTS[view.spot];
@@ -262,6 +281,7 @@ export class Home {
   // ---- The car.
   /** The way it comes to rest for the view that is being looked at. */
   get rests(): number {
+    if (this.turned !== null && this.view === 'car') return this.turned;
     return this.view === 'car' || this.view === 'work' ? SHOWN : this.view === 'all' || this.view === 'leave' ? (innerWidth < innerHeight ? NARROW : SHOWN) : Math.PI;
   }
   private stand(): void {
@@ -354,6 +374,11 @@ export class Home {
     this.clock += dt;
     car.setLean(drive.lean.side, drive.lean.fore);
     this.looks.body.rotation.z += nod;
+    this.dimmed += (this.dark - this.dimmed) * (1 - Math.exp(-dt * 3.5));
+    const bright = 1 - this.dimmed;
+    for (const { paint, full } of this.pictures) paint.color.copy(full).multiplyScalar(bright);
+    for (const { light, full } of this.lamps) light.intensity = full * (1 - this.dimmed * 0.8);
+    this.looks.glow(dt, 0.55 + this.dimmed * 0.75);
     this.sun.target.position.set(drive.x, 0, drive.z);
     this.sun.position.set(drive.x + 5, 30, drive.z + 11);
     this.sun.target.updateMatrixWorld();

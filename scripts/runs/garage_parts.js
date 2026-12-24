@@ -1,10 +1,13 @@
-// npm run play -- "?garage&quality=low&blind" run=scripts/runs/garage_parts.js   What each part does to the slide: the same drive on flat, open ground with the same hands, once for each part. Nothing is drawn. The table is in docs/garage.md.
-const { LabDrive, fittedFrom, Turbo, PARTS } = g.bench;
+// What the upgrades and the ECU do to the car: the same drive on flat, open ground with the same hands, once for each. Nothing is drawn. Four sets, which can run side by side:
+//   npm run play -- "?garage&quality=low&blind&bench=stages" run=scripts/runs/garage_parts.js      (or bench=whole, bench=presets, bench=dials; add &handling=drift for the other handling)
+// The table is in docs/garage.md.
+const { LabDrive, fittedFrom, Turbo, KINDS, DIALS, PRESETS, setUp } = g.bench;
+const asks = new URLSearchParams(location.search);
 const DEG = 180 / Math.PI;
 // In easy handling a slide lasts as long as the handbrake is held; in the drift handling a dab starts it.
-let easy = true;
+const easy = asks.get('handling') !== 'drift';
 const make = (part) => {
-  const f = fittedFrom(part ? { [part.slot]: part.name } : {});
+  const f = setUp(fittedFrom(part.stages), part.dials ?? {});
   const d = new LabDrive();
   d.easy = easy;
   d.tune = { ...f.tune };
@@ -22,7 +25,7 @@ const make = (part) => {
   return { d, go, f, now: () => t };
 };
 const row = (part) => {
-  const out = { part: part ? part.name : 'stock' };
+  const out = { set: part.says };
   // From rest: how far off the mark, and how far along.
   let a = make(part);
   let to15 = null;
@@ -91,6 +94,11 @@ const row = (part) => {
   out.load = a.f.cargo;
   return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, typeof v === 'number' ? +v.toFixed(2) : v]));
 };
-const lines = [];
-for (easy of [true, false]) for (const part of [null, ...PARTS]) lines.push(JSON.stringify({ handling: easy ? 'easy' : 'drift', ...row(part) }));
-return lines;
+const all = (n) => Object.fromEntries(KINDS.map((k) => [k.name, n]));
+const sets = {
+  stages: [{ says: 'stock', stages: {} }, ...KINDS.map((k) => ({ says: `${k.name} 3`, stages: { [k.name]: 3 } }))],
+  whole: [0, 1, 2, 3].map((n) => ({ says: `everything at ${n}`, stages: n ? all(n) : {} })),
+  presets: [3, 0].flatMap((n) => PRESETS.map((p) => ({ says: `${p.name} on ${n}`, stages: n ? all(n) : {}, dials: p.dials }))),
+  dials: DIALS.flatMap((d) => [d.from, d.to].filter(Boolean).map((v) => ({ says: `${d.name} ${v}`, stages: all(3), dials: { [d.name]: v } }))),
+};
+return sets[asks.get('bench') ?? 'whole'].map((set) => JSON.stringify(row(set)));

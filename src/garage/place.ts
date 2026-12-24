@@ -9,24 +9,27 @@ import type { Fit } from '../labs/house/paintedScene';
  * the things put into the painting agree without any fitting. Change a number here and the guide has to be painted again.
  */
 
-/** The painter's eye. */
-export const GARAGE_FIT: Fit = { height: 2.05, pitch: 9, fov: 50 };
+/** The painter's eye. (A wide one: on a phone held upright only the middle third of the picture is seen at once.) */
+export const GARAGE_FIT: Fit = { height: 2.25, pitch: 10, fov: 68 };
 /** The size of the guide in pixels, and so of the painting: a 4 to 3 picture as the image model makes one at 2K. */
 export const PICTURE = { width: 2400, height: 1792 };
 
 /** The room: its side walls, the wall the roller door is in, the top of its walls, and how far it runs behind the eye. */
-export const ROOM = { left: -3.7, right: 3.7, far: -10.4, near: 1.5, wall: 2.95 };
-export const DOOR: Door = { z: ROOM.far, left: -1.4, right: 1.4, top: 2.3 };
+export const ROOM = { left: -5.3, right: 5.3, far: -11.4, near: 1.5, wall: 3.5 };
+export const DOOR: Door = { z: ROOM.far, left: -1.5, right: 1.5, top: 2.55 };
 /** The steel turntable let into the floor: the car stands on it, and is turned on it to be looked at and to leave nose first. */
-export const TABLE = { x: 0, z: -6.85, radius: 2.45 };
+export const TABLE = { x: 0, z: -7.3, radius: 2.6 };
 
 /** The desk with the old computer, against the door's wall on the left, its screen toward the eye. */
-export const DESK = { x: -2.68, z: ROOM.far + 0.42, wide: 1.7, deep: 0.72, high: 0.74 };
-export const SCREEN = { x: DESK.x + 0.05, y: 1.06, z: DESK.z + 0.16, wide: 0.44, high: 0.33 };
+export const DESK = { x: -2.95, z: ROOM.far + 0.44, wide: 1.8, deep: 0.76, high: 0.76 };
+export const SCREEN = { x: DESK.x + 0.12, y: 1.1, z: DESK.z + 0.17, wide: 0.5, high: 0.375 };
 
-/** The rack of parts, against the door's wall on the right: two shelves of three places, and a top board for keepsakes. */
-export const RACK = { x: 2.68, z: ROOM.far + 0.3, wide: 1.78, deep: 0.5, shelves: [0.22, 0.86], top: 1.5 };
-export const rackPlace = (index: number): THREE.Vector3 => new THREE.Vector3(RACK.x + ((index % 3) - 1) * 0.58, RACK.shelves[Math.floor(index / 3)], RACK.z + 0.14);
+/** The rack of parts, against the door's wall on the right: two shelves of four places, and a top board for keepsakes. */
+export const RACK = { x: 3.06, z: ROOM.far + 0.32, wide: 2.36, deep: 0.54, shelves: [0.22, 0.9], top: 1.58 };
+export const rackPlace = (index: number): THREE.Vector3 => new THREE.Vector3(RACK.x + ((index % 4) - 1.5) * 0.57, RACK.shelves[Math.floor(index / 4)], RACK.z + 0.14);
+
+/** The living corner on the left: a raised floor of mats, two hands high, with paper doors along the wall behind it. */
+export const STEP = { near: -5.6, far: -8.7, out: 1.25, high: 0.36 };
 
 /** The fixed places that decorations go in. `turn` is the way a cut-out hung there faces (0: toward the eye). */
 export type SpotName = 'poster' | 'hook_a' | 'hook_b' | 'shelf_a' | 'shelf_b' | 'corner';
@@ -38,12 +41,12 @@ export interface Spot {
   turn: number;
 }
 export const SPOTS: Record<SpotName, Spot> = {
-  poster: { says: 'Over the desk', kind: 'poster', at: new THREE.Vector3(DESK.x + 0.1, 2.08, ROOM.far + 0.03), turn: 0 },
-  shelf_a: { says: 'Shelf, left', kind: 'shelf', at: new THREE.Vector3(RACK.x - 0.42, RACK.top + 0.03, RACK.z + 0.1), turn: 0 },
-  shelf_b: { says: 'Shelf, right', kind: 'shelf', at: new THREE.Vector3(RACK.x + 0.42, RACK.top + 0.03, RACK.z + 0.1), turn: 0 },
-  hook_a: { says: 'Left wall, far hook', kind: 'hook', at: new THREE.Vector3(ROOM.left + 0.12, 2.0, -9.25), turn: Math.PI / 2 - 0.5 },
-  hook_b: { says: 'Left wall, near hook', kind: 'hook', at: new THREE.Vector3(ROOM.left + 0.12, 2.0, -8.2), turn: Math.PI / 2 - 0.5 },
-  corner: { says: 'Floor, right corner', kind: 'floor', at: new THREE.Vector3(ROOM.right - 0.45, 0, -8.35), turn: -0.25 },
+  poster: { says: 'Over the desk', kind: 'poster', at: new THREE.Vector3(DESK.x + 0.1, 2.3, ROOM.far + 0.03), turn: 0 },
+  shelf_a: { says: 'Shelf, left', kind: 'shelf', at: new THREE.Vector3(RACK.x - 0.6, RACK.top + 0.03, RACK.z + 0.1), turn: 0 },
+  shelf_b: { says: 'Shelf, right', kind: 'shelf', at: new THREE.Vector3(RACK.x + 0.6, RACK.top + 0.03, RACK.z + 0.1), turn: 0 },
+  hook_a: { says: 'Left wall, far hook', kind: 'hook', at: new THREE.Vector3(ROOM.left + 0.12, 2.15, -10.35), turn: Math.PI / 2 - 0.5 },
+  hook_b: { says: 'Left wall, near hook', kind: 'hook', at: new THREE.Vector3(ROOM.left + 0.12, 2.15, -9.35), turn: Math.PI / 2 - 0.5 },
+  corner: { says: 'Floor, right corner', kind: 'floor', at: new THREE.Vector3(ROOM.right - 0.55, 0, -9.3), turn: -0.25 },
 };
 export const SPOT_NAMES = Object.keys(SPOTS) as SpotName[];
 
