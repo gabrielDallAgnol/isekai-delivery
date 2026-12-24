@@ -14,7 +14,8 @@ export interface Dust {
   /** Goes in the scene the car is in, at the scene's own origin. */
   mesh: THREE.Mesh;
   /** Once a frame, after the drive has moved the car. */
-  update(drive: LabDrive, dt: number): void;
+  /** `kicks` is what the ground itself gives up at speed, sliding or not: 0 for a dirt road, 1 for snow, less than 0 for water, which gives none. */
+  update(drive: LabDrive, dt: number, kicks?: number): void;
 }
 
 /** Where the rear wheels are from the car's middle: back, and to each side. */
@@ -87,7 +88,7 @@ export function makeDust(most = 56): Dust {
         float dark = smoothstep(0.80, 0.84, length(vAt - vec2(-0.27, 0.31)) / rim);
         // It comes quickly and goes slowly.
         float seen = min(1.0, vLife.x * 9.0) * pow(1.0 - vLife.x, 1.2) * 0.86 * vNear;
-        gl_FragColor = vec4(mix(pale, shade, dark) * mix(vec3(1.0), vec3(1.0, 0.74, 0.55), uGolden), inside * seen);
+        gl_FragColor = vec4(mix(mix(pale, shade, dark), mix(vec3(0.80, 0.84, 0.92), vec3(0.50, 0.58, 0.74), dark), uSeason.w) * mix(vec3(1.0), mix(vec3(1.0, 0.74, 0.55), vec3(1.0, 0.88, 0.84), uSeason.w), uGolden), inside * seen);
         if (gl_FragColor.a < 0.004) discard;
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -113,8 +114,9 @@ export function makeDust(most = 56): Dust {
   let seed = 9151;
   const chance = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
-  const update = (drive: LabDrive, dt: number) => {
-    const wanted = drive.sliding > FROM;
+  const update = (drive: LabDrive, dt: number, kicks = 0) => {
+    const loose = kicks < 0 ? 0 : Math.max(drive.sliding, kicks * 0.42 * Math.min(1, Math.max(0, (Math.abs(drive.speed) - 3) / 9)));
+    const wanted = loose > FROM;
     if (!live && !wanted) {
       before.known = false;
       owed = 0;
@@ -130,7 +132,7 @@ export function makeDust(most = 56): Dust {
     before.known = true;
 
     if (wanted) {
-      owed += RATE * 2 * Math.min(1, (drive.sliding - FROM) / (0.7 - FROM)) * dt;
+      owed += RATE * 2 * Math.min(1, (loose - FROM) / (0.7 - FROM)) * dt;
       const sin = Math.sin(drive.heading);
       const cos = Math.cos(drive.heading);
       while (owed >= 1) {

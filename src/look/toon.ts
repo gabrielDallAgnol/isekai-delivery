@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { breathe } from './air';
+import { SNOW } from './season';
+import { NOISE_PARS } from './sky';
 
 /**
  * The cel look: light in four hard bands, a soft rim, a drawn shine for the car's paint, and the dark ink line round a
@@ -56,6 +58,10 @@ export interface ToonOptions {
   shadowed?: boolean;
   /** Which parts of the picture are paper with a lamp behind it in the evening: white is lit, laid as `map` is. */
   lampMap?: THREE.Texture;
+  /** No snow lies on it: the car, whose driver has brushed it off. */
+  bare?: boolean;
+  /** The colour it turns in autumn, if it does. */
+  autumn?: THREE.ColorRepresentation;
   /** The whole thing is a lamp: a paper lantern. */
   lamp?: boolean;
 }
@@ -91,6 +97,21 @@ if (uGolden > 0.0) {
 #endif
 `;
 
+/** Snow, on whatever faces up: first on what is flattest, and with a brushed edge. And what turns in autumn. */
+const WEATHERED = /* glsl */ `
+#include <color_fragment>
+if (uTurns > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, uAutumnColour, uSeason.z * uTurns);
+#ifdef USE_FOG
+  if (uSeason.w * uSnows > 0.0) {
+    vec3 snAt = cameraPosition + vAirWay;
+    float snUp = (transpose(mat3(viewMatrix)) * normalize(vNormal)).y;
+    float snLies = snUp + 0.34 * (skyNoise(snAt.xz * 1.1 + snAt.y * 0.7) - 0.5) + 0.16 * (skyNoise(snAt.xz * 4.3 + snAt.y * 3.1) - 0.5);
+    float snFrom = mix(1.3, 0.44, uSeason.w);
+    diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW}, uSnows * smoothstep(snFrom - 0.02, snFrom + 0.02, snLies));
+  }
+#endif
+`;
+
 export function toonMaterial(o: ToonOptions = {}): THREE.MeshToonMaterial {
   const mat = new THREE.MeshToonMaterial({
     color: o.color ?? 0xffffff,
@@ -110,6 +131,9 @@ export function toonMaterial(o: ToonOptions = {}): THREE.MeshToonMaterial {
     uEdge: { value: o.rimStrength === 0 ? 0 : 1 },
     uThrough: { value: o.through ?? 0 },
     uShadowed: { value: o.shadowed ? 1 : 0 },
+    uSnows: { value: o.bare ? 0 : 1 },
+    uTurns: { value: o.autumn === undefined ? 0 : 1 },
+    uAutumnColour: { value: new THREE.Color(o.autumn ?? 0) },
     ...(o.lampMap ? { uLampMap: { value: o.lampMap } } : {}),
   };
   mat.userData.uniforms = uniforms;
@@ -121,7 +145,8 @@ export function toonMaterial(o: ToonOptions = {}): THREE.MeshToonMaterial {
     breathe(shader);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <opaque_fragment>', flat ? '#include <opaque_fragment>' : `${EVENING}\n#include <opaque_fragment>`)
-      .replace('#include <common>', '#include <common>\nuniform vec3 uRimColor;\nuniform float uRimStrength;\nuniform float uGlint;\nuniform vec3 uFacing;\nuniform float uEdge;\nuniform float uThrough;\nuniform float uShadowed;\n#ifdef LAMP_MAP\n  uniform sampler2D uLampMap;\n#endif')
+      .replace('#include <color_fragment>', flat ? '#include <color_fragment>' : WEATHERED)
+      .replace('#include <common>', '#include <common>\nuniform float uSnows;\nuniform float uTurns;\nuniform vec3 uAutumnColour;' + NOISE_PARS + '\nuniform vec3 uRimColor;\nuniform float uRimStrength;\nuniform float uGlint;\nuniform vec3 uFacing;\nuniform float uEdge;\nuniform float uThrough;\nuniform float uShadowed;\n#ifdef LAMP_MAP\n  uniform sampler2D uLampMap;\n#endif')
       .replace(
         '#include <normal_fragment_maps>',
         flat ? '#include <normal_fragment_maps>\nnormal = normalize((viewMatrix * vec4(uFacing, 0.0)).xyz);' : '#include <normal_fragment_maps>'
@@ -163,7 +188,11 @@ export function inkMaterial(thickness = 0.024, color: THREE.ColorRepresentation 
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
-        float inkDist = length((modelViewMatrix * vec4(transformed, 1.0)).xyz);
+        #ifdef USE_INSTANCING
+          float inkDist = length((modelViewMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz);
+        #else
+          float inkDist = length((modelViewMatrix * vec4(transformed, 1.0)).xyz);
+        #endif
         transformed += normalize(normal) * (uInk * clamp(inkDist / 3.8, 0.22, 1.0));`
       );
     if (alphaCut) {

@@ -3,16 +3,20 @@ import { loadCar } from '../car/car';
 import { makeDust } from '../car/dust';
 import { chosenHandling, setHandling } from '../car/handling';
 import { LabDrive } from '../car/labDrive';
+import { makeSplash, WHEELS } from '../car/splash';
+import { makeTracks } from '../car/tracks';
 import { poseCar } from '../car/pose';
 import { Input, wantsTouch } from '../input';
 import { addDaylight, developPicture } from '../look/daylight';
 import { Grade } from '../look/grade';
 import { airUniforms } from '../look/air';
+import { fireflies, makeFalling } from '../look/falling';
 import { buildGround } from '../look/ground';
 import { mountains } from '../look/horizon';
 import { Hours } from '../look/hour';
+import { isSeason, SEASONS, seasonNow, turnTo, type Season } from '../look/season';
 import { AIR, addSky } from '../look/sky';
-import { youngRice } from '../look/water';
+import { carInWater, Fields, youngRice } from '../look/water';
 import { loadTrees, plantTrees, swayTrees, type TreeModels } from '../look/trees';
 import { takeApart } from '../town/bays';
 import { TownBuilder } from '../town/builder';
@@ -53,6 +57,10 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
   // (It starts in the evening for now, as the owner asked; `&hour=day` starts by day.)
   let evening = asks.get('hour') !== 'day';
   let hour = evening ? 1 : 0;
+  // The season, which goes round by its button and turns the same way.
+  const wanted = asks.get('season');
+  let season: Season = isSeason(wanted) ? wanted : 'summer';
+  turnTo(season, 1);
   hours.set(hour);
   const chase = new THREE.PerspectiveCamera(52, 16 / 9, 0.3, 7000);
 
@@ -86,13 +94,23 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
   );
   if (trees) world.add(plantTrees(trees, plan.trees));
   world.add(car.group);
-  if (plan.paddies?.length) world.add(youngRice(plan.paddies, light ? 4 : 6));
+  const fields = plan.paddies?.length ? new Fields(plan.paddies) : null;
+  const rice = fields ? youngRice(fields.paddies, light ? 4 : 6) : null;
+  const falling = [makeFalling(light ? 420 : 800)];
+  if (fields) falling.push(fireflies(fields.paddies, light ? 160 : 260));
+  if (rice) world.add(rice.mesh);
+  for (const f of falling) world.add(f.mesh);
+  const splash = makeSplash(light);
+  world.add(splash.group);
+  const tracks = makeTracks(light ? 500 : 900, (x, z) => land.height(x, z) + (fields?.bump(x, z) ?? 0));
+  world.add(tracks.mesh);
   const dust = makeDust();
   world.add(dust.mesh);
 
   const drive = new LabDrive(plan.posts, plan.limits);
   drive.blocks = plan.footprints;
   drive.ground = land.height;
+  drive.bumps = fields?.bump ?? null;
   drive.easy = chosenHandling(asks);
   drive.place(plan.start.x, plan.start.z, plan.start.heading);
 
@@ -102,10 +120,13 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
   bar.style.cssText = 'position:fixed;left:0;top:0;padding:8px;display:flex;flex-wrap:wrap;gap:5px;font:13px/1.2 ui-sans-serif,system-ui,sans-serif;color:#fff;z-index:3;max-width:calc(100vw - 16px)';
   document.body.appendChild(bar);
   const repaint: Array<() => void> = [];
-  const button = (label: string, act: () => void, lit?: () => boolean) => {
+  const button = (label: string, act: () => void, lit?: () => boolean, says?: () => string) => {
     const b = document.createElement('button');
     b.textContent = label;
-    const paint = () => (b.style.cssText = `font:inherit;padding:5px 10px;border-radius:5px;border:0;background:${lit?.() ? '#c98a2b' : '#2a2f3a'};color:#fff;cursor:pointer`);
+    const paint = () => {
+      if (says) b.textContent = says();
+      b.style.cssText = `font:inherit;padding:5px 10px;border-radius:5px;border:0;background:${lit?.() ? '#c98a2b' : '#2a2f3a'};color:#fff;cursor:pointer`;
+    };
     paint();
     b.onclick = () => {
       act();
@@ -121,6 +142,7 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
   button('real pass', () => place !== 'pass' && change('pass'), () => place === 'pass');
   button('house test', () => change('house'));
   button('dusk', () => (evening = !evening), () => evening);
+  button('season', () => (season = SEASONS[(SEASONS.indexOf(season) + 1) % 4]), undefined, () => season);
   button('from above', () => (above = !above), () => above);
   button('names', () => ((names = !names), (labelLayer.style.display = names ? 'block' : 'none')), () => names);
   button('grade', () => (grade.on = !grade.on), () => grade.on);
@@ -144,7 +166,13 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
   for (const f of plan.footprints) counts.set(f.name, (counts.get(f.name) ?? 0) + 1);
   info.textContent = `${wantsTouch() ? 'Left thumb steers. Right thumb: GAS to go, BRAKE to stop, and held, to reverse. To slide: roll the thumb up from GAS onto DRIFT and hold it there; steer against the slide to keep it; slide back down to GAS to end it.' : 'Arrows or WASD drive: up to go, down to brake and then reverse. Hold Space with the throttle and the steering to slide; let it go to end the slide. R puts the car back.'}\n${pass ? pass.words : `${plan.footprints.length} buildings from one wall sheet and one thatch square.`}`;
   // (On a phone the words go up under the buttons: at the foot they ran under the pedals.)
-  if (wantsTouch()) Object.assign(info.style, { bottom: 'auto', top: '84px', fontSize: '11px' });
+  if (wantsTouch()) {
+    Object.assign(info.style, { bottom: 'auto', fontSize: '11px' });
+    // (Under the buttons, however many rows of them this screen needs.)
+    const under = () => (info.style.top = `${bar.offsetHeight + 4}px`);
+    new ResizeObserver(under).observe(bar);
+    under();
+  }
   document.body.appendChild(info);
   // Held on the throttle and going nowhere: say how to back up, which on a phone is not to be guessed.
   const stuck = document.createElement('div');
@@ -182,7 +210,22 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
       left -= step;
     }
     poseCar(car.group, drive);
-    dust.update(drive, dt);
+    // What the wheels are in: standing water, ripe rice, snow, or the road.
+    const deep = fields ? splash.update(drive, dt, Fields.wet() > 0.5 ? (x, z) => fields.at(x, z) : () => null) : 0;
+    const field = fields?.at(drive.x, drive.z) ?? null;
+    if (deep) drive.drag = 0.36 * (deep / 4);
+    else drive.drag = field ? 0.3 * seasonNow.z : 0;
+    drive.hold = 1 - 0.22 * seasonNow.w;
+    dust.update(drive, dt, deep ? -1 : seasonNow.w);
+    tracks.update(drive);
+    if (rice && field && Math.abs(drive.speed) > 0.3) {
+      const [sin, cos] = [Math.sin(drive.heading), Math.cos(drive.heading)];
+      for (const [fore, left] of [...WHEELS, [1.6, 0], [0, 0], [-1.6, 0]]) rice.tread(drive.x - sin * fore - cos * left, drive.z - cos * fore + sin * left, 0.62, -sin * Math.sign(drive.speed), -cos * Math.sign(drive.speed));
+    }
+    const pace = Math.min(1, Math.abs(drive.speed) / 7);
+    carInWater.uCarAt.value.set(drive.x, drive.y, drive.z, 1);
+    carInWater.uCarWay.value.set(Math.sin(drive.heading), Math.cos(drive.heading));
+    carInWater.uCarStirs.value += ((deep ? 0.12 + 0.88 * pace : 0) - carInWater.uCarStirs.value) * Math.min(1, dt * 4);
     stuck.style.display = drive.pinned > 1.4 ? 'block' : 'none';
     // (The land's height under the car: the drive reads it under each wheel.)
     const high = drive.y;
@@ -193,6 +236,7 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
       hour = THREE.MathUtils.clamp(hour + (evening ? dt : -dt) / 3.5, 0, 1);
       hours.set(hour * hour * (3 - 2 * hour));
     }
+    if (dt > 0 && turnTo(season, dt / 4)) hours.set(hour * hour * (3 - 2 * hour));
 
     const lag = 1 - Math.exp(-dt * 3.2);
     // (It swings round to where the car is going more than to where its nose points, so a slide is seen from the side.)
@@ -229,6 +273,7 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
     }
     chase.updateMatrixWorld();
     sky.update(dt, chase);
+    for (const f of falling) f.update(dt, chase);
     daylight.follow(drive.x, drive.z, high);
     if (names) {
       for (const { el, at } of labels) {
@@ -285,6 +330,13 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
       evening = t >= 0.5;
       hour = t;
       hours.set(t);
+    },
+    /** A season by its name, at once. */
+    season: (name: Season) => {
+      season = name;
+      turnTo(name, 1);
+      hours.set(hour);
+      for (const each of repaint) each();
     },
     state: () => ({
       car: { which: car.which, x: +drive.x.toFixed(2), z: +drive.z.toFixed(2), speed: +drive.speed.toFixed(2) },

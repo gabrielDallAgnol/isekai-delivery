@@ -7,6 +7,7 @@
 - `npm run dev`, then `http://127.0.0.1:5174/` (the page with no switch is the town; `?town` says it outright, `?house` is the house look test). The buttons **town** and **house test** change between them.
 - `&seed=7` lays out another town. With no seed it is always the same one (1603).
 - It starts in a golden evening, for now. **dusk** turns that into the day and back, over about four seconds; `&hour=day` starts by day. **glow** leaves out the evening's glow alone, for a slow phone. See [The evening](#the-evening).
+- The button with a season's name on it goes on to the next one: spring, summer, autumn, winter, turning over about four seconds. It starts in summer; `&season=winter` starts elsewhere. See [The seasons](#the-seasons).
 - **from above** lifts the camera to look down on the town. **names** says what each building is.
 - Arrows or WASD: up to go, down to brake and then reverse, Space for the handbrake, R to be put back. On a phone the left thumb steers and the right thumb has three pedals: GAS, BRAKE (held at a standstill, it reverses) and, on top of GAS, a smaller one, DRIFT, which is the handbrake. The thumb rolls up from GAS onto DRIFT and holds both. A gamepad: left stick, the two triggers, A or the right bumper for the handbrake, Y to be put back. The car does nothing by itself (it used to drive on its own on a phone; the owner asked for this instead).
 - The car can be slid: see [The drive](#the-drive).
@@ -181,9 +182,9 @@ Also measured: at rest nothing moves. Backing up for 3 s with full lock turns th
 **Not modelled**
 
 - Gears, revs and any sound.
-- The road. Grass, earth and the street all grip the same.
+- The road. Grass, earth and the street all grip the same. (Snow grips less, and standing water and ripe rice slow the car: [The seasons](#the-seasons).)
 - The wheels' own turning. In the picture the rear wheels roll at road speed even when they are spinning or locked.
-- Springs. The body leans, but a bump is not felt and the car cannot leave the ground.
+- Springs. The body leans, and the wheels follow the banks and beds of the fields, but no other bump is felt and the car cannot leave the ground.
 - A slope moves no weight between the tyres.
 - A hit. The car is a circle to the buildings, as before: a wall takes speed away and never turns the car or marks it.
 - Cargo, the bell and everything else in "The verb".
@@ -219,11 +220,54 @@ Also measured: at rest nothing moves. Backing up for 3 s with full lock turns th
 **Not done, not checked**
 
 - Not run on a real phone. The glow button is there to find out whether the glow is what costs.
-- What stands close to a field (trees, houses, the car) is not mirrored in it, only a dark band along the far bank.
+- What stands close to a field (trees, houses) is not mirrored in it, only a dark band along the far bank. The car is, as three plain boxes.
 - Every paper screen is lit. Nobody is ever out.
 - The hour does not move by itself. The concept's clock is the sun; this is the two ends of it.
 
 Pictures: `npm run play -- "?town&blind" run=scripts/runs/hour.js`, saved as `scratch/shots/day_*.jpg` and `dusk_*.jpg`.
+
+## The seasons
+
+24 December 2026. The owner saw the evening, asked for it to be the default, and then: "start exploring other seasons and its effects also the wheel effect on water is not good".
+
+A season is four numbers that always add up to one (`src/look/season.ts`), which every material reads, as it reads the hour. So any season can turn into any other while you drive, by day or in the evening.
+
+| | Spring | Summer | Autumn | Winter |
+|---|---|---|---|---|
+| Light | Milky, rose in the far air | As it was | Clear and yellow | Pale and overcast |
+| Trees | Cherries in blossom | Green | Maples and cherries red to gold, larches gold on the hills | Snow on the twigs and along the pines |
+| Ground | Fresh green, petals lying in drifts | As it was | Straw, fallen leaves | Snow, thin on the roads; roofs, rocks and rails carry it too |
+| Fields | Flooded, just planted | Rice standing in water | Drained, ripe and gold | Ice under blown snow, stubble |
+| In the air | Petals | Fireflies over the fields in the evening | Maple leaves | Snow |
+| Under the wheels | Water | Water | Rice goes down and slows the car | Tyre tracks, powder, about a fifth less grip |
+
+**The trees.** Sixty cherries and 27 maples are new: along the fields, up the road from the pass, at the gates and round the square. They are the owner's sapling grown large. Its leaves are drawn as round clumps, and a season's colour is laid on by how light the drawing is, so the drawn shade and the ink line stay. Everything else stands where it stood.
+
+**Wheels in water.** What was wrong: the car stood on top of the water, threw up road dust from it, and left no mark. Now (`src/car/splash.ts`, and `Fields` in `src/look/water.ts`):
+
+- The fields have a muddy bed under the water and banks to climb over, and each wheel follows them.
+- Each wheel throws water: the front ones out to the side in a fan, the back ones up behind, more on the side the car is sliding toward. Drawn as flat white shapes with a violet or blue shade that tear into holes and fall.
+- Rings spread from the wheels and from drops that land; foam lies behind; the mirror breaks up round the car, and the car shows in it.
+- Rice that is driven over lies down the way the wheel went, and stays down.
+- Water slows the car. No road dust comes off it.
+
+**What it costs.** From the middle of the main street on a phone's settings: 319 draw calls in any season, where the evening alone was 527. (Tree leaves used to be drawn even out of sight; now they are not, and the new trees are drawn all at once.) In water it is three more.
+
+**Checked:** the drive on dry ground measures exactly as in [The drive](#the-drive). (That is the drift handling.) In winter, by the same run, the tail comes out sooner, a slide holds at 35 degrees and still never spins round, and a stop from the handbrake takes 2.7 s and not 2.2.
+
+With easy handling, the clumsy driver of `scripts/runs/novice.js` was sent down the real pass in snow: it reached the foot at all four paces, with 0, 3, 6 and 5 things hit, where in summer it was 1, 1, 5 and 3. It was stuck for 3.5 s at the most.
+
+**On the real pass** the seasons turn the ground, the light, what falls and the grip. Its trees are plain cones and stay green, with snow on the ones by the road, and there are no fields.
+
+**Not done, not checked**
+
+- Not run on a real phone.
+- The grip on snow and the drag in water are guesses, set by numbers and not by hands.
+- Petals, leaves and snow fall through roofs and awnings.
+- Leaves are not blown up by the car. There is no rain.
+- The season does not move by itself. The concept has a manga page to a season; this is only the look of each.
+
+Pictures: `npm run play -- "?town&blind" run=scripts/runs/seasons.js`, saved as `scratch/shots/<season>_<hour>_<place>.jpg`.
 
 ## What was seen
 

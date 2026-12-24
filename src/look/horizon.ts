@@ -28,6 +28,11 @@ const HAZE = /* glsl */ `
 #ifdef USE_FOG
   // Air between here and there: thinner than the fog the near world uses, and grown with it.
   float haze = 1.0 - exp(-vFogDepth * uHaze / fogFar);
+  // (Near ridges are woods and turn with the year; snow comes down over all of them.)
+  float ridgeNear = clamp(uHaze * 2.5, 0.0, 1.0);
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.56, 0.62, 0.47), uSeason.x * ridgeNear * 0.4);
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.68, 0.37, 0.18), uSeason.z * ridgeNear * 0.68);
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.80, 0.85, 0.92), uSeason.w * (0.86 - 0.34 * ridgeNear));
   // (In the evening the light is behind them: they lose their own colour and stand one behind the other.)
   gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.42, 0.38, 0.56), uGolden * 0.75);
   haze = mix(haze, 0.12 + 0.88 * haze, uGolden);

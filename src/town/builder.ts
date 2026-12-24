@@ -274,6 +274,11 @@ export class TownBuilder {
     return this.material(`flat${colour}_${rim}_${lift}`, () => toonMaterial({ color: colour, rimStrength: rim, ...(lift ? { emissive: colour, emissiveIntensity: lift } : {}) }));
   }
 
+  /** The same for leaves that turn: larches among the dark conifers. */
+  leaves(colour: number, autumn: number, rim = 0.05): THREE.Material {
+    return this.material(`leaves${colour}_${autumn}_${rim}`, () => toonMaterial({ color: colour, rimStrength: rim, autumn }));
+  }
+
   /** A flat colour that gives off a little light of its own: paper lanterns, lit screens. */
   glow(colour: number): THREE.Material {
     return this.material(`glow${colour}`, () => toonMaterial({ color: colour, emissive: colour, emissiveIntensity: 0.55, rimStrength: 0, lamp: true }));
