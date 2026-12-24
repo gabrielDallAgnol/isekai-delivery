@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { loadModel } from './model';
 import { addInk, toonMaterial } from './toon';
 
 /**
@@ -64,10 +64,9 @@ const SWAY: Record<TreeKind, number> = { tree_pine_a: 0.0011, tree_pine_b: 0.001
 export type TreeModels = Record<TreeKind, THREE.Object3D>;
 
 export async function loadTrees(base: string): Promise<TreeModels> {
-  const loader = new GLTFLoader();
   const entries = await Promise.all(
     TREE_KINDS.map(async (kind) => {
-      const root = (await loader.loadAsync(`${base}models/land/${kind}.glb`)).scene;
+      const root = (await loadModel(`${base}models/land/${kind}.glb`)).scene;
       root.name = kind;
       const meshes: THREE.Mesh[] = [];
       root.traverse((obj) => {

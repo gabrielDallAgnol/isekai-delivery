@@ -15,6 +15,7 @@ npm run dev          # then open http://127.0.0.1:5174/?house
 | Play from a command | `npm run play -- "?house" run=scripts/runs/house.js` | A lab with no window: set views saved in `scratch/shots/`, frame times | The top of `scripts/play.mjs` |
 | Cut a car's model sheet | `python3 tools/slice_car_sheet.py art/reference/car/sheet.jpg` | The sheet's four views, cut apart and brought to one scale | [docs/car.md](docs/car.md) |
 | Build the car | `python3 tools/build_car.py` (`--shape <file>` for a body from a generated shape; `--peek` to see its paint) | The car as a model, painted from its four drawn views, with wheels that turn | [docs/car.md](docs/car.md) |
+| Build for a phone or any plain host | `npm run build:portable` | The page in `dist-portable/`, runnable from any folder: every address relative, and each model packed as text in a `.glb.json` file, because some hosts (a Claude artifact is one) will not serve a `.glb` to a page | `scripts/portable.mjs` |
 | Build a house | `python3 tools/build_house.py` (`--peek` to see how the drawing was fitted) | A house as a model: a generated shape, made small and painted with the one drawing it was made from | [docs/house-look-test.md](docs/house-look-test.md#the-generated-house) |
 | Image to 3D | `tools/image_to_3d.sh art/reference/car scratch/car/shape_white.glb` | A 3D shape from drawn views, by an outside service. Needs a Hugging Face key | [docs/car.md](docs/car.md) |
 

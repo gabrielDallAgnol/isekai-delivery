@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { loadModel } from '../look/model';
 import { addInk, toonMaterial } from '../look/toon';
 
 /**
@@ -27,7 +27,7 @@ const PAINT = 0xc94539;
 const WHEEL_RADIUS = 0.3;
 
 export async function loadStandInCar(base: string): Promise<StandInCar> {
-  const root = (await new GLTFLoader().loadAsync(`${base}models/car/standin_coupe.glb`)).scene;
+  const root = (await loadModel(`${base}models/car/standin_coupe.glb`)).scene;
   const paint = toonMaterial({ color: PAINT, glint: 0.55, rimStrength: 0.25 });
   const glass = toonMaterial({ color: 0x1b2530, glint: 0.4, rimStrength: 0.3, rimColor: 0xbcd4e6 });
   const dark = toonMaterial({ color: 0x17171b, rimStrength: 0.05 });

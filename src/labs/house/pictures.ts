@@ -327,17 +327,21 @@ export async function readPicture(slot: Slot, blob: Blob, from: Picture['from'])
   }
 }
 
-/** Which pictures are in public/art/house. While developing, the server says; in a build, each name is tried. */
-async function filesInFolder(): Promise<Map<Slot, string>> {
-  const found = new Map<Slot, string>();
+/**
+ * Where each slot's picture may be: the development server says which files are in the folder; anywhere else each
+ * kind of picture is a place to try.
+ */
+async function placesToLook(): Promise<Map<Slot, string[]>> {
   const base = `${import.meta.env.BASE_URL}art/house/`;
   if (import.meta.env.DEV) {
     try {
       const res = await fetch('/__art/house');
       if (res.ok) {
+        const found = new Map<Slot, string[]>();
         for (const name of (await res.json()) as string[]) {
           const [slot, kind] = name.split('.');
-          if ((SLOT_NAMES as string[]).includes(slot) && (KINDS as readonly string[]).includes(kind)) found.set(slot as Slot, base + name);
+          // (Asked for afresh each time: a picture just saved must not come from the browser's own store.)
+          if ((SLOT_NAMES as string[]).includes(slot) && (KINDS as readonly string[]).includes(kind)) found.set(slot as Slot, [`${base}${name}?t=${Date.now()}`]);
         }
         return found;
       }
@@ -345,39 +349,33 @@ async function filesInFolder(): Promise<Map<Slot, string>> {
       // (No such address: try each name instead.)
     }
   }
+  // (JPEG first: it is what the drawings come as, and each wrong guess is a request that finds nothing.)
+  return new Map(SLOT_NAMES.map((slot) => [slot, ['jpg', 'png', 'webp', 'jpeg'].map((kind) => `${base}${slot}.${kind}`)]));
+}
+
+/**
+ * Load every picture that is in the folder. Each is asked for plainly and judged by what comes back: some hosts
+ * answer nothing but plain requests, and a missing file can come back as the page itself.
+ */
+export async function loadFolder(): Promise<Map<Slot, Picture>> {
+  const pictures = new Map<Slot, Picture>();
+  const places = await placesToLook();
   await Promise.all(
-    SLOT_NAMES.map(async (slot) => {
-      for (const kind of KINDS) {
-        const url = `${base}${slot}.${kind}`;
+    [...places].map(async ([slot, urls]) => {
+      for (const url of urls) {
         try {
-          const res = await fetch(url, { method: 'HEAD' });
-          // A missing file can come back as the page itself, so the answer has to say it is a picture.
-          if (res.ok && (res.headers.get('content-type') ?? '').startsWith('image/')) {
-            found.set(slot, url);
+          const res = await fetch(url);
+          if (!res.ok) continue;
+          const blob = await res.blob();
+          if (!(res.headers.get('content-type') ?? blob.type).startsWith('image/')) continue;
+          const picture = await readPicture(slot, blob, 'file');
+          if (picture) {
+            pictures.set(slot, picture);
             return;
           }
         } catch {
-          // (Not there.)
+          // (Not there, or not a picture: the next place.)
         }
-      }
-    })
-  );
-  return found;
-}
-
-/** Load every picture that is in the folder. */
-export async function loadFolder(): Promise<Map<Slot, Picture>> {
-  const pictures = new Map<Slot, Picture>();
-  const files = await filesInFolder();
-  await Promise.all(
-    [...files].map(async ([slot, url]) => {
-      try {
-        const res = await fetch(`${url}?t=${Date.now()}`);
-        if (!res.ok) return;
-        const picture = await readPicture(slot, await res.blob(), 'file');
-        if (picture) pictures.set(slot, picture);
-      } catch {
-        // (Left as not drawn.)
       }
     })
   );
@@ -412,9 +410,11 @@ export async function removeFromFolder(slot: Slot): Promise<boolean> {
 /** The numbers kept beside a picture (public/art/house/<slot>.json), or null if there are none. */
 export async function loadNumbers(slot: Slot): Promise<Record<string, number> | null> {
   try {
-    const res = await fetch(`${import.meta.env.BASE_URL}art/house/${slot}.json?t=${Date.now()}`);
-    if (!res.ok || !(res.headers.get('content-type') ?? '').includes('json')) return null;
+    const res = await fetch(`${import.meta.env.BASE_URL}art/house/${slot}.json${import.meta.env.DEV ? `?t=${Date.now()}` : ''}`);
+    if (!res.ok) return null;
+    // (Judged by what it holds, not by what it was served as: a missing file that comes back as the page does not read as numbers.)
     const given = (await res.json()) as Record<string, unknown>;
+    if (!given || typeof given !== 'object') return null;
     return Object.fromEntries(Object.entries(given).filter(([, value]) => typeof value === 'number' && Number.isFinite(value))) as Record<string, number>;
   } catch {
     return null;

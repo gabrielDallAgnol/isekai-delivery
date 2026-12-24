@@ -551,12 +551,15 @@ export async function startHouseLab(asks: URLSearchParams): Promise<void> {
       let turn = drive.heading - behind;
       turn = Math.atan2(Math.sin(turn), Math.cos(turn));
       behind += turn * lag;
-      const back = 6.4;
+      // On a tall screen (a phone held upright) the view is narrow, and the car would fill it: the camera stands
+      // further back and a little higher.
+      const tall = Math.min(1.9, Math.max(1, 1 / chase.aspect)) ** 0.85;
+      const back = 6.4 * tall;
       if (view) {
         chase.position.set(view[0], view[1], view[2]);
         chase.lookAt(view[3], view[4], view[5]);
       } else {
-        spot.set(drive.x + Math.sin(behind) * back, 2.35, drive.z + Math.cos(behind) * back);
+        spot.set(drive.x + Math.sin(behind) * back, 2.35 * (1 + 0.3 * (tall - 1)), drive.z + Math.cos(behind) * back);
         chase.position.lerp(spot, 1 - Math.exp(-dt * 9));
         ahead.set(drive.x - Math.sin(drive.heading) * 3.2, 1.05, drive.z - Math.cos(drive.heading) * 3.2);
         chase.lookAt(ahead);

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { loadModelIfThere } from '../look/model';
 import { addInk, toonMaterial } from '../look/toon';
 import { loadStandInCar, type StandInCar } from './standInCar';
 
@@ -24,10 +25,8 @@ export async function loadCar(base: string, asked: string | null = null): Promis
   const order = asked === 'standin' ? [] : asked === 'built' ? (['built', 'generated'] as const) : (['generated', 'built'] as const);
   for (const which of order) {
     try {
-      const url = `${base}models/car/${FILES[which]}`;
-      const there = await fetch(url, { method: 'HEAD' });
-      // (A missing file can come back as the page itself.)
-      if (there.ok && !(there.headers.get('content-type') ?? '').includes('html')) return { ...(await loadDrawnCar(url)), which };
+      const gltf = await loadModelIfThere(`${base}models/car/${FILES[which]}`);
+      if (gltf) return { ...drawnCar(gltf), which };
     } catch (error) {
       console.warn(`The ${which} car did not load:`, error);
     }
@@ -35,8 +34,7 @@ export async function loadCar(base: string, asked: string | null = null): Promis
   return { ...(await loadStandInCar(base)), which: 'standin' };
 }
 
-async function loadDrawnCar(url: string): Promise<StandInCar> {
-  const gltf = await new GLTFLoader().loadAsync(url);
+function drawnCar(gltf: GLTF): StandInCar {
   const root = gltf.scene;
   const dark = toonMaterial({ color: 0x1b1a1d, rimStrength: 0.08 });
   const meshes: THREE.Mesh[] = [];

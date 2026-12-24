@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { loadModelIfThere } from '../../look/model';
 import { addInk, toonMaterial } from '../../look/toon';
 
 /**
@@ -20,11 +20,8 @@ export interface GeneratedHouse {
 /** The model, or null if it has not been built. */
 export async function loadGeneratedHouse(base: string): Promise<GeneratedHouse | null> {
   try {
-    const url = `${base}models/house/house.glb`;
-    const there = await fetch(url, { method: 'HEAD' });
-    // (A missing file can come back as the page itself.)
-    if (!there.ok || (there.headers.get('content-type') ?? '').includes('html')) return null;
-    const gltf = await new GLTFLoader().loadAsync(url);
+    const gltf = await loadModelIfThere(`${base}models/house/house.glb`);
+    if (!gltf) return null;
     const group = new THREE.Group();
     group.name = 'house_generated';
     group.add(gltf.scene);
