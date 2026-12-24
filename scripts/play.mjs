@@ -3,10 +3,11 @@
  * Play a lab from a command, without a window: pictures and timings.
  *
  *   npm run play -- "?house" shot=start
- *   npm run play -- "?house&standins" run=scripts/runs/house.js
+ *   npm run play -- "?house" run=scripts/runs/house.js
  *
- * The steps are done in the order given. It serves the files itself, as they are when it starts, and needs no server
- * running. Brought over from evolution's scripts/play.mjs and cut down to what a lab needs: the page gives one object,
+ * The steps are done in the order given. It serves the files itself and needs no server running. It only looks: the
+ * lab's pictures folder is not written to from here (a dropped picture or a moved fit is for that run alone).
+ * A step that takes more than PLAY_LIMIT seconds (900 unless said) ends the run. Brought over from evolution's scripts/play.mjs and cut down to what a lab needs: the page gives one object,
  * `window.__LAB__`, with `ready`, `manual`, `step(seconds, draws)` and `renderer` (src/labs/houseLab.ts).
  */
 import { spawn } from 'node:child_process';
@@ -40,6 +41,9 @@ const size = (steps.find(([name]) => name === 'size')?.[1] ?? '1280x720').split(
 const CHROME = [process.env.CHROME, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/opt/pw-browsers/chromium', '/usr/bin/google-chrome', '/usr/bin/chromium'].find((f) => f && fs.existsSync(f));
 if (!CHROME) throw new Error('No Chrome found. Set CHROME to where it is.');
 
+/** Ends the browser, once there is one: for a run that is stopped from outside. */
+let endBrowser = null;
+
 /** A browser of its own, with nothing kept from before, on one page. */
 async function open(url) {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'isekai-play-'));
@@ -50,6 +54,7 @@ async function open(url) {
     await gone;
     try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* Chrome may still be letting go of it */ }
   };
+  endBrowser = close;
   try {
     const port = await new Promise((resolve, reject) => {
       let said = '';
@@ -67,23 +72,39 @@ async function open(url) {
     const waiting = new Map();
     const errors = [];
     let id = 0;
+    // If the browser or the page dies, everything that is waiting on it is told, so the run ends and frees its port.
+    let dead = '';
+    const died = (why) => {
+      dead ||= why;
+      for (const { reject } of waiting.values()) reject(new Error(dead));
+      waiting.clear();
+    };
+    socket.onclose = () => died('the browser went away');
+    chrome.once('exit', () => died('Chrome ended'));
     socket.onmessage = ({ data }) => {
       const m = JSON.parse(data);
       if (m.id) {
-        waiting.get(m.id)(m);
+        waiting.get(m.id)?.resolve(m);
         waiting.delete(m.id);
-      } else if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
+      } else if (m.method === 'Inspector.targetCrashed') died('the page crashed');
+      else if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
       else if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') {
         const said = m.params.args.map((a) => a.value ?? a.description).join(' ');
         if (!said.includes('[vite]')) errors.push(said); // (it misses its live reload, which is off on purpose)
       }
     };
-    const send = (method, params = {}) => new Promise((resolve) => {
-      waiting.set(++id, resolve);
+    const send = (method, params = {}) => new Promise((resolve, reject) => {
+      if (dead) return reject(new Error(dead));
+      waiting.set(++id, { resolve, reject });
       socket.send(JSON.stringify({ id, method, params }));
     });
+    const limit = Number(process.env.PLAY_LIMIT) || 900;
     const evaluate = async (code) => {
-      const { result, error } = await send('Runtime.evaluate', { expression: `(async () => {${code}\n})()`, awaitPromise: true, returnByValue: true });
+      let timer;
+      const late = new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`a step took more than ${limit} seconds`)), limit * 1000);
+      });
+      const { result, error } = await Promise.race([send('Runtime.evaluate', { expression: `(async () => {${code}\n})()`, awaitPromise: true, returnByValue: true }), late]).finally(() => clearTimeout(timer));
       if (error) throw new Error(error.message);
       if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
       return result.result.value;
@@ -135,13 +156,23 @@ const HANDS = `
 `;
 
 const port = Number(process.env.PLAY_PORT) || 5191;
+// (The server is the lab's own, with its picture-saving left out: vite.config.ts refuses to write when this is set.)
+process.env.ART_READ_ONLY = '1';
 const server = await createServer({ configFile: path.resolve('vite.config.ts'), cacheDir: `node_modules/.vite-play-${port}`, server: { host: '127.0.0.1', port, strictPort: true, hmr: false, ws: false, watch: null }, logLevel: 'error' });
 await server.listen();
 const out = path.resolve('scratch/shots');
 fs.mkdirSync(out, { recursive: true });
 let failed = false;
-const page = await open(`http://127.0.0.1:${port}/${switches}`);
+for (const signal of ['SIGINT', 'SIGTERM']) {
+  process.once(signal, async () => {
+    await endBrowser?.();
+    await server.close();
+    process.exit(1);
+  });
+}
+let page;
 try {
+  page = await open(`http://127.0.0.1:${port}/${switches}`);
   await page.evaluate(HANDS);
   const save = async () => {
     for (const [name, data] of await page.evaluate('const taken = shots; window.shots = []; return taken;')) {
@@ -170,11 +201,11 @@ try {
   failed = true;
   console.error(error.message);
 } finally {
-  if (page.errors.length) {
+  if (page?.errors.length) {
     failed = true;
     console.error(`The page said:\n  ${[...new Set(page.errors)].join('\n  ')}`);
   }
-  await page.close();
+  await page?.close();
   await server.close();
 }
 process.exit(failed ? 1 : 0);

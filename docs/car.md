@@ -18,7 +18,7 @@ The owner wants a car in the family of the great Japanese sports coupes of the 1
 What is not right on it, and what was done:
 
 - **The views are not at one scale.** The front and back are drawn 552 pixels tall and the sides 299, because each was drawn to fill its own quarter, though the prompt asked for one scale. `python3 tools/slice_car_sheet.py art/reference/car/sheet.jpg` cuts the sheet into `front.png`, `back.png`, `left.png` and `right.png`, each on a white square with the car the same height in all four. No redraw is needed.
-- **Its proportions**, with the height made equal: 3.14 times as long as it is tall, and 1.42 times as wide with the mirrors. At 4.4 m long that is 1.40 m tall and about 1.8 m wide without the mirrors.
+- **Its proportions**, with the height made equal: 3.14 times as long as it is tall, and 1.42 times as wide with the mirrors. At 4.4 m long that is 1.40 m tall, and the body as drawn is about 1.94 m wide without the mirrors. The cars are built 1.78 m wide, a width chosen to be nearer the real cars of that kind, so the drawn front and back are squeezed about 8% on the model.
 - **The wing differs a little between views:** on two posts from behind, more of a lip from the side. Whoever builds the shape chooses one.
 - **There is no view from above.** A shape built from these four has to guess the car's outline seen from the top.
 

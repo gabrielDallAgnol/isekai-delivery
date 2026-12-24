@@ -165,14 +165,16 @@ export async function startHouseLab(asks: URLSearchParams): Promise<void> {
   const painted = new PaintedScene(light ? 1024 : 2048);
   // How the scene is fitted belongs to its picture and is kept beside it (scene.json); failing that, what this
   // browser last had; failing that, what the prompt asks for.
-  const fitted = await loadNumbers('scene');
+  // A scene made in code (a stand-in) is made from the prompt's eye and is always seen from it.
+  const drawn = await loadFolder();
+  const fitted = drawn.has('scene') ? await loadNumbers('scene') : null;
   if (fitted) for (const key of ['height', 'pitch', 'fov'] as const) if (typeof fitted[key] === 'number') settings.fit[key] = fitted[key];
-  painted.setFit(settings.fit);
+  const useFit = () => painted.setFit(drawn.has('scene') ? settings.fit : FIT_ASKED);
+  useFit();
 
   // ------------------------------------------------------------------------------------------------------------
   // The pictures, and the houses made from them.
   // ------------------------------------------------------------------------------------------------------------
-  const drawn = await loadFolder();
   /** Kept in the folder (true), or here for this visit only. */
   const inFolder = new Map<Slot, boolean>([...drawn.keys()].map((slot) => [slot, true]));
   let standIns: Map<Slot, Picture> | null = null;
@@ -189,6 +191,7 @@ export async function startHouseLab(asks: URLSearchParams): Promise<void> {
   document.body.appendChild(labelLayer);
 
   const rebuild = () => {
+    useFit();
     for (const child of [...houses.children]) {
       houses.remove(child);
       child.traverse((obj) => {
@@ -293,6 +296,8 @@ export async function startHouseLab(asks: URLSearchParams): Promise<void> {
       show();
       keep();
     };
+    // (Let go once the drag is done, so the keys drive the car again.)
+    range.onchange = () => range.blur();
     show();
     row.append(words, range);
     into.appendChild(row);
@@ -311,6 +316,8 @@ export async function startHouseLab(asks: URLSearchParams): Promise<void> {
   };
   /** A fixed place to look from, set by a script; null follows the car. */
   let view: number[] | null = null;
+  /** The way the road camera looks, which trails the car's heading. */
+  let behind = 0;
   const setMode = (to: Mode) => {
     mode = to;
     input.rest();
@@ -318,6 +325,7 @@ export async function startHouseLab(asks: URLSearchParams): Promise<void> {
       drive.posts = roadPosts;
       drive.limits = LIMITS;
       drive.place(START.x, START.z, 0);
+      behind = 0;
       world.add(car.group);
       chase.position.set(START.x, 2.4, START.z + 7);
     } else {
@@ -354,13 +362,17 @@ export async function startHouseLab(asks: URLSearchParams): Promise<void> {
   let keeping = 0;
   const fit = (change: Partial<Fit>) => {
     Object.assign(settings.fit, change);
-    painted.setFit(settings.fit);
-    sceneLimits();
+    useFit();
+    // (Only in the scene: on the road these would replace the road's own limits with the scene's small yard.)
+    if (mode === 'scene') sceneLimits();
     for (const show of showFit) show();
     keep();
     // (Kept beside the picture once the sliders have rested a moment, not at every step of a drag.)
     clearTimeout(keeping);
-    if (drawn.has('scene')) keeping = window.setTimeout(() => void keepNumbers('scene', { ...settings.fit }), 400);
+    // (Only beside the folder's own scene: a scene here for this visit must not overwrite the numbers of the one kept there.)
+    keeping = window.setTimeout(() => {
+      if (inFolder.get('scene')) void keepNumbers('scene', { ...settings.fit });
+    }, 400);
   };
   showFit.push(slider(sliders, 'eye height', 1.5, 12, 0.1, () => settings.fit.height, (v) => fit({ height: v }), ' m'));
   showFit.push(slider(sliders, 'looking down', 0, 35, 0.1, () => settings.fit.pitch, (v) => fit({ pitch: v }), '°'));
@@ -442,10 +454,12 @@ export async function startHouseLab(asks: URLSearchParams): Promise<void> {
         off.style.cssText = 'flex:none;font:inherit;padding:2px 8px;border-radius:5px;border:0;background:#4a3030;color:#fff;cursor:pointer';
         off.onclick = async (e) => {
           e.stopPropagation();
+          if (slot === 'scene') clearTimeout(keeping);
           if (inFolder.get(slot)) await removeFromFolder(slot);
           drawn.delete(slot);
           inFolder.delete(slot);
           rebuild();
+          if (mode === 'scene') sceneLimits();
         };
         row.appendChild(off);
       }
@@ -463,6 +477,9 @@ export async function startHouseLab(asks: URLSearchParams): Promise<void> {
       row.ondragleave = () => (row.style.background = 'rgba(255,255,255,.06)');
       row.ondrop = (e) => {
         e.preventDefault();
+        // (The row's alone: the page's own listener would take the same file again, for whichever slot its name begins with.)
+        e.stopPropagation();
+        row.style.background = 'rgba(255,255,255,.06)';
         const file = e.dataTransfer?.files?.[0];
         if (file) take(slot, file);
       };
@@ -499,7 +516,6 @@ export async function startHouseLab(asks: URLSearchParams): Promise<void> {
   const size = new THREE.Vector2();
   const ahead = new THREE.Vector3();
   const spot = new THREE.Vector3();
-  let behind = 0;
   let manual = false;
   const frame = (dt: number, draws = true) => {
     renderer.info.reset();
@@ -517,7 +533,7 @@ export async function startHouseLab(asks: URLSearchParams): Promise<void> {
     const asked = input.read();
     if (asked.reset) setMode(mode);
     // The car moves in steps of its own length of time, however long a frame took.
-    let left = Math.min(dt, 0.1);
+    let left = dt;
     while (left > 1e-5) {
       const step = Math.min(left, 1 / 120);
       drive.step(asked, step);
@@ -572,9 +588,12 @@ export async function startHouseLab(asks: URLSearchParams): Promise<void> {
       if (draws) grade.draw(renderer, painted.scene, painted.camera);
     }
   };
-  let last = performance.now();
+  // (The clock starts at the first frame and never runs backwards: a frame's own time can be earlier than a time
+  // read at the end of a long start.)
+  let last = -1;
   const tick = (now: number) => {
-    const dt = Math.min(0.05, (now - last) / 1000);
+    if (last < 0) last = now;
+    const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
     last = now;
     if (!manual) frame(dt);
     requestAnimationFrame(tick);

@@ -27,7 +27,10 @@ export function buildCutout(picture: Picture | undefined, height: number, toward
   geometry.translate(0, height / 2, 0);
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = 'house_cutout';
-  mesh.castShadow = mesh.receiveShadow = true;
+  // It throws a shadow and takes none. Turned from the sun it would fall into its own: the lookup is pushed along
+  // the card's own normal, which is then the wrong way, and edge on to the sun no push is enough.
+  mesh.castShadow = true;
+  mesh.receiveShadow = false;
   // The shadow is the picture's outline, not the card's rectangle.
   mesh.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.5 });
   return { mesh, width: height * aspect };

@@ -18,7 +18,7 @@ npm install
 npm run dev          # then open http://127.0.0.1:5174/?house
 ```
 
-- `?house` opens on the road. `?house=scene` opens in the painted scene. `&standins` shows it working with pictures made in code, before anything is drawn. `&quality=low` is what a phone gets.
+- `?house` opens on the road. `?house=scene` opens in the painted scene. `&standins` fills in, with pictures made in code, any picture that is not in the folder (with all four there, it changes nothing). `&quality=low` is what a phone gets.
 - Keys: arrows or WASD drive, Space brakes, R puts the car back. On a phone the car goes by itself: the left thumb steers, the right thumb brakes.
 - Buttons, left to right: **road**, **painted scene**, **cut-out turns to face you** (the cut-out as a sign that swivels, to see whether that helps or looks worse), **names** (the labels over the houses), **grade** (the storybook colour, on and off), **fit** and **grid** (the painted scene's camera, below), **stand-ins**, **pictures**.
 - On the road there are six houses, all to the right: the generated shape, the painted shell and the cut-out, each close to the road; and across a field a second of each, to compare them from far off.
@@ -55,8 +55,8 @@ Settings as in evolution's art briefs: a new chat for each prompt; square at 2K 
 
 The car stands in the picture when the lab's unseen camera is where the painter's eye was. Three numbers say where that is: the eye's height, how far it looks down, and how much it sees from top to bottom. The scene's prompt asks for 5 m, the horizon a fifth of the way down (12.3 degrees) and a normal lens (40 degrees). Nano Banana does not obey numbers (evolution's notes say the same of body proportions), so the lab has three sliders under **fit** and a **grid** on the unseen ground: move the sliders until the grid lies on the painted ground and the car is the right size against a door. The orange lines mark where the prompt puts the road.
 
-- What matters most is the eye's height and where the horizon is: together they set the car's size at every place on the ground. The lens only changes how fast the car shrinks as it drives away.
-- The numbers are saved beside the picture as `scene.json` (while `npm run dev` runs), so they go wherever the picture goes. A new scene picture starts again from the prompt's numbers.
+- What matters most is the eye's height and where the horizon is: together they set the car's size at every place on the ground. The lens changes how fast the car shrinks as it drives away; it also moves the horizon, so after moving the lens set "looking down" again.
+- The numbers are saved beside the picture as `scene.json` (while `npm run dev` runs; never from `npm run play`, which only looks), so they go wherever the picture goes. A new scene picture starts again from the prompt's numbers. A scene made in code is always seen from the prompt's eye.
 - **Save a guide to paint over** gives a plain picture of the same ground, road and house from the prompt's camera. Attached as Image 1 with "paint over this, keep the horizon, the road and the house exactly where they are", it should make a scene come back already fitted. Not yet tried.
 
 ## The generated house
@@ -101,7 +101,7 @@ What was seen in still pictures (`scratch/shots/house_*.jpg`). The owner has to 
 - **Painted shell.** Reads as a building from every side, and the drawn walls come through clearly. Its outline is plainer than the drawing's: a straight-edged roof with a plain band for its cut edge, where the painter's roof sags and frays.
 - **Cut-out.** From the road as it is approached it passes for the house. To Claude's eye it is the better-looking of the two from that side, because the whole of it is the painter's and not a solid dressed in a drawing. From behind it is the same picture the wrong way round, and edge-on it is a line. Turned to face the camera it never goes edge-on, but the house then swivels as the car passes.
 - **Far off** (about 80 m) the three are hard to tell apart.
-- **Painted scene.** Once fitted, the car stands on the painted yard with its shadow under it and shrinks correctly as it drives toward the house. The picture is 2576 pixels wide and stays sharp beside the 3D car on a 1280 page.
+- **Painted scene.** Once fitted, the car stands on the painted yard with its shadow under it and shrinks correctly as it drives toward the house. The lab keeps every picture at 2048 pixels on its longest side (this one was drawn 2576 wide), and at that it stays sharp beside the 3D car on a 1280 page.
 
 ## Known limits of the lab
 
@@ -111,11 +111,24 @@ What was seen in still pictures (`scratch/shots/house_*.jpg`). The owner has to 
 - Nothing can stand in front of the car in the painted scene: the picture is one flat backdrop. A tree nearer than the road would need a second picture laid over the car.
 - The car is the owner's, made from his model sheet on a generated shape ([car.md](car.md)); `&car=built` shows the one shaped in code, and `&car=standin` a free stand-in. The trees are evolution's pines, standing in for cedar and red pine.
 - The fit's sliders move the camera only. A scene whose road does not run straight across cannot be fitted.
+- The cut-out throws a shadow and takes none: turned from the sun, a flat card that took shadows fell into its own.
+- The far houses throw no shadows seen from the road. The sun's shadows follow the car and reach 38 m from it (30 m at low quality); the far houses stand 78 m off.
 
 ## What went wrong while building it
 
 - **The painted ground vanished near the car.** The plain ground under it was one sheet 9 km wide, too coarse in depth to lie 8 mm below another sheet without showing through close to the camera. It is now drawn first and leaves no depth behind (`src/look/ground.ts`).
 - **A grade that changed how the picture is developed between its two passes** would have made the renderer rebuild its shaders every frame. The grade's pass writes its numbers out as they are (`src/look/grade.ts`).
+
+- **A code review of the lab, 24 December 2026.** Five reviewers read the lab and a second pass tried to disprove each finding; 29 held and were fixed the same day. The ones that would have bitten the owner:
+  - After a fit slider was dragged, the driving keys moved the slider and not the car.
+  - Moving a fit slider while on the road replaced the road's limits with the scene's small yard.
+  - A stray mark on the walls sheet chopped a fifth off the top and bottom of a wall; a stray speck on the cut-out made the house small and hung it in the air. Marks that stand apart from the drawing are now left out. A picture with its background already cut away lost its dark lines; it is now laid on white first.
+  - A picture dropped on a row of the pictures panel was taken twice, the second time for whichever slot its file name began with.
+  - `npm run play` could overwrite the fit kept beside the scene, and so could a scene dropped "for this visit only". The harness now writes nothing, and the fit is kept only beside the folder's own picture.
+  - The picture-saving part of the dev server answered a page of another site whose name had been pointed at this machine. It now also checks the name it was asked by.
+  - The shell's ridge cap stood on edge, a half-log bulging toward the front; it now lies round side up.
+  - The cut-out, turned to face the car, went dark whenever that turned it from the sun.
+- **The generated house's ink line.** Giving a mesh its ink line adds a mesh under it; done while walking the model, the walk came to the new line and gave it a line too, without end, and the house quietly did not appear. The loader now gathers the meshes first, and says so on the console when a model that is there does not load.
 
 ## The prompts
 
@@ -269,6 +282,6 @@ Return one finished image.
 - **The cut-out is drawn first and attached to the others.** Evolution's notes: one house holds across chats only when a master is attached.
 - **Both walls on one sheet.** Views drawn in one image agree in height, colour and line; views drawn in separate chats do not.
 - **Cream and ivory, never white.** White is the paper, and the paper is cut away.
-- **No roof on the walls, and no shadow at their top.** The shell has real eaves, and the game's sun casts their shadow.
+- **No roof on the walls, and no shadow at their top.** The shell has real eaves, and the lab draws a soft shade along the top of each wall itself (the sun's own shadow of the eaves hid the drawing).
 - **The car is never mentioned.** A thing named in a prompt is drawn. It is only on the list of what must not be there.
 - **The sun is named** (high on the left, a little behind the viewer) because it is where the game's sun stands, so painted shadows and the car's shadow fall the same way.

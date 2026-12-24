@@ -32,7 +32,10 @@ export class Input {
 
   constructor(private surface: HTMLElement) {
     addEventListener('keydown', (e) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      // (Only where words are typed. A slider that was just dragged still has the keyboard, and must not keep the
+      // driving keys: they go to the car, and are kept from moving the slider.)
+      const typing = e.target instanceof HTMLTextAreaElement || (e.target instanceof HTMLInputElement && !['range', 'checkbox', 'radio', 'button', 'file'].includes(e.target.type));
+      if (typing) return;
       this.keys.add(e.code);
       if (e.code === 'KeyR') this.resetAsked = true;
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();

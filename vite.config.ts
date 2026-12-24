@@ -42,12 +42,21 @@ function art(): Plugin {
           return answer(res, 200, names);
         }
         // Files are written only for this machine's own page: not for a phone on the same network (`npm run dev:phone`
-        // listens to it), and not for a page of another site open in the same browser.
+        // listens to it), and not for a page of another site open in the same browser. The page has to have asked
+        // for this machine by its own name as well: another site's name can be pointed at 127.0.0.1, and its page
+        // would then pass for one of ours. And not at all from `npm run play`, which only looks.
         const from = req.socket.remoteAddress ?? '';
         const site = req.headers['sec-fetch-site'];
-        if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(from) || (site !== undefined && site !== 'same-origin')) return answer(res, 403);
+        const host = req.headers.host ?? '';
+        const origin = req.headers.origin;
+        const ours = /^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/.test(host) && (origin === undefined || origin === `http://${host}`);
+        if (process.env.ART_READ_ONLY || !ours || !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(from) || (site !== undefined && site !== 'same-origin')) return answer(res, 403);
         if (req.method === 'DELETE' && file && WORD.test(file)) {
-          removeOthers(dir, file);
+          try {
+            removeOthers(dir, file);
+          } catch {
+            return answer(res, 500);
+          }
           return answer(res, 204);
         }
         if (req.method === 'PUT' && file) {
@@ -74,11 +83,17 @@ function art(): Plugin {
                 return answer(res, 400);
               }
             }
-            fs.mkdirSync(dir, { recursive: true });
-            fs.writeFileSync(path.join(dir, `${name}.${kind}`), body);
-            if (!numbers) removeOthers(dir, name, kind);
+            // (A write that fails is told to the page. Thrown from here it would end the whole server.)
+            try {
+              fs.mkdirSync(dir, { recursive: true });
+              fs.writeFileSync(path.join(dir, `${name}.${kind}`), body);
+              if (!numbers) removeOthers(dir, name, kind);
+            } catch {
+              return answer(res, 500);
+            }
             answer(res, 204);
           });
+          req.on('error', () => answer(res, 400));
           return;
         }
         answer(res, 405);

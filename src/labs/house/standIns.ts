@@ -208,7 +208,8 @@ export function cutoutView(renderer: THREE.WebGLRenderer, pictures: ShellPicture
   drawingLight(scene, new THREE.Vector3(SUN_OFFSET.z, SUN_OFFSET.y, -SUN_OFFSET.x));
   const angle = THREE.MathUtils.degToRad(36.6);
   const camera = new THREE.PerspectiveCamera(26, 1, 1, 200);
-  const far = Math.max(22, shell.width * 2.4);
+  // (Far enough back for the lens to hold the whole roof, eaves and all, seen from the corner.)
+  const far = (shell.reach + 1) / Math.tan(THREE.MathUtils.degToRad(13));
   camera.position.set(Math.sin(angle) * far, 1.7, Math.cos(angle) * far);
   camera.lookAt(0, shell.height * 0.45, 0);
   const canvas = snapshot(renderer, scene, camera, size, size);

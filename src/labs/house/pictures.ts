@@ -54,7 +54,12 @@ function toCanvas(source: CanvasImageSource, width: number, height: number): HTM
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(width * scale));
   canvas.height = Math.max(1, Math.round(height * scale));
-  canvas.getContext('2d', { willReadFrequently: true })!.drawImage(source, 0, 0, canvas.width, canvas.height);
+  const g = canvas.getContext('2d', { willReadFrequently: true })!;
+  // On white: a picture whose background was already cut away is clear there, and clear reads back as black, which
+  // would be taken for the paper and eat every dark line. On white it is a drawing on paper like any other.
+  g.fillStyle = '#ffffff';
+  g.fillRect(0, 0, canvas.width, canvas.height);
+  g.drawImage(source, 0, 0, canvas.width, canvas.height);
   return canvas;
 }
 
@@ -154,22 +159,43 @@ export function findPaper(data: Uint8ClampedArray, w: number, h: number): { pape
   return { paper, colour, edgeShare: edge / (2 * (w + h) - 4) };
 }
 
-/** The box round everything in `within` that is not paper, or null if it is all paper. */
-function drawnBox(paper: Uint8Array, w: number, within: Box): Box | null {
-  let x0 = within.x + within.w;
-  let y0 = within.y + within.h;
-  let x1 = -1;
-  let y1 = -1;
-  for (let y = within.y; y < within.y + within.h; y++) {
-    for (let x = within.x; x < within.x + within.w; x++) {
-      if (paper[y * w + x]) continue;
-      if (x < x0) x0 = x;
-      if (x > x1) x1 = x;
-      if (y < y0) y0 = y;
-      if (y > y1) y1 = y;
+/**
+ * The box of the drawing itself, with stray marks beside it left out. Each pass keeps the rows and columns that are
+ * drawn along more than a share of the box: SPECKS alone drops a dot of ink in a corner; A_THIRD after it drops a
+ * numeral or a maker's mark beside a wall, which is solid, and must not be used on a house, whose eaves and corners
+ * are thin. Without this a stray mark stretches the box: a cut-out comes out small and hanging in the air, a wall
+ * keeps a strip of paper down its end.
+ */
+const SPECKS = 0.004;
+const A_THIRD = 0.33;
+function mainBox(paper: Uint8Array, w: number, within: Box, shares: number[]): Box | null {
+  let box: Box = within;
+  for (const share of shares) {
+    const rows = new Float32Array(box.h);
+    const cols = new Float32Array(box.w);
+    for (let y = 0; y < box.h; y++) {
+      for (let x = 0; x < box.w; x++) {
+        if (paper[(box.y + y) * w + box.x + x]) continue;
+        rows[y]++;
+        cols[x]++;
+      }
     }
+    const span = (counts: Float32Array, least: number): [number, number] | null => {
+      let from = -1;
+      let to = -1;
+      for (let i = 0; i < counts.length; i++) {
+        if (counts[i] <= least) continue;
+        if (from < 0) from = i;
+        to = i;
+      }
+      return from < 0 ? null : [from, to];
+    };
+    const y = span(rows, box.w * share);
+    const x = span(cols, box.h * share);
+    if (!x || !y) return share === shares[0] ? null : box;
+    box = { x: box.x + x[0], y: box.y + y[0], w: x[1] - x[0] + 1, h: y[1] - y[0] + 1 };
   }
-  return x1 < 0 ? null : { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+  return box;
 }
 
 /**
@@ -216,7 +242,7 @@ function bands(paper: Uint8Array, w: number, h: number): Box[] {
   const boxes: Box[] = [];
   for (const [from, to] of runs) {
     if (to - from + 1 < h * 0.06) continue;
-    const box = drawnBox(paper, w, { x: 0, y: from, w, h: to - from + 1 });
+    const box = mainBox(paper, w, { x: 0, y: from, w, h: to - from + 1 }, [SPECKS, A_THIRD]);
     if (box) boxes.push(solidBox(paper, w, box));
   }
   return boxes;
@@ -267,7 +293,7 @@ export function prepare(slot: Slot, source: CanvasImageSource, width: number, he
       trouble = slot === 'cutout' ? 'no plain paper round the house: it is shown as a whole rectangle' : 'no plain paper round the walls: the whole picture is used as the front wall';
       if (slot === 'walls') walls = { front: canvas, side: null };
     } else if (slot === 'cutout') {
-      const box = drawnBox(found.paper, canvas.width, { x: 0, y: 0, w: canvas.width, h: canvas.height });
+      const box = mainBox(found.paper, canvas.width, { x: 0, y: 0, w: canvas.width, h: canvas.height }, [SPECKS]);
       clearPaper(image, found.paper, found.colour);
       g.putImageData(image, 0, 0);
       if (box) canvas = crop(canvas, box);

@@ -88,7 +88,13 @@ export async function loadStandInCar(base: string): Promise<StandInCar> {
   const group = new THREE.Group();
   group.name = 'car';
   group.add(root);
-  const size = new THREE.Box3().setFromObject(body).getSize(new THREE.Vector3());
+  // (Only what is shown: the model has a hidden plane for a painted shadow that is longer than the car.)
+  const box = new THREE.Box3();
+  group.updateMatrixWorld(true);
+  body.traverse((obj) => {
+    if ((obj as THREE.Mesh).isMesh && obj.visible) box.expandByObject(obj);
+  });
+  const size = box.getSize(new THREE.Vector3());
   let rolled = 0;
   return {
     group,

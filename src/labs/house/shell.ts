@@ -255,7 +255,7 @@ export function buildShell(pictures: ShellPictures, options: Partial<ShellOption
     roofGroup.add(m);
   }
   // The ridge: a long rounded cap of darker thatch, lying along the top.
-  const ridge = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, (a - b) * 2 + 1.1, 9, 1, false, -Math.PI / 2, Math.PI), straw(0x8c7b68, 0.08, (a - b) * 2 + 1.1));
+  const ridge = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, (a - b) * 2 + 1.1, 9, 1, false, 0, Math.PI), straw(0x8c7b68, 0.08, (a - b) * 2 + 1.1));
   ridge.name = 'ridge';
   ridge.rotation.z = Math.PI / 2;
   ridge.position.y = eave + o.thatch + rise - 0.16;

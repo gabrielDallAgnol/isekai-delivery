@@ -44,14 +44,21 @@ export function addDaylight(scene: THREE.Scene, reach: number, mapSize: number):
   sun.shadow.normalBias = 0.03;
   scene.add(sun, sun.target);
   // The sun is kept far enough back that tall things near the edge of its reach are still in front of it, and it
-  // moves in steps of one shadow pixel so a shadow's edge does not crawl as the car moves.
+  // moves in steps of one shadow pixel so a shadow's edge does not crawl as the car moves. The steps are taken along
+  // the shadow picture's own two axes, which lie across and up the sun's view and not along the world's x and z.
   const back = TOWARD_SUN.clone().multiplyScalar(far * 0.5 + reach);
   const step = (reach * 2) / mapSize;
+  const across = new THREE.Vector3(0, 1, 0).cross(TOWARD_SUN).normalize();
+  const up = TOWARD_SUN.clone().cross(across).normalize();
+  const at = new THREE.Vector3();
   const follow = (x: number, z: number) => {
-    const sx = Math.round(x / step) * step;
-    const sz = Math.round(z / step) * step;
-    sun.target.position.set(sx, 0, sz);
-    sun.position.set(sx + back.x, back.y, sz + back.z);
+    at.set(x, 0, z);
+    const a = Math.round(at.dot(across) / step) * step;
+    const b = Math.round(at.dot(up) / step) * step;
+    const c = at.dot(TOWARD_SUN);
+    at.set(0, 0, 0).addScaledVector(across, a).addScaledVector(up, b).addScaledVector(TOWARD_SUN, c);
+    sun.target.position.copy(at);
+    sun.position.copy(at).add(back);
     sun.target.updateMatrixWorld();
   };
   follow(0, 0);
