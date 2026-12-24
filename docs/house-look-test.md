@@ -119,7 +119,7 @@ What was seen in still pictures (`scratch/shots/house_*.jpg`). The owner has to 
 - **The painted ground vanished near the car.** The plain ground under it was one sheet 9 km wide, too coarse in depth to lie 8 mm below another sheet without showing through close to the camera. It is now drawn first and leaves no depth behind (`src/look/ground.ts`).
 - **A grade that changed how the picture is developed between its two passes** would have made the renderer rebuild its shaders every frame. The grade's pass writes its numbers out as they are (`src/look/grade.ts`).
 
-- **A code review of the lab, 24 December 2026.** Five reviewers read the lab and a second pass tried to disprove each finding; 29 held and were fixed the same day. The ones that would have bitten the owner:
+- **A code review of the lab, 24 December 2026.** Five reviewers read the lab and a second pass tried to disprove each of their 37 findings: 36 held and one did not. Eight of those were a fault another reviewer had also found, which leaves 28 faults. 27 were fixed the same day; the last (the far houses throw no shadows) is listed under the lab's limits. The ones that would have bitten the owner:
   - After a fit slider was dragged, the driving keys moved the slider and not the car.
   - Moving a fit slider while on the road replaced the road's limits with the scene's small yard.
   - A stray mark on the walls sheet chopped a fifth off the top and bottom of a wall; a stray speck on the cut-out made the house small and hung it in the air. Marks that stand apart from the drawing are now left out. A picture with its background already cut away lost its dark lines; it is now laid on white first.
