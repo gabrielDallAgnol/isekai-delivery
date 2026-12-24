@@ -3,9 +3,10 @@ import { addDaylight, SUN_OFFSET } from '../../look/daylight';
 import { buildGround } from '../../look/ground';
 import { AIR, addSky } from '../../look/sky';
 import { plantTrees, type TreeModels, type TreeSpot } from '../../look/trees';
+import type { Door } from './door';
 import { FIT_ASKED, ROAD, type Fit } from './paintedScene';
 import { prepare, type Picture, type Slot } from './pictures';
-import { buildShell, type Shell, type ShellPictures } from './shell';
+import { buildShell, SHELL_DEFAULTS, type Shell, type ShellPictures } from './shell';
 
 /**
  * Stand-ins: pictures made in code, in the places of the four that are to be drawn, so the lab can be seen working
@@ -221,6 +222,22 @@ export function cutoutView(renderer: THREE.WebGLRenderer, pictures: ShellPicture
 export const SCENE_HOUSE = { x: 0, z: -31 };
 
 /**
+ * Where the stand-in wall (wall(), above) draws its door, as shares of the front wall: its two sides from the wall's
+ * left end, its top from the wall's top. (One bay and a post in, to two and a half bays in; under the top beam.)
+ */
+const DOOR_DRAWN = { left: 0.625 / 3.4, right: 1.3875 / 3.4, top: 0.075 };
+
+/**
+ * The door of the stand-in scene's house, on the plane of its front wall, in the scene's own metres. A scene made
+ * here knows its own door exactly; a drawn scene's door is measured on the picture (door.ts).
+ */
+export function sceneDoor(pictures: ShellPictures): Door {
+  const shell = buildShell(pictures, { plain: true });
+  const from = SCENE_HOUSE.x - shell.width / 2;
+  return { z: SCENE_HOUSE.z + shell.depth / 2, left: from + DOOR_DRAWN.left * shell.width, right: from + DOOR_DRAWN.right * shell.width, top: SHELL_DEFAULTS.wallHeight * (1 - DOOR_DRAWN.top) };
+}
+
+/**
  * The yard and the road from the painter's eye, as the scene's prompt asks. `plain` gives the guide to paint over:
  * flat pale ground, the road as a plain band, the house as pale shapes, an empty sky.
  */
@@ -306,7 +323,9 @@ export function makeStandIns(renderer: THREE.WebGLRenderer, trees: TreeModels | 
   const cut = cutoutView(renderer, wears);
   out.set('cutout', prepare('cutout', cut, cut.width, cut.height, 'stand-in'));
   const view = sceneView(renderer, wears, trees);
-  out.set('scene', prepare('scene', view, view.width, view.height, 'stand-in'));
+  const scene = prepare('scene', view, view.width, view.height, 'stand-in');
+  scene.door = sceneDoor(wears);
+  out.set('scene', scene);
   return out;
 }
 

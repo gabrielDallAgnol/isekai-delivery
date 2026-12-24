@@ -38,7 +38,9 @@ They live in `public/art/house/`. Drop a picture on its row in the **pictures** 
 | `walls` | One sheet: the front wall above, the side wall below, both flat, on white | The painted shell | The cut-out, as Image 1 |
 | `roof` | A square of thatch that repeats | The painted shell | The land style picture |
 | `scene` | The yard and the road, one wide picture, 16:9 | The painted scene | The cut-out, as Image 1 |
-| `scene.json` | Three numbers: how the scene is fitted (below). Written by the lab, not drawn | The painted scene | |
+| `scene.json` | Three numbers: how the scene is fitted (below), and four more: where its door is ([Driving into the house](#driving-into-the-house)). Not drawn | The painted scene | |
+| `inside` | The inside of the house, from the back of the room toward its open door, one wide picture, 16:9. **Not drawn yet**: until it is, a stand-in made in code is shown | The painted scene, once the car has driven in at the door | The cut-out, as Image 1 |
+| `inside.json` | The same seven numbers for the inside | The painted scene | |
 
 Settings as in evolution's art briefs: a new chat for each prompt; square at 2K (the scene: landscape 16:9); attach only what the table names; paste the whole block unchanged; if one thing is wrong, one line in the same chat, "Keep everything exactly the same, but ...".
 
@@ -58,6 +60,61 @@ The car stands in the picture when the lab's unseen camera is where the painter'
 - What matters most is the eye's height and where the horizon is: together they set the car's size at every place on the ground. The lens changes how fast the car shrinks as it drives away; it also moves the horizon, so after moving the lens set "looking down" again.
 - The numbers are saved beside the picture as `scene.json` (while `npm run dev` runs; never from `npm run play`, which only looks), so they go wherever the picture goes. A new scene picture starts again from the prompt's numbers. A scene made in code is always seen from the prompt's eye.
 - **Save a guide to paint over** gives a plain picture of the same ground, road and house from the prompt's camera. Attached as Image 1 with "paint over this, keep the horizon, the road and the house exactly where they are", it should make a scene come back already fitted. Not yet tried.
+
+## Driving into the house
+
+Added 24 December 2026, the day the owner said of the painted scene: "I would be even more curious to see the car going inside the house even." The big wooden door of the farmhouse now opens, the car drives in at it, and it arrives inside the house in a second painted scene: the earthen-floored entrance room, which in this game is where the hero keeps and mends his car. It can drive back out the same way. Both are still pictures and the car is the one thing that moves, apart from the door's two leaves sliding.
+
+To see it: `?house=scene`, then drive at the door. R puts the car back in the yard. From a command, `npm run play -- "?house=scene" run=scripts/runs/door.js` saves eight pictures of the car going in and coming out, in `scratch/shots/door_*.jpg`.
+
+### What was built
+
+- **The door is known by four numbers** kept in `scene.json` beside the fit (below). With the fit they say how far the house's wall is from the eye and where on it the door is, in metres. For the owner's scene: the wall is 16.9 m off, and the door is 2.37 m wide and 2.21 m high. The car is 1.78 m wide and 1.40 m high, so it fits with 30 cm to spare each side. A scene with no door numbers has no door and works as it did.
+- **A wall that is not seen hides the car.** On the wall's plane stands a sheet that is drawn into depth only, with a hole where the door is. Whatever of the car has passed the plane is hidden, except what shows through the hole. What the eye sees there is the picture's own wall, so the car goes behind it.
+- **The doorway is painted dark**, on a copy of the picture (the file is never touched): a very dark warm brown, lighter low down where daylight lies on the earthen floor. Only the opening is painted, so the posts and the beam over the door are the owner's own. Behind the plane hang sheets of the same dark, one behind another, and a last one 3.2 m in that nothing shows through: the car is swallowed as it drives in. The unseen wall also keeps the sun off the car, as a house would.
+- **The door slides open.** The owner's two door leaves are cut from his picture and hung in the opening, so the door stands shut as he painted it. When the car comes within about 4 m (further for a fast car) they slide apart, each going behind the wall beside it, and they slide shut when the car has gone. Shut, the door looks as he painted it.
+- **The car is kept to the door.** It cannot pass the wall anywhere else. Coming to the door a little out of line (within 35 cm of fitting), it waits at the wall and is slid across until it fits. Once in, it can only rub along a post, which turns it straight.
+- **Going in.** When the car's whole length is past the wall, the picture fades to black in a fifth of a second, the inside fades in, and the car is there just beyond the inside's doorway, still moving the same way at the same speed. So it comes in through the doorway toward the eye. Going back out through that doorway does the reverse, and the car comes out of the yard's door the way it was moving: tail first, if it backed out.
+- **The inside is the same kind of scene**, with its own fit and its own door, seen from the back of the room looking at the wall the door is in. The same unseen wall, the other way round, makes the car come in through the doorway and not through the wall. The car may stand on the floor between the doorway and the eye, 1.2 m to either side of the door's middle: room to turn the wheels, not to drive round.
+- **The light inside.** The picture is shown as bright as the yard's is, but the car stands in a room's light: about half as much light as out of doors, warm, most of it coming in over the car's back from the doorway. The car throws a soft shadow toward the eye.
+- **The fit's sliders and the grid act on whichever of the two pictures is being shown.** With the grid on, blue lines mark the door and the foot of the wall.
+- **From a script** `__HOUSE__` gains `room()`, which says `'yard'` or `'inside'` (given one of them, it puts the car there first), and `door({ door_left, door_right, door_top, wall_foot })`, which sets the door of the picture being shown (`door(null)` takes it away). `state()` says which room, and where the door is in metres. `mode('scene')` and R put the car back in the yard.
+
+### What is a stand-in
+
+- **The inside picture.** The owner has not drawn it. What is shown is a small room built in code and drawn once in the cel look, from where the prompt below puts the painter (`src/labs/house/insideRoom.ts`): an earthen floor, posts and beams, the underside of the thatch, three paper screens beside the doorway, the yard in the sun beyond it, and a few plain things that say a man works on his car here (a bench with a lantern, a rack of tools, tyres, a jack, a drum of oil). Its right-hand wall wears the side wall from the owner's `walls` drawing. **Unlike the lab's other stand-ins it is shown whether or not "stand-ins" is on**, because without it there is nowhere to arrive. Drop a picture on the `inside` row and it is gone.
+- **The dark doorway** in the yard is paint laid over the owner's picture by the lab. It is not his.
+- The stand-in room is larger than the house is from outside (8.8 m wide and 12.5 m deep, to give the eye room to stand back). A drawn inside can be any size: it is fitted like any scene.
+
+### The door's four numbers
+
+Each is a share of the picture, from 0 to 1, so they hold whatever size the picture is shown at.
+
+| Number | What it is | Measured across | For `scene.jpg` (2576 x 1449) |
+|---|---|---|---|
+| `door_left` | The left edge of the door's opening: the inner edge of the post on its left | The width, from the left edge | 0.3865 (pixel 996) |
+| `door_right` | The right edge of the opening: the inner edge of the post on its right | The width, from the left edge | 0.4944 (pixel 1274) |
+| `door_top` | The top of the opening: the underside of the beam over the door | The height, from the top edge | 0.5035 (pixel 730) |
+| `wall_foot` | The line where the wall meets the ground, anywhere along the wall | The height, from the top edge | 0.6825 (pixel 989) |
+
+To measure them for a new picture:
+
+1. Fit the picture first (the three sliders), so the car is the right size on its ground.
+2. Open the picture in anything that shows where the pointer is, in pixels. Read off the two sides of the door's opening (not of its leaves or their frames: the inner edges of the posts the door runs between), the underside of the beam over it, and the line where the wall meets the ground. Divide the two sides by the picture's width and the other two by its height.
+3. Write the four into the picture's `.json` file beside `height`, `pitch` and `fov`, and load the page again. Or, with the page open, give them to `__HOUSE__.door({ ... })`: while `npm run dev` runs, that writes the file.
+4. Turn the grid on. The blue lines should lie on the door's opening and along the foot of the wall. If the door comes out the wrong size in metres (`__HOUSE__.state().door`), it is the fit that is off, not the door.
+
+A new picture dropped on the `scene` row has no door until its numbers are given. A new picture dropped on the `inside` row starts with its doorway where the prompt asks for it, and is corrected the same way. The scene made in code by "stand-ins" knows its own door.
+
+### Known limits of the door
+
+- The unseen wall is one flat sheet as wide as the world. With a door, the car can no longer drive round behind the house: it is stopped at the wall's line everywhere, also to the sides of the house where the picture shows open ground.
+- The wall has to face the eye squarely, as it does in the owner's scene. A house drawn from a corner cannot have a door this way.
+- The car is drawn over everything in the inside picture. So the things in the room must stand against the walls, clear of where the car may go, and that is why the car is kept to the middle of the floor. A bench in front of the car would need a second picture laid over it.
+- The car's light changes at the cut from one picture to the other, not as it passes the door. In the yard it is darkened as it goes in (the unseen wall's shadow, and the sheets of dark); seen from inside it is dim even while it is still out in the yard.
+- On this machine, which has no graphics chip, the stand-in room takes about a second to make, the first time the painted scene is opened. It is made once.
+- The door's leaves are cut from the opening as a whole, so the strip of sill drawn under them slides away with them.
+- Not yet tried by hand: all of this was seen only in still pictures saved from a command. The owner has to judge it moving, and in particular how it feels to line the car up with the door from a camera that does not move.
 
 ## The generated house
 
@@ -277,6 +334,54 @@ IT MUST NOT HAVE
 Return one finished image.
 ```
 
+### 5. The inside
+
+Not drawn yet. Attach the cut-out as Image 1. Landscape, 16:9.
+
+```text
+Paint ONE wide background picture for an anime-style game: the inside of an old Japanese farmhouse's earthen-floored entrance room, looking toward its big open doorway. Landscape, 16:9. The game will bring its own moving things in at the doorway and across the floor, so the doorway and the middle of the floor must be EMPTY and level, and that matters more than a beautiful composition.
+
+Image 1 (attached) shows the house from outside. Paint the inside of the SAME house, in the same style: clean dark ink outlines, flat colour areas with one or two soft shadow tones, warm natural colours, low saturation. No realism, no photographic texture.
+
+THE SCENE
+A clear mid-morning in early summer, in a mountain valley in feudal Japan. The viewer stands on the earthen floor at the back of the room and looks straight at the far wall, the one the doorway is in, about eleven metres away. The eye is 1.7 metres above the floor, the height of a standing person, and looks gently down, about 6 degrees, through a normal lens (about 40 degrees from top to bottom). The eye's own level is a level line a little more than one third of the way down from the top edge.
+
+IT MUST HAVE
+- The far wall, facing the viewer exactly square on and running across the picture: dark brown timber posts and beams, warm cream clay plaster, a low band of weathered wooden boards along the bottom. The line where it meets the floor is perfectly horizontal, a little below the middle of the picture.
+- In the middle of that wall, ONE wide doorway standing fully OPEN, with no door in it: a plain upright rectangle between two heavy posts and under a heavy beam, a little wider than it is tall, taking about one sixth of the picture's width, and reaching right down to the floor.
+- Through the doorway: a yard of bare packed earth in full sunlight, and far off a low line of green trees under a strip of pale sky. It is the brightest thing in the picture.
+- In the same wall, LEFT of the doorway: three closed sliding screens of pale ivory paper in a dark wooden lattice, glowing softly with the daylight behind them.
+- A level floor of bare trodden earth, from the far wall right down to the bottom edge of the picture. One soft patch of sunlight lies on it just inside the doorway, slanting to the LEFT.
+- A side wall on the left and a side wall on the right, of the same timber, plaster and boards, running from the far wall toward the viewer.
+- Overhead: one heavy dark beam right across the room near the top of the picture, and above it the dark underside of the thatched roof on its rafters.
+- Standing against the walls, and nowhere else: a plain wooden workbench with a paper lantern glowing on it, a board on the wall with a few hand tools hung on it, a stack of three or four black tyres, and a low red trolley jack. Few things, simply drawn.
+- Dim, warm light: the room is in soft brown shade, lit only by the doorway, the paper screens and the lantern.
+
+IT MUST NOT HAVE
+- Anything in the doorway, or on the floor in the middle of the room: a bare lane at least five metres wide runs from the doorway straight to the bottom edge of the picture, with no tools, mats, stones, straw, ruts or shadows of things lying on it.
+- Door leaves, a door curtain, a sill, a step or a ramp in the doorway.
+- A raised wooden floor, a hearth, a pit or a drain: the floor is level earth from wall to wall.
+- People, animals, a car, a vehicle, a cart or laundry.
+- Banners, signs, writing or symbols.
+- Hard shafts of light, dust in the air, smoke or mist.
+- A view from above, a view from floor level, a wide-angle or fish-eye look, a tilted horizon, or walls that lean.
+- Dusk, night or rain.
+
+Return one finished image.
+```
+
+If one thing is wrong, one line in the same chat. The two most likely:
+
+```text
+Keep everything exactly the same, but take everything off the floor in the middle of the room and out of the doorway, so that the earth is bare from the doorway to the bottom edge of the picture.
+```
+
+```text
+Keep everything exactly the same, but turn the far wall to face the viewer exactly square on, with the line where it meets the floor perfectly horizontal.
+```
+
+When it is drawn: drop it on the `inside` row, fit it with the three sliders (the grid is a line every metre in a room), then give it its door's four numbers ([above](#the-doors-four-numbers)).
+
 ### Why the prompts say what they say
 
 - **The cut-out is drawn first and attached to the others.** Evolution's notes: one house holds across chats only when a master is attached.
@@ -285,3 +390,6 @@ Return one finished image.
 - **No roof on the walls, and no shadow at their top.** The shell has real eaves, and the lab draws a soft shade along the top of each wall itself (the sun's own shadow of the eaves hid the drawing).
 - **The car is never mentioned.** A thing named in a prompt is drawn. It is only on the list of what must not be there.
 - **The sun is named** (high on the left, a little behind the viewer) because it is where the game's sun stands, so painted shadows and the car's shadow fall the same way.
+- **The inside is asked for from a standing eye, 1.7 m up, where the yard was asked for from 5 m.** A room seen from above needs a ceiling taken off; from a standing eye it is a room, and the doorway shows sky as well as ground. The patch of sunlight slants to the left because it is the yard's own sun, seen from the other side of the wall.
+- **The inside's far wall is asked for square on, with a level foot,** because the lab's unseen wall is a flat sheet facing the eye. The lane of bare floor is asked for because the car is drawn over everything in the picture.
+- **Tyres and a jack are asked for, and the car still is not.** They are things to draw; the car is the game's.

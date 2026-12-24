@@ -1,5 +1,9 @@
 {
   "height": 2.7,
   "pitch": 1.5,
-  "fov": 40
+  "fov": 40,
+  "door_left": 0.3865,
+  "door_right": 0.4944,
+  "door_top": 0.5035,
+  "wall_foot": 0.6825
 }
