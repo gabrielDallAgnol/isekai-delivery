@@ -19,7 +19,7 @@ npm run dev          # then open http://127.0.0.1:5174/?house
 ```
 
 - `?house` opens on the road. `?house=scene` opens in the painted scene. `&standins` fills in, with pictures made in code, any picture that is not in the folder (with all four there, it changes nothing). `&quality=low` is what a phone gets.
-- Keys: arrows or WASD drive (up to go, down to brake and then reverse), Space is the handbrake, R puts the car back. On a phone the left thumb steers and the right thumb has three pedals: GAS, BRAKE (held at a standstill, it reverses) and DRIFT, the handbrake.
+- Keys: arrows or WASD drive (up to go, down to brake and then reverse), Space is the handbrake (it starts a slide; the **drift handling** button makes hard steering on the throttle enough), R puts the car back. On a phone the left thumb steers and the right thumb has three pedals: GAS, BRAKE (held at a standstill, it reverses) and DRIFT, the handbrake.
 - Buttons, left to right: **road**, **painted scene**, **cut-out turns to face you** (the cut-out as a sign that swivels, to see whether that helps or looks worse), **names** (the labels over the houses), **grade** (the storybook colour, on and off), **fit** and **grid** (the painted scene's camera, below), **stand-ins**, **pictures**.
 - On the road there are six houses, all to the right: the generated shape, the painted shell and the cut-out, each close to the road; and across a field a second of each, to compare them from far off.
 - The driving is the town's (`src/car/labDrive.ts`; [town.md](town.md), "The drive"): since 24 December 2026 the car can be slid. It is still not the game's handling.

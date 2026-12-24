@@ -1,9 +1,12 @@
 // npm run play -- "?garage&quality=low&blind" run=scripts/runs/garage_parts.js   What each part does to the slide: the same drive on flat, open ground with the same hands, once for each part. Nothing is drawn. The table is in docs/garage.md.
 const { LabDrive, fittedFrom, Turbo, PARTS } = g.bench;
 const DEG = 180 / Math.PI;
+// In easy handling a slide lasts as long as the handbrake is held; in the drift handling a dab starts it.
+let easy = true;
 const make = (part) => {
   const f = fittedFrom(part ? { [part.slot]: part.name } : {});
   const d = new LabDrive();
+  d.easy = easy;
   d.tune = { ...f.tune };
   d.place(0, 0, 0);
   const turbo = new Turbo(f);
@@ -47,9 +50,10 @@ const row = (part) => {
       if (s > 15) out15 ??= t - t0;
     };
     a.go(dab ? 0.35 : 0, 1, 1, 0, 1, see);
-    a.go(2.2, 1, 1, 0, 0, see);
+    const keep = dab && easy ? 1 : 0;
+    a.go(2.2, 1, 1, 0, keep, see);
     let h0 = a.d.heading, x0 = a.d.x, z0 = a.d.z, path = 0, px = x0, pz = z0;
-    a.go(2.5, 1, 1, 0, 0, () => ((sum += Math.abs(a.d.slip) * DEG), n++, (path += Math.hypot(a.d.x - px, a.d.z - pz)), (px = a.d.x), (pz = a.d.z)));
+    a.go(2.5, 1, 1, 0, keep, () => ((sum += Math.abs(a.d.slip) * DEG), n++, (path += Math.hypot(a.d.x - px, a.d.z - pz)), (px = a.d.x), (pz = a.d.z)));
     const key = dab ? 'slide' : 'power';
     out[key + 'Angle'] = sum / n;
     out[key + 'Out15'] = out15;
@@ -68,15 +72,15 @@ const row = (part) => {
   a.go(6, 0, 1);
   while (a.d.speed > 14) a.go(1 / 120, 0, 0);
   a.go(0.35, 0.6, 1, 0, 1);
-  a.go(2, 0.6, 1);
+  a.go(2, 0.6, 1, 0, easy ? 1 : 0);
   let half = 0;
-  a.go(2, 0.6, 1, 0, 0, () => (half += Math.abs(a.d.slip) * DEG));
+  a.go(2, 0.6, 1, 0, easy ? 1 : 0, () => (half += Math.abs(a.d.slip) * DEG));
   out.halfAngle = half / 240;
-  // On the move: from 10 to 20 m/s with the foot down all along.
+  // On the move: from 10 to 18 m/s with the foot down all along.
   a = make(part);
-  let from10 = null, to20 = null;
-  a.go(25, 0, 1, 0, 0, (t) => ((from10 ??= a.d.speed >= 10 ? t : null), (to20 ??= a.d.speed >= 20 ? t : null)));
-  out.from10to20 = to20 - from10;
+  let from10 = null, to18 = null;
+  a.go(25, 0, 1, 0, 0, (t) => ((from10 ??= a.d.speed >= 10 ? t : null), (to18 ??= a.d.speed >= 18 ? t : null)));
+  out.from10to18 = to18 - from10;
   // Stopping from 15.
   a = make(part);
   a.go(7, 0, 1);
@@ -87,4 +91,6 @@ const row = (part) => {
   out.load = a.f.cargo;
   return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, typeof v === 'number' ? +v.toFixed(2) : v]));
 };
-return [null, ...PARTS].map(row).map((r) => JSON.stringify(r));
+const lines = [];
+for (easy of [true, false]) for (const part of [null, ...PARTS]) lines.push(JSON.stringify({ handling: easy ? 'easy' : 'drift', ...row(part) }));
+return lines;

@@ -35,19 +35,33 @@ Pay is the job's price times how whole the load is, plus the clean slides, up to
 
 Six parts for four places on the car. None is only better. A part is bought at the rack and then bolted on by hand: hold until a nut bites, let go, hold for the next. A part that comes off is kept, and changing back is free.
 
-Measured on flat, open ground with the same hands on the same pedals each time:
+The town's two handlings ([docs/town.md](town.md), "Two handlings") are used here too, and the choice is shared: easy unless the player asks for drift, with a switch under the parts on the rack. Measured on flat, open ground, with the same hands on the same pedals each time.
 
-| Part | Slide with half the steering held | Radius of a full slide | Nose comes round in 0.6 s | 10 to 20 m/s | Stops from 15 m/s | A knock reaching the load |
+**Easy handling** (the handbrake held all through the slide):
+
+| Part | Slide with half the steering | Radius of a full slide | Nose comes round in 0.6 s | 10 to 18 m/s | Stops from 15 m/s | A knock reaching the load |
 |---|---|---|---|---|---|---|
-| As it came | 22° | 8.2 m | 18.3° | 2.3 s | 13.2 m | 100% |
-| Soft tyres | **18°** | **12.9 m** | 17.8° | 2.3 s | **12.5 m** | 100% |
-| Hard tyres | 23° (full steering: **36°**, was 30°) | 8.8 m | 19.3° | 2.4 s | **14.7 m** | 100% |
-| Locked differential | **28°** | **5.9 m** | **16.3°** | 2.3 s | 13.4 m | 100% |
-| Long soft springs | 22° | 9.0 m | 19.2° | 2.3 s | 13.1 m | **50%** |
-| Short stiff springs | 22° | 8.2 m | 17.9° | 2.3 s | 13.3 m | **150%** |
-| Turbo | 22° | 8.3 m | 18.4° | **1.7 s** | 13.3 m | 100% |
+| As it came | 16° | 14.6 m | 16.2° | 3.2 s | 13.1 m | 100% |
+| Soft tyres | **2°: it will not slide** | 14.6 m | 16.0° | 3.2 s | **11.9 m** | 100% |
+| Hard tyres | **19°** | 15.2 m | 16.8° | 3.2 s | **14.6 m** | 100% |
+| Locked differential | **23°** | **6.7 m** | **14.6°** | 3.2 s | 13.3 m | 100% |
+| Long soft springs | 16° | 13.6 m | 16.9° | 3.2 s | 13.0 m | **50%** |
+| Short stiff springs | 16° | 15.7 m | 15.9° | 3.2 s | 13.1 m | **150%** |
+| Turbo | 18° | 14.6 m | 16.2° | **1.9 s** | 13.1 m | 100% |
 
-- The turbo is slower for the first second from rest (3.8 m/s reached, against 4.8), then shoves.
+**Drift handling** (a dab of the handbrake to start it, then the throttle):
+
+| Part | Slide with half the steering | Radius of a full slide | Nose comes round in 0.6 s | 10 to 18 m/s | Stops from 15 m/s |
+|---|---|---|---|---|---|
+| As it came | 22° | 8.2 m | 18.3° | 1.7 s | 13.2 m |
+| Soft tyres | **18°** | **12.9 m** | 17.8° | 1.7 s | **12.5 m** |
+| Hard tyres | 23° (full steering: **36°**, was 30°) | 8.8 m | 19.3° | 1.8 s | **14.7 m** |
+| Locked differential | **28°** | **5.9 m** | **16.3°** | 1.7 s | 13.4 m |
+| Long soft springs | 22° | 9.0 m | 19.2° | 1.7 s | 13.1 m |
+| Short stiff springs | 22° | 8.2 m | 17.9° | 1.7 s | 13.3 m |
+| Turbo | 22° | 8.3 m | 18.4° | **1.3 s** | 13.3 m |
+
+- The turbo is slower for the first second from rest (2.9 m/s reached against 3.8 in easy handling, 3.8 against 4.8 in drift), then shoves.
 - The tyres and the differential change the slide plainly. **The springs hardly do**: what they change is the load and how far the body leans. If they should be felt in the hands as well, the drive needs a body that rolls, which is not something a multiplier can add.
 
 ### The one change to `src/car/labDrive.ts`
@@ -62,7 +76,7 @@ Marked `PARTS` wherever it is. A new exported `Tune` (six numbers) and `STOCK` (
 | `front`, `rear` | `GRIP_FRONT`, `GRIP_REAR` |
 | `settles` | `SETTLES` |
 
-Nothing else in that file was touched. With `STOCK` the output of `scripts/runs/drift.js` was the same before and after, to the last figure. The turbo is not in the drive: `src/garage/turbo.ts` changes `tune.push` as it wakes.
+Nothing else in that file was touched. With `STOCK` the car drives as it does on `main`: `scripts/runs/drift.js` (with `&handling=drift`) and `scripts/runs/novice.js` (easy handling) gave the same output with and without the change, to the last figure. The turbo is not in the drive: `src/garage/turbo.ts` changes `tune.push` as it wakes.
 
 ## The car's looks
 
@@ -102,11 +116,11 @@ Money, parts, looks, keepsakes, what hangs where, the job taken and money earned
 
 ## What was checked, and how
 
-**Seen**, in pictures taken by a machine: every step of the loop on an upright page (390 × 844), the same with real touch events on an emulated phone (tapping, turning the car, sliding the wall, holding GAS, holding the nuts), a small phone (360 × 640), a phone on its side, all three jobs' hours, and the room after a reload.
+**Seen**, in pictures taken by a machine: every step of the loop on an upright page (390 × 844), and the same with real touch events on an emulated phone (tapping, turning the car, sliding the wall, holding GAS, holding the nuts), with the room after a reload. A small phone (360 × 640) and a phone on its side were seen in the garage only, not on the road, and before the handling switch was added to the rack.
 
 **Seen, with made-up drawings:** the guide used as the room, and the stand-in sheets spoiled a little on purpose (off-white paper, moved, shrunk, saved as a poor JPEG), served as if the owner had drawn them. All were cut up and placed correctly. A real drawing has not been through it.
 
-**Only measured:** the parts table. The load: a careful driver arrives with 100%, and driving into the ford at 15 m/s with the tofu left 64%. That a clean slide can be earned: a simple driver written in code managed one a run, twice with nothing broken.
+**Only measured:** the parts tables. The load: drivers written in code who kept to the road arrived with 100%, at 10 m/s and at 16, for the same pay; driving into the ford at 15 m/s left 63%. Clean slides: such a driver, made to slide in the bends, was counted one clean slide in four runs of five with easy handling and one in its one run with drift, with nothing broken. No run earned more than one, so the road may be too short for the four that are allowed.
 
 **Nobody has tried:** any of it in the hands, on a real phone. So nobody knows whether the slides feel fair, whether the parts can be felt or only measured, whether holding the nuts is a pleasure or a chore the fifth time, whether the prices are right, or how many frames a second a phone gives.
 

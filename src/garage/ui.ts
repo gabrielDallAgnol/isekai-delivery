@@ -24,6 +24,8 @@ export interface Showing {
   /** The part being bolted on: which (null: back to the old one), how many are tight, and how far round the next is. */
   fit: { slot: SlotName; part: PartName | null; tight: number; turn: number } | null;
   /** A paper with words on it: the receipt at the town's gate, the pay when it comes home. */
+  /** How the car is handled: easy, or drift (src/car/handling.ts). */
+  easy: boolean;
   note: { title: string; rows: Array<[string, string]>; words: string; buttons: Array<[string, string]> } | null;
 }
 
@@ -249,7 +251,9 @@ export class Ui {
             const on = save.fitted[p.slot] === p.name;
             const mine = save.parts.includes(p.name);
             return `<button class="thing ${on ? 'on' : ''}" data-act="part" data-with="${p.name}"><img src="${this.image('parts', p.name)}" alt="">${p.title}<em>${on ? 'On the car' : mine ? 'Yours' : yen(p.price)}</em></button>`;
-          }).join('')}</div>`,
+          }).join('')}</div>
+          <div class="seg" style="margin:14px 0 8px"><button class="${s.easy ? 'on' : ''}" data-act="handling" data-with="easy">Easy handling</button><button class="${s.easy ? '' : 'on'}" data-act="handling" data-with="drift">Drift handling</button></div>
+          <p style="color:var(--soft);margin:0;font-size:13.5px">${s.easy ? 'The car holds its line. It slides for as long as the handbrake is held.' : 'Firm steering with the throttle down is enough to slide.'}</p>`,
         ];
       const on = save.fitted[part.slot] === part.name;
       const mine = save.parts.includes(part.name);

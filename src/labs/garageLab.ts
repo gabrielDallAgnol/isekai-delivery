@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { loadCar } from '../car/car';
+import { chosenHandling, setHandling } from '../car/handling';
 import { LabDrive, STOCK } from '../car/labDrive';
 import { dress } from '../car/looks';
 import { loadArt } from '../garage/art';
@@ -47,7 +48,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
   let save: Save = asks.has('fresh') ? fresh() : readSave();
   let mode: 'home' | 'leaving' | 'road' = 'home';
   let busy = false;
-  const s: Showing = { panel: null, part: null, tab: 'paint', paint: save.paint, wheel: save.wheel, metal: save.metal, spot: 'poster', fit: null, note: null };
+  const s: Showing = { panel: null, part: null, tab: 'paint', paint: save.paint, wheel: save.wheel, metal: save.metal, spot: 'poster', fit: null, note: null, easy: chosenHandling(asks) };
 
   // ---- What the car wears: what is saved, or what is being tried on.
   const wear = () => {
@@ -226,7 +227,11 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
         ui.say(`${job()!.load}: loaded`, true, 2.2);
       }
     } else if (what === 'part') s.part = (partNamed(with_)?.name ?? null) as PartName | null;
-    else if (what === 'buy') {
+    else if (what === 'handling') {
+      // (The same choice as the town's own button, and remembered with it.)
+      setHandling(home.drive, with_ !== 'drift');
+      s.easy = home.drive.easy;
+    } else if (what === 'buy') {
       const part = partNamed(with_)!;
       if (save.parts.includes(part.name) || !spend(part.price)) return;
       save.parts.push(part.name);
@@ -340,7 +345,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     ui.step(dt);
     if (mode === 'road' && road) {
       const asked = pilot?.() ?? input.read();
-      const told = road.step(dt, s.note ? { steer: 0, throttle: 0, brake: 1, handbrake: 0, reset: false } : asked);
+      const told = road.step(dt, s.note ? { steer: 0, throttle: 0, brake: 0, handbrake: 1, reset: false } : asked);
       const { delivery } = road;
       for (const news of told.news) {
         if (!delivery.job) continue;
@@ -382,6 +387,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
           mode = 'road';
           home.driving = false;
           home.opens = false;
+          road!.drive.easy = s.easy;
           road!.enter(job(), fittedFrom(save.fitted), x - (DOOR.left + DOOR.right) / 2, speed, steer);
           paint();
           const j = job();

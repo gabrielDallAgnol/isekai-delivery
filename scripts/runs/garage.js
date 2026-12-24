@@ -33,8 +33,8 @@ const bolt = () => {
 const settle = () => until(() => false, 1.6);
 const steps = [
   () => settle(),
-  async () => (await g.act('open', 'jobs'), settle(), await g.act('job', 'steep')),
-  async () => (await g.act('close'), await g.act('out'), until(() => g.home.driving), until(() => false, 0.5)),
+  async () => (await g.act('open', 'jobs'), settle()),
+  async () => (await g.act('job', 'steep'), await g.act('out'), until(() => g.home.driving), until(() => false, 0.5)),
   () => (g.pilot(driver(11)), until(() => g.state().mode === 'road'), until(() => false, 1.2)),
   () => until(() => g.road.along > 170),
   () => (until(() => g.state().panel === 'note'), until(() => false, 0.6)),
