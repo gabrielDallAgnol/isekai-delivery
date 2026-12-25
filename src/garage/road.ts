@@ -11,6 +11,7 @@ import type { Season } from '../look/season';
 import { glossUniforms } from '../look/toon';
 import { mirrorWater } from '../look/water';
 import type { Thing } from '../town/things';
+import type { Watch } from '../town/watch';
 import { Chase } from '../world/chase';
 import { buildWorld, type World } from '../world/world';
 import { Delivery, type News } from './delivery';
@@ -256,6 +257,8 @@ export class Road {
   }
   /** Put the air back as the garage's day has it. */
   leave(): void {
+    // (Whatever the watch had on the page, or was in the middle of, is over: nobody steps it once the road is left.)
+    this.world.part<Watch>('watch')?.leaveRoad();
     this.setHour('day');
     // (The shine on the paint is for the road: indoors the car is as the garage's picture has it.)
     glossUniforms.uGloss.value = 0;

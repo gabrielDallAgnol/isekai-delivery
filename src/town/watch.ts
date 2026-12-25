@@ -300,6 +300,8 @@ export interface Watch extends Part {
   stats: WatchStats;
   list(): Array<{ kind: string; state: string; x: number; z: number; speed: number; shown: boolean }>;
   state(): unknown;
+  /** The page is leaving the road (the garage's car goes home): a catch that is under way is finished at once, so that its fine is counted before anyone pays it, and nothing of the watch is left on the page. */
+  leaveRoad(): void;
   /** For run files. */
   test: {
     /** A real break of whatever is missing to bring the trouble to this much, at the car or the place given. */
@@ -350,7 +352,7 @@ export function makeWatch(world: World): Watch {
   const lines = (world.plan as { streets?: Array<{ along: 'z' | 'x'; at: number; from: number; to: number; width: number }> }).streets;
   if (!people || !lines?.length) {
     // No town with people in it, so nobody to keep its peace: a part that does nothing.
-    return { name: 'watch', there: false, out: false, riders: 0, hooks: 0, sideways: false, caught: 0, escapes: 0, fines: 0, happened, stats, list: () => [], state: () => ({ there: false }), test: { call() {}, line() {}, hook() {}, rider() {}, noCatch: false, rest: false, reset() {} } };
+    return { name: 'watch', there: false, out: false, riders: 0, hooks: 0, sideways: false, caught: 0, escapes: 0, fines: 0, happened, stats, list: () => [], state: () => ({ there: false }), leaveRoad() {}, test: { call() {}, line() {}, hook() {}, rider() {}, noCatch: false, rest: false, reset() {} } };
   }
 
   // ---- The streets, and where each is met by another: a stretch is the ground between two such places.
@@ -873,6 +875,24 @@ export function makeWatch(world: World): Watch {
     caughtFor = 0;
     fine = Math.max(5, Math.round(trouble.total));
     carded = darkened = rodeHome = false;
+  };
+  /**
+   * The page is leaving the road, and after this nobody steps the watch: so whatever it would have done in its next
+   * few seconds is done now. A catch that is under way ends here, with its fine counted, and the card, the dark and
+   * the words come off the page.
+   */
+  const leaveRoad = (): void => {
+    if (caughtFor >= 0 && !rodeHome) {
+      rodeHome = true;
+      rideHome();
+      record('caught', fine);
+    }
+    caughtFor = -1;
+    dark.style.opacity = '0';
+    card.style.display = 'none';
+    words.style.display = 'none';
+    saying = '';
+    sayFor = cardFor = 0;
   };
 
   // ---- A watchman, for this frame.
@@ -1555,6 +1575,7 @@ export function makeWatch(world: World): Watch {
       asked.steer = 0;
     },
     step,
+    leaveRoad,
     /** One who has hold of the car is turned by the eye, not by the car: a little toward the car for a man, so that his fork is on the car's side whichever way the street has bent, and a little away from it for a horse. */
     see(_dt: number, camera: THREE.PerspectiveCamera): void {
       eye = camera;

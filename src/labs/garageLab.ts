@@ -209,8 +209,9 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
   };
   const goHome = () =>
     through(() => {
-      payFines();
+      // (The road is left before the fines are paid: leaving it finishes a catch that was under way, and that fine is paid with the rest.)
       road!.leave();
+      payFines();
       grade.set(INDOORS, INDOORS, 0);
       mode = 'home';
       s.panel = s.note = null;
