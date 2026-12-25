@@ -541,11 +541,12 @@ Which roof a building gets is `coverFor` in `roofs.ts`, by its name and roof sha
 
 Pictures: `scratch/pairs/` has before and after side by side; `npm run play -- "?town&hour=day" run=scripts/runs/looks.js` takes the valley, a street, a storehouse, the shrine and the castle.
 
-- From the hill and from the pass the town is no longer one brown mass. Three roofs can be told apart at a glance: straw, grey boards with their lines of stones, dark blue tile. The white storehouses are the brightest things in it.
+- From the hill over the valley the town is no longer one brown mass. Three roofs can be told apart at a glance: straw, grey boards with their lines of stones, dark blue tile. The white storehouses are the brightest things in it.
 - From the car in the main street the board roofs read as boards, and the two-storeyed tiled houses stand out along the street.
 - The first tile stand-in was too blue from far off and the boards too pale; both were toned down once.
 - The shrine reads at once: red gate, steps, the pine over everything. Its terrace is plain grey stone with an ink line, which is clean and a little bare. A drawn stone wall would do more for it than more code.
 - The castle is small (about a twentieth of the picture's height from the town) and reads as a keep on a hill at the end of the main street. It was made a third larger after the first look.
+- From the car's start at the top of the pass neither the castle nor the shrine is in the picture: the castle is seen from the gate, the main street and the square, and the shrine was looked at from close by only. Whether its pine shows over the roofs from inside the town was not checked.
 - Not judged moving, not judged by evening or in the other seasons, and not on a real phone. The far air tints the castle with the season as it does the nearer mountains (a little orange in autumn).
 
 ### What it costs
