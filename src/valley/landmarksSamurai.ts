@@ -1,4 +1,4 @@
-import { C, chance, Kit, type Point } from './landmarksKit';
+import { C, chance, Kit, paint, type Point } from './landmarksKit';
 import type { Site } from './landmarksSites';
 import { patch, TILED } from './landmarksWalls';
 
@@ -7,6 +7,10 @@ import { patch, TILED } from './landmarksWalls';
  * of the city are watched for, a stand of long spears over a barrack's roof, and two gates that are gates and not pictures
  * of one. Each of the three streets that break step has one of them, or the keep, over the wall straight ahead.
  */
+
+/** Sand from the river, as pale as straw. */
+const SAND = paint(0xcbb283, 0.94);
+const TRACK = paint(0xbfa577, 0.94);
 
 /** The fire-watch tower: a tall black box that grows narrower, an open room on top with a bell and a light in it. Fourteen metres to the end of its roof. */
 export function fireTower(k: Kit, far: boolean): void {
@@ -151,4 +155,25 @@ export function barrackGate(k: Kit, _far: boolean, site: Site): void {
   }
   const wide = Math.abs(site.turn) < 0.1 ? [-half, half + 6.9] : [-half - 6.9, half + 6.9];
   k.stopBox((wide[0] + wide[1]) / 2, mid, (wide[1] - wide[0]) / 2, deep / 2, 0, true);
+}
+
+/** The sand of the riding ground (its rail and its targets are the dressing's, districts/samurai.ts): ninety metres long, its edge ragged where hooves have carried it into the grass. Along x. */
+export function ridingSand(k: Kit): void {
+  const [n, half] = [36, 45];
+  // (It lies on the ground as the ground is, a hand's breadth over it: one that cuts into it flickers.)
+  const at = (i: number, v: number): Point => {
+    const x = (i / n - 0.5) * 2 * half;
+    return [x, k.floor(x, v) + 0.07, v];
+  };
+  // Its ends are round, and its sides go in and out like the edge of a puddle.
+  const edge = (i: number, s: number) => {
+    const from = Math.min(i, n - i) / 3;
+    return s * (from < 1 ? 3 + 3.2 * Math.sqrt(from) : 6.2) + 0.55 * Math.sin(i * 0.9 + s) + 0.5 * (chance(i, s + 7) - 0.5);
+  };
+  // The track is darker, and wanders a little: where they all ride.
+  const track = (i: number, s: number) => s * 1.5 + 0.7 * Math.sin(i * 0.55) + 0.4 * (chance(i, s + 3) - 0.5);
+  for (let i = 0; i < n; i++) {
+    const [a, b] = [i, i + 1].map((c) => [edge(c, -1), track(c, -1), track(c, 1), edge(c, 1)]);
+    for (let j = 0; j < 3; j++) k.quad(at(i, a[j + 1]), at(i + 1, b[j + 1]), at(i + 1, b[j]), at(i, a[j]), j === 1 ? TRACK : SAND);
+  }
 }

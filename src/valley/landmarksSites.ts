@@ -67,6 +67,7 @@ const STANDING: Array<[string, number, number, number, number, number, string?]>
   ['fire_tower', -467.5, -1319.5, 0, 2.5, 2.5],
   ['barrack_gate', -554.49, -824.58, 180, 12.3, 4.6],
   ['barrack_gate', -505, -960.36, 0, 12.3, 4.6],
+  ['riding_ground', -155, -925, -45, 45, 6.6],
   // Hiding places that are beside a road, or far from any.
   ['hide_grove', -601, -205, 25, 6, 6],
   ['hide_cave', 1400, 960, -118, 10, 10],

@@ -1,10 +1,9 @@
 import * as THREE from 'three';
 import type { TownBuilder } from '../../town/builder';
-import { INDIGO, MADDER, MOSS, PERSIMMON, within } from '../../town/props';
+import { INDIGO, MADDER, within } from '../../town/props';
 import type { Stood } from '../dressStreetGround';
-import { put } from '../dressStreetGroups';
 import { bar, block, BOLD, DARK, disc, dyed, heap, lend, lid, LINE, PALE, ROPE, round, sheet, slight, STONE, STRAW, tiled, TIMBER, turned, WOOD } from '../dressStreetShapes';
-import { UNDYED } from '../dressStreetThings';
+import { baleWall, UNDYED } from '../dressStreetThings';
 import { chance } from '../landmarksKit';
 
 /**
@@ -82,6 +81,15 @@ export function target(b: TownBuilder, at: THREE.Matrix4, r = 0.68, high = 1.35)
   rings(b, lean, r);
   for (const s of [-1, 1]) b.add(bar([s * r * 0.95, 0, 0.12], [s * 0.18, high + r * 0.86, -0.22], 0.08), WOOD(b), at, LINE);
   b.add(bar([0, 0, -0.95], [0, high + r * 0.7, -0.24], 0.07), WOOD(b), at);
+}
+/** Bales piled against a wall with targets hung on them, as archers have it at the end of their lane: soft, and seen from the far end of a street. */
+export function butts(b: TownBuilder, at: THREE.Matrix4, rows: number[], faces: Array<[x: number, y: number, r: number]>): void {
+  baleWall(b, at, rows);
+  for (const [x, y, r] of faces) {
+    const lean = within(at, x, 0.5, 0, y).multiply(new THREE.Matrix4().makeRotationX(-0.1));
+    b.things.part('stack', within(at, x, 0.5, 0, y - r), r * 0.8, r);
+    rings(b, lean, r);
+  }
 }
 /** A drum of straw on its side on a stand, its end to whoever shoots: what one practises at from two steps away (150). */
 export function strawDrum(b: TownBuilder, at: THREE.Matrix4): void {
@@ -167,13 +175,13 @@ export function spears(b: TownBuilder, at: THREE.Matrix4, count = 5, high = 4.2)
 export function saddle(b: TownBuilder, at: THREE.Matrix4, dye = INDIGO): void {
   b.things.part('bench', at, 0);
   b.things.part('curtain', within(at, 0, 0.42, 0, 1.15), 1.2, 0.9, dye, 1);
-  for (const x of [-0.6, 0.6]) for (const s of [-1, 1]) b.add(bar([x, 0, s * 0.42], [x, 1.1, s * 0.06], 0.09), TIMBER(b), at, LINE);
+  for (const x of [-0.6, 0.6]) for (const s of [-1, 1]) b.add(bar([x, 0, s * 0.42], [x, 1.1, s * 0.06], 0.1), WOOD(b), at, LINE);
   b.add(block(1.6, 0.14, 0.18, 0, 1.0, 0), WOOD(b), at, LINE);
   // The cloth lies over the beam like a roof, with a pale hem.
   for (const s of [-1, 1]) {
-    const side = sheet(1.05, 0.72, 0, 0, 0).rotateX(-s * 0.42).translate(0, 1.2, s * 0.04);
+    const side = sheet(1.15, 0.86, 0, 0, 0).rotateX(-s * 0.42).translate(0, 1.2, s * 0.04);
     dyed(b, side, dye, at);
-    slight(b, sheet(1.05, 0.1, 0, -0.62, s * 0.012).rotateX(-s * 0.42).translate(0, 1.2, s * 0.05), b.cloth(UNDYED), at);
+    slight(b, sheet(1.15, 0.12, 0, -0.74, s * 0.012).rotateX(-s * 0.42).translate(0, 1.2, s * 0.05), b.cloth(UNDYED), at);
   }
   // Its seat dips between two arches of lacquer.
   dyed(b, block(0.62, 0.12, 0.56, 0, 1.18, 0), LACQUER, at, LINE);
@@ -216,10 +224,9 @@ function cushion(b: TownBuilder, at: THREE.Matrix4, paint: THREE.Material, x: nu
   }
   b.add(geo, paint, at, 0.05);
 }
-const NEEDLES = (b: TownBuilder) => b.flat(0x4d7240, 0.06, 0.06);
+const NEEDLES = (b: TownBuilder) => b.flat(0x586630, 0.06, 0.05);
 /** An old pine in the garden behind, one arm of it held out over the wall and the street (420). Its place is its foot, the street toward +z. */
 export function pineOver(b: TownBuilder, at: THREE.Matrix4, seed = 0): void {
-  b.things.part('pine', within(at, 0, 1.5, 0, 3));
   const bark = TIMBER(b);
   const s = seed % 2 ? 1 : -1;
   b.add(bar([0, -0.2, 0], [s * 0.4, 2.3, 0.3], 0.42, 6, 0.32), bark, at, BOLD);
@@ -234,15 +241,14 @@ export function pineOver(b: TownBuilder, at: THREE.Matrix4, seed = 0): void {
 }
 /** A persimmon tree, whose boughs hang over with what nobody has picked: green until the autumn, and then the brightest thing in the street (400). */
 export function persimmonOver(b: TownBuilder, at: THREE.Matrix4, seed = 0): void {
-  b.things.part('pine', within(at, 0, 1.5, 0, 3));
   const bark = b.flat(0x5d5046, 0.06, 0.05);
   const s = seed % 2 ? 1 : -1;
   b.add(bar([0, -0.2, 0], [s * 0.15, 2.6, 0.2], 0.3, 5, 0.22), bark, at, BOLD);
   const arms: Array<[number[], number[]]> = [[[s * 0.15, 2.5, 0.2], [s * 0.9, 4.2, 1.7]], [[s * 0.9, 4.15, 1.65], [s * 1.7, 3.7, 3.3]], [[s * 0.15, 2.5, 0.2], [-s * 0.9, 4.4, 1.2]], [[-s * 0.9, 4.35, 1.15], [-s * 1.5, 3.9, 2.7]], [[s * 0.15, 2.5, 0.2], [-s * 0.2, 4.9, -0.7]]];
   for (const [from, to] of arms) b.add(bar(from, to, 0.13, 4, 0.07), bark, at, LINE);
   const leaf = b.leaves(0x5f8238, 0xc9572a);
-  cushion(b, at, leaf, s * 1.1, 4.5, 2.0, 1.15, 0.62, seed + 1);
-  cushion(b, at, leaf, -s * 1.0, 4.75, 1.5, 1.05, 0.6, seed + 4);
+  cushion(b, at, leaf, s * 1.35, 4.15, 2.6, 1.15, 0.6, seed + 1);
+  cushion(b, at, leaf, -s * 1.2, 4.5, 1.95, 1.05, 0.6, seed + 4);
   cushion(b, at, leaf, -s * 0.1, 5.3, -0.4, 1.35, 0.8, seed + 6);
   const fruit = b.leaves(0x8fa444, 0xf07a16);
   for (const [x, y, z] of [[1.75, 3.45, 3.3], [1.35, 3.62, 2.75], [0.75, 3.75, 2.3], [1.65, 3.8, 1.7], [-1.5, 3.62, 2.75], [-1.1, 3.8, 2.2], [-1.7, 4.0, 1.5], [0.1, 4.2, 1.1]]) b.add(lend('fruit', () => new THREE.OctahedronGeometry(0.17).scale(1, 0.82, 1)).translate(s * x, y, z), fruit, at, LINE);
@@ -267,11 +273,11 @@ export function board(b: TownBuilder, at: THREE.Matrix4): void {
   // Strips of white paper at its three corners.
   for (const [x, y] of [[-0.78, 2.1], [0.78, 2.1]]) b.add(sheet(0.16, 0.6, x, y, 0.08), b.cloth(UNDYED), at, 0, false);
 }
-/** A length of rail beside the riding ground: posts of cane, two ropes of straw (40). `long` along x. */
-export function rail(b: TownBuilder, at: THREE.Matrix4, long: number, last: boolean): void {
-  b.things.part('fence', at, long, 0.9, last ? 2 : 1);
-  for (const s of last ? [-1, 1] : [-1]) b.add(round(0.06, 0.075, 1.25, 5).translate((s * long) / 2, 0, 0), CANE(b), at, LINE);
-  for (const y of [0.55, 1.05]) slight(b, bar([-long / 2, y, 0], [long / 2, y, 0], 0.075, 4), PALE(b), at);
+/** A length of rail beside the riding ground: posts of cane, two ropes of straw (40). `long` along x; each has the post at its right end, and the `first` one at both. */
+export function rail(b: TownBuilder, at: THREE.Matrix4, long: number, first: boolean): void {
+  b.things.part('fence', at, long, 0.9, first ? 2 : 1);
+  for (const s of first ? [-1, 1] : [1]) b.add(round(0.075, 0.09, 1.25, 5).translate((s * long) / 2, 0, 0), CANE(b), at, LINE);
+  for (const y of [0.55, 1.05]) slight(b, bar([-long / 2, y, 0], [long / 2, y, 0], 0.09, 4), PALE(b), at);
 }
 
 // ---- The same as `StreetGround.stand` takes them, with their weight and the ground they stand on.
@@ -279,6 +285,7 @@ export function rail(b: TownBuilder, at: THREE.Matrix4, long: number, last: bool
 export const cone = (size = 1): Stood[] => [{ make: (b, at) => sandCone(b, at, size), weighs: 45, feet: [[0, 0, 0.42 * size]] }];
 export const fire: Stood[] = [{ make: fireBasket, weighs: 196, feet: [[0, 0, 0.45]] }];
 export const targetOf = (r?: number, high?: number): Stood[] => [{ make: (b, at) => target(b, at, r, high), weighs: 214, feet: [[-0.35, -0.1, 0.4], [0.35, -0.1, 0.4]] }];
+export const buttsOf = (rows: number[], faces: Array<[x: number, y: number, r: number]>): Stood[] => [{ make: (b, at) => butts(b, at, rows, faces), weighs: 48 * rows.reduce((a, n) => a + n) + 122 * faces.length, feet: [[-0.29 * rows[0] + 0.45, 0.05, 0.5], [0.29 * rows[0] - 0.45, 0.05, 0.5]] }];
 export const drum: Stood[] = [{ make: strawDrum, weighs: 206, feet: [[0, 0.1, 0.55]] }];
 export const bowsOf = (count = 5): Stood[] => [{ make: (b, at) => bows(b, at, count), weighs: 96 + 84 * count, feet: [-1, 0, 1].map((s) => [s * (count * 0.26 - 0.35), 0, 0.42]) }];
 export const stavesOf = (long = 3.5): Stood[] => [{ make: (b, at) => staves(b, at, long), weighs: 330, feet: [[-long * 0.33, 0, 0.55], [0, 0, 0.55], [long * 0.33, 0, 0.55]] }];
@@ -288,9 +295,5 @@ export const saddleOf = (dye?: number): Stood[] => [{ make: (b, at) => saddle(b,
 export const sheaves: Stood[] = [{ make: hay, weighs: 250, feet: [[-0.7, 0, 0.45], [0.15, 0.1, 0.5], [0.9, 0, 0.45]] }];
 export const perchOf = (dye?: number): Stood[] => [{ make: (b, at) => perch(b, at, dye), weighs: 146, feet: [[-0.5, 0, 0.35], [0.5, 0, 0.35]] }];
 /** What grows behind a wall: its foot is asked about, and nothing ever runs into it. */
-export const over = (kind: 'pine' | 'persimmon', seed: number): Stood[] => [{ make: (b, at) => (kind === 'pine' ? pineOver : persimmonOver)(b, at, seed), weighs: kind === 'pine' ? 520 : 520, feet: [[0, 0, 0.35]], slight: true }];
+export const over = (kind: 'pine' | 'persimmon', seed: number): Stood[] => [{ make: (b, at) => (kind === 'pine' ? pineOver : persimmonOver)(b, at, seed), weighs: kind === 'pine' ? 472 : 556, feet: [[0, 0, 0.35]], slight: true }];
 export const boardOn: Stood[] = [{ make: board, weighs: 150, feet: [[0, 0, 0.3]] }];
-
-/** What a gate that expects a guest has before it. */
-export const HONOUR: Stood[] = [...put(cone(1.25), -3), ...put(cone(1.25), 3)];
-export const DYE_OF = [INDIGO, MADDER, MOSS, PERSIMMON];

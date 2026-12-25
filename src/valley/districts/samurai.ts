@@ -8,7 +8,7 @@ import { UNDYED } from '../dressStreetThings';
 import { KEEP } from '../../map/valley';
 import type { ValleyRoad } from '../valleyLand';
 import { farFrom, type Box, type District } from './district';
-import { arrowsOf, boardOn, bowsOf, cone, drum, fire, fireBasket, mountingStone, over, perchOf, rail, saddleOf, sandCone, sheaves, spearsOf, stavesOf, targetOf } from './samuraiThings';
+import { arrowsOf, boardOn, bowsOf, buttsOf, cone, drum, fire, fireBasket, mountingStone, over, perchOf, rail, saddleOf, sandCone, sheaves, spearsOf, stavesOf, targetOf } from './samuraiThings';
 
 /**
  * The samurai quarter, the merchants' west end, the castle grounds between the moats, the craftsmen round them.
@@ -34,11 +34,13 @@ const mine = (x: number, z: number) => farFrom(GROUND, x, z) === 0;
 
 /** A gate's place is four metres wide, its door in the middle: what stands there stands at its posts. */
 const GATES: Told[] = [
-  [1, (f) => (sand(f), stone(f), lamps(f, 1, 1.15))],
-  [1, (f) => (sand(f), fires(f))],
-  [1, (f) => (stone(f), lamps(f, 2, 1.15))],
+  [1, (f) => real(f) || (sand(f), stone(f), lamps(f, 1, 1.15))],
+  [1, (f) => real(f) || (sand(f), fires(f))],
+  [1, (f) => real(f) || (stone(f), lamps(f, 2, 1.15))],
 ];
 type Front = Parameters<Told[1]>[0];
+/** The two gates that have a real one built round them (landmarksSamurai.ts) are dressed with that one, below. */
+const real = (f: Front): boolean => f.lot.eave > 4;
 function sand(f: Front): void {
   for (const s of [-1, 1]) f.stand(18, f.long / 2 + s * 1.62, 0.62, 0.44, (b, at) => sandCone(b, at, 1.15));
 }
@@ -51,14 +53,21 @@ function fires(f: Front): void {
 
 // ---- Along the walls.
 
+/** Whether a gate is here on this side of the street, or so near that what stands beside its posts would be stood in. */
+const atGate = (ground: StreetGround, way: OnWay, wx: number, wz: number, near = 4.5): boolean =>
+  [-near, -near / 2, 0, near / 2, near].some((on) => ground.front(way.x + way.dx * on, way.z + way.dz * on, wx, wz)?.lot.face === 'gate');
+
 /** Stand something at the foot of a wall that runs along a road, its front to the road; whether it stands. Not where a gate is, nor near another road. */
 function atWall(ground: StreetGround, road: ValleyRoad, way: OnWay, side: number, things: Stood[], deep: number): boolean {
   const [wx, wz] = [-way.dz * side, way.dx * side];
   const wall = ground.front(way.x, way.z, wx, wz);
-  if (!wall || wall.lot.face === 'gate' || ground.meets(road, way.x, way.z, 6)) return false;
-  const off = Math.max(innerOf(road.width) + deep, wall.far - deep - 0.12);
-  const [x, z] = [way.x + wx * off, way.z + wz * off];
-  return ground.clear(x, z, deep * 0.9) && ground.stand(x, z, facing(-wx, -wz), things);
+  if (!wall || atGate(ground, way, wx, wz) || ground.meets(road, way.x, way.z, 6)) return false;
+  // (As far out as the wall lets it.)
+  for (let off = wall.far - deep; off >= innerOf(road.width) + deep; off -= 0.12) {
+    const [x, z] = [way.x + wx * off, way.z + wz * off];
+    if (ground.clear(x, z, deep * 0.8) && ground.stand(x, z, facing(-wx, -wz), things)) return true;
+  }
+  return false;
 }
 
 interface Walled {
@@ -128,16 +137,15 @@ function* layWalls(ground: StreetGround): Steps<void> {
 
 /** The two corners of a street's step: straw round the outside of each, targets over it. */
 function* laySteps(ground: StreetGround): Steps<void> {
-  // (Which bales lie there: seen from the way in they rise toward the middle of the corner.)
+  // (Seen from the way in they rise toward the middle of the corner, where a car would arrive that did not turn.)
   const round: Array<[turn: number, things: Stood[]]> = [
-    [112, targetOf(0.6, 1.2)],
-    [96, bales([3, 2])],
-    [77, [...bales([4, 3, 2]), ...put(targetOf(0.72, 2.2), 0, -0.72)]],
-    [58, targetOf(0.75, 1.5)],
-    [40, [...bales([4, 3, 2]), ...put(targetOf(0.72, 2.2), 0, -0.72)]],
-    [22, bales([4, 3])],
-    [6, targetOf(0.75, 1.5)],
-    [-9, bales([3, 2, 1])],
+    [108, bales([3, 2])],
+    [90, targetOf(0.7, 1.4)],
+    [73, buttsOf([4, 3, 2], [[-0.5, 1.35, 0.6]])],
+    [53, buttsOf([4, 4, 3], [[0.35, 1.6, 0.68]])],
+    [33, buttsOf([4, 3, 2], [[-0.3, 1.35, 0.6]])],
+    [14, targetOf(0.75, 1.5)],
+    [-3, bales([4, 3])],
   ];
   for (const [name, z] of STEPS) {
     const road = ground.road(name);
@@ -145,14 +153,11 @@ function* laySteps(ground: StreetGround): Steps<void> {
     for (const [cx, cz, begins] of [[-490, z - 10, 0], [-470, z - 32, 180]])
       for (const [turn, things] of round) {
         yield;
-        // (Past the end of the bend the way out is square to the street.)
         const a = ((begins + turn) * Math.PI) / 180;
         const [ox, oz] = [Math.cos(a), Math.sin(a)];
-        const wall = ground.front(cx + ox * 10, cz + oz * 10, ox, oz);
-        const at = ground.asks.land.roadAt(cx + ox * 10, cz + oz * 10, 12, (each) => each === road);
-        if (!wall || !at) continue;
-        const off = 10 + Math.max(innerOf(road.width) + 0.6, Math.min(wall.far - 0.75, 4.9));
-        ground.stand(cx + ox * off, cz + oz * off, facing(-ox, -oz), things);
+        if (atGate(ground, { x: cx + ox * 10, z: cz + oz * 10, dx: -oz, dz: ox }, ox, oz, 3.6) || ground.meets(road, cx + ox * 15, cz + oz * 15, 2.5)) continue;
+        // As far out as the wall lets it, and never nearer to the middle of the street than anything may stand.
+        for (let off = 14.7; off > 10 + innerOf(road.width) + 0.5; off -= 0.12) if (ground.clear(cx + ox * off, cz + oz * off, 0.4) && ground.stand(cx + ox * off, cz + oz * off, facing(-ox, -oz), things)) break;
       }
   }
 }
@@ -193,7 +198,13 @@ function* layCorners(ground: StreetGround): Steps<void> {
       for (let i = 0; i + 1 < road.x.length; i++) {
         const at = ground.asks.land.roadAt(road.x[i], road.z[i], 6, (each) => each === other);
         if (!at || at.far > 3.2) continue;
-        for (const [sx, sz] of [[1, 1], [-1, -1]]) ground.stand(road.x[i] + sx * (other.width / 2 + 0.35), road.z[i] + sz * (road.width / 2 + 0.35), 0, lamp);
+        // (Not every crossing is square: outward from it until the lamp is out of both streets.)
+        for (const s of [1, -1])
+          for (let out = 0; out < 5; out += 0.25) {
+            const [x, z] = [road.x[i] + s * (other.width / 2 + 0.35 + out), road.z[i] + s * (road.width / 2 + 0.35 + out * 0.3)];
+            const out1 = ground.asks.land.roadAt(x, z, 12);
+            if ((!out1 || out1.far > out1.road.width / 2 + 0.2) && ground.stand(x, z, 0, lamp)) break;
+          }
         break;
       }
     }
@@ -209,6 +220,9 @@ function* layMoats(ground: StreetGround): Steps<void> {
     const way = ground.on(outer, 's', s);
     if (!way || !mine(way.x, way.z) || ground.meets(outer, way.x, way.z, 3)) continue;
     const far = Math.hypot(way.x - KEEP.x, way.z - KEEP.z);
+    // (To the east craftsmen live on the water's side too, with lanterns of their own under their eaves.)
+    const house = ground.front(way.x, way.z, (KEEP.x - way.x) / far, (KEEP.z - way.z) / far);
+    if (house && house.lot.kind !== 'wall') continue;
     const off = far - outer.width / 2 - 0.35;
     ground.stand(KEEP.x + ((way.x - KEEP.x) / far) * off, KEEP.z + ((way.z - KEEP.z) / far) * off, 0, lamp);
   }
@@ -220,34 +234,22 @@ function* layMoats(ground: StreetGround): Steps<void> {
   }
 }
 
-/** The riding ground: ninety metres of sand between the moats, a rail along both its sides, and three boards to shoot at from the saddle. */
-const RIDE = { x: -155, z: -925, long: 90, wide: 14 };
+/** The riding ground: ninety metres of sand between the moats (`ridingSand` in landmarksSamurai.ts), a rail along both its sides, and three boards to shoot at from the saddle. In its own place, its length along x, the keep away from +z. */
 function* layRiding(ground: StreetGround): Steps<void> {
-  const c = Math.SQRT1_2;
-  /** A place on it: `u` metres along, to the south-east, and `v` across, toward the keep. */
-  const at = (u: number, v: number): [number, number] => [RIDE.x + (u + v) * c, RIDE.z + (u - v) * c];
-  const inward = facing(c, -c);
+  const sand = ground.sight('riding_ground');
   const LENGTH = 9;
-  for (let u = -RIDE.long / 2; u < RIDE.long / 2; u += LENGTH) {
+  for (let k = 0; k < 10; k++) {
     yield;
-    const last = u + LENGTH >= RIDE.long / 2;
-    for (const v of [-RIDE.wide / 2, RIDE.wide / 2]) {
-      const [x, z] = at(u + LENGTH / 2, v);
-      ground.stand(x, z, inward, [{ make: (b, place) => rail(b, place, LENGTH - 0.05, last), weighs: 60, feet: [[-LENGTH / 3, 0, 0.3], [-LENGTH / 9, 0, 0.3], [LENGTH / 9, 0, 0.3], [LENGTH / 3, 0, 0.3]] }]);
-    }
+    for (const z of [-7, 7]) ground.adorn(sand, [{ x: (k - 4.5) * LENGTH, z, make: (b, at) => rail(b, at, LENGTH, k === 0), weighs: 60, feet: [[-LENGTH / 3, 0, 0.3], [-LENGTH / 9, 0, 0.3], [LENGTH / 9, 0, 0.3], [LENGTH / 3, 0, 0.3]] }]);
   }
   // (Now a little to one side of the middle and now to the other: three at a gallop is a line that has to be found.)
-  for (const [u, v] of [[-24, 2.4], [2, -2.2], [27, 1.8]]) {
-    const [x, z] = at(u, v);
-    ground.stand(x, z, facing(-c, -c), boardOn);
-  }
-  for (const [u, v] of [[-47, 8.6], [-47, -8.6], [47, 8.6], [47, -8.6]]) {
-    const [x, z] = at(u, v);
-    ground.stand(x, z, inward, mark(MOSS, UNDYED, 6.6));
-    const [fx, fz] = at(u * 0.97, v * 1.1);
-    if (v > 0) ground.stand(fx, fz, inward, fire);
-  }
+  for (const [x, z] of [[-24, -2], [2, 2], [27, -1.6]]) ground.adorn(sand, put(boardOn, x, z, Math.PI / 2 + Math.PI));
   yield;
+  // Two banners at either end, and by night a fire beside each on the side of the street.
+  for (const x of [-47.5, 47.5]) {
+    for (const z of [-8.6, 8.6]) ground.adorn(sand, put(mark(MOSS, UNDYED, 6.6), x, z, x < 0 ? -Math.PI / 2 : Math.PI / 2));
+    ground.adorn(sand, put(fire, x * 0.985, -10));
+  }
 }
 
 // ---- The merchants' west end, and the craftsmen's lanes to the east of the moat.
