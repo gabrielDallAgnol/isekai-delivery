@@ -29,7 +29,7 @@ import { Studio } from '../garage/studio';
 import { bars, DIALS, dialNamed, OWN_SETUPS, PRESETS, setUp, tidy } from '../garage/tuning';
 import { Turbo } from '../garage/turbo';
 import { askForValley, Way } from '../garage/way';
-import { inShort, OLD_TOWN, WORK } from '../garage/work';
+import { board, inShort, OLD_TOWN, WORK } from '../garage/work';
 import { clock, paysFor, Ui, type Panel, type RoadView, type Showing, type Side } from '../garage/ui';
 import { Input, isLight, wantsTouch, type DriveInput } from '../input';
 import { developPicture } from '../look/daylight';
@@ -214,7 +214,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     road?.cover(innerWidth - free.right, innerHeight - free.bottom);
     if (mode !== 'road' || s.panel) pointer.hide();
     home.furnish({ ...mine().fitted, ...s.picks.parts }, { ...save.hung, ...s.picks.hung });
-    home.say(save.job ? [OLD_TOWN ? 'Loaded' : 'Taken', WORK.find((j) => j.name === save.job)!.tag] : [`${WORK.length} jobs`, 'new'], WALLS[save.wall].dab);
+    home.say(save.job ? [OLD_TOWN ? 'Loaded' : 'Taken', WORK.find((j) => j.name === save.job)!.tag] : [`${board(null).jobs.length} jobs`, 'new'], WALLS[save.wall].dab);
     const view: View = mode === 'leaving' ? 'leave' : on ? { car: on.at, wide: on.wide * (s.fit ? 0.9 : 1) } : s.panel === 'computer' ? 'screen' : s.panel === 'room' && s.place ? { spot: s.spot } : s.panel === 'note' ? 'car' : 'all';
     // (What is chosen for a place is looked at below the price tag, and not behind it.)
     home.look(view, typeof view === 'object' && 'spot' in view ? { ...free, top: free.top + 46 } : free, at_once);
@@ -291,6 +291,10 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
           if (sum > (save.best[name] ?? 0)) save.best[name] = sum;
           // (Nothing brought, nothing counted.)
           if (sum) save.trips++, pocket(sum, inShort(name), gift);
+          writeSave(save);
+        },
+        coins(sum) {
+          pocket(sum, 'under a stone');
           writeSave(save);
         },
       });

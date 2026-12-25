@@ -2,6 +2,8 @@ import { VALLEY_JOBS, type ValleyJob, type ValleyJobName } from './jobsList';
 
 /** The best each job has been done, kept in the browser under one key. The garage's save is not touched. */
 const KEY = 'isekai-valley-jobs';
+/** The garage's own save, which counts the better marks of each job (garage/save.ts): only looked into, for a record that is older than `times`. */
+const GARAGE = 'isekai-garage-2';
 /** The two ways the ice may go: over the five arches, or by the sea. */
 export type Way = 'arches' | 'sea';
 export const WAYS: ReadonlyArray<readonly [Way, string]> = [['arches', 'Over the arches'], ['sea', 'By the sea']];
@@ -12,6 +14,8 @@ export interface Best {
   /** The best figure it was done in, whatever it paid (`figureOf`); and for the ice, the best time by each way. An older record has neither. */
   figure?: number;
   ways?: Partial<Record<Way, number>>;
+  /** How many times it has been done. An older record does not say: as often as the garage has counted, or once. */
+  times?: number;
 }
 export type Bests = Partial<Record<ValleyJobName, Best>>;
 
@@ -20,13 +24,21 @@ const fair = (v: unknown): v is number => Number.isFinite(v) && (v as number) >=
 /** (Whatever else has got into it is left out: it may have been written by an older game, or by nobody.) */
 export function readBests(): Bests {
   const out: Bests = {};
+  let counted: Record<string, unknown> = {};
+  try {
+    counted = (JSON.parse(localStorage.getItem(GARAGE) ?? 'null') as { done?: Record<string, unknown> } | null)?.done ?? {};
+  } catch {
+    // (No garage, or none that can be read.)
+  }
   try {
     const kept = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Record<string, Partial<Best> | null> | null;
     for (const { name } of VALLEY_JOBS) {
-      const { mark, paid, figure, ways } = kept?.[name] ?? {};
+      const { mark, paid, figure, ways, times } = kept?.[name] ?? {};
       if (!Number.isInteger(mark) || !fair(mark) || mark > 3 || !fair(paid)) continue;
       const best: Best = (out[name] = { mark, paid });
       if (fair(figure)) best.figure = figure;
+      const told = times ?? counted[name];
+      best.times = Number.isInteger(told) && fair(told) ? Math.max(1, told) : 1;
       for (const [way] of WAYS) if (fair(ways?.[way])) (best.ways ??= {})[way] = ways[way];
     }
   } catch {
@@ -41,6 +53,8 @@ export function keepBests(bests: Bests): void {
     // (A browser that keeps nothing: they last as long as the page.)
   }
 }
+/** How many deliveries that makes in all: by this the further ones open (jobsList.ts, `after`). */
+export const doneIn = (bests: Bests): number => Object.values(bests).reduce((sum, best) => sum + (best.times ?? 1), 0);
 /** Whether this is better than what there was: by its mark, and then by what it paid. */
 export const better = (now: Best, was: Best | undefined): boolean => !was || now.mark < was.mark || (now.mark === was.mark && now.paid > was.paid);
 /** The better of two figures of a job: the shorter time, or the more of anything else. */
@@ -51,5 +65,5 @@ export const time = (seconds: number): string => {
   return `${Math.floor(tenths / 600)}:${((tenths % 600) / 10).toFixed(1).padStart(4, '0')}`;
 };
 /** A job's figure in words: what there is to beat when all its marks have been had. */
-export const figureOf = (kind: ValleyJob['kind'], figure: number): string =>
-  kind === 'clock' ? time(figure) : kind === 'careful' ? `${Math.round(figure * 100)}% whole` : kind === 'sideways' ? `${figure} clean ${figure === 1 ? 'slide' : 'slides'}` : `${figure} pots’ worth`;
+export const figureOf = ({ kind, unit }: Pick<ValleyJob, 'kind' | 'unit'>, figure: number): string =>
+  kind === 'clock' ? time(figure) : kind === 'careful' ? `${Math.round(figure * 100)}% ${unit ?? 'whole'}` : kind === 'sideways' ? `${figure} clean ${figure === 1 ? 'slide' : 'slides'}` : `${figure} pots’ worth`;

@@ -232,6 +232,45 @@ export function drawDot(g: G, x: number, z: number, r: number, lookout: boolean)
   g.fill();
 }
 
+/** A secret that has been found: a small square on its corner. And a lookout that has not been: its mark is only an outline, and has no name. */
+export const SECRET_PAINT = '#4c7a45';
+export function drawFound(g: G, x: number, z: number, r: number): void {
+  g.beginPath();
+  for (const [a, b] of [[0, -1.2], [1.2, 0], [0, 1.2], [-1.2, 0]]) g.lineTo(x + a * r, z + b * r);
+  g.closePath();
+  g.lineJoin = 'round';
+  g.lineWidth = r * 0.75;
+  g.strokeStyle = '#fffaf0';
+  g.stroke();
+  g.fillStyle = SECRET_PAINT;
+  g.fill();
+}
+export function drawUnfound(g: G, x: number, z: number, r: number): void {
+  g.beginPath();
+  for (const [a, b] of [[0, -1.25], [1.15, 0.85], [-1.15, 0.85]]) g.lineTo(x + a * r, z + b * r);
+  g.closePath();
+  g.lineJoin = 'round';
+  g.fillStyle = 'rgba(255,250,240,.8)';
+  g.fill();
+  g.lineWidth = Math.max(1.3, r * 0.32);
+  g.strokeStyle = LOOKOUT_PAINT;
+  g.stroke();
+}
+/** A way by road, laid over the roads and under every mark. The canvas is set to metres; `scale` is the page's pixels to one. */
+export function drawWay(g: G, way: { x: number[]; z: number[] }, paint: string, scale: number): void {
+  const path = new Path2D();
+  way.x.forEach((x, i) => path.lineTo(x, way.z[i]));
+  g.lineJoin = g.lineCap = 'round';
+  for (const [wide, colour] of [[9, INK], [6.6, '#fffaf0'], [4, paint]] as const) {
+    g.lineWidth = wide / scale;
+    g.strokeStyle = colour;
+    g.stroke(path);
+  }
+  g.lineCap = 'butt';
+}
+
+/** The place he has marked himself. */
+export const AIM_PAINT = '#1d62b0';
 export const GOAL_PAINT = '#e9573c';
 /** The same for a load that waits to be taken. */
 export const WAITS_PAINT = '#f0b04a';

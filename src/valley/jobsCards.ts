@@ -3,9 +3,9 @@ import zen from '../garage/fonts/zen-maru-gothic-500.woff2?inline';
 import zenBlack from '../garage/fonts/zen-maru-gothic-900.woff2?inline';
 import { yen } from '../garage/goods';
 import { clock } from './clock';
-import { figureOf, time, WAYS, type Bests } from './jobsBest';
+import { doneIn, figureOf, time, WAYS, type Bests } from './jobsBest';
 import { desk } from './jobsDesk';
-import { BELL, KETTLE, SHARES, VALLEY_JOBS, type ValleyJob, type ValleyJobName } from './jobsList';
+import { nextOpens, SHARES, VALLEY_JOBS, type ValleyJob, type ValleyJobName } from './jobsList';
 
 /**
  * The deliveries' papers: the list of jobs, the one line that is read while driving, and the paper when a load has been
@@ -53,16 +53,15 @@ export function asksFor(job: ValleyJob, mark: 0 | 1 | 2): string {
   if (job.kind === 'clock') return `under ${clock(n)}`;
   if (job.kind === 'sideways') return n === 1 ? 'one clean slide' : `${n} clean slides`;
   if (job.kind === 'trouble') return `${n} pots’ worth`;
-  return `${Math.round(n * 100)}% whole${mark === 0 ? `, by ${clock(KETTLE)}` : ''}`;
+  return `${Math.round(n * 100)}% ${job.unit ?? 'whole'}${mark === 0 ? `, by ${clock(job.bell!)}` : ''}`;
 }
 /** The most a job pays. */
 const most = (job: ValleyJob) => job.pays + job.slide * (job.most ?? 0);
 const paysFor = (job: ValleyJob, mark: 0 | 1 | 2) => (job.kind === 'clock' || job.kind === 'trouble' ? yen(job.pays * SHARES[mark]) : job.kind === 'sideways' ? yen(job.pays + job.slide * job.marks![mark]) : '');
-const RULE: Record<ValleyJob['kind'], string> = {
-  careful: `Paid by how whole it is. Knocks hurt it, and so do the arches taken fast. The kettle boils at ${clock(KETTLE)}.`,
+/** How each kind is paid, where the job does not say so itself (`rule`). */
+const RULE: Partial<Record<ValleyJob['kind'], string>> = {
   sideways: 'Each clean slide pays: held for a moment, and gathered up without touching anything. Never twice in one place.',
   clock: 'The clock starts with your wheels, and stops when you stand in the ring. Knocks cost you: what arrives broken is not paid for.',
-  trouble: `A barrel is two pots’ worth, a cart five, a stall’s roof twelve. Be in the ring over the river before the bell at ${clock(BELL)}.`,
 };
 /** Small signs for the figures in the line, so that a count is not read as a part of the clock beside it: a pot, a bell, a kettle and a box. */
 const SIGNS = {
@@ -97,6 +96,7 @@ const CSS = `
 #vj-cards .rows { overflow-y:auto; min-height:0; touch-action:pan-y; overscroll-behavior:contain; border-right:2px solid var(--ink); }
 #vj-cards .row { display:grid; grid-template-columns:22px minmax(0,1fr) auto; gap:0 10px; align-items:center; width:100%; min-height:62px; padding:6px 10px 7px 12px; text-align:left; border-bottom:1.5px solid #33261f33; } #vj-cards .row:last-child { border-bottom:0; }
 #vj-cards .row b { display:block; font-size:14.5px; line-height:1.15; } #vj-cards .row em { font-style:normal; font-size:12px; line-height:1.22; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; opacity:.82; margin-top:1px; }
+#vj-cards .row em i { font-style:normal; font-weight:900; } #vj-cards .more { margin:0; padding:9px 14px 12px; font-size:12.5px; line-height:1.3; border-top:1.5px solid #33261f33; opacity:.85; }
 #vj-cards .row .r { text-align:right; font-size:12px; line-height:1.3; } #vj-cards .row .r b { font-size:14px; }
 #vj-cards .row.on { background:#fffaf0; box-shadow:inset 5px 0 0 var(--red); }
 #vj-cards .one { display:flex; flex-direction:column; min-height:0; }
@@ -111,7 +111,7 @@ const CSS = `
 #vj-cards .end .note { margin:5px 0 9px; padding:7px 11px 8px; background:#fffaf0; border-left:4px solid var(--red); font-size:14px; line-height:1.3; }
 #vj-cards .sum { display:grid; grid-template-columns:1fr auto; gap:1px 12px; font-size:13.5px; } #vj-cards .sum span:nth-child(even) { text-align:right; font-weight:900; } #vj-cards .sum .all { font:400 21px/1.35 var(--sign); border-top:1.5px solid #33261f55; margin-top:4px; padding-top:2px; } #vj-cards .sum .new { color:var(--red); font-size:12.5px; font-weight:900; font-family:"Zen Maru Gothic",sans-serif; margin-left:9px; vertical-align:middle; }
 #vj-cards .end .do { padding:10px 16px 14px; }
-/* (A low page: a phone on its side inside a browser with its bars. All five jobs and the whole of one are seen without scrolling.) */
+/* (A low page: a phone on its side inside a browser with its bars. Five jobs and the whole of one are seen without scrolling.) */
 @media (max-height:400px) and (min-aspect-ratio:1/1) {
   #vj-cards { padding-top:max(5px,env(safe-area-inset-top)); padding-bottom:max(5px,env(safe-area-inset-bottom)); }
   #vj-cards .row { min-height:52px; padding-top:4px; padding-bottom:4px; } #vj-cards .row em { -webkit-line-clamp:1; }
@@ -130,6 +130,8 @@ const CSS = `
 #vj-line .held { position:absolute; left:0; bottom:0; width:100%; height:5px; background:#ffb547; transform:scaleX(0); transform-origin:0 0; } #vj-line .held.enough { background:#8fe07a; height:7px; }
 .vj #vj-again { display:none; min-height:44px; padding:2px 20px 5px; border-radius:10px; background:var(--red); color:#fff6e2; font:400 15px/1 var(--sign); pointer-events:auto; } .vj #vj-again.on { display:block; }
 #vj-news { padding:5px 13px 6px; border-radius:8px; background:rgba(26,18,14,.8); color:#fbeed3; font-weight:900; font-size:14px; line-height:1.25; opacity:0; transition:opacity .18s; max-width:min(330px,100%); width:max-content; text-align:center; box-sizing:border-box; } #vj-news.on { opacity:1; } #vj-news.good { background:#b5301f; color:#fff1d6; }
+/* (A place's name is no news: ink on the air, with no box round it.) */
+#vj-place { display:flex; flex-direction:column; align-items:center; gap:1px; padding:3px 12px 5px; color:#fff6e2; text-align:center; text-shadow:0 0 3px #231a16,0 1px 2px #231a16,0 0 9px rgba(35,26,22,.75); opacity:0; transition:opacity .5s; } #vj-place.on { opacity:1; } #vj-place b { font:400 20px/1.15 var(--sign); } #vj-place span { font-weight:900; font-size:13px; } #vj-place:not(.on) { height:0; padding:0; }
 @media (min-width:1101px) and (min-height:561px) { #vj-hang { right:192px; left:192px; } }
 /* (Where the page is narrow the way to it is left to the small map, so that there is room for its name.) */
 @media (max-width:760px) { #vj-line:not(.waits) .far { display:none; } }
@@ -144,12 +146,13 @@ type Said = 'to' | 'far' | 'count' | 'left';
 /** Seconds the news stands, and the offer to begin again. */
 const NEWS = 2.6;
 const OFFER = 8;
+const NAMED = 4.5;
 
 export interface Cards {
   readonly open: boolean;
-  /** The list of jobs, with this one looked at; `on` is the one that is under way. */
+  /** The list of the jobs that are to be had, with this one looked at; `on` is the one that is under way. */
   /** `taken`: the one in hand is not on the roof yet. */
-  list(bests: Bests, look: ValleyJobName, on: ValleyJobName | null, taken?: boolean): void;
+  list(bests: Bests, open: ValleyJob[], look: ValleyJobName, on: ValleyJobName | null, taken?: boolean): void;
   finish(what: Finished, next: ValleyJobName): void;
   shut(): void;
   /** The line while driving: false takes it away. With `waits`, it says that this load is to be had near by. */
@@ -164,6 +167,8 @@ export interface Cards {
   again(): void;
   /** A few words for a moment, or for so many seconds. */
   news(text: string, good?: boolean, seconds?: number): void;
+  /** A place's name, quietly, for a while: under everything else that is said, and never in place of it. */
+  place(title: string, under: string): void;
   /** Once a frame, for the news and the offer to go away again. */
   update(dt: number): void;
 }
@@ -196,11 +201,14 @@ export function makeCards(asks: CardsAsks): Cards {
   again.id = 'vj-again';
   again.textContent = 'Begin again';
   again.addEventListener('click', () => under && asks.take(under.name));
-  hang.append(line, again, news);
+  const place = document.createElement('div');
+  place.id = 'vj-place';
+  place.setAttribute('role', 'status');
+  hang.append(line, again, news, place);
   asks.page.append(sheet, hang);
 
   let open = false;
-  let showing: { bests: Bests; on: ValleyJobName | null; taken: boolean } | null = null;
+  let showing: { bests: Bests; jobs: ValleyJob[]; on: ValleyJobName | null; taken: boolean } | null = null;
   let look: ValleyJobName = VALLEY_JOBS[0].name;
   let under: ValleyJob | false = false;
   let going = false;
@@ -229,19 +237,20 @@ export function makeCards(asks: CardsAsks): Cards {
   for (const what of ['resize', 'visibilitychange']) addEventListener(what, () => (desk.waits = false));
 
   const draw = () => {
-    const { bests, on, taken } = showing!;
+    const { bests, jobs, on, taken } = showing!;
     const job = VALLEY_JOBS.find((j) => j.name === look)!;
     const got = VALLEY_JOBS.reduce((sum, j) => sum + 3 - (bests[j.name]?.mark ?? 3), 0);
-    const rows = VALLEY_JOBS.map((j) => {
+    const rows = jobs.map((j) => {
       const best = bests[j.name];
-      return `<button class="row ${j === job ? 'on' : ''}" data-look="${j.name}">${sigil(j.kind)}<span><b>${j.title}</b><em>${j.says}</em></span><span class="r"><b>${yen(most(j))}</b>${on === j.name ? (taken ? 'taken' : 'on the way') : best ? `${pips(3 - best.mark)}<br>${yen(best.paid)}` : 'not done yet'}</span></button>`;
+      return `<button class="row ${j === job ? 'on' : ''}" data-look="${j.name}">${sigil(j.kind)}<span><b>${j.title}</b><em><i>${j.part}.</i> ${j.says}</em></span><span class="r"><b>${yen(most(j))}</b>${on === j.name ? (taken ? 'taken' : 'on the way') : best ? `${pips(3 - best.mark)}<br>${yen(best.paid)}` : 'not done yet'}</span></button>`;
     }).join('');
+    const more = nextOpens(jobs, doneIn(bests));
     const marks = ([0, 1, 2] as const).map((k) => `${pips(3 - k)}<span><b>${job.words[k]}</b>${asksFor(job, k)}</span><span class="v">${paysFor(job, k)}</span>`).join('');
     const best = bests[job.name];
     const ways = WAYS.filter(([way]) => best?.ways?.[way] !== undefined).map(([way, called]) => `${called.toLowerCase()} ${time(best!.ways![way]!)}`);
-    const yours = best?.figure === undefined ? '' : `<p class="yours">Your best: ${ways.length ? ways.join(', ') : figureOf(job.kind, best.figure)}</p>`;
+    const yours = best?.figure === undefined ? '' : `<p class="yours">Your best: ${ways.length ? ways.join(', ') : figureOf(job, best.figure)}</p>`;
     const buttons = on === job.name ? `<button class="main" data-do="shut">Drive on</button><button class="plain" data-do="take">${taken ? 'Take me there' : 'Begin again'}</button><button class="plain" data-do="up">Give up</button>` : `<button class="main" data-do="take">${on ? 'Take this instead' : 'Take it'}</button>`;
-    sheet.innerHTML = `<div class="paper list"><header><h2>Deliveries</h2><span>${got} of ${VALLEY_JOBS.length * 3} marks</span><button class="x" data-do="shut" aria-label="Close"></button></header><div class="two"><div class="rows">${rows}</div><div class="one"><div class="words"><h2>${job.title}</h2><p class="way">${job.load ? `<b>${job.load}</b>, from` : 'From'} ${job.from.called} to <b>${job.to.called}</b>.</p><div class="marks">${marks}</div>${on === job.name ? '' : `<p class="rule">${RULE[job.kind]}</p>`}${yours}</div><div class="do">${buttons}</div></div></div></div>`;
+    sheet.innerHTML = `<div class="paper list"><header><h2>Deliveries</h2><span>${got} of ${jobs.length * 3} marks</span><button class="x" data-do="shut" aria-label="Close"></button></header><div class="two"><div class="rows">${rows}${more ? `<p class="more">${more}</p>` : ''}</div><div class="one"><div class="words"><h2>${job.title}</h2><p class="way">${job.load ? `<b>${job.load}</b>, from` : 'From'} ${job.from.called} to <b>${job.to.called}</b>.</p><div class="marks">${marks}</div>${on === job.name ? '' : `<p class="rule">${job.rule ?? RULE[job.kind]}</p>`}${yours}</div><div class="do">${buttons}</div></div></div></div>`;
   };
   /** Putting the car there builds everything round it, which takes a moment: the button says so before the page is busy. */
   const take = (name: ValleyJobName, button: HTMLElement) => {
@@ -287,17 +296,23 @@ export function makeCards(asks: CardsAsks): Cards {
   let marked = -1;
   let share = 0;
   let since = 0;
+  let named = 0;
+  /** (One thing is said at a time: a place's name waits until the news is gone.) */
+  let waits = false;
   return {
     get open() {
       return open;
     },
-    list(bests, at, on, taken = false) {
-      showing = { bests, on, taken };
+    list(bests, jobs, at, on, taken = false) {
+      showing = { bests, jobs, on, taken };
       look = at;
       open = true;
       going = false;
       draw();
       seen();
+      // (Further down than the page shows, it is brought into sight, with a piece of the one before it.)
+      const [rows, at_] = [sheet.querySelector<HTMLElement>('.rows')!, sheet.querySelector<HTMLElement>('.row.on')];
+      if (at_) rows.scrollTop = at_.offsetTop + at_.offsetHeight - rows.offsetTop - rows.clientHeight + 24;
     },
     finish({ job, mark, word, note, rows, paid, best, was }, next) {
       showing = null;
@@ -357,7 +372,15 @@ export function makeCards(asks: CardsAsks): Cards {
       news.classList.add('on');
       since = seconds;
     },
+    place(title, under) {
+      place.innerHTML = '<b></b><span></span>';
+      place.firstElementChild!.textContent = title;
+      place.lastElementChild!.textContent = under;
+      waits = true;
+    },
     update(dt) {
+      if (waits && !news.classList.contains('on')) (waits = false), (named = NAMED), place.classList.add('on');
+      if (named > 0 && (named -= dt) <= 0) place.classList.remove('on');
       if (since > 0 && (since -= dt) <= 0) news.classList.remove('on');
       if (offered > 0 && (offered -= dt) <= 0) seen();
       desk.waits = !!showing;

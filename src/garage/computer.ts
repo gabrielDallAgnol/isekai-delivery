@@ -1,7 +1,7 @@
 import type { Art } from './art';
 import { GAMES, newGame, type Game, type GameName } from './games';
 import { DECOR, decorNamed, yen, type DecorName, type Job } from './goods';
-import { OLD_TOWN, WORK } from './work';
+import { board, isFurther, OLD_TOWN, partOf, WORK } from './work';
 import type { Save } from './save';
 
 /**
@@ -92,8 +92,10 @@ export const COMPUTER_CSS = `
 /* The job board: the list, and the one that is being read. */
 #g-pc .work { padding:0; display:grid; grid-template-columns:minmax(210px,42%) 1fr; overflow:hidden; } #g-pc .work .list { overflow:auto; border-right:2px solid #231a16; touch-action:pan-y; overscroll-behavior:contain; } #g-pc .work .read { overflow:hidden; min-height:0; padding:12px 16px; display:flex; flex-direction:column; align-items:flex-start; gap:8px; } #g-pc .work .read .text { flex:1 1 auto; min-height:0; overflow:auto; touch-action:pan-y; overscroll-behavior:contain; }
 #g-pc .job { display:grid; grid-template-columns:1fr auto; gap:1px 8px; width:100%; text-align:left; padding:9px 12px 10px; min-height:54px; border-bottom:1.5px solid #cdbb95; } #g-pc .job b { font-size:14.5px; line-height:1.2; } #g-pc .job .num { font-weight:900; font-size:14px; } #g-pc .job em { font-style:normal; font-size:12.5px; color:#6a5140; } #g-pc .job.on { background:#2c5568; color:#fbeed3; } #g-pc .job.on em { color:#cfe0e6; } #g-pc .job .has { color:#a63a28; font-weight:900; } #g-pc .job.on .has { color:#ffd08a; }
+#g-pc .job s { text-decoration:none; } #g-pc .job s::before { content:"\\00b7"; padding:0 5px; } #g-pc .got { display:flex; gap:3px; align-items:center; justify-content:flex-end; } #g-pc .got i { width:9px; height:9px; box-sizing:border-box; border:1.5px solid currentColor; transform:rotate(45deg) scale(.85); } #g-pc .got .yes { background:#c8412f; border-color:#c8412f; } #g-pc .job.on .got .yes { background:#ffb547; border-color:#ffb547; }
+#g-pc .work .more { margin:0; padding:10px 14px 14px; font-size:13px; line-height:1.35; color:#6a5140; }
 #g-pc .read ul { margin:0 0 10px; padding:0; list-style:none; font-size:14px; } #g-pc .read li { padding:2px 0 2px 16px; position:relative; } #g-pc .read li::before { content:""; position:absolute; left:2px; top:10px; width:7px; height:7px; background:#c8412f; border-radius:50%; } #g-pc .read .go { margin-top:auto; flex:none; }
-@media (max-aspect-ratio:1/1) { #g-pc .work { grid-template-columns:none; grid-template-rows:minmax(100px,max-content) minmax(255px,1fr); } #g-pc .work .list { border-right:0; border-bottom:2px solid #231a16; } }
+@media (max-aspect-ratio:1/1) { #g-pc .work { grid-template-columns:none; grid-template-rows:minmax(100px,max-content) minmax(min(330px,50%),1fr); } #g-pc .work .list { border-right:0; border-bottom:2px solid #231a16; } }
 /* The market. */
 #g-pc .finds { display:grid; grid-template-columns:repeat(auto-fit,minmax(158px,1fr)); gap:10px; margin-bottom:16px; } #g-pc .find { border:2px solid #231a16; border-radius:5px; background:#fffaf0; padding:8px 10px 11px; display:flex; flex-direction:column; align-items:center; text-align:center; gap:3px; } #g-pc .find img { height:92px; max-width:140px; object-fit:contain; } #g-pc .find b { font-size:14.5px; line-height:1.15; } #g-pc .find s { color:#6a5140; font-size:13px; } #g-pc .find .go { width:100%; margin-top:auto; padding:6px 8px 7px; } #g-pc .find .num { font-size:14px; }
 #g-pc .cars { display:flex; align-items:center; gap:16px; border:2px dashed #a8946b; border-radius:5px; padding:10px 14px; } #g-pc .cars svg { width:150px; flex:none; } #g-pc .cars p { margin:0; }
@@ -178,10 +180,13 @@ export class Computer {
     this.el.dataset.app = app ?? '';
     const time = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
     const about = APPS.find((a) => a.name === app);
-    const badge: Partial<Record<AppName, string>> = { work: save.job ? '' : String(WORK.length), market: save.seen === save.trips ? '' : 'new' };
+    const badge: Partial<Record<AppName, string>> = { work: save.job ? '' : String(board(null).jobs.length), market: save.seen === save.trips ? '' : 'new' };
     this.el.innerHTML = `<div class="screen"><div class="top"><i class="sun"></i><b>Garage</b><span class="num">${yen(save.money)}</span><span class="num">${time}</span><button class="off" data-act="close">Leave</button></div>
       <div class="desk">${APPS.map((a) => `<button class="app" data-act="app" data-with="${a.name}">${this.picture(a.name)}<span class="t">${a.title}</span>${badge[a.name] ? `<span class="n">${badge[a.name]}</span>` : ''}</button>`).join('')}</div>
       ${about ? `<section class="win" style="--bar:${about.bar}"><header><h2>${about.title}</h2><button class="x" data-act="app" data-with="" aria-label="Close ${about.title}"></button></header>${this.inside(save, about.name, peek)}</section>` : ''}</div>`;
+    // (What is being read is in sight in the list, with a piece of what comes after it: so it can be seen that there is more.)
+    const [rows, on] = [this.el.querySelector<HTMLElement>('.work .list'), this.el.querySelector<HTMLElement>('.job.on')];
+    if (rows && on && was !== app) rows.scrollTop = Math.max(0, on.offsetTop - rows.offsetTop + on.offsetHeight + 26 - rows.clientHeight);
     if (was === app) [...this.el.querySelectorAll('.in, .list')].forEach((e, i) => (e.scrollTop = kept[i] ?? 0));
     this.game = null;
     if (app === 'hairpins' || app === 'roof') this.ready(app, save);
@@ -189,11 +194,21 @@ export class Computer {
 
   private inside(save: Save, app: AppName, peek: string | null): string {
     if (app === 'work') {
-      const read = WORK.find((j) => j.name === (peek ?? save.job)) ?? WORK[0];
+      const { jobs, more, bests } = board(save.job);
+      const marks = (name: string) => bests[name as keyof typeof bests]?.mark;
+      // (Whoever has not chosen is shown the first he has never done.)
+      const read = jobs.find((j) => j.name === (peek ?? save.job)) ?? jobs.find((j) => marks(j.name) === undefined && !save.best[j.name]) ?? jobs[0];
+      /** Taken; or the marks it has been done with; or, of the further ones, that it has never been done. */
+      const says = (j: Job) => {
+        const mark = marks(j.name);
+        if (save.job === j.name) return `<em class="has">${OLD_TOWN ? 'Loaded' : 'Taken'}</em>`;
+        if (mark !== undefined) return `<em class="got" role="img" aria-label="${3 - mark} of 3 marks">${[2, 1, 0].map((k) => `<i class="${mark <= k ? 'yes' : ''}"></i>`).join('')}</em>`;
+        return `<em class="has">${isFurther(j) ? 'New' : ''}</em>`;
+      };
       const most = (j: Job) => yen(j.kind === 'sideways' ? j.slide * (j.most ?? 4) + j.pays : j.pays);
       const on = save.job === read.name;
       const best = save.best[read.name];
-      return `<div class="in work"><div class="list">${WORK.map((j) => `<button class="job ${j === read ? 'on' : ''}" data-act="peek" data-with="${j.name}"><b>${j.title}</b><span class="num">${most(j)}</span><em>${{ careful: 'Careful', sideways: 'Sideways', clock: 'Against the clock', trouble: 'Trouble' }[j.kind]}</em><em class="has">${save.job === j.name ? (OLD_TOWN ? 'Loaded' : 'Taken') : ''}</em></button>`).join('')}</div>
+      return `<div class="in work"><div class="list">${jobs.map((j) => `<button class="job ${j === read ? 'on' : ''}" data-act="peek" data-with="${j.name}"><b>${j.title}</b><span class="num">${most(j)}</span><em>${{ careful: 'Careful', sideways: 'Sideways', clock: 'Against the clock', trouble: 'Trouble' }[j.kind]}${partOf(j) ? `<s>${partOf(j)}</s>` : ''}</em>${says(j)}</button>`).join('')}${more ? `<p class="more">${more}</p>` : ''}</div>
         <div class="read"><div class="text"><h3>${read.title}</h3><p>${read.asks}</p><ul>${[...this.paysFor(read), ...(best ? [`Your best: ${yen(best)}`] : [])].map((l) => `<li>${l}</li>`).join('')}</ul></div><button class="go ${on ? 'two' : ''}" data-act="job" data-with="${read.name}">${on ? 'Put it back' : 'Take this job'}</button></div></div>`;
     }
     if (app === 'market') {
