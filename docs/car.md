@@ -111,9 +111,15 @@ Every edge of a panel has its black line, laid by the shader from how far a plac
 
 The bare car has it too: its own two bumpers and the edges of its arches are panels made the same way, with the design's own drawing on them. That takes the dents out of the number plates and bumpers and the rags out of the arches.
 
+**Every line is where the sheet has it.** The owner's word on the first version: "Can you see that the lines are the in the drawing not below?" It was right: the lids of the lamps had been placed by guess, 15 cm too far back, so the bonnet's edge passed well below them instead of through them; and the rear bumper began too far under the lamps. Now the lines of the nose and tail are read off the sheet's front and back views (`LID`, `NOSE_TOP`, `JOINT` in `fitted.ts`; the rest in `linework.ts`): the bonnet's edge runs into the lids and the lids hang a little below it, and the rear bumper begins close under the lamps. The lamps that lift, and the cut the bonnet opens along, follow the same lines.
+
+To check a line, photograph the car as the sheet draws it and lay one on the other: `g.photo({ at: [0, 0.7, -2.05], wide: 2.4, round: 0, up: 0, lens: 2.4 }, 960, 640)` in the garage (`at: [0, 0.7, 2.15], round: 180` for the back; `lens` is a very long lens, so there is no perspective). On the sheet the car is 1.40 m tall in every view, 393.6 pixels to the metre, with the ground at y 939 and the middle of the car at x 527 (front) and 1519.5 (back). Its front and back views are drawn 1.085 times too wide for the side view: divide widths by that.
+
+**No S-curves.** The generated body is right to a centimetre or two but wavy, and lines and edges laid on it waved with it. So the nose and tail are plain rounded outlines and the sides plain curves (`NOSE`, `TAIL`, `SIDE`), the body is moved on to them once (`makeFair`), and every panel is built on the same ones. A joint is a straight line or a single bend.
+
 To move a joint, change `JOINT`; how far a panel stands out, how low it hangs and what hangs on it is `MAKES` in the same file; how wide the arches are is `SWELLS`. This is for the generated body with the trial look; without the switch the kits are the old ones (`kit.ts`).
 
-What it cannot mend, because it is the generated body: the edge of the shade still wanders a little, and the boot's edge is torn when it is open.
+What it cannot mend, because it is the generated body: the roof is wider than the sheet's and the mirrors are bigger and further out, the shade above the tail lamps and round the wing's feet is ragged, and the boot's edge is torn when it is open. The trial costs more to draw than the usual look: 59,000 triangles against 43,000 for the bare car, 87,000 against 48,000 with the Pass kit, outline included. It has not been timed on a phone.
 
 **What is next**, in order:
 

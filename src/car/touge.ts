@@ -189,7 +189,7 @@ function touge(mat: THREE.MeshToonMaterial, body: boolean): THREE.MeshToonMateri
         // The dark of the arches, with its edge a true circle, and what is underneath.
         float tgAxle = length(vec2(abs(vBodyAt.z) - 1.277, vBodyAt.y - 0.366));
         float tgArch = (1.0 - smoothstep(0.412, 0.416, tgAxle)) * step(0.5, abs(vBodyAt.x));
-        tgArch = max(tgArch, smoothstep(0.84, 0.88, -tgFaces.y) * step(vBodyAt.y, 0.3));
+        tgArch = max(tgArch, smoothstep(0.84, 0.88, -tgFaces.y) * max(step(vBodyAt.y, 0.3), step(tgAxle, 0.462)));
         tgDrawn = mix(tgDrawn, vec4(0.055, 0.05, 0.055, 1.0), tgArch);
         vec3 tgColour = tgDrawn.rgb / max(tgDrawn.a, 0.001);
         tgGlass = tgDrawn.a * smoothstep(1.3, 1.45, tgColour.b / max(tgColour.r, 0.01));

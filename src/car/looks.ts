@@ -5,7 +5,7 @@ import type { Car } from './car';
 import { carNamed, type CarName, type CarSpec } from './cars';
 import { bolt, SHAPED, type Stuff } from './kit';
 import { measure, type Shape } from './measure';
-import { cutOf, fit, outBy, reshape } from './fitted';
+import { BONNET, cutOf, darkArches, fit, fitsBeside, makeFair, outBy, reshape } from './fitted';
 import { drawLines } from './linework';
 import { atRest, tougeAsked, tougeBare, tougePart, TOUGE_LINE } from './touge';
 import { cutPanels, type Panels } from './panels';
@@ -105,7 +105,10 @@ const FINISH: Record<string, { glint: number; flake: number; pearl: number }> = 
 const RIMS: Record<string, number> = { small: 0.232, middle: 0.268, large: 0.298 };
 
 export function dress(car: Car, name: CarName = 'coupe', opens = false): Looks {
-  const spec = carNamed(name);
+  const fits = tougeAsked() && car.which === 'generated';
+  // (On the car drawn to the model sheet the lids of the lamps are where the sheet has them, and the bonnet opens on its line.)
+  const plainSpec = carNamed(name);
+  const spec: CarSpec = fits ? { ...plainSpec, popups: plainSpec.popups && { x: 0.565, z: 1.9, wide: 0.27, long: 0.18 }, cuts: plainSpec.cuts && { ...plainSpec.cuts, bonnet: BONNET } } : plainSpec;
   const body = car.group.getObjectByName('body') ?? car.group;
   const root = body.parent ?? car.group;
   const wheels = root.children.filter((c) => c.name.startsWith('Wheel_'));
@@ -181,6 +184,14 @@ export function dress(car: Car, name: CarName = 'coupe', opens = false): Looks {
 
   // ---- Cut so that it opens. (After the paint, which the pieces share; only the shell the lines were measured on.)
   const shell = body.children.find((c) => (c as THREE.Mesh).isMesh && !c.userData.ink) as THREE.Mesh | undefined;
+  if (fits && shell) {
+    const { attributes } = shell.geometry;
+    makeFair(shape, attributes.position.array as Float32Array, attributes.normal.array as Float32Array);
+    attributes.position.needsUpdate = attributes.normal.needsUpdate = true;
+    for (const was of ['aRest', 'aFaces']) shell.geometry.deleteAttribute(was);
+    atRest(shell.geometry);
+    darkArches(shape, attributes.position.array, attributes.aFaces.array as Float32Array);
+  }
   const panels = opens && spec.cuts && car.which === 'generated' && shell?.geometry.index ? cutPanels(body, shell, shape, spec.cuts, ownWing) : null;
 
   // ---- The wing that is part of the body: which of the body's faces it is, so it can be left out.
@@ -200,7 +211,6 @@ export function dress(car: Car, name: CarName = 'coupe', opens = false): Looks {
   });
 
   // ---- What a kit moves (fitted.ts): the body and whatever has been cut out of it, and what is bolted on to it.
-  const fits = tougeAsked() && car.which === 'generated';
   let cut = cutOf({ ...BARE });
   interface Moves { geometry: THREE.BufferGeometry; at: Float32Array; faces: Float32Array | null; shell: boolean; as: string }
   const moving = new Map<THREE.BufferGeometry, Moves>();
@@ -237,9 +247,9 @@ export function dress(car: Car, name: CarName = 'coupe', opens = false): Looks {
   const shapes = new Map<string, THREE.Group | null>();
   const worn = new Map<LookName, THREE.Group>();
   const put = (look: LookName, option: string): void => {
-    const id = `${look}/${option}`;
+    const id = `${look}/${option}${fits ? fitsBeside(look, cut) : ''}`;
     if (!shapes.has(id)) {
-      const bits = (fits && fit(look, option, shape)) || bolt(look, option, shape, spec);
+      const bits = (fits && fit(look, option, shape, cut)) || bolt(look, option, shape, spec);
       const group = bits && new THREE.Group();
       if (bits && group) {
         for (const [stuff, geometry] of bits.welded()) {

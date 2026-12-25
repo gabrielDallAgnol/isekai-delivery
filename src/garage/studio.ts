@@ -12,6 +12,8 @@ export interface Pose {
   /** From where round the car: 0 is dead ahead of its nose, a quarter turn is its left side. And how far up, both in degrees. */
   round: number;
   up: number;
+  /** How wide the lens is, degrees, if not the usual one: a very long one sees the car as a drawing does, without perspective. */
+  lens?: number;
 }
 
 export class Studio {
@@ -33,6 +35,7 @@ export class Studio {
     car.position.set(0, 0, 0);
     car.rotation.set(0, 0, 0);
     const { eye } = this;
+    eye.fov = pose.lens ?? 20;
     eye.aspect = width / height;
     eye.updateProjectionMatrix();
     const far = pose.wide / 2 / Math.tan(THREE.MathUtils.degToRad(eye.fov / 2)) / eye.aspect;
