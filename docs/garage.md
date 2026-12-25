@@ -6,34 +6,125 @@ The owner played the first slice the same day and changed its direction: parts s
 
 The room, the parts and the first decorations are the owner's pictures; the wheels are stand-ins made in code until they are drawn: [the prompts](#the-prompts) are at the end.
 
+**25 December 2026, at night.** The owner asked for "an open world kind of", for "the deliveries, which means the races", and for "the NPCs there alive. And the interactions and everything". The other side of the roller door is now the whole valley with everyone in it, and this page is the game. [One world](#one-world-25-december-2026) says what changed; the loop, the jobs and the pay below are as they stand after it.
+
 ## Running it
 
-- `npm run dev`, then `http://127.0.0.1:5174/?garage`. (`#garage` works too, for a host that drops the `?`.) The town page has no button to it yet, because another session is working in that file.
+- `npm run dev`, then `http://127.0.0.1:5174/`. Since 25 December 2026 the page with no switch in its address is the game, and the garage's page is the game: `?garage` opens the same thing. (`#garage` works too, for a host that drops the `?`.) The town on its own, with a lab's buttons, is `?town`.
 - `&purse` lets the money tag be tapped for ¥100,000, to try things without earning them. The build made for a phone has it on by itself; **it must come off before the game is given to players**.
 - `&fresh` starts with a new save and forgets the old one. `&quality=low` is what a phone gets by itself.
 - On a phone held upright: tap the computer, the rack, the car or a hook to go to it, or use the five buttons. Slide a thumb along the wall to look along the room, and over the car to turn it on its turntable. On the road it drives as the town does ([docs/town.md](town.md), "The drive").
 - For a phone: `npm run build:portable -- dist-portable garage` makes a page that opens the garage by itself, or use the artifact the owner was given.
-- From a command, with pictures of every step in `scratch/shots/garage_*.jpg`: the line is at the top of `scripts/runs/garage.js`. Every paper in the shop: `scripts/runs/garage_shop.js`. The night job with everything lit, and the ECU opened on the road: `scripts/runs/garage_night.js`. What parts and dials do, measured: `scripts/runs/garage_parts.js`. The guide picture: `npm run play -- "?garage" run=scripts/runs/garage_guide.js`.
+- From a command, with pictures of every step in `scratch/shots/garage_*.jpg`: the line is at the top of `scripts/runs/garage.js`. The whole game's loop, with an errand taken from somebody in the street, in `scratch/shots/world_*.jpg`: the line is at the top of `scripts/runs/world.js`. Out with no job: `scripts/runs/roam.js`. Every paper in the shop: `scripts/runs/garage_shop.js`. The night job with everything lit, and the ECU opened on the road: `scripts/runs/garage_night.js`. What parts and dials do, measured: `scripts/runs/garage_parts.js`. The guide picture: `npm run play -- "?garage" run=scripts/runs/garage_guide.js`.
 
 ## The loop
 
-1. **The computer** has three jobs. Taking one ropes a crate to the car's roof.
+1. **The computer** has six jobs. Each is of one kind and is paid for one thing done well, which the board says before the job is taken. Taking one ropes a crate to the car's roof.
 2. **Drive out.** The turntable turns the car to face the door, the door rolls up, and the pass can be seen through it, at the hour the job asks for. The driver drives out.
-3. **The road** goes down from the red gate to the ring in front of the town's gate, about 220 metres. Stop in the ring to hand the load over.
-4. **Back** up through the red gate, which now has the garage in it, or straight home with a button.
-5. **Paid at home.** The first load of each job that comes at least 60% whole also brings a keepsake to hang up.
+3. **The valley.** The car comes out under the red gate on the pass, in the same world the town's own page drives in: the road down, the town, its people, everything that breaks. The load goes to one real door in the town. A paper kite flies over that door, a tag at the screen's edge says who it is for and how far, and a ring is chalked in the street before the door. Stop in the ring and whoever waits there takes the load, with a line of their own.
+4. **More work is found in the street.** A few townspeople at a time stand at their own doors and wave. Stop beside one and their card comes up; take it, and it is delivered and paid like any other, on the spot.
+5. **Back** up through the red gate, which now has the garage in it, or straight home with a button.
+6. **Paid at home.** What was earned is carried in his pocket and counted into the tin at home. The first load of each of the first three jobs that comes at least 60% whole also brings a keepsake to hang up.
 
-"Drive out" with no job taken is just the road: for trying a part or a setup.
+"Drive out" with no job taken is the open valley: the pass, the town, the fields, whoever waves. Nothing is asked and nothing is counted but the trouble made.
 
-| Job | What the road asks | Pays, if whole | Each clean slide | Keepsake |
-|---|---|---|---|---|
-| Steep: roof tiles | Downhill, by day | ¥14,000 | ¥1,000 | Straw sandals |
-| Night: lamp oil | Only the car's own lights | ¥16,000 | ¥1,200 | The watchman's lantern |
-| Ford: tofu in water | A stream over the road above the gate, at dusk | ¥18,000 | ¥1,000 | A mended tea bowl |
+| Job | Kind | Whose door | Paid for | Pays at best | Keepsake |
+|---|---|---|---|---|---|
+| Steep: roof tiles | Careful | Sakichi, the first door inside the town gate | How whole it arrives (clean slides ¥1,000 each, up to four) | ¥14,000 | Straw sandals |
+| Night: lamp oil | Careful | The inn on the square, with only the car's own lights | How whole (slides ¥1,200) | ¥16,000 | The watchman's lantern |
+| Ford: tofu in water | Careful | The tea house bench on the square, at dusk, through a stream | How whole (slides ¥1,000) | ¥18,000 | A mended tea bowl |
+| Wet indigo for the cloth shop | Sideways | The cloth seller, west along the cross street | Clean slides on the way: ¥2,500 each, up to six. ¥3,000 for arriving | ¥18,000 | |
+| Hot buns for the inn | Against the clock | The cook at the inn, the far end of the main street | How hot: the clock, and three marks | ¥20,000 | |
+| The other brewer's stall | Trouble | The stall on the west side, just south of the crossing | Bringing it down, and nothing else | ¥15,000 | |
 
 ### Pay
 
-Pay is the job's price times how whole the load is, plus the clean slides, up to four. **Time is not looked at anywhere.** The load is hurt by hitting things, by speed off the road, and by going into the ford faster than 7 m/s. The road's own bumps and sliding do not hurt it. A slide is clean when the tail is out by more than 15 degrees for 0.8 seconds at a fair pace, is gathered up again on the road without touching anything, and is on a stretch that has not been slid on before, so turning in circles pays once.
+Every job has **one measure**, and the paper at the top left of the road's page shows that one and no other.
+
+| Kind | The measure on the page | Pay |
+|---|---|---|
+| Careful | A bar: how whole the load is | The price times how whole it is, plus the clean slides |
+| Sideways | A row of marks: clean slides so far | So much for each clean slide, up to the job's number; and a small sum for arriving, by how whole it is |
+| Against the clock | The clock, and the mark it still beats | The price times the mark's share, times how whole |
+| Trouble | What else has been broken | The whole price when the thing asked for is down, less ¥500 for each point of anything else broken (a barrel is two), and never less than a fifth |
+
+**The clock belongs to hot food only.** The first concept ruled clocks out, and this page used to say that time is looked at nowhere. On 25 December 2026 the owner asked for "the deliveries, which means the races", so one kind of job is now a race against the cooling of its own load, and no other job looks at the time. Its three marks are the receiver's words for the food and not medals: **Burns the tongue** (the whole price), **Steaming** (three quarters), **Warm** (half); after the last it has **Gone cold** (a fifth). For the hot buns they are 32, 40 and 52 seconds, counted from the car coming out under the red gate.
+
+The load is hurt by hitting things, by speed off the road (any of the town's roads and the square count as road), and by going into the ford faster than 7 m/s. The road's own bumps and sliding do not hurt it. A slide is clean when the tail is out by more than 15 degrees for 0.8 seconds at a fair pace, is gathered up again on the road without touching anything, and does not begin where a slide has been paid for before, so turning in circles pays once.
+
+If the town's watch is in the world (it is being built as a part of the world named `watch`), whatever it has fined the driver comes off what is in his pocket on the way home, then out of the tin, and never below nothing. This is written and has not been seen: the watch was not in the world when this was made.
+
+## One world (25 December 2026)
+
+The owner, before going to sleep: "I want the city better looking. I want more life on it [...] And the idea is to make an open world kind of [...] where you have customizations, you have the garage, you go and make the deliveries, which means the races [...] I want the NPCs there alive. And the interactions and everything."
+
+Until tonight the garage's road built its own bare copy of the land: 220 metres, no people, nothing that breaks. Now `src/garage/road.ts` drives in the world itself (`buildWorld` in `src/world/world.ts`), handed the garage's own dressed car. So the people, what breaks, the trouble count, and the watch and the animals when they arrive, are in every delivery without a line in the garage.
+
+| What | Where | How it works |
+|---|---|---|
+| The road is the world | `src/garage/road.ts` | The parts' numbers go on `world.drive.tune`; the hour is the world's (`world.setHour`), with the night made over its evening. The Road keeps what the world has not: the ford's stream, the ring, the car's lamps at night, the picture through the roller door, the garage seen in the red gate. The world's drive is wrapped so that a knock to the load, the turbo and the crossing at the gate are counted at every small step |
+| A job's door | `src/garage/doors.ts` | A job names a kind of building and which one (`{ building: 'inn', nth: 0 }`), or one of the square's places (`{ spot: 'well' }`). The town is the same town every visit, so it is always the same door |
+| The kite | `src/garage/kite.ts` | Flown fifteen metres over the roof of the door a load goes to, on a string that comes down to the door. One colour of paper for each kind of job. A stand-in drawn in code |
+| The pointer | `src/garage/pointer.ts` | A tag with a name and the metres. Under the kite when the kite is in sight; at the edge of the free part of the page, with an arrow, when it is not. With no load it points to whoever waves within 130 metres, and otherwise to the red gate and home |
+| What a delivery is worth | `src/garage/delivery.ts` | By its kind, as the table under [Pay](#pay) says |
+| Errands and their people | `src/garage/errands.ts` (every word), `src/garage/senders.ts`, `src/garage/faces.ts` | Below |
+| The trouble marks | `src/town/troubleMarks.ts` | The row of marks that fill, lifted out of the town's page so that both pages show the same thing |
+
+**Why a kite.** A door has to be found from across the town on a phone, with no map. A kite is true to the place and the time, it can fly as high as it needs to without a mast on anybody's roof, and it has a string: from anywhere in the street the eye follows the string down to the door. Far off it is drawn larger than it is, so it never shrinks to nothing.
+
+**Errands: the people who can be talked to.** Three townspeople at a time have something to send. Each stands a step out of their own door, hails the car with their sheet's own fourth pose if it is a wave (and a small jump if it is not), and has a sign of what they hold over their head. Stopping the car within six and a half metres brings up their card: the face cut from their own drawn sheet (the head of the standing figure), a name, the one line they say, the load, who it is for and where, what it pays, and **Take it** or **Leave it**. Taken, the load is roped to the roof and a kite goes up over the other door, where a townsperson stands waiting; they take it with their own pose and a line of thanks, and it is paid into his pocket there. Like everyone in the town they are never hit: whoever the car's body would touch in the next half second is back through their door before then, and they go indoors when the town is uneasy.
+
+There are twelve errands, and every word of them is in `src/garage/errands.ts`, to be rewritten there. Those done least are met first.
+
+| From | The load | To |
+|---|---|---|
+| Old Tane, the row house inside the south gate | A jar of pickled plums | Oyuki, at the tea house bench |
+| Kenta, a child at a farmhouse | A pipe and a tobacco pouch | Grandpa Mosuke, at the well |
+| Master Jubei, a shop south of the crossing | Six thin sake cups | The innkeeper, at the far end of the main street |
+| Oharu, the row house west along the cross street | A borrowed broom | Okiku, a shop on the main street |
+| Goro the porter, the inn south of the crossing | A sack of rice | Farmer Hayashi, the last farmhouse west |
+| A traveller, the inn on the square | A sealed letter | Master Kihei, the merchant's house |
+| Okiku, a shop on the main street | A mended kite | Shota, a child at the east end |
+| Sakichi, the first house inside the south gate | Twenty eggs in straw | The cook, the inn by the crossing |
+| Oshin, the shop at the crossing | A box of hot dumplings (against the clock) | Yohei, the far farmhouse west |
+| Master Tobei, the merchant's house | A ledger, wrapped twice | The clerk, the last shop on the main street |
+| Old Denbei, a farmhouse | A notice, still wet | The board keeper, at the notice board |
+| Ohana, a child at a shop | A drawing, rolled up (sideways) | Granny Tane, the row house inside the south gate |
+
+**On a phone held upright, out in the world.**
+
+| What | Where on the page |
+|---|---|
+| Money, and beside it what is in his pocket | Top left |
+| The job's paper: what, for whom, and its one measure | Under the money |
+| The trouble marks | Under the paper, only when there is trouble |
+| ECU, Go home, Back on road | Top right |
+| The pointer | Under the kite; or on the edge of the middle of the page, never in the bottom's middle where the car is |
+| The pedals (`src/input.ts`) | Bottom right, as in the town |
+| A card (an errand offered, a load received) | The bottom half; the car is held still and the camera moves it into the half that is left |
+
+**What a run showed** (`scripts/runs/world.js`, 390 × 844, low quality, a simple driver who keeps to the middle of the road at no more than 15 m/s and never slides):
+
+| Step | Seconds of driving | What happened |
+|---|---|---|
+| Hot buns, from the red gate to the inn at the far end of the main street, 389 metres | 29.1 | "Burns the tongue", whole: ¥20,000 |
+| To Oharu, who was waving on the cross street | 13.1 | Her card came up when the car stopped beside her |
+| Her borrowed broom, to Okiku's shop on the main street | 16.4 | Whole: ¥900, in his pocket on the spot |
+| Back up through the red gate | 29.1 | ¥20,900 counted into the tin |
+
+Twenty-nine or thirty of the thirty townspeople a phone gets were out of doors all the way, and no trouble was made. So a job is a minute or two there and back, and an evening's errands a few minutes more. The road from the red gate to the far end of the town is under 400 metres, not the kilometre it feels like. The simple driver beat the best mark of the hot buns by three seconds, so the marks are probably too kind: nobody has yet tried them with a thumb.
+
+**What it adds to a frame.** In the main street with a job on, on a phone's settings, one frame was 279 draw calls and about 464,000 triangles; with the kite and the senders' signs left out it was 276. So the kite and the signs add three draw calls and a handful of triangles, the ring one more, and nothing here adds a full-screen pass. The four people of this part are drawn with the town's people, in their draw calls. Nothing is made or thrown away while it runs; the page's words are touched only when they change. A desktop's settings were not counted.
+
+**The garage's checks.** `scripts/runs/garage.js` and `scripts/runs/garage_parts.js` were not changed and still pass: the first job still goes down the same road, now to the first door inside the town gate, 245 metres down it and not 220.
+
+### Later
+
+- **A race against another driver or rider.** Left out: there is nobody drawn to race against. It would need a rival with a face and a reason (a post rider, a palanquin crew, the rival brewer's cart), drawn as the watch's riders are, a way for them to keep to the road that is fair to lose to, and a start and an end that are places in the valley.
+- A run of every kind of job, one after another, with its numbers. Tonight's run plays the hot buns and one errand; `&job=cloth` and the others are in the run file and have not been run.
+- Drawings: the kites, the signs over the senders' heads, the loads themselves. All are stand-ins drawn in code, and no prompts are written yet.
+- The sender is often out of the picture while their card is up, because the camera looks along the street. The camera should turn to them.
+- The watch's fines (above) want seeing once the watch is in the world.
 
 ## Upgrades: better, plainly
 
@@ -173,13 +264,15 @@ Money, parts, setups, looks, keepsakes, what hangs where, the job taken and mone
 
 **Sheets 1 and 2 (25 December 2026),** made with the prompt below and brought in from the branch `art/garage-sheets`. All 17 things were cut out and are in their right places, looked at one by one on a bright ground and then in the room. White paper showed through the holes in the steering wheel, the brake disc and the fan; the game now clears such holes itself. The fan came back as a table fan, so it stands on a shelf and not on the floor. The sheets are 1152 × 864, which is enough for small things. **The door pictures and turntable tops (sheets 6 and 7) are shown much larger and should be 2K or more.**
 
+**One world (25 December 2026, at night).** Seen, in pictures taken by a machine on an upright page: the job board with each job's kind and measure; the road's page at the red gate with the clock, the pointer and the pedals; the kite over the inn from 120 metres up the main street; the paper when a load is received, with the receiver's face and words; an errand's card with the sender's face; the page with an errand on the roof; the page with no job at all. Measured by the same run: the table under [One world](#one-world-25-december-2026). The garage's own loop, the town, the people and the breaking runs were run again afterwards and passed. **Not seen:** the careful, sideways and trouble jobs played through (they are scored by code that was read, not run tonight), the night and the ford in the new world, the watch's fines, and anything at all in the hands on a real phone.
+
 ## Known limits
 
 - The first drive out takes a few seconds (about seven on the machine that made the pictures): the whole town is built then, and only once.
-- The road is short, and the same one three times with another hour and a stream.
+- The road down from the red gate is the same one for every job: what differs is the door, the hour, the stream and what the job is paid for.
 - A performance part cannot be seen on the car: the wheel does not come off, the turbo is under the bonnet.
 - The cut edges of the body show where the car's own wing comes off and where a bumper meets it, close up. The model was not made to be taken apart.
-- The best of everything takes about eighteen deliveries, on one short road. The looks are on top of that.
+- The best of everything takes about eighteen deliveries. The looks are on top of that.
 - No sound at all. A ratchet, a roller door and a bell would do more than any picture.
 - The car in the garage is lit by one plain light, whatever the painting's light does. That may need tuning once the painting is there.
 - "Go home" on the road asks nothing first. The job is kept, but the run is lost.

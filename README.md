@@ -2,17 +2,18 @@
 
 A web game, at its start. A man dies under the 1990s Japanese coupe he never finished and is allowed to keep working on it, on one condition: the car must carry things for people, on the roads of a feudal valley that never knew wheels. He delivers by day and comes home to his garage every dusk.
 
-"Isekai Delivery" is a working title. There is no game yet: there is a concept, and four labs.
+"Isekai Delivery" is a working title. Since 25 December 2026 the page with no switch in its address is the game's first whole loop: the garage, and through its roller door the valley, its town and its people. Beside it there is a concept, and the labs each thing was tried in.
 
 ```bash
 npm install
-npm run dev          # then open http://127.0.0.1:5174/ (the town), or /?house (the house look test)
+npm run dev          # then open http://127.0.0.1:5174/ (the game), /?town (the town on its own), or /?house (the house look test)
 ```
 
 | Tool | Where | What it shows | Its doc |
 |---|---|---|---|
-| The town | the page with no switch, or `?town` (`&seed=7`, `&quality=low`) | A whole post town to drive through, every building put together from the one drawn wall sheet and the one thatch square | [docs/town.md](docs/town.md) |
-| The garage | `?garage` (`&fresh`, `&quality=low`) | Home, and the first whole loop: a job on the computer, out through the roller door onto the pass, a delivery, back, pay, and upgrades, an ECU, body kits, paint, wheels, glow and decorations | [docs/garage.md](docs/garage.md) |
+| The town | `?town` (`&seed=7`, `&quality=low`) | A whole post town to drive through, every building put together from the one drawn wall sheet and the one thatch square | [docs/town.md](docs/town.md) |
+| The game | the page with no switch, or `?garage` (`&fresh`, `&quality=low`) | Home is the garage; its roller door opens on the whole valley. Six jobs of four kinds on the computer (careful, sideways, against the clock, trouble), each to a real door with a kite over it; errands from townspeople who wave at their doors; free roam with no job; pay brought home, and upgrades, an ECU, body kits, paint, wheels, glow and decorations to spend it on | [docs/garage.md](docs/garage.md) |
+| The game's loop, from a command | the line at the top of `scripts/runs/world.js` (and `scripts/runs/roam.js` for no job) | On a phone's upright page: a job from the computer, down the pass to its door, an errand from somebody in the street, home, paid. Prints the seconds, the pay and what the town was doing; pictures in `scratch/shots/world_*.jpg` | [docs/garage.md](docs/garage.md#one-world-25-december-2026) |
 | Things to break | `?town&proving` | In place of the town, a yard with rows of barrels, a fence, one of each small thing, two shops and a shed, to drive through and see broken | [docs/town.md](docs/town.md#things-break) |
 | The people of the town | `?people` (`&who=porter`, `&standins`); in the town itself, `&people=0` leaves them out | Every kind of person who lives on the town's walkways, in each of its poses from the front and from behind: the owner's drawing where there is one, a stand-in drawn in code where there is not | [docs/people.md](docs/people.md) |
 | A real pass | `?pass`, or the town's **real pass** button | 1.6 km of a real Japanese mountain road on the real shape of its hills, to see whether real land is good to drift on | [docs/real-pass.md](docs/real-pass.md) |

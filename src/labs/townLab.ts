@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import { chosenHandling, setHandling } from '../car/handling';
 import { Input, wantsTouch } from '../input';
 import { developPicture } from '../look/daylight';
+import { RICH_KINDS, type RichKind, type RichLook } from '../look/rich';
 import { isSeason, SEASONS, type Season } from '../look/season';
-import { Trouble } from '../town/trouble';
+import { makeTroubleMarks } from '../town/troubleMarks';
 import { Chase } from '../world/chase';
 import { buildWorld } from '../world/world';
 
@@ -44,6 +45,10 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
     car: asks.get('car'),
     easy: chosenHandling(asks),
     evening: asks.get('hour') !== 'day',
+    // (`&hour=night` starts at night. `&rich=0` leaves the rich look out, `&rich=night,car` keeps only those kinds of it; `&wet=1` is the ground after rain.)
+    night: asks.get('hour') === 'night',
+    rich: asks.has('rich') ? (asks.get('rich')!.split(',').filter((kind) => (RICH_KINDS as readonly string[]).includes(kind)) as RichKind[]) : null,
+    wet: Number(asks.get('wet')) || 0,
     season: isSeason(wanted) ? wanted : 'summer',
     // (`&people=0` leaves the townspeople out, `&people=40` says how many; `&standins` draws them in code.)
     people: asks.has('people') ? Number(asks.get('people')) : null,
@@ -53,6 +58,7 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
   });
   const { plan, land, drive, grade, pass, kit, town, breaking, pieces, trouble } = world;
   const chase = new Chase(world);
+  const look = world.part<RichLook>('look')!;
 
   // ---- The page: a few buttons, the buildings' names, a line of words.
   const bar = document.createElement('div');
@@ -81,6 +87,8 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
   button('real pass', () => place !== 'pass' && change('pass'), () => place === 'pass');
   button('house test', () => change('house'));
   button('dusk', () => (world.evening = !world.evening), () => world.evening);
+  button('night', () => (look.night = !look.night), () => look.night);
+  button('rich look', () => (look.on = !look.on), () => look.on);
   button('season', () => world.setSeason(SEASONS[(SEASONS.indexOf(world.season) + 1) % 4]), undefined, () => world.season);
   button('from above', () => (chase.above = !chase.above), () => chase.above);
   button('names', () => ((names = !names), (labelLayer.style.display = names ? 'block' : 'none')), () => names);
@@ -118,19 +126,10 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
   stuck.textContent = wantsTouch() ? 'Stuck? Hold BRAKE to back up.' : 'Stuck? Hold the down arrow to back up.';
   stuck.style.cssText = 'position:fixed;left:50%;top:38%;transform:translateX(-50%);padding:6px 12px;border-radius:8px;background:rgba(20,22,30,.78);color:#fff;font:600 14px ui-sans-serif,system-ui,sans-serif;pointer-events:none;z-index:4;display:none';
   document.body.appendChild(stuck);
-  // The trouble made (town/trouble.ts), in the corner: a row of marks that fill, with no number and no word. It is
-  // not there at all while the town is calm.
-  const marks = document.createElement('div');
-  marks.id = 'trouble';
-  marks.style.cssText = 'position:fixed;right:10px;top:10px;display:flex;gap:5px;pointer-events:none;z-index:3;opacity:0;transition:opacity .6s';
-  const fills = Array.from({ length: Trouble.MARKS }, () => {
-    const mark = document.createElement('div');
-    mark.style.cssText = 'position:relative;width:13px;height:20px;border-radius:6px;background:rgba(20,22,30,.6);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.8);overflow:hidden';
-    const fill = mark.appendChild(document.createElement('div'));
-    fill.style.cssText = 'position:absolute;left:0;right:0;bottom:0;height:0;background:#e2562f';
-    marks.appendChild(mark);
-    return fill;
-  });
+  // The trouble made (town/trouble.ts), in the corner: a row of marks that fill (town/troubleMarks.ts, which the
+  // garage's page shows too).
+  const { el: marks, show: showTrouble } = makeTroubleMarks(trouble);
+  marks.style.cssText += ';position:fixed;right:10px;top:10px;z-index:3';
   document.body.appendChild(marks);
   {
     // (Under whatever already has that corner: the buttons where they run right across, and on a phone the words under them.)
@@ -143,15 +142,6 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
     watch.observe(info);
     seat();
   }
-  /** How much is shown, in eighths of a mark: the page is touched only when that changes. */
-  let shown = 0;
-  const showTrouble = () => {
-    const now = Math.round(trouble.marks * 8);
-    if (now === shown) return;
-    shown = now;
-    marks.style.opacity = now ? '1' : '0';
-    fills.forEach((fill, i) => (fill.style.height = `${Math.min(1, Math.max(0, now / 8 - i)) * 100}%`));
-  };
 
   // ---- Each frame.
   const size = new THREE.Vector2();
@@ -237,8 +227,10 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
     names: (on: boolean) => ((names = on), (labelLayer.style.display = on ? 'block' : 'none')),
     grade: (on: boolean) => (grade.on = on),
     glow: (on: boolean) => (grade.glowing = on),
-    /** 0 the day .. 1 the evening, at once. */
-    hour: (t: number) => world.setHour(t),
+    /** 0 the day .. 1 the evening .. 2 the night, at once. */
+    hour: (t: number) => look.setHour(t),
+    /** The rich look (look/rich.ts): its one switch, each of its kinds, the night and the wet. */
+    look,
     /** A season by its name, at once. */
     season: (name: Season) => {
       world.setSeason(name, true);

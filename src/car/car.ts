@@ -39,20 +39,25 @@ export async function loadCar(base: string, asked: string | null = null): Promis
  * they are painted: this far to each side of the middle and this high (measured off the car seen square from behind).
  */
 const LAMPS = { inner: 0.458, outer: 0.673, high: 0.766, radius: 0.066 };
+/** How hard the car is braking, 0 to 1: the tail lamps burn brighter for it, and by day they light for it alone. Set by whoever drives the car (car/lamps.ts). */
+export const carLights = { uBrake: { value: 0 } };
 function lightTail(material: THREE.Material): void {
   const inner = material.onBeforeCompile;
   const key = material.customProgramCacheKey();
   material.onBeforeCompile = (shader, renderer) => {
     inner.call(material, shader, renderer);
+    Object.assign(shader.uniforms, carLights);
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBodyAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBodyAt = position;');
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBodyAt;').replace(
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBodyAt;\nuniform float uBrake;').replace(
       '#include <opaque_fragment>',
-      `if (uLamp > 0.0 && vBodyAt.z < -1.6) {
+      `float tailOn = max(uLamp, uBrake);
+      if (tailOn > 0.0 && vBodyAt.z < -1.6) {
         float tailFar = min(distance(vec2(abs(vBodyAt.x), vBodyAt.y), vec2(${LAMPS.inner}, ${LAMPS.high})), distance(vec2(abs(vBodyAt.x), vBodyAt.y), vec2(${LAMPS.outer}, ${LAMPS.high})));
         float tailLit = 1.0 - smoothstep(${LAMPS.radius} * 0.82, ${LAMPS.radius}, tailFar);
         float tailCore = 1.0 - smoothstep(0.0, ${LAMPS.radius} * 0.75, tailFar);
-        outgoingLight = mix(outgoingLight, vec3(1.1, 0.02, 0.01) + vec3(1.5, 0.24, 0.05) * tailCore, uLamp * tailLit);
-        outgoingLight += uLamp * vec3(0.35, 0.02, 0.0) * exp(-tailFar * 13.0);
+        // (Under the brake they burn half as bright again, and their middles go to white.)
+        outgoingLight = mix(outgoingLight, (vec3(1.1, 0.02, 0.01) + vec3(1.5, 0.24, 0.05) * tailCore) * (1.0 + 0.5 * uBrake) + vec3(0.6, 0.5, 0.3) * tailCore * uBrake, tailOn * tailLit);
+        outgoingLight += tailOn * (1.0 + 1.6 * uBrake) * vec3(0.35, 0.02, 0.0) * exp(-tailFar * 13.0);
       }
       #include <opaque_fragment>`
     );

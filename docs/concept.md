@@ -28,6 +28,7 @@ A man dies under the 1990s Japanese coupe he never finished. He asks for more ti
 
 1. **The car is loved, and it is the wrong car.** A low rear-drive coupe on mud dikes and stone steps. The player feels each lack in their hands before the part that fixes it exists. This rules out a second car, stat menus and parts that only add a percentage.
 2. **Every parcel has a face.** A named sender, a named receiver and one visible change. This rules out generic fetch jobs, and timers, fuel, damage and game-over screens.
+   - *25 December 2026.* The owner asked for "the deliveries, which means the races". So one kind of job, hot food, now has a clock, with three marks in the receiver's own words; every other job still looks at no clock at all. Fuel, damage and game-over screens stay out. ([docs/garage.md](garage.md), "Pay".)
 3. **Hands on the car every night.** Each part arrives in a crate and is bolted on by the player. This rules out upgrade lists and shop screens.
 
 ## The fiction
@@ -173,7 +174,7 @@ From step 1 on, hours per finished 100 m of road and per finished prop are writt
 
 ## Left out for now
 
-Walking in the valley, fuel, damage, timers, money, combat, schedules, dialogue trees, building screens, generated jobs, other eras, a second car, a world that streams in.
+Walking in the valley, fuel, damage, timers (but see the note of 25 December 2026 under the second rule: hot food has a clock), money (the garage has had it since 24 December 2026), combat, schedules, dialogue trees, building screens, generated jobs, other eras, a second car, a world that streams in.
 
 ## Decisions for the owner
 

@@ -14,6 +14,7 @@ import { Grade } from '../look/grade';
 import { buildGround } from '../look/ground';
 import { mountains } from '../look/horizon';
 import { Hours } from '../look/hour';
+import { makeRichLook, type RichAsks } from '../look/rich';
 import { seasonNow, turnTo, type Season } from '../look/season';
 import { AIR, addSky } from '../look/sky';
 import { loadTrees, plantTrees, swayTrees, type TreeModels } from '../look/trees';
@@ -56,7 +57,7 @@ export interface Part {
   state?(): unknown;
 }
 
-export interface WorldAsks {
+export interface WorldAsks extends RichAsks {
   /** Where the page's files are (import.meta.env.BASE_URL). */
   base: string;
   /** The town in its made-up valley, or a real pass read from a file. */
@@ -347,6 +348,7 @@ export async function buildWorld(asks: WorldAsks) {
 
   // ---- PARTS: whatever lives in the world, one line each. (`import` its maker at the top of this file.)
   if (asks.watch !== false) world.add(makeWatch(world));
+  world.add(makeRichLook(world, asks));
 
   return world;
 }

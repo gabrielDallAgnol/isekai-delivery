@@ -35,10 +35,12 @@ const HAZE = /* glsl */ `
   gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.80, 0.85, 0.92), uSeason.w * (0.86 - 0.34 * ridgeNear));
   // (In the evening the light is behind them: they lose their own colour and stand one behind the other.)
   gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.42, 0.38, 0.56), uGolden * 0.75);
+  // (At night they are flat shapes against the sky, the nearest the darkest.)
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.055, 0.08, 0.17), uNight * 0.94);
   haze = mix(haze, 0.12 + 0.88 * haze, uGolden);
   // (Thicker toward their feet, where the valley's mist is.)
   haze = max(haze, uGolden * exp(-max(cameraPosition.y + vAirWay.y, 0.0) / 80.0));
-  gl_FragColor.rgb = mix(gl_FragColor.rgb, linearToOutputTexel(vec4(airAt(vAirWay), 1.0)).rgb, clamp(haze, 0.0, 1.0));
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, linearToOutputTexel(vec4(airAt(vAirWay), 1.0)).rgb, clamp(haze, 0.0, 1.0) * (1.0 - 0.5 * uNight));
 #endif
 `;
 
