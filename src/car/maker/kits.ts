@@ -149,7 +149,6 @@ const street: Partial<Record<Slot, Make>> = {
     const [, far] = part(j.hem, (p) => p[0] - 0.652);
     const side = tailEnd(shell, b);
     shell.panel(chain(j.tailTop, j.tailSide, side, back(j.quarterHem), back(far), back(cut)), LOOK.tail, { skin, as: STUFF.paint, cell: FINE });
-    shell.line(j.tailTop, skin, INK.joint);
     shell.line(cut, skin, INK.bold);
     tunnel(shell, skin, cut, 0.16, 0.19);
     for (const x of [0.13, 0.33]) fin(shell, x, 0.335, 0.185, -2.13, 0.2, STUFF.frame);
@@ -242,7 +241,6 @@ const broad: Partial<Record<Slot, Make>> = {
     const side = tailEnd(shell, b);
     shell.panel(chain(j.tailTop, j.tailSide, side, back(j.quarterHem), back(far), back(cut)), LOOK.tail, { skin, as: STUFF.paint, cell: FINE }, [slot]);
     hollow(shell, skin, slot, VIEWS.back, true, { deep: 0.03, edge: 0.01 });
-    shell.line(j.tailTop, skin, INK.joint);
     shell.line(cut, skin, INK.bold);
     tunnel(shell, skin, cut, 0.17, 0.3);
     for (const x of [0.13, 0.27, 0.39]) fin(shell, x, 0.39, 0.165, -2.17, 0.3, STUFF.frame);
@@ -265,7 +263,7 @@ function wide(shell: Sheet, b: Body, holes: { front: Path[]; rear: Path[] }): vo
   const over = arch(AXLE, LEVEL.wing, 1, LEVEL.crease, -1, ARCH.r, S);
   const rear = arch(-AXLE, LEVEL.crease, 1, LEVEL.tail, -1, ARCH.r, S);
   shell.panel(chain(j.bonnetSide, j.seamWing, j.doorTop, j.doorFrontUp, back(j.creaseFront), back(over), back(j.wingFoot), back(j.wingDrop), back(j.lidOut)), LOOK.front, paint, holes.front);
-  shell.panel(chain(j.doorBackUp, back(j.beltBack), j.seamQuarter, j.bootSide, j.lampOut, j.lampDrop, j.tailSide, back(rear), back(j.creaseBack)), LOOK.rear, paint, holes.rear);
+  shell.panel(chain(j.doorBackUp, back(j.beltBack), j.seamQuarter, j.bootSide, j.lampOut, j.tailSide, back(rear), back(j.creaseBack)), LOOK.rear, paint, holes.rear);
   for (const hole of [...holes.front, ...holes.rear]) hollow(shell, skin, hole, VIEWS.side, true, { deep: 0.035, edge: 0.008 });
   // (The joint of the bumper stops at the swelling, which runs on over it in one piece.)
   shell.line(chain(j.wingDrop, part(j.wingFoot, (p) => p[2] - AXLE - Math.sqrt(CREASE ** 2 - (LEVEL.wing - ARCH.y) ** 2))[0]), skin, INK.joint);
@@ -370,7 +368,6 @@ const sport: Partial<Record<Slot, Make>> = {
     const vent = on(S(-1.86, 0.515), S(-1.92, 0.515), S(-1.935, 0.5), S(-1.932, 0.4), S(-1.922, 0.31), S(-1.905, 0.297), S(-1.845, 0.297), S(-1.828, 0.31), S(-1.822, 0.4), S(-1.842, 0.5), S(-1.86, 0.515));
     shell.panel(chain(j.tailTop, j.tailSide, side, back(j.quarterHem), back(far), back(cut)), LOOK.tail, { skin, as: STUFF.paint, cell: FINE }, [vent]);
     hollow(shell, skin, vent, VIEWS.side, true, { deep: 0.035, edge: 0.008 });
-    shell.line(j.tailTop, skin, INK.joint);
     shell.line(cut, skin, INK.bold);
     tunnel(shell, skin, cut, 0.17, 0.36);
     for (const [x, low, end] of [[0.2, 0.165, -2.19], [0.34, 0.165, -2.18], [0.48, 0.175, -2.15], [0.61, 0.19, -2.1]]) fin(shell, x, 0.41, low, end, 0.34, STUFF.frame);
@@ -503,7 +500,6 @@ const pass: Partial<Record<Slot, Make>> = {
     far[0] = last(cut);
     const side = tailEnd(shell, b);
     shell.panel(chain(j.tailTop, j.tailSide, side, back(j.quarterHem), back(far), back(cut)), LOOK.tail, { skin, as: STUFF.paint, cell: FINE });
-    shell.line(j.tailTop, skin, INK.joint);
     shell.line(cut, skin, INK.bold);
     tunnel(shell, skin, cut, 0.165, 0.24);
     for (const x of [0.08, 0.2]) fin(shell, x, 0.385, 0.175, -2.16, 0.26, STUFF.frame);
@@ -602,7 +598,7 @@ const trail: Partial<Record<Slot, Make>> = {
     const side = tailEnd(shell, b, 0.275);
     const hem = on(B(0, 0.325), B(0.3, 0.325), B(0.62, 0.322), S(-1.96, 0.308), S(-1.8, 0.29), last(side));
     shell.panel(chain(j.tailTop, j.tailSide, side, back(hem)), LOOK.tail, { skin, as: STUFF.frame, cell: FINE });
-    for (const line of [j.tailTop, hem]) shell.line(line, skin, INK.joint);
+    shell.line(hem, skin, INK.joint);
     turnIn(shell, hem, [0, 0.008, 0.1], [0, -1, 0]);
     // The same plate again, a tube to be pulled by, and two lamps for going backwards.
     const [top] = part(hem, (p) => p[0] - 0.36);
@@ -688,15 +684,16 @@ const smith: Partial<Record<Slot, Make>> = {
     const foot = chain(near, cut, far);
     const side = tailEnd(shell, b);
     shell.panel(chain(j.tailTop, j.tailSide, side, back(j.quarterHem), back(foot)), LOOK.tail, { skin, as: STUFF.iron, cell: FINE });
-    for (const line of [j.tailTop, foot, j.quarterHem]) shell.line(line, skin, INK.joint);
+    for (const line of [foot, j.quarterHem]) shell.line(line, skin, INK.joint);
     turnIn(shell, foot, [0, 0.008, 0.12], [0, -1, 0]);
     turnIn(shell, j.quarterHem, [-0.08, 0.01, 0], [0, -1, 0]);
     rivets(shell, skin, on(S(-1.96, 0.285), S(-1.88, 0.28), S(-1.8, 0.275)), 0.075);
-    shell.line(on(B(0.29, 0.64), B(0.29, 0.5), B(0.29, LEVEL.hem)), skin, INK.joint);
-    rivets(shell, skin, on(B(0.262, 0.615), B(0.262, 0.45), B(0.262, 0.28)), 0.075);
-    rivets(shell, skin, on(B(0.318, 0.615), B(0.318, 0.45), B(0.318, 0.36)), 0.075);
-    rivets(shell, skin, on(B(0.35, 0.612), B(0.5, 0.61), B(0.72, 0.608), S(-1.95, 0.608), S(-1.76, 0.608)), 0.085);
+    shell.line(on(B(0.29, LEVEL.boot - 0.003), B(0.29, 0.64), B(0.29, 0.5), B(0.29, LEVEL.hem)), skin, INK.joint);
+    rivets(shell, skin, on(B(0.262, 0.72), B(0.262, 0.6), B(0.262, 0.45), B(0.262, 0.28)), 0.075);
+    rivets(shell, skin, on(B(0.318, 0.72), B(0.318, 0.6), B(0.318, 0.45), B(0.318, 0.36)), 0.075);
+    rivets(shell, skin, on(B(0.385, 0.612), B(0.5, 0.61), B(0.72, 0.608), S(-1.95, 0.608), S(-1.76, 0.608)), 0.085);
     rivets(shell, skin, on(B(0.35, 0.376), B(0.5, 0.378), B(0.7, 0.366)), 0.085);
+    rivets(shell, skin, on(B(0.03, 0.732), B(0.12, 0.732), B(0.24, 0.732)), 0.085);
     rivets(shell, skin, on(B(0.03, 0.282), B(0.12, 0.282), B(0.24, 0.282)), 0.085);
     plate(shell, 0.43, B(0, 0.43)[2] - 0.012, -1, 0.1);
   },

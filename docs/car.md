@@ -151,7 +151,7 @@ It is read from no file. The body is one smooth surface made of a few curves tra
 
 **The kits** are drawn from nothing on the car's own joints. The cabin, glass, doors and lamps are never touched, and only the super sport brings a bonnet.
 
-**The rear bumper reaches the wheel.** Its upper joint runs level from under the tail lamp round the corner to the rear wheel's arch (`tailSide`), as the front bumper's does. The drawing cuts it straight down beside the lamp instead; the owner asked for this line on 25 December 2026, and all bumpers have it, because any bumper meets any arch. `tailEnd` draws the bumper's end at the wheel: joint, arch, and the edge or band of a wide arch.
+**The rear bumper reaches the wheel.** Its upper joint is one line (`tailTop`, then `tailSide`): the boot's lower edge across the middle, down the inner side of each tail lamp, along the lamp's foot, and from its outer corner level round to the rear wheel's arch. No strip of body is left between bumper, lamps and boot. The drawing has such a strip, and cuts the bumper straight down beside the lamp; the owner drew this line on 25 December 2026, and all bumpers have it, because any bumper meets any arch. `tailEnd` draws the bumper's end at the wheel: joint, arch, and the edge or band of a wide arch.
 
 **No line along the side.** The skirt and the wings meet at the height of the old crease, and that joint is not inked: the owner wants the side as one smooth panel, on every kit. Where a wing swells, its edge is one unbroken line from the bumper's foot over the wheel to the skirt (`swell`, `EDGE`), and the bumper's joint stops at it. Because that joint has no ink to hide a crack, a joint on a swelling has a place every half centimetre (`lay` in `bodyOf`).
 

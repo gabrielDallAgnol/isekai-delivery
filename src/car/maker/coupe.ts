@@ -88,7 +88,7 @@ export function arch(axle: number, y0: number, way0: number, y1: number, way1: n
 }
 export const along = (axle: number, y: number, way: number): number => axle + way * Math.sqrt(ARCH.r ** 2 - (y - ARCH.y) ** 2);
 
-export const LEVEL = { nose: 0.66, wing: 0.569, crease: 0.438, tail: 0.642, boot: 0.759, sill: 0.16, chin: 0.163, hem: 0.25, quarter: 0.235 };
+export const LEVEL = { nose: 0.66, wing: 0.569, crease: 0.438, tail: 0.668, boot: 0.759, sill: 0.16, chin: 0.163, hem: 0.25, quarter: 0.235 };
 // The front.
 const lidTop = on(F(0.422, LEVEL.nose), F(0.4215, 0.7), F(0.4225, 0.735), F(0.428, 0.753), F(0.446, 0.764), F(0.5, 0.765), F(0.6, 0.761), F(0.717, 0.752));
 const lidOut = on(F(0.717, 0.752), F(0.704, 0.7), F(0.69, LEVEL.nose));
@@ -166,12 +166,12 @@ const lampOut = on(B(0.632, 0.8625), B(0.7, 0.86), B(0.745, 0.85), B(0.776, 0.82
 const lampLow = on(B(0.8, 0.668), B(0.7, 0.665), B(0.55, 0.664), B(0.46, 0.665), B(0.416, 0.678), B(0.385, 0.703), B(0.368, 0.732), B(0.363, LEVEL.boot));
 const bootSide = on(last(rearSide), T(0.655, -1.78), B(0.643, 0.925), B(0.632, 0.8625));
 const bootLine = on(B(0, LEVEL.boot), B(0.2, LEVEL.boot), B(0.363, LEVEL.boot));
-const tailTop = on(B(0, LEVEL.tail), B(0.3, LEVEL.tail), B(0.6, LEVEL.tail), B(0.75, LEVEL.tail), S(-1.985, LEVEL.tail));
-// (The bumper's upper joint runs on round the corner, level, to the rear wheel, as the front one's does.)
+/** The bumper's upper joint has no line of its own across the back: it is the boot's lower edge, then the lamps' inner side and foot. */
+const tailTop = chain(bootLine, back(lampLow));
+// (From the lamp's outer corner it runs on round the car's, level, to the rear wheel, as the front one's does.)
 const tailSide = on(last(tailTop), S(-1.8, LEVEL.tail), S(along(-AXLE, LEVEL.tail, -1), LEVEL.tail));
 const hem = on(B(0, LEVEL.hem), B(0.3, LEVEL.hem), B(0.58, LEVEL.hem), S(-1.972, 0.252));
 const quarterHem = on(last(hem), S(-1.8, 0.242), S(along(-AXLE, LEVEL.quarter, -1), LEVEL.quarter));
-const lampDrop = on(last(lampOut), last(tailTop));
 /** Not joints: where two panels that look like one meet, with no line. */
 const seamWing = chain([last(bonnetBack)], on(last(screenFoot), T(0.715, 0.59), S(0.53, 0.912)));
 
@@ -231,11 +231,10 @@ export function fixed({ shell, left, right, leftGlass, rightGlass, boot, roof }:
     door.line(chain(doorFront, doorFoot, doorBack), SKIN, INK.joint, [s]);
     door.line(handle, SKIN, INK.joint, [s]);
   }
-  // The boot's lid, the panel under it, and the lamps.
+  // The boot's lid and the lamps. (Between the lamps the bumper goes up to the lid.)
   boot.panel(chain(back(rearFoot), bootSide, back(lampUp), back(bootLine)), LOOK.boot, paint);
   boot.line(bootSide, SKIN, INK.joint);
   boot.line(bootLine, SKIN, INK.joint);
-  shell.panel(chain(bootLine, back(lampLow), lampDrop, back(tailTop)), VIEWS.back, paint);
   shell.panel(chain(lampUp, lampOut, lampLow), VIEWS.back, { skin: SKIN, as: STUFF.lamp });
   shell.line(chain(lampUp, lampOut, lampLow), SKIN, INK.bold);
   for (const x of [LAMP.inner, LAMP.outer]) {
@@ -326,7 +325,7 @@ export function bodyOf(arches: string): Body {
   return body;
 }
 /** All the joints a changeable part may meet. */
-export const JOINTS = { noseLine, lidTop, bonnetBack, lidFoot, lidOut, wingDrop, wingFoot, chin, bonnetSide, seamWing, doorTop, doorFrontUp, doorFrontLow, doorFoot, doorBackLow, doorBackUp, beltBack: beltDoor[0], creaseFront, creaseBack, sill, seamQuarter, bootSide, lampOut, lampDrop, tailTop, tailSide, hem, quarterHem };
+export const JOINTS = { noseLine, lidTop, bonnetBack, lidFoot, lidOut, wingDrop, wingFoot, chin, bonnetSide, seamWing, doorTop, doorFrontUp, doorFrontLow, doorFoot, doorBackLow, doorBackUp, beltBack: beltDoor[0], creaseFront, creaseBack, sill, seamQuarter, bootSide, lampOut, tailTop, tailSide, hem, quarterHem };
 /** The same car's joints, on that body. */
 const laid = new Map<Body, typeof JOINTS>();
 export function jointsOn(b: Body): typeof JOINTS {
@@ -422,7 +421,7 @@ export const OWN: Record<Slot, Make> = {
     shell.panel(chain(j.bonnetSide, j.seamWing, j.doorTop, j.doorFrontUp, back(j.creaseFront), back(over), back(j.wingFoot), back(j.wingDrop), back(j.lidOut)), LOOK.front, paint);
     shell.line(chain(j.wingDrop, j.wingFoot), skin, INK.joint);
     const rear = arch(-AXLE, LEVEL.crease, 1, LEVEL.tail, -1, ARCH.r, S);
-    shell.panel(chain(j.doorBackUp, back(j.beltBack), j.seamQuarter, j.bootSide, j.lampOut, j.lampDrop, j.tailSide, back(rear), back(j.creaseBack)), LOOK.rear, turning);
+    shell.panel(chain(j.doorBackUp, back(j.beltBack), j.seamQuarter, j.bootSide, j.lampOut, j.tailSide, back(rear), back(j.creaseBack)), LOOK.rear, turning);
     for (const [path, axle] of [[over, AXLE], [rear, -AXLE]] as Array<[Path, number]>) {
       shell.line(path, skin, INK.joint);
       lip(shell, path, axle, 0.12 + (axle > 0 ? b.out[0] : b.out[1]));
@@ -498,7 +497,6 @@ export const OWN: Record<Slot, Make> = {
       shell.line(edge, skin, INK.joint, [s]);
       turnIn(shell, edge, [0, 0.008, 0.1], [0, -1, 0], STUFF.dark, [s]);
     }
-    shell.line(j.tailTop, skin, INK.joint);
     shell.line(j.quarterHem, skin, INK.joint);
     turnIn(shell, j.quarterHem, [-0.08, 0.01, 0], [0, -1, 0]);
     // The hollow the number plate sits in.
