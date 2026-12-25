@@ -155,7 +155,7 @@ So the car had an **easy handling** unless asked otherwise, and the old tuning b
 |---|---|
 | The handbrake had to be held an eighth of a second **with** the steering already well over. A quick tap, or one just before the steering, started nothing | Any tap asks for a slide, and the asking stands for 0.3 s, so the steering may come before, with or after it. A short tap starts the same slide as a long one (`ASKS`, `SWINGS_IN`) |
 | A thumb that came off GAS and tapped DRIFT, as the pedal itself says to, had let the throttle go, and nothing slides without it | On the stick that took the pedals' place the handbrake always has the accelerator with it |
-| The steering let go for 0.12 s, or held the other way for 0.3 s, or any lift of the throttle, ended it | 0.35 s let go or 0.45 s lifted (`LETS_GO`, `LIFTS`): a correction is not the end. Held the other way, it does not end at all: see [Across, and right round](#across-and-right-round) |
+| The steering let go for 0.12 s, or held the other way for 0.3 s, or any lift of the throttle, ended it | 0.6 s let go or 0.45 s lifted (`LETS_GO`, `LIFTS`): a correction is not the end. Held the other way, it does not end at all: see [Across, and right round](#across-and-right-round) |
 | The other way only ended it | Steering brings the tail in or pushes it further out: see [A free tail](#a-free-tail) |
 | The tyres took hold again all at once, and threw the car straight | They take hold over 0.4 s (`TAKES_HOLD`); steer in again before that and it slides on |
 | A slide swung out to 47 degrees and back to 20 before it settled | It was then held at an angle for the driver, which the owner had taken off again: see [A free tail](#a-free-tail) |
@@ -188,7 +188,7 @@ So the car had an **easy handling** unless asked otherwise, and the old tuning b
 | What was wrong | What it does now |
 |---|---|
 | Going fully sideways in a spin slowed the car by 0.3 g, near enough ice, where braking straight takes 1.6 | 0.6 g (`ROUND_GRIP`) |
-| A slide held on the throttle cost nothing: at 65 km/h the car came out faster than it went in | It costs about 0.13 g (`SCRUBS`), and its way is drawn round a little less hard (`DRAWN`). Still the quicker way round a bend, and the slower way out |
+| A slide held on the throttle cost nothing: at 65 km/h the car came out faster than it went in | It costs something (`SCRUBS`; less again since [Momentum](#momentum-and-going-where-it-points)), and its way is drawn round a little less hard (`DRAWN`). Still the quicker way round a bend, and the slower way out |
 | After a bend on grip, with the steering let go and the wheels straight, the car went on turning by itself for most of a second | What it turns beyond what the hands ask is taken off it (`STOPS_TURNING`), unless the nose is coming back in line |
 
 The numbers are in [bench.md](bench.md#friction).
@@ -209,11 +209,20 @@ The numbers are in [bench.md](bench.md#a-free-tail).
 
 | Steering held right in from the tap, no limit | From 45 km/h | From 65 km/h | From 90 km/h |
 |---|---|---|---|
-| The car as found spins after | 2.3 s | 2.0 s | 1.9 s |
-| With every part | does not | 4.5 s | 2.9 s |
-| With every part and the Sideways preset | 2.3 s | 1.9 s | 1.7 s |
+| The car as found spins after | 2.7 s | 2.4 s | 2.4 s |
+| With every part | does not | does not | does not |
+| With every part and the Sideways preset | 2.5 s | 2.1 s | 2.0 s |
 
-It takes 1.2 to 1.4 s to go round, and leaves 27 to 47% of the speed. Let go at 60 degrees, no car goes past 63.
+It takes 1.2 to 1.3 s to go round, and leaves 29 to 54% of the speed. Let go at 60 degrees, no car goes past 63.
+
+##### Momentum, and going where it points
+
+The same day. The owner: "If I'm backwards and start accelerating with the steering wheel in the default position the car turns 180 degrees instead of going straight to where he is pointing", and "the car does not have momentum so is difficult to maintain a drift". Both were so:
+
+- **Backwards.** After a spin, the throttle carried the turn on until the nose was round to the way the car was going, whatever the hands did. That is now only done with the steering over. With it straight the turning stops, the nose stays where it points, the car slides its speed off and drives away that way (`facing`).
+- **Momentum.** The two changes above had made a slide dear: at 65 km/h with the steering held in it lost 16 km/h in four seconds. It is half as dear side on and much less so in a shallow slide (`SCRUBS`), and the tail is pulled in less hard (`PULLS_IN`, with `HANDS` to match). Let go of the steering and it goes on for 0.6 s and not 0.35 (`LETS_GO`).
+
+The numbers are in [bench.md](bench.md#momentum).
 
 The pattern is the one [other games were seen to use](research/real-places-and-games.md#1-drifting-on-a-mountain-road): one clear trigger, then a state of its own in which the steering places the car and does not spin it.
 

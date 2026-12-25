@@ -137,6 +137,21 @@ The owner asked for the slide not to be held at an angle for him ([town.md](town
 
 Every part and preset starts every slide; with On rails and with Hairpins one correction in 27 now ends it. Grip driving, the ratings and the job times did not move: the bench's driver does not slide.
 
+### Momentum
+
+The owner found that a drift lost its speed and was hard to keep, and that a car sliding backwards turned right round when the gas went down with the steering straight ([town.md](town.md#momentum-and-going-where-it-points)). `backwards` was added for the second.
+
+| The car as found | Before | Now |
+|---|---|---|
+| Turned by the gas, sliding backwards, steering straight | 204° | 23° (the turning it still had) |
+| What two seconds of a slide cost, steering held right in | 0.19 g | 0.09 g |
+| Speed after the slide of `-- cars` | 52 km/h | 63 km/h |
+| Straight again after letting go | 0.79 s | 0.94 s |
+| How hard it snaps straight | 133°/s | 120°/s |
+| Room for a right angle at 80 km/h, sliding | 26.8 m | 28.3 m |
+
+With every part one correction in 27 now ends the slide, and two with On rails. Grip driving, ratings and job times did not move.
+
 ## Empty ground
 
 The owner: "for the tests is better if you use a clean environment with no assets". `?flat` (`src/labs/flatLab.ts`) is that: the game's own car, hands, camera and dial on a chequered plain, with a car made of boxes that draws its line on the ground, a row of posts to weave through and a ring of them to slide round. Nothing is loaded, so it opens at once and a run of `tap.js` takes a second or two. The driving is tried and tested there. The built world is for what only it can say: walls, crowds, the jobs, and `bench_check.js`, which asks whether the two agree.
