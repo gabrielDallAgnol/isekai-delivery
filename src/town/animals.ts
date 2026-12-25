@@ -796,9 +796,9 @@ export async function makeAnimals(world: World): Promise<Animals> {
 
   // ---- A dog.
   // Where the eye was and which way it looked when the figures were last shown: nothing, until they have been.
-  let eyeAt: { x: number; z: number; fx: number; fz: number } | null = null;
+  const eyeAt = { known: false, x: 0, z: 0, fx: 0, fz: 0 };
   /** True of a place behind the eye, or too far from it for a dog to be drawn there. */
-  const unseen = (x: number, z: number): boolean => !eyeAt || (x - eyeAt.x) * eyeAt.fx + (z - eyeAt.z) * eyeAt.fz < 0 || Math.hypot(x - eyeAt.x, z - eyeAt.z) > 110;
+  const unseen = (x: number, z: number): boolean => !eyeAt.known || (x - eyeAt.x) * eyeAt.fx + (z - eyeAt.z) * eyeAt.fz < 0 || Math.hypot(x - eyeAt.x, z - eyeAt.z) > 110;
   const dog = (d: Dog, dt: number): void => {
     const fig = d.fig;
     d.t += dt;
@@ -924,7 +924,7 @@ export async function makeAnimals(world: World): Promise<Animals> {
   const show = (eye: THREE.Camera): void => {
     const e = eye.matrixWorld.elements;
     const [ex, ez] = [e[12], e[14]];
-    eyeAt = { x: ex, z: ez, fx: -e[8], fz: -e[10] };
+    (eyeAt.known = true), (eyeAt.x = ex), (eyeAt.z = ez), (eyeAt.fx = -e[8]), (eyeAt.fz = -e[10]);
     let shown = 0;
     for (const t of travellers) {
       t.fig.shown = t.going !== 'gone' && Math.hypot(t.x - ex, t.z - ez) < (light ? 240 : 320);
