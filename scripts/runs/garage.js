@@ -1,5 +1,5 @@
 // The garage's whole loop, a step each time this is run, so that the page can be saved between:
-//   npm run play -- "?garage&fresh&quality=low&blind" size=390x844 $(for i in 01 02 03 04 05 06 07 08 09 10 11 12 13 14 15 16; do echo run=scripts/runs/garage.js screen=garage_$i; done)
+//   npm run play -- "?garage&world=town&fresh&quality=low&blind" size=390x844 $(for i in 01 02 03 04 05 06 07 08 09 10 11 12 13 14 15 16; do echo run=scripts/runs/garage.js screen=garage_$i; done)
 // `&blind` leaves out every picture but the ones that are saved. Pictures in scratch/shots/garage_*.jpg. The car is driven by a simple driver written here, who keeps to the middle of the road and lifts for the bends: it checks the loop and says nothing about how the driving feels.
 const until = (so, seconds = 60) => {
   for (let i = 0; i < seconds * 60; i++) {

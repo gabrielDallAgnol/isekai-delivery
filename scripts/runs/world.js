@@ -2,7 +2,7 @@
 // into the town to the right door, handed over; then an errand from somebody waving at their door, taken at the
 // car's window and brought to the other door; then back up through the red gate, and paid. A step each time this is
 // run, so that the whole page can be saved between (the page has no switch in its address: it opens the game):
-//   npm run play -- "?fresh&quality=low&blind" size=390x844 $(for i in 01 02 03 04 05 06 07 08 09 10; do echo run=scripts/runs/world.js screen=world_$i; done)
+//   npm run play -- "?world=town&fresh&quality=low&blind" size=390x844 $(for i in 01 02 03 04 05 06 07 08 09 10; do echo run=scripts/runs/world.js screen=world_$i; done)
 // Pictures in scratch/shots/world_*.jpg. `&job=cloth` (or steep, night, ford, hot, rival) in the switches takes
 // another job than the hot buns. The car is driven by a simple driver written here: it keeps to the middle of the
 // road down from the pass, leaves it level with the place it is going to, and stops there. It checks the loop and

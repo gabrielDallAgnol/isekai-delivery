@@ -34,8 +34,16 @@ export interface WayAsks {
   late(): boolean;
 }
 
-/** Milliseconds a frame for making the valley: while a finger is on the page, at rest, with the computer's page over the picture, and once he wants to go. */
-export const SPARE = { busy: 2, rest: 5, covered: 10, going: 24 } as const;
+/** Milliseconds a frame for making the valley: while a finger is on the page, and once he wants to go. */
+const BUSY = 2;
+const GOING = 24;
+/**
+ * At rest it is as much as the phone has left: a little more with each picture that comes in time, up to MOST, and much less
+ * after one that came late. (A phone whose pictures are slow anyway gives it a share of that slowness, SHARE.)
+ */
+const LEAST = 4;
+const MOST = 12;
+const SHARE = 0.3;
 
 export class Way {
   valley: Valley | null = null;
@@ -54,11 +62,19 @@ export class Way {
     this.door = new THREE.WebGLRenderTarget(asks.view.width, asks.view.height, { type: THREE.HalfFloatType, samples: 4 });
   }
 
-  /** Once a frame while the car is at home, before the garage is drawn: so many milliseconds for the valley. */
-  give(spare: number): void {
+  private rest = LEAST;
+  /** How long a picture takes here when nothing holds it up, ms: the quickest of late. */
+  private usual = 100;
+  /** Once a frame while the car is at home, before the garage is drawn: some milliseconds for the valley. */
+  give(sinceLast: number, busy: boolean): void {
     if (this.ready && this.seen !== this.asks.late()) this.look();
-    this.pace.give(spare);
+    this.usual = Math.min(this.usual * 1.002, Math.max(sinceLast, 6));
+    if (sinceLast > this.usual * 1.5) this.rest = Math.max(LEAST, this.rest * 0.6);
+    else this.rest = Math.min(MOST, this.rest + 0.25);
+    this.pace.give(this.going ? GOING : busy ? BUSY : Math.max(this.rest, this.usual * SHARE));
   }
+  /** He has pressed Drive, and it is not there yet. */
+  going = false;
 
   /** Begin to make it, or go on: whoever waits for it may wait for this. */
   open(): Promise<void> {
@@ -82,6 +98,7 @@ export class Way {
     };
     this.valley = valley;
     this.ready = true;
+    this.going = false;
   }
 
   /** What is seen through the open door, at the hour of the job in hand. */

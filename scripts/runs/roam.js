@@ -1,6 +1,6 @@
 // Free roam: "Drive out" with no job taken is the open valley. Out of the door with nothing on the roof, a little
 // way down the pass, and home again with the button. A step each time this is run:
-//   npm run play -- "?fresh&quality=low&blind" size=390x844 run=scripts/runs/roam.js screen=roam_01 run=scripts/runs/roam.js screen=roam_02 run=scripts/runs/roam.js screen=roam_03
+//   npm run play -- "?world=town&fresh&quality=low&blind" size=390x844 run=scripts/runs/roam.js screen=roam_01 run=scripts/runs/roam.js screen=roam_02 run=scripts/runs/roam.js screen=roam_03
 const until = (so, seconds = 60) => {
   for (let i = 0; i < seconds * 60; i++) {
     if (so()) return true;

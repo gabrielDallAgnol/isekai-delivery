@@ -27,7 +27,7 @@ import { basket, fitting, GROUPS, kitOf, PART_PINS, POSES, shelvesOf, wearKit, w
 import { Studio } from '../garage/studio';
 import { bars, DIALS, dialNamed, OWN_SETUPS, PRESETS, setUp, tidy } from '../garage/tuning';
 import { Turbo } from '../garage/turbo';
-import { SPARE, Way } from '../garage/way';
+import { Way } from '../garage/way';
 import { OLD_TOWN, WORK } from '../garage/work';
 import { clock, paysFor, Ui, type Panel, type RoadView, type Showing, type Side } from '../garage/ui';
 import { Input, wantsTouch, type DriveInput } from '../input';
@@ -960,11 +960,13 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
   };
   // What is made of the valley behind the garage is made before the garage is drawn, frame by frame: some of it is drawn
   // small in a corner of the picture, and must be covered again before anybody sees it (valley/ready.ts).
-  const make = () => {
+  let made = performance.now();
+  const make = (now: number) => {
     requestAnimationFrame(make);
     if (mode === 'road') return;
-    const spare = mode === 'leaving' && !way!.ready ? SPARE.going : thumb || holding || wanted.length ? SPARE.busy : screened > 0.8 ? SPARE.covered : SPARE.rest;
-    way!.give(spare);
+    way!.going = mode === 'leaving' && !way!.ready;
+    way!.give(now - made, !!thumb || holding || wanted.length > 0);
+    made = now;
   };
   if (way) {
     requestAnimationFrame(make);

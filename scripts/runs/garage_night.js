@@ -1,5 +1,5 @@
 // The night job with everything that shines, and the ECU opened by the roadside:
-//   npm run play -- "?garage&fresh&purse&quality=low&blind" size=390x844 $(for i in 1 2 3; do echo run=scripts/runs/garage_night.js screen=night_$i; done)
+//   npm run play -- "?garage&world=town&fresh&purse&quality=low&blind" size=390x844 $(for i in 1 2 3; do echo run=scripts/runs/garage_night.js screen=night_$i; done)
 const until = (so, seconds = 60) => {
   for (let i = 0; i < seconds * 60; i++) {
     if (so()) return true;

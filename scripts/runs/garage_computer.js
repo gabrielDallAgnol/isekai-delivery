@@ -1,5 +1,5 @@
 // The computer in the garage, a step each time this is run, so that the page can be saved between:
-//   npm run play -- "?garage&fresh&quality=low&blind" size=390x844 $(for i in 01 02 03 04 05 06 07 08 09 10 11 12; do echo run=scripts/runs/garage_computer.js screen=pc_$i; done)
+//   npm run play -- "?garage&world=town&fresh&quality=low&blind" size=390x844 $(for i in 01 02 03 04 05 06 07 08 09 10 11 12; do echo run=scripts/runs/garage_computer.js screen=pc_$i; done)
 // Both games are played by a simple player that presses when the game says a good one would, and is late now and then: it shows that they can be played and won, and says nothing about whether they are fun.
 const wait = (seconds) => {
   for (let i = 0; i < seconds * 60; i++) g.step(1 / 60, false);

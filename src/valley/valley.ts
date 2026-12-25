@@ -28,7 +28,7 @@ import { makeReadout } from './readout';
 import { makeReady } from './ready';
 import { makeSteady } from './steady';
 import { loadValleyLand } from './valleyLand';
-import { makeValleyMap } from './valleyMap';
+import { paintValleyMap, makeValleyMap } from './valleyMap';
 import { nearestRoad } from './valleyMapPaint';
 import { makeWading, makeWater } from './water';
 import { makeWayOut } from './wayOut';
@@ -152,7 +152,7 @@ export async function openValley(asks: ValleyWants) {
     for (const url of EARLY) document.head.append(Object.assign(document.createElement('link'), { rel: 'preload', as: 'fetch', crossOrigin: 'anonymous', href: base + url }));
   await say('the valley');
   pace.who = 'land';
-  const land = await loadValleyLand(base);
+  const land = await loadValleyLand(base, pace);
   pace.fresh();
   const obstacles = new Obstacles();
   const parts: ValleyPart[] = [];
@@ -322,7 +322,7 @@ export async function openValley(asks: ValleyWants) {
   renderer.setPixelRatio(Math.min(garage, light ? 1.5 : 2));
   const steady = makeSteady(renderer, light);
   if (garage !== renderer.getPixelRatio()) renderer.setPixelRatio(garage);
-  const map = makeValleyMap({ land, drive, base, go });
+  const map = makeValleyMap({ land, drive, base, go, painted: await paintValleyMap(land, pace) });
   page.appendChild(map.el);
   if (pace.limited) await pace.rest();
   const jobs = makeJobs({ land, lots: lotsOf(land), drive, scene, camera: chase.camera, base, light, car: car.group, page, cargo: asks.cargo, hand: asks.hand, paid: (sum, job, mark) => (asks.paid?.(sum, job, mark), relabel()), mark: (at) => map.mark(at), evening: (on) => ((evening = on), relabel()), go, mend: () => dress?.mend() });
@@ -352,7 +352,6 @@ export async function openValley(asks: ValleyWants) {
   if (asks.setUp) button(() => 'Set up the car', () => asks.setUp!(), true);
   button(() => (evening ? 'Day' : 'Evening'), () => (evening = !evening), true);
   button(() => `Season: ${season}`, () => (season = SEASONS[(SEASONS.indexOf(season) + 1) % 4]), true);
-  labels.push(() => (readout.el.style.display = more ? '' : 'none'));
   if (asks.purse) {
     // (What is in the tin at home, and what is on the way to it.)
     const tin = document.createElement('div');
@@ -360,13 +359,18 @@ export async function openValley(asks: ValleyWants) {
     labels.push(() => (tin.textContent = asks.purse!()));
     bar.appendChild(tin);
   }
+  // (The figures stand under the last row of buttons, however many rows there are.)
+  labels.push(() => {
+    readout.el.style.display = more ? '' : 'none';
+    if (more) readout.el.style.top = `${Math.round(bar.getBoundingClientRect().bottom)}px`;
+  });
   relabel();
   page.appendChild(bar);
 
   // ---- How to drive, said once, until the first turn of the wheel or for a moment: high up, clear of the pedals and of the dial.
   let hint: HTMLElement | null = document.createElement('div');
   hint.textContent = wantsTouch() ? 'Left thumb steers. GAS is on the right.' : 'Arrow keys to drive, M for the map, R to be put back on the road.';
-  hint.style.cssText = 'position:fixed;left:50%;top:max(24%, 114px);transform:translateX(-50%);width:max-content;max-width:min(330px, 60vw);box-sizing:border-box;padding:8px 14px;border-radius:8px;background:rgba(16,18,26,.72);color:#efe7d6;font:14px/1.35 ui-sans-serif,system-ui,sans-serif;text-align:center;pointer-events:none;z-index:4';
+  hint.style.cssText = 'position:fixed;left:50%;top:max(40%, 170px);transform:translateX(-50%);width:max-content;max-width:min(330px, 60vw);box-sizing:border-box;padding:8px 14px;border-radius:8px;background:rgba(16,18,26,.72);color:#efe7d6;font:14px/1.35 ui-sans-serif,system-ui,sans-serif;text-align:center;pointer-events:none;z-index:4';
   page.appendChild(hint);
   let hinted = 0;
 

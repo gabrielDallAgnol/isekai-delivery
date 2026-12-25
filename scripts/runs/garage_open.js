@@ -1,5 +1,5 @@
 // The car that opens (docs/garage.md), a step each time this is run, so that the page can be saved between:
-//   npm run play -- "?garage&fresh&quality=low&blind" size=390x844 $(for i in 1 2 3 4 5 6; do echo run=scripts/runs/garage_open.js screen=open_$i; done)
+//   npm run play -- "?garage&world=town&fresh&quality=low&blind" size=390x844 $(for i in 1 2 3 4 5 6; do echo run=scripts/runs/garage_open.js screen=open_$i; done)
 // Each step also says what stands open, and stops with an error if that is not what should.
 const until = (so, seconds = 60) => {
   for (let i = 0; i < seconds * 60; i++) {
