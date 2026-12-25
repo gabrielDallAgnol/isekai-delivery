@@ -29,6 +29,8 @@ import type { Figure } from './figures';
 // ---- The hook.
 /** What each one hanging on the car takes off its speed, a second, for each metre a second: with one on, a car held flat out settles near 11.7 m/s in easy handling; with two, near 7. */
 const HOOK_DRAG = 0.3;
+/** While the handbrake is held they are swung off their heels and take nothing off the car's speed: with their drag on it, a car with two men on (7.6 m/s) could not be made to slide at all, which was measured. */
+const SWUNG = 0;
 /** Caught is this many on the car at once, or two for this long. */
 const CAUGHT_AT = 3;
 const TWO_FOR = 4;
@@ -51,7 +53,7 @@ const AXLE_BACK = 1.3;
 
 // ---- Sideways: what throws them off.
 /** How far the car must be going off its nose to count as sideways: easy handling slides less deep than the drift tuning, in which any firm steering is a slide. */
-const SIDEWAYS_EASY = (10 * Math.PI) / 180;
+const SIDEWAYS_EASY = (8 * Math.PI) / 180;
 const SIDEWAYS_DRIFT = (20 * Math.PI) / 180;
 const SIDEWAYS_SPEED = 3.5;
 /** A slide held this long is stale and throws nobody: doughnuts are not a safe place. It is fresh again after this long nearly straight. */
@@ -378,6 +380,7 @@ export function makeWatch(world: World): Watch {
   let darkened = false;
   let rodeHome = false;
   let gaveIn = false;
+  let handHeld = false;
   let noCatch = false;
   let rest = false;
   /** A run file has set a line by hand: nobody is sent or stood down by the trouble. */
@@ -1429,7 +1432,7 @@ export function makeWatch(world: World): Watch {
       hintedTwo = true;
       say('Two on! Slide or be stopped', 3);
     }
-    drive.drag += HOOK_DRAG * hooks;
+    drive.drag += HOOK_DRAG * hooks * (handHeld ? SWUNG : 1);
     if (caughtFor >= 0) {
       caughtFor += dt;
       if (caughtFor < HOME_AT) drive.drag += CAUGHT_DRAG;
@@ -1525,6 +1528,7 @@ export function makeWatch(world: World): Watch {
     /** Once it has the car, the watch has the pedals: the car is held on the handbrake until it is home. And R, pressed while they are after him, is giving himself up. */
     pedals(asked: DriveInput): void {
       if (asked.reset && caughtFor < 0 && !noCatch && (out || hooks > 0)) gaveIn = true;
+      handHeld = asked.handbrake > 0.2;
       if (caughtFor < 0) return;
       asked.throttle = 0;
       asked.brake = 0;
