@@ -382,7 +382,13 @@ class Walk {
 
 // ---- Laying it all out.
 
-export function layHouses(land: ValleyLand): Lot[] {
+const laid = new WeakMap<ValleyLand, Lot[]>();
+/** Every lot of this valley. They are laid the first time they are asked for. */
+export function lotsOf(land: ValleyLand): Lot[] {
+  return laid.get(land) ?? laid.set(land, layHouses(land)).get(land)!;
+}
+
+function layHouses(land: ValleyLand): Lot[] {
   const ground = new Ground(land);
   const lots: Lot[] = [];
   /** Gates whose house is still to be stood behind them, once every row is there. */

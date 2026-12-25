@@ -87,6 +87,20 @@ export class Obstacles {
     }
     this.at = NaN;
   }
+  /** The same for boxes. */
+  clearBlocks(blocks: Block[]): void {
+    const B = Obstacles.BOX;
+    for (const block of blocks) {
+      const reach = Math.hypot(block.halfW, block.halfD);
+      for (let gx = Math.floor((block.x - reach) / B); gx <= Math.floor((block.x + reach) / B); gx++)
+        for (let gz = Math.floor((block.z - reach) / B); gz <= Math.floor((block.z + reach) / B); gz++) {
+          const those = this.blocks.get(gx * 8192 + gz);
+          const i = those?.indexOf(block) ?? -1;
+          if (i >= 0) those!.splice(i, 1);
+        }
+    }
+    this.at = NaN;
+  }
   /** Bring `nearPosts` and `nearBlocks` up to date for a car here. Costs nothing while it stays in one square. */
   gather(x: number, z: number): void {
     const key = Obstacles.key(x, z);

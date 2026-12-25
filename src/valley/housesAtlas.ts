@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { pictureTexture, prepare } from '../labs/house/pictures';
-import { baysOf, takeApart, type Bay, type BayKind, type WallKit } from '../town/bays';
+import { pictureTexture } from '../labs/house/pictures';
+import { baysOf, type Bay, type BayKind, type WallKit } from '../town/bays';
 import type { Cover, Face } from './housesPlan';
+import { valleyKit } from './wallKit';
 
 /**
  * THE ONE PICTURE that every house of the valley wears, put together when the game starts. A whole piece of the city
@@ -103,23 +104,8 @@ export interface Atlas {
   bytes: number;
 }
 
-async function picture(url: string): Promise<ImageBitmap> {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`the houses need a picture that did not arrive: ${url}`);
-  return createImageBitmap(await res.blob());
-}
-
 export async function makeAtlas(base: string, light: boolean): Promise<Atlas> {
-  const [walls, straw] = await Promise.all([picture(`${base}art/house/walls.jpg`), picture(`${base}art/house/roof.jpg`)]);
-  // (Half the sheet's size is still twice what a wall here is drawn at, and is taken apart in a quarter of the time.)
-  const half = document.createElement('canvas');
-  half.width = Math.round(walls.width / 2);
-  half.height = Math.round(walls.height / 2);
-  half.getContext('2d', { willReadFrequently: true })!.drawImage(walls, 0, 0, half.width, half.height);
-  walls.close();
-  const cut = prepare('walls', half, half.width, half.height, 'file').walls;
-  if (!cut?.front) throw new Error('no wall was found on the wall sheet (public/art/house/walls.jpg)');
-  const kit = takeApart(cut.front, cut.side, 2.7);
+  const { walls: kit, straw } = await valleyKit(base);
   const scale = light ? 1 : 2;
   const canvas = document.createElement('canvas');
   canvas.width = WIDE * scale;
@@ -130,7 +116,6 @@ export async function makeAtlas(base: string, light: boolean): Promise<Atlas> {
   g.fillStyle = '#4a3d34';
   g.fillRect(0, 0, WIDE, HIGH);
   const lit = draw(g, kit, straw);
-  straw.close();
   const lamps = lampsOf(canvas, lit, scale);
   shade(g);
   // The rows' own edges, once more past each edge.
@@ -191,7 +176,7 @@ function lampsOf(canvas: HTMLCanvasElement, lit: Lit[], scale: number): HTMLCanv
 
 // ---- The drawing.
 
-function draw(g: G, kit: WallKit, straw: ImageBitmap): Lit[] {
+function draw(g: G, kit: WallKit, straw: HTMLCanvasElement): Lit[] {
   const lit: Lit[] = [];
   const rand = dice(1603);
   const between = (a: number, b: number) => a + (b - a) * rand();

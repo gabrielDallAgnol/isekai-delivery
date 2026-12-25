@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { toonMaterial } from '../look/toon';
 import { makeAtlas } from './housesAtlas';
 import { Hidden } from './housesHidden';
-import { layHouses, type Lot } from './housesPlan';
+import { lotsOf, type Lot } from './housesPlan';
 import { addLot, Pieces } from './housesShape';
 import type { Obstacles, ValleyAsks, ValleyEye, ValleyPart } from './part';
 
@@ -63,7 +63,7 @@ export async function makeHouses({ land, base, light, obstacles }: ValleyAsks): 
   const many = [paint];
 
   const from = performance.now();
-  const lots = layHouses(land);
+  const lots = lotsOf(land);
   const laidIn = performance.now() - from;
   standInTheWay(lots, obstacles);
 

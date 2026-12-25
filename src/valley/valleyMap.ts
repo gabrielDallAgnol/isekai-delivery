@@ -17,6 +17,8 @@ export interface ValleyMap {
   /** Whether the large one is open (the car should stand still meanwhile). */
   readonly open: boolean;
   show(open: boolean): void;
+  /** Show one place on both maps, at the small one's rim if it is further off than that shows; null: no place. */
+  mark(at: { x: number; z: number; title: string } | null): void;
   update(dt: number): void;
 }
 
@@ -504,6 +506,7 @@ export function makeValleyMap({ land, drive, go }: ValleyMapAsks): ValleyMap {
       return open;
     },
     show,
+    mark() {},
     update(dt) {
       if (!open) return slide(dt);
       measure();

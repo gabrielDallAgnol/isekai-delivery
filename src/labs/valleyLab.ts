@@ -16,6 +16,9 @@ import { Hours } from '../look/hour';
 import { isSeason, seasonNow, SEASONS, turnTo, type Season } from '../look/season';
 import { addSky, AIR } from '../look/sky';
 import { swayTrees } from '../look/trees';
+import type { DressPart } from '../valley/dressing';
+import { lotsOf } from '../valley/housesPlan';
+import { makeJobs } from '../valley/jobs';
 import { Obstacles, type MakePart, type ValleyEye, type ValleyPart } from '../valley/part';
 import { makeReadout } from '../valley/readout';
 import { makeSteady } from '../valley/steady';
@@ -45,6 +48,7 @@ const PARTS: Array<[string, string, () => Promise<MakePart>]> = [
   ['water', 'the water', async () => makeWater],
   ['woods', 'the woods', async () => (await import('../valley/woods')).makeWoods],
   ['houses', 'the houses', async () => (await import('../valley/houses')).makeHouses],
+  ['dress', 'what stands at the doors', async () => (await import('../valley/dress')).makeDress],
   ['landmarks', 'the bridges and sights', async () => (await import('../valley/landmarks')).makeLandmarks],
 ];
 /** Pictures the houses will ask for. */
@@ -64,6 +68,8 @@ const STEEP_FROM = (30 * Math.PI) / 180;
 const STEEP_FULL = (40 * Math.PI) / 180;
 /** The half of a slope's pull that the car is spared everywhere else (SLOPE_PULL in labDrive.ts). */
 const STEEP_PULL = 9.81 * 0.5;
+/** The pedals while a card is open: the car is held where it is. */
+const AT_REST: DriveInput = { steer: 0, throttle: 0, brake: 0, handbrake: 1, reset: false };
 /** How long the page says how to drive, seconds. */
 const HINT = 8;
 
@@ -173,6 +179,8 @@ export async function startValleyLab(asks: URLSearchParams): Promise<void> {
   scene.add(tracks.mesh);
   const dust = makeDust();
   scene.add(dust.mesh);
+  const dress = parts.find((part) => part.name === 'dress') as DressPart | undefined;
+  dress?.meet(drive, dust);
   const flames = makeFlames();
   scene.add(flames.mesh);
   const chase = new Chase({ drive, scene, land: { height: ground }, walls: obstacles.nearBlocks });
@@ -262,6 +270,8 @@ export async function startValleyLab(asks: URLSearchParams): Promise<void> {
   const steady = makeSteady(renderer, light);
   const map = makeValleyMap({ land, drive, base, go });
   document.body.appendChild(map.el);
+  const jobs = makeJobs({ land, lots: lotsOf(land), drive, scene, camera: chase.camera, base, light, car: car.group, mark: (at) => map.mark(at), evening: (on) => (evening = on), go });
+  dress?.onBroke.push((what) => jobs.broke(what));
 
   // ---- The page's few buttons.
   const bar = document.createElement('div');
@@ -275,6 +285,7 @@ export async function startValleyLab(asks: URLSearchParams): Promise<void> {
     bar.appendChild(b);
   };
   button(() => 'Map', () => map.show(!map.open));
+  button(() => 'Jobs', () => jobs.show(!jobs.open));
   button(() => (evening ? 'Day' : 'Evening'), () => (evening = !evening));
   button(() => `Season: ${season}`, () => (season = SEASONS[(SEASONS.indexOf(season) + 1) % 4]));
   // (On keys it is R, and on a pad Y.)
@@ -356,9 +367,12 @@ export async function startValleyLab(asks: URLSearchParams): Promise<void> {
     for (let left = dt; left > 1e-5; left -= 1 / 120) {
       const step = Math.min(left, 1 / 120);
       obstacles.gather(drive.x, drive.z);
-      drive.step(climb(read, step), step);
+      drive.step(climb(jobs.open ? AT_REST : read, step), step);
+      jobs.stepped(step);
     }
+    dress?.after(dt);
     mindWhere(dt);
+    jobs.update(dt);
     poseCar(car.group, drive);
     car.setWheels(drive.steer, drive.speed * dt * car.rollPerMetre);
     car.setLean(drive.lean.side, drive.lean.fore);
@@ -423,6 +437,8 @@ export async function startValleyLab(asks: URLSearchParams): Promise<void> {
     readout,
     steady,
     map,
+    jobs,
+    dress,
     madeIn,
     work,
     part: (name: string) => parts.find((part) => part.name === name),
