@@ -302,7 +302,7 @@ One still picture, 4 to 3, and an eye that never moves. It is seen through a wid
 - **The roller door** is lifted out of the painting itself and slides up behind the painted wall, so whatever door the owner paints is the door that opens.
 - **What is outside** is the real pass, drawn once from where the eye would be. The hill seen through the door is the hill the car comes out on.
 - Driving through uses the painted house's door code. For that, `src/labs/house/rooms.ts` now exports its `between` and `holdToDoor`, `paintedScene.ts` exports `byDay` and gained `look` (the sliding window) and `backdrop`, and `pictures.ts` exports `clearPaper`. The farmhouse's own door was run again afterwards and still works.
-- **Twenty-three spots in fifteen places** take decorations, and there are 48 things for them: three keepsakes, two prizes and 43 to buy, from ¥700 to ¥42,000. Each is tried in its place before it is paid for. A picture on the roller door has the slats laid over it by the game and rolls up with the door; a top on the turntable turns with the car. A thing is one row in `DECOR` (`src/garage/goods.ts`), a spot one row in `SPOTS` (`src/garage/place.ts`).
+- **Twenty-one spots in fourteen places** take decorations, and there are 48 things for them: three keepsakes, two prizes and 43 to buy, from ¥700 to ¥42,000. Each is tried in its place before it is paid for. A picture on the roller door has the slats laid over it by the game and rolls up with the door; a top on the turntable turns with the car. A thing is one row in `DECOR` (`src/garage/goods.ts`), a spot one row in `SPOTS` (`src/garage/place.ts`).
 
 ### What may go where (25 December 2026)
 
@@ -310,20 +310,38 @@ The owner: "we need to make that some items can only go in some places otherwise
 
 | Place | What goes there |
 |---|---|
-| The corner by the window | The big things: drinks machine, arcade cabinet, sofa, fridge, capsule machines; and what stands on any floor |
-| Behind the mats, half hidden by them | The fridge or the capsule machines |
-| The floor on either side | Low things: the stove, the guitar, the clay tanuki, the pine |
-| The mats | The suit of armour, the pine, the small television, the fan |
+| Beside the rack: a niche 80 cm wide, back to the wall | The tall machines: drinks machine, arcade cabinet, capsule machines; the fridge |
+| Under the window, back to the side wall | The sofa, the fridge, the guitar, the armour, the tanuki, the stove |
+| The end of the mats | The stove, the pine, the tanuki |
+| The mats | The suit of armour, the guitar, the pine, the small television, the fan |
 | The cushion | The cat, the clay fox, the lucky cat, the wishing doll |
 | The low tea table | The mended tea bowl |
 | The top of the rack | Small things that stand |
 | The workbench | The cat, the radio, the clock, the fan, the cup, the robot |
-| The hooks | The sandals, the wind-bell, the lantern: from the tip of the hook, not beside it |
-| Low on the walls | Posters. High on the walls: signs and posters |
-| The beams | The three long strings |
+| The hooks | The sandals, the wind-bell, the lantern: by their cord, over the tip of the hook |
+| Over the desk, two places side by side | Posters. High on the walls: signs and posters |
+| The beam | One of the three long strings |
 
 - **A thing drawn from its left side is turned round when it stands on the left**, so the fridge and the machines always show the side that faces the room.
 - What hung somewhere it may no longer go is moved to the first free place of its own when a save is read. Nothing bought is lost.
+
+### The room as a plan (25 December 2026, evening)
+
+The owner, with four pictures from his phone: "Can you treat the garage as a 3d place here things have actual size and a architectural intend because is really a mess". He was right. A sofa stood in the middle of the floor facing nothing, a guitar stood on the bare floor beside the car's ring and covered whatever was in the corner, a capsule machine stood on top of the painted barrel, and the bell hung beside its hook. The places were dots on a picture, and the things were flat drawings of whatever size looked right.
+
+**The room is now a floor plan in metres** (`PLAN`, `CLEAR` and `RING` in `src/garage/place.ts`). The painting was made over a grey model, so a dot on its floor or walls is one place in the real room: the mats, the barrel, the desk, the rack, the posts and the bench were read off it as volumes. Three things are kept clear: the car's ring, the way through the roller door, and the way through the curtained doorway.
+
+**Every place has a reason, or is gone.** Tall machines stand in the niche between the rack and the corner post. The sofa stands under the window and looks at the car. The stove stands at the end of the mats, where somebody sits. Three places went: the bare floor by the bench, the floor behind the mats (the barrel stands there, on the way to the curtain), and the second beam, whose string always hung in front of the first one's. The poster beside the rack went too, because a machine stands there, and there are now two over the desk.
+
+**Every thing has its real size:** a drinks machine is 178 cm tall, the arcade cabinet 166, the fridge 130, a poster 78, a sleeping cat 42 across. Nothing is made larger for being on the rack any more.
+
+**Boxy things are folded, not pasted** (`src/garage/solid.ts`). A drawing of a machine shows its front and one side from wherever the painter stood, and flat on the page it fights the wall behind it. So the front and the side are lifted off the drawing, folded round a real box of the right width, height and depth, and seen from the room's own eye. The sofa is ten such pieces. What no drawing shows, the tops and the sofa's near end, is made from the drawing's own colours and leather.
+
+**Shadows have the shape of the foot.** What stands has its own outline laid on the floor and seen in perspective, dark where it touches, and a breath of shade on the wall behind it. What is painted in front of a thing (the rack's end, the post, the bench, the tool chest) hides it.
+
+**The plan is proved, not judged by eye:** `scripts/runs/garage_plan.js` puts every thing in every place it may go (102 ways) and stops with an error if one stands in a wall, in something painted, in a way that is kept clear, or in another thing; if it is too large for its shelf or its piece of wall; or if one hides more than a third of another. The most that anything hides now is a quarter.
+
+A new boxy thing needs its corners written down in `solid.ts`; anything else needs only its height, width and depth in `goods.ts`.
 
 ### Putting a drawing into the painting (25 December 2026)
 
@@ -335,8 +353,10 @@ Now a decoration is painted into the picture itself (`src/garage/dressing.ts`):
 - **In the wall's perspective.** On a side wall it narrows as the wall does.
 - **In the light of its place:** half as much darker or lighter as the painting is there, with a little of the lamps' yellow, and darker toward its foot.
 - **With the room's ink line round it,** drawn with a soft edge, which a small thing's own thin line does not keep.
-- **With a shadow where it touches:** a pool under what stands, a soft fall down the wall behind what hangs. What shines by itself throws its own colour instead.
-- **Where it should be.** Every place was looked at again against the painting: the middle of the cushion, the front of the rack's top. Things on the rack are 1.3 times as large as they were.
+- **With a shadow where it touches.** What shines by itself throws its own colour instead.
+- **Where it should be:** see [the plan](#the-room-as-a-plan-25-december-2026-evening).
+
+The ink line used to be drawn round the outside of the cut-out, where a hair of the sheet's white paper was left, and on the owner's phone that showed as a broken, pale line. It is now drawn along the edge itself.
 
 **The page no longer looks closer than the painting can bear.** And the painting can bear more: `room.jpg`, `doors.jpg` and `tables.jpg` were made larger (3456 across for the room, where it was 2304; 2304 for the other two, where they were 1152) with a small free network for drawings, run on our own machine, with a third of the plain picture mixed back in to keep the owner's brush. Later the same day the five sheets of parts and smaller things followed (2304 across, where they were 1152). `scripts/enlarge.py` does it and says how. (On that day it spoiled two sheets with a dark smear in the corner of every tile; it now holds each tile against the original and makes it again if it strays.) The owner's originals are in the repository's history, and a picture drawn larger to begin with is still better than one made larger.
 
@@ -403,8 +423,11 @@ Still to be settled by the owner:
 
 **The right places, the dark bar and the computer (25 December 2026, later).** Seen, in pictures taken by a machine: six arrangements of the whole room, with something in every spot but the tea table, at the sharpness of the owner's own phone held on its side; the cat, the drinks machine and the wind-bell close up; every program of the computer at 390 × 844 and 667 × 375, and at 360 × 640 and 667 × 411; the job, the checkout, the bolts and the road in the new dark. `garage_computer.js` plays both games with a simple player until their prizes are won, and stops with an error if a price, a prize or a place is wrong. `garage.js`, `garage_shop.js`, `garage_open.js`, `garage_night.js` and `world.js` were run whole and passed. The five enlarged sheets were measured against their originals, corner by corner. **Nobody has tried** any of it on a real phone, and nobody has played either game with a thumb.
 
+**The room as a plan (25 December 2026, evening).** Seen, in pictures taken by a machine at the sharpness of the owner's own phone held on its side: the four views he sent, again, with the same things; the five folded pieces and most of the other large ones close up; two whole arrangements of the room; four places on an upright page. Not every small thing was looked at again. `garage_plan.js` reckons all 102 ways. A save from before was read with things in every place that is gone: nothing bought was lost, but what had no free place left waits in the shop, already paid for. On the machine that makes the pictures the sofa takes about a third of a second to fold, once. **Nobody has tried** it on a real phone.
+
 ## Known limits
 
+- The near end and the back of the sofa are made up from its leather, and are plainer than what was drawn.
 - The first drive out takes a few seconds (about seven on the machine that made the pictures): the whole town is built then, and only once.
 - The road down from the red gate is the same one for every job: what differs is the door, the hour, the stream and what the job is paid for.
 - The differential cannot be seen on the car, and neither can a part's stage once everything is shut, but for the rims.

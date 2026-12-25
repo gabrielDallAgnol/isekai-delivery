@@ -9,9 +9,10 @@ import { byDay, PaintedScene } from '../labs/house/paintedScene';
 import { pictureTexture } from '../labs/house/pictures';
 import { holdToDoor } from '../labs/house/rooms';
 import type { Art } from './art';
-import { Dressing } from './dressing';
-import { DECOR, decorNamed, KINDS, type DecorName, type Hung, type Stages } from './goods';
-import { DESK, DOOR, GARAGE_FIT, garageCamera, RACK, rackPlace, SCREEN, SPOT_NAMES, SPOTS, TABLE, type SpotName } from './place';
+import { Dressing, type Thing } from './dressing';
+import { DECOR, decorNamed, KINDS, type Decor, type DecorName, type Hung, type KindName, type Stages } from './goods';
+import { DESK, DOOR, footOf, GARAGE_FIT, garageCamera, RACK, rackPlace, SCREEN, SPOT_NAMES, SPOTS, TABLE, type Spot, type SpotName } from './place';
+import { SOLIDS, volumeOf, type Volume } from './solid';
 
 /**
  * The garage: one still picture, with the real car standing in it, and a few things put into the picture that can
@@ -39,6 +40,15 @@ const CLOSEST = 1 / 3300;
  */
 const SHOWN = Math.PI - 0.62;
 const NARROW = Math.PI - 0.3;
+/** How tall each part is on its shelf, metres. */
+const PART_TALL: Record<KindName, number> = { tyres: 0.58, engine: 0.54, turbo: 0.34, brakes: 0.36, springs: 0.46, diff: 0.36, steering: 0.4, shell: 0.6 };
+/** A decoration as it is to be put in this place. (What shows its left side is turned over where its right would be seen, and the other way about.) */
+export function thingOf(decor: Decor, drawn: HTMLCanvasElement, spot: Spot): Thing {
+  const solid = SOLIDS[decor.name];
+  const shows = spot.at.x < 0 || Math.abs(Math.sin(spot.turn)) > 0.5 ? 'right' : 'left';
+  const drawnSide = solid ? (decor.name === 'sofa' ? 'right' : 'left') : decor.side;
+  return { drawn, tall: decor.tall, wide: decor.wide ?? 0.95, deep: decor.deep, solid, lit: decor.lit, over: !!drawnSide && drawnSide !== shows };
+}
 
 export class Home {
   readonly painted: PaintedScene;
@@ -232,11 +242,26 @@ export class Home {
     paint.needsUpdate = true;
   }
 
+  /** The room a decoration takes up in a place, metres, or null if there is no picture of it. */
+  volume(decor: Decor, spot: SpotName): Volume | null {
+    const drawn = this.art.decor.get(decor.name);
+    if (!drawn) return null;
+    const { solid, tall, wide, deep } = thingOf(decor, drawn, SPOTS[spot]);
+    const shape = drawn.width / drawn.height;
+    const high = Math.min(tall, wide / shape);
+    const size = solid ?? { wide: high * shape, high, deep: deep ?? (high * shape) / 2 };
+    const { at, turn, kind } = SPOTS[spot];
+    if (kind === 'poster') return volumeOf({ ...size, deep: 0.02 }, at.clone().setY(at.y - size.high / 2), turn);
+    if (kind === 'hook' || kind === 'beam') return volumeOf({ ...size, deep: 0.1 }, at.clone().setY(at.y - size.high), turn);
+    // (What is not a box is not turned either.)
+    return volumeOf(size, footOf(SPOTS[spot], solid || !turn ? size.deep : size.wide), solid ? turn : 0);
+  }
+
   /** Which parts stand on the rack (a kind whose best is on the car has nothing left there), and what hangs where. */
   furnish(onCar: Stages, hung: Hung): void {
     const things: Parameters<Dressing['show']>[0] = new Map();
     KINDS.forEach((kind, i) => {
-      if ((onCar[kind.name] ?? 0) < 3) things.set(`rack/${kind.name}`, { thing: { drawn: this.art.parts.get(kind.name)!, tall: 0.5, wide: 0.5 }, place: { at: rackPlace(i), kind: 'shelf', turn: 0 } });
+      if ((onCar[kind.name] ?? 0) < 3) things.set(`rack/${kind.name}`, { thing: { drawn: this.art.parts.get(kind.name)!, tall: PART_TALL[kind.name], wide: 0.56 }, place: { at: rackPlace(i), kind: 'shelf', turn: 0 } });
     });
     for (const mesh of this.moving.values()) mesh.visible = false;
     for (const spot of SPOT_NAMES) {
@@ -244,7 +269,7 @@ export class Home {
       const drawn = decor && this.art.decor.get(decor.name);
       if (!decor || !drawn) continue;
       const mesh = this.moving.get(decor.name);
-      if (!mesh) things.set(`${spot}/${decor.name}`, { thing: { drawn, tall: decor.tall, wide: decor.wide ?? 0.95, lit: decor.lit, over: decor.side && SPOTS[spot].at.x < 0 }, place: SPOTS[spot] });
+      if (!mesh) things.set(`${spot}/${decor.name}`, { thing: thingOf(decor, drawn, SPOTS[spot]), place: SPOTS[spot] });
       else {
         mesh.visible = true;
         mesh.position.copy(SPOTS[spot].at);
@@ -294,8 +319,11 @@ export class Home {
     const middle = spot.at.clone();
     if (spot.kind === 'door') return this.round([v(DOOR.left - 0.3, -0.1, DOOR.z), v(DOOR.right + 0.3, DOOR.top + 0.4, DOOR.z)], 0);
     if (spot.kind === 'table') return this.round([v(-TABLE.radius, 0, TABLE.z), v(TABLE.radius, 0, TABLE.z), v(0, 0, TABLE.z - TABLE.radius), v(0, 0, TABLE.z + TABLE.radius)], 0.01);
-    if (spot.kind === 'beam') return this.round([middle.clone().add(v(-2.1 * (spot.size ?? 1), -1.1, 0)), middle.clone().add(v(2.1 * (spot.size ?? 1), 0.3, 0))], 0);
-    if (spot.kind === 'floor') return this.round([middle.clone().add(v(-0.95, -0.25, 0)), middle.clone().add(v(0.95, 1.6, 0))], 0);
+    if (spot.kind === 'beam') return this.round([middle.clone().add(v(-2.1, -1.1, 0)), middle.clone().add(v(2.1, 0.3, 0))], 0);
+    if (spot.kind === 'floor') {
+      const foot = footOf(spot, 0.8);
+      return this.round([foot.clone().add(v(-0.95, -0.25, 0)), foot.clone().add(v(0.95, 1.6, 0))], 0);
+    }
     middle.y += spot.kind === 'hook' ? -0.3 : spot.kind === 'poster' ? 0 : 0.2;
     // (On a side wall the room for it runs away from the eye.)
     if (spot.kind === 'poster' && spot.turn) return this.round([middle.clone().add(v(0, -0.62, -0.9)), middle.clone().add(v(0, 0.62, 0.9))], 0.02);

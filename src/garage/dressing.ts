@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { byDay } from '../labs/house/paintedScene';
 import { pictureTexture } from '../labs/house/pictures';
-import type { Spot } from './place';
+import { footOf, type Spot } from './place';
+import { inRoom, paintSolid, type Solid } from './solid';
 
 /**
  * Putting a drawing into the painting, so that it looks painted there and not laid on top (the owner's note of
@@ -12,18 +13,25 @@ import type { Spot } from './place';
  * the perspective of the wall it hangs on, in the light of the place it stands in, with the room's thick ink line round
  * it, and with a shadow where it touches. The patch lies on the backdrop and moves with it, so the two can never differ
  * in sharpness however close the page looks. (Nothing that is put up is ever in front of the car.)
+ *
+ * What stands on the floor has a width, a height and a depth, a foot on the floor and, mostly, a back against a wall:
+ * boxes are folded from their drawings (solid.ts), and the shadow under a thing is the shape of its foot, laid on the
+ * floor and seen from the room's eye.
  */
 export interface Thing {
   drawn: HTMLCanvasElement;
   /** Its height and the most it may be wide, metres. */
   tall: number;
   wide: number;
+  /** How far it goes back (half its width, if not said); and its sides, if it is a box to be folded from its drawing. */
+  deep?: number;
+  solid?: Solid;
   /** It shines by itself. */
   lit?: boolean;
   /** It is turned over, left to right. */
   over?: boolean;
 }
-type Place = Pick<Spot, 'at' | 'kind' | 'turn' | 'size' | 'behind'>;
+type Place = Pick<Spot, 'at' | 'kind' | 'turn' | 'wall' | 'before'>;
 interface Patch { mesh: THREE.Mesh; paint: THREE.MeshBasicMaterial; lit: boolean }
 
 const INK = '#231a16';
@@ -106,48 +114,72 @@ export class Dressing {
       const at = p.clone().project(eye);
       return [(at.x * 0.5 + 0.5) * W, (0.5 - at.y * 0.5) * H];
     };
-    const { drawn } = thing;
-    const { kind, turn, size = 1 } = place;
+    const { drawn, solid } = thing;
+    const { kind, turn } = place;
     const stands = kind === 'shelf' || kind === 'floor';
     const shape = drawn.width / drawn.height;
-    const high = Math.min(thing.tall, thing.wide / shape) * size;
+    const high = solid ? solid.high : Math.min(thing.tall, thing.wide / shape);
     const half = (high * shape) / 2;
-    // Its two ends, along the way it faces. What stands is drawn as the eye sees it and is not turned.
+    const deep = solid?.deep ?? thing.deep ?? half;
+    // Its two ends, along the way it faces. What stands and is not a box is drawn as the eye sees it, and is not turned.
     const way = stands ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(Math.cos(turn), 0, -Math.sin(turn));
-    const foot = place.at.clone();
+    // (Against a side wall that is its width, which then runs out from the wall.)
+    const middle = stands ? footOf(place, solid || !turn ? deep : half * 2) : place.at.clone();
+    const foot = middle.clone();
     if (kind === 'poster') foot.y -= high / 2;
-    else if (kind === 'hook' || kind === 'beam') foot.y -= high - (kind === 'hook' ? 0.01 : 0.03);
+    else if (kind === 'hook' || kind === 'beam') foot.y -= high - (kind === 'hook' ? 0 : 0.03);
+    // (A drawing's lowest dot is the front of its foot, and it is as large as it is there.)
+    if (stands) foot.z += deep * 0.42;
+    // (It hangs by its cord, wherever in the drawing that is.)
+    if (kind === 'hook') foot.x -= (cordOf(drawn) * 2 - 1) * half;
     const corner = (along: number, up: number) => seen(foot.clone().addScaledVector(way, along * half).setY(foot.y + up * high));
+    const stand = { at: middle, turn, over: !!thing.over };
 
-    // What it stands on is seen at a slant: its base goes back as far as this, in dots, for each dot it is wide.
-    const slant = stands ? Math.max(0.02, (eye.position.y - foot.y) / Math.hypot(foot.x, foot.z)) : 0;
     const [ax, ay] = corner(-1, 0);
     const [bx] = corner(1, 0);
-    // (The drawing's lowest dot is the front of its base, and `at` is the middle of it.)
-    const sink = stands ? (bx - ax) * 0.3 * slant : 0;
-    const corners = [corner(-1, 0), corner(1, 0), corner(-1, 1), corner(1, 1)];
+    // The shape of its foot on the floor, a little larger than it is by `more` metres.
+    const print = (more: number): Array<[number, number]> => {
+      if (solid) {
+        const at = inRoom(solid, stand);
+        return ([[-more, -more], [solid.wide + more, -more], [solid.wide + more, solid.deep + more], [-more, solid.deep + more]] as const).map(([s, t]) => seen(at([s, 0, t])));
+      }
+      // (As wide as the drawing is where it touches: a pine's pot, and not its branches.)
+      const [from, to] = footIn(drawn).map((u) => ((thing.over ? 1 - u : u) * 2 - 1) * half);
+      return Array.from({ length: 28 }, (_, i) => {
+        const a = (i / 28) * Math.PI * 2;
+        return seen(middle.clone().add(new THREE.Vector3((from + to) / 2 + Math.cos(a) * (Math.abs(to - from) / 2 + more), 0, Math.sin(a) * (deep * 0.46 + more))));
+      });
+    };
+    const corners = solid
+      ? [0, solid.high].flatMap((h) => [0, solid.wide].flatMap((s) => [0, solid.deep].map((t) => seen(inRoom(solid, stand)([s, h, t])))))
+      : [corner(-1, 0), corner(1, 0), corner(-1, 1), corner(1, 1)];
     const fine = W / 3456;
-    const room_ = (thing.lit ? 90 : 26) * fine + (stands ? (bx - ax) * 0.12 : 0);
-    const x0 = Math.floor(Math.min(...corners.map((c) => c[0])) - room_);
-    const y0 = Math.floor(Math.min(...corners.map((c) => c[1])) - room_);
-    const x1 = Math.ceil(Math.max(...corners.map((c) => c[0])) + room_);
-    const y1 = Math.ceil(Math.max(...corners.map((c) => c[1])) + room_ + sink);
+    const room_ = (thing.lit ? 90 : 34) * fine;
+    const around = stands ? [...corners, ...print(0.08)] : corners;
+    const x0 = Math.floor(Math.min(...around.map((c) => c[0])) - room_);
+    const y0 = Math.floor(Math.min(...around.map((c) => c[1])) - room_);
+    const x1 = Math.ceil(Math.max(...around.map((c) => c[0])) + room_);
+    const y1 = Math.ceil(Math.max(...around.map((c) => c[1])) + room_);
     const [w, h] = [x1 - x0, y1 - y0];
+    const [topY, lowY] = [Math.min(...corners.map((c) => c[1])), Math.max(...corners.map((c) => c[1]))];
 
     // ---- The thing itself: brought down to the room's own fineness, and set in the wall's perspective.
     const layer = canvasOf(w, h);
     const g = layer.getContext('2d')!;
     g.imageSmoothingQuality = 'high';
-    const least = brought(drawn, (Math.max(corners[0][1] - corners[2][1], corners[1][1] - corners[3][1]) * SHOWS) / FINER, !!thing.over);
-    if (stands || !turn) g.drawImage(least, ax - x0, corners[2][1] - y0 + sink, bx - ax, ay - corners[2][1]);
+    if (solid) paintSolid(g, solid, stand, drawn, eye, W, H, x0, y0, SHOWS / FINER, INK, 2.2 * fine);
     else {
-      const strips = Math.max(8, Math.ceil(Math.abs(bx - ax) / 2));
-      for (let i = 0; i < strips; i++) {
-        const [from, to] = [i / strips, (i + 1) / strips];
-        const [lx, ly] = corner(from * 2 - 1, 0);
-        const [rx] = corner(to * 2 - 1, 0);
-        const [, ty] = corner(from * 2 - 1, 1);
-        g.drawImage(least, from * least.width, 0, least.width / strips, least.height, Math.min(lx, rx) - x0, ty - y0, Math.abs(rx - lx) + 1, ly - ty);
+      const least = brought(drawn, (Math.max(corners[0][1] - corners[2][1], corners[1][1] - corners[3][1]) * SHOWS) / FINER, !!thing.over);
+      if (stands || !turn) g.drawImage(least, ax - x0, corners[2][1] - y0, bx - ax, ay - corners[2][1]);
+      else {
+        const strips = Math.max(8, Math.ceil(Math.abs(bx - ax) / 2));
+        for (let i = 0; i < strips; i++) {
+          const [from, to] = [i / strips, (i + 1) / strips];
+          const [lx, ly] = corner(from * 2 - 1, 0);
+          const [rx] = corner(to * 2 - 1, 0);
+          const [, ty] = corner(from * 2 - 1, 1);
+          g.drawImage(least, from * least.width, 0, least.width / strips, least.height, Math.min(lx, rx) - x0, ty - y0, Math.abs(rx - lx) + 1, ly - ty);
+        }
       }
     }
     // (Its outline alone, for the shadows and the ink.)
@@ -164,7 +196,7 @@ export class Dressing {
       const by = here.map((c, i) => Math.min(1, Math.max(0.68, 1 + 0.55 * (c / this.mean[i] - 1.05))) * [0.97, 0.93, 0.85][i]);
       const keep = canvasOf(w, h);
       keep.getContext('2d')!.drawImage(layer, 0, 0);
-      const shade = g.createLinearGradient(0, corners[2][1] - y0, 0, ay - y0);
+      const shade = g.createLinearGradient(0, topY - y0, 0, lowY - y0);
       const tone = (f: number) => `rgb(${by.map((c) => Math.round(255 * Math.min(1, c * f))).join()})`;
       shade.addColorStop(0, tone(1.04));
       shade.addColorStop(1, tone(stands ? 0.84 : 0.97));
@@ -193,38 +225,42 @@ export class Dressing {
       const glow = glowOf(drawn);
       for (const [blur, much] of [[80, 0.5], [40, 0.45], [14, 0.4]]) cast(plain, 0, 0, blur * fine, `rgba(${glow},${much})`);
     } else if (stands) {
-      // A pool under it, as wide as it is, and close dark where it touches.
-      const [cx, cy, rx] = [(ax + bx) / 2 - x0, ay - y0 + sink * 0.2, (bx - ax) * 0.6];
-      const ry = Math.max(3.5 * fine, rx * slant * 0.72);
-      c.save();
-      c.translate(cx, cy);
-      c.scale(1, ry / rx);
-      const pool = c.createRadialGradient(0, 0, rx * 0.35, 0, 0, rx);
-      pool.addColorStop(0, 'rgba(30,20,14,.62)');
-      pool.addColorStop(0.6, 'rgba(30,20,14,.3)');
-      pool.addColorStop(1, 'rgba(30,20,14,0)');
-      c.fillStyle = pool;
-      c.beginPath();
-      c.arc(0, 0, rx, 0, 7);
-      c.fill();
-      c.restore();
-      c.save();
-      c.beginPath();
-      c.rect(0, ay - y0 + sink - (ay - corners[2][1]) * 0.12, w, h);
-      c.clip();
-      cast(plain, 0, 2.2 * fine, 4 * fine, 'rgba(30,20,14,.75)');
-      c.restore();
+      // The shape of its foot, three times: wide and faint, closer, and dark where it touches. The lamps hang over the
+      // middle of the room, so the wide one falls away from there.
+      const small = kind === 'shelf' ? 0.4 : 1;
+      const away = Math.sign(middle.x || 1) * 0.05 * small;
+      for (const [more, blur, much, off] of [[0.07, 13, 0.3, 1], [0.03, 6, 0.42, 0.5], [0, 2.5, 0.6, 0]]) {
+        const base = canvasOf(w, h);
+        const b = base.getContext('2d')!;
+        b.beginPath();
+        for (const [x, y] of print(more * small)) b.lineTo(x - x0, y - y0);
+        b.closePath();
+        b.fill();
+        const [mx] = seen(middle);
+        cast(base, seen(middle.clone().add(new THREE.Vector3(away * off, 0, 0)))[0] - mx, 0, blur * (small < 1 ? 0.6 : 1) * fine, `rgba(30,20,14,${much})`);
+      }
+      // (And a breath of shade on the wall it stands against.)
+      if (place.wall) cast(plain, Math.sign(middle.x || 1) * 5 * fine, 2 * fine, 16 * fine, 'rgba(30,20,14,.3)');
+    } else if (kind === 'hook') {
+      // It hangs a hand's breadth off the wall: a faint, soft shadow close beside it.
+      cast(plain, Math.sign(foot.x || 1) * 4 * fine, 3 * fine, 8 * fine, 'rgba(50,32,20,.34)');
     } else if (kind !== 'beam') {
-      // The lamps hang over the middle of the room: a shadow falls down the wall and away from there.
-      const out = (kind === 'hook' ? 9 : 4) * fine * Math.sign(foot.x || 1);
-      cast(plain, out, (kind === 'hook' ? 11 : 6) * fine, 9 * fine, 'rgba(30,20,14,.6)');
-      cast(plain, out * 0.3, 2 * fine, 3 * fine, 'rgba(30,20,14,.5)');
+      // Flat on the wall: a thin edge of shade under it.
+      cast(plain, Math.sign(foot.x || 1) * 1.5 * fine, 2.5 * fine, 5 * fine, 'rgba(30,20,14,.5)');
     }
-    // The room is drawn with a thicker pen than a small thing keeps when it is made this small.
-    if (!thing.lit) c.drawImage(lineRound(plain, 1.5 * fine), 0, 0);
     c.drawImage(layer, 0, 0);
-    // (Something painted stands before it, and hides its foot.)
-    if (place.behind) c.clearRect(0, place.behind * H - y0, w, h);
+    // The room is drawn with a thicker pen than a small thing keeps when it is made this small. (Over the edge of it, not
+    // round it: a cut-out keeps a hair of its white paper there, which showed as a broken, pale line.)
+    if (!thing.lit) c.drawImage(lineRound(plain, (kind === 'hook' ? 1 : 1.4) * fine, (solid ? 1 : kind === 'hook' ? 0.2 : 0.8) * fine), 0, 0);
+    // Something painted stands before it, and hides what is behind it.
+    if (place.before) {
+      c.globalCompositeOperation = 'destination-out';
+      c.beginPath();
+      for (const [u, v] of place.before) c.lineTo(u * W - x0, v * H - y0);
+      c.closePath();
+      c.fill();
+      c.globalCompositeOperation = 'source-over';
+    }
 
     // ---- On the backdrop, after it and before all else. (Blended, and yet drawn with what is solid: so the car covers it.)
     const paint = new THREE.MeshBasicMaterial({ map: pictureTexture(canvas), color: this.day, fog: false, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
@@ -241,10 +277,10 @@ export class Dressing {
 }
 
 /**
- * An ink line round a drawing, this many dots wide, and as soft at its edge as the drawing's own. It goes round it and
- * not into the gaps that are seen through (a fan's guard, a steering wheel).
+ * An ink line along the edge of a drawing, so many dots outward and so many inward, as soft at its ends as a pen's. It
+ * goes round it and not into the gaps that are seen through (a fan's guard, a steering wheel).
  */
-function lineRound(plain: HTMLCanvasElement, wide: number): HTMLCanvasElement {
+function lineRound(plain: HTMLCanvasElement, outward: number, inward: number): HTMLCanvasElement {
   const { width: w, height: h } = plain;
   const { data } = plain.getContext('2d')!.getImageData(0, 0, w, h);
   const solid = new Uint8Array(w * h);
@@ -253,39 +289,68 @@ function lineRound(plain: HTMLCanvasElement, wide: number): HTMLCanvasElement {
   const out = new Uint8Array(w * h);
   const queue = [0];
   out[0] = 1;
+  const edge: number[] = [];
   while (queue.length) {
     const p = queue.pop()!;
     const x = p % w;
-    if (x > 0 && !out[p - 1] && solid[p - 1] <= 90) (out[p - 1] = 1), queue.push(p - 1);
-    if (x < w - 1 && !out[p + 1] && solid[p + 1] <= 90) (out[p + 1] = 1), queue.push(p + 1);
-    if (p >= w && !out[p - w] && solid[p - w] <= 90) (out[p - w] = 1), queue.push(p - w);
-    if (p < w * (h - 1) && !out[p + w] && solid[p + w] <= 90) (out[p + w] = 1), queue.push(p + w);
+    let on = false;
+    const go = (q: number) => {
+      if (out[q]) return;
+      if (solid[q] > 110) on = true;
+      else (out[q] = 1), queue.push(q);
+    };
+    if (x > 0) go(p - 1);
+    if (x < w - 1) go(p + 1);
+    if (p >= w) go(p - w);
+    if (p < w * (h - 1)) go(p + w);
+    if (on) edge.push(p);
   }
-  // Each dot outside is as dark as the darkest of the drawing within the pen's reach, less so at the very end of it.
-  const far = Math.ceil(wide);
-  const reach: Array<[number, number, number]> = [];
-  for (let dy = -far; dy <= far; dy++) for (let dx = -far; dx <= far; dx++) if (dx || dy) reach.push([dx, dy, Math.min(1, wide + 0.5 - Math.hypot(dx, dy))]);
-  const near = reach.filter(([, , much]) => much > 0).sort((a, b) => b[2] - a[2]);
+  // The pen goes along the edge: each dot is as dark as the nearest bit of the edge makes it.
+  const far = Math.ceil(Math.max(outward, inward)) + 1;
+  const ink = new Uint8Array(w * h);
+  for (const e of edge) {
+    const [ex, ey] = [e % w, (e / w) | 0];
+    for (let y = Math.max(0, ey - far); y <= Math.min(h - 1, ey + far); y++) {
+      for (let x = Math.max(0, ex - far); x <= Math.min(w - 1, ex + far); x++) {
+        const p = y * w + x;
+        const much = Math.min(1, (out[p] ? outward : inward) + 0.5 - Math.hypot(x - ex, y - ey)) * 235;
+        if (much > ink[p]) ink[p] = much;
+      }
+    }
+  }
   const made = canvasOf(w, h);
   const g = made.getContext('2d')!;
   const image = g.createImageData(w, h);
-  const [r, gr, b] = [0x23, 0x1a, 0x16];
-  for (let y = far; y < h - far; y++) {
-    for (let x = far; x < w - far; x++) {
+  // (Drawn a little softly: the steps of the cut edge would show in it.)
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
       const p = y * w + x;
-      let most = solid[p];
-      if (out[p]) {
-        for (const [dx, dy, much] of near) {
-          const v = solid[p + dy * w + dx] * much;
-          if (v > most) most = v;
-          if (most > 254) break;
-        }
-      } else if (most <= 90) continue;
-      image.data.set([r, gr, b, most], p * 4);
+      const cross = ink[p - 1] + ink[p + 1] + ink[p - w] + ink[p + w];
+      const all = ink[p] * 4 + cross * 2 + ink[p - w - 1] + ink[p - w + 1] + ink[p + w - 1] + ink[p + w + 1];
+      if (all) image.data.set([0x23, 0x1a, 0x16, Math.min(235, (all / 16) * 1.25)], p * 4);
     }
   }
   g.putImageData(image, 0, 0);
   return made;
+}
+
+/** From where to where a drawing touches what it stands on, in shares of its width. */
+function footIn(drawn: HTMLCanvasElement): [number, number] {
+  const { width: w } = drawn;
+  const deep = Math.max(2, Math.round(drawn.height * 0.1));
+  const { data } = drawn.getContext('2d', { willReadFrequently: true })!.getImageData(0, drawn.height - deep, w, deep);
+  let [from, to] = [w, 0];
+  for (let p = 0; p < w * deep; p++) if (data[p * 4 + 3] > 120) (from = Math.min(from, p % w)), (to = Math.max(to, p % w));
+  return to > from ? [from / w, to / w] : [0, 1];
+}
+
+/** Where a drawing's cord ends at the top, in shares of its width. */
+function cordOf(drawn: HTMLCanvasElement): number {
+  const deep = Math.max(2, Math.round(drawn.height * 0.02));
+  const { data } = drawn.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, drawn.width, deep);
+  let [sum, all] = [0, 0];
+  for (let p = 0; p < drawn.width * deep; p++) (sum += (p % drawn.width) * data[p * 4 + 3]), (all += data[p * 4 + 3]);
+  return all ? sum / all / drawn.width : 0.5;
 }
 
 /** Brought down to so many dots tall, by halves first so that no line is skipped; and turned over if asked. */
