@@ -103,6 +103,9 @@ export const STUFF = {
   under: stuff(0x1b191b),
   plate: stuff(0xe9e7e0),
   steel: stuff(0x9ba0a4),
+  /** The town smith's: plates beaten black, and what holds them. */
+  iron: stuff(0x4d5359),
+  brass: stuff(0xc99b45),
   lens: stuff(0xc9ccca),
   lensCore: stuff(0xf1f1ec),
   yellow: stuff(0xe9ae35),
@@ -194,10 +197,10 @@ export class Sheet {
       for (let j = j0; j < j1; j++) {
         const bit = tidy(clip(clip(slab, 1, j * cell[1], 1), 1, (j + 1) * cell[1], -1));
         if (bit.length < 3) continue;
-        const faces = bit.length === 4 && round4(bit) ? this.halves(bit.map((c) => place(c)[0])) : THREE.ShapeUtils.triangulateShape(bit.map(([u, v]) => new THREE.Vector2(u, v)), []);
+        const faces = bit.length === 4 && round4(bit) ? this.halves(bit.map((c) => place(c)[0])) : THREE.ShapeUtils.triangulateShape(bowed(bit), []);
         for (const [a, b, c] of faces) {
           const [pa, pb, pc] = [bit[a], bit[b], bit[c]];
-          if (Math.abs((pb[0] - pa[0]) * (pc[1] - pa[1]) - (pc[0] - pa[0]) * (pb[1] - pa[1])) < 1e-9) continue;
+          if (Math.abs((pb[0] - pa[0]) * (pc[1] - pa[1]) - (pc[0] - pa[0]) * (pb[1] - pa[1])) < 1e-13) continue;
           const [ka, kb, kc] = [place(pa), place(pb), place(pc)];
           sides.forEach((_, s) => this.triangle(ka[s], kb[s], kc[s], !deep));
         }
@@ -243,7 +246,7 @@ export class Sheet {
     }
   }
   /** A plain solid, given whole; or its likeness for the other side of the car. */
-  solid(geometry: THREE.BufferGeometry, as: Stuff, other = false): void {
+  solid(geometry: THREE.BufferGeometry, as: Stuff, other = false, ink = true): void {
     const s = other ? -1 : 1;
     const [at, n] = [geometry.getAttribute('position'), geometry.getAttribute('normal')];
     const out = weldedNormals(geometry).getAttribute('normal');
@@ -254,7 +257,7 @@ export class Sheet {
     for (let i = 0; i < (index ? index.count : at.count); i += 3) {
       const face = [which(i), which(i + (other ? 2 : 1)), which(i + (other ? 1 : 2))];
       this.index.push(...face);
-      this.inked.push(...face);
+      if (ink) this.inked.push(...face);
     }
   }
   /** A line of ink along a path. `wide` is all its width, metres. */
@@ -362,6 +365,10 @@ function clip(poly: Corner[], k: 0 | 1, at: number, way: 1 | -1): Corner[] {
       const t = da / (da - db);
       const c: Corner = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
       c[k] = at;
+      // (Between two near places on a joint it lies on the straight line between them, as it does for the panel on the
+      // other side, whose cells cut the joint elsewhere. Settled on the skin, each would leave the other by a hair.)
+      const [p, q] = [a[2], b[2]];
+      if (p && q && Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) < 0.0075) c[2] = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t];
       out.push(c);
     }
   }
@@ -377,10 +384,51 @@ function tidy(poly: Corner[]): Corner[] {
 const round4 = (p: Corner[]): boolean => {
   const turns = p.map((b, i) => {
     const [a, c] = [p[(i + 3) % 4], p[(i + 1) % 4]];
-    return Math.sign((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]));
+    const turn = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
+    return Math.abs(turn) < 1e-10 ? 0 : Math.sign(turn);
   });
-  return turns.every((t) => t === turns[0]);
+  return turns[0] !== 0 && turns.every((t) => t === turns[0]);
 };
+/**
+ * A face's corners, to be cut into triangles. Close places in a row along a joint are laid on the straight line between
+ * the first and the last of them and drawn in by a hair, so that every one of them is joined to the far side of the face.
+ * Left as they are, a straight row would be left out, and a curved one cut into slivers out of three of its own places:
+ * those stand across the skin like a small ledge, and from above or below the car shows a crack there.
+ */
+function bowed(p: Corner[]): THREE.Vector2[] {
+  const n = p.length;
+  const flat = p.map(([u, v]) => new THREE.Vector2(u, v));
+  const gentle = p.map((b, i) => {
+    const [a, c] = [p[(i + n - 1) % n], p[(i + 1) % n]];
+    const [x0, y0, x1, y1] = [b[0] - a[0], b[1] - a[1], c[0] - b[0], c[1] - b[1]];
+    const [turn, on, l0, l1] = [Math.abs(x0 * y1 - y0 * x1), x0 * x1 + y0 * y1, Math.hypot(x0, y0), Math.hypot(x1, y1)];
+    return on > 0 && (turn < 1e-7 * (l0 + l1) || (!!b[2] && l0 < 0.0075 && l1 < 0.0075 && turn < 0.2 * l0 * l1));
+  });
+  const first = gentle.indexOf(false);
+  if (first < 0 || !gentle.includes(true)) return flat;
+  const inward = Math.sign(area(p));
+  for (let k = 0; k < n; k++) {
+    const from = (first + k) % n;
+    if (gentle[from]) continue;
+    let many = 1;
+    while (gentle[(from + many) % n]) many++;
+    if (many === 1) continue;
+    const [a, c] = [p[from], p[(from + many) % n]];
+    const long = Math.hypot(c[0] - a[0], c[1] - a[1]);
+    const [x, y] = [(c[0] - a[0]) / long, (c[1] - a[1]) / long];
+    const off = (q: Corner): number => ((q[1] - a[1]) * x - (q[0] - a[0]) * y) * inward;
+    const row = Array.from({ length: many - 1 }, (_, m) => (from + m + 1) % n);
+    // (Not where the face is so thin that its far side would be in the way.)
+    const far = p.filter((q, i) => q !== a && q !== c && !row.includes(i)).map(off);
+    if (far.some((d) => d < 2 * Math.max(...row.map((i) => Math.abs(off(p[i])))) + 2e-5)) continue;
+    for (const i of row) {
+      const t = ((p[i][0] - a[0]) * x + (p[i][1] - a[1]) * y) / long;
+      const by = 4e-5 * t * (1 - t) * inward;
+      flat[i].set(a[0] + x * long * t - y * by, a[1] + y * long * t + x * by);
+    }
+  }
+  return flat;
+}
 const area = (p: Corner[]): number => p.reduce((sum, a, i) => sum + a[0] * p[(i + 1) % p.length][1] - p[(i + 1) % p.length][0] * a[1], 0) / 2;
 function bridge(ring: Corner[], hole: Corner[]): Corner[] {
   let h = hole;
