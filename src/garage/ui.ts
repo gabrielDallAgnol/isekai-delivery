@@ -1,7 +1,6 @@
 import type { Art } from './art';
-import type { Delivery } from './delivery';
 import { STANCE, STANCE_NAMES, STANDS, isFree, optionsOf, type LookName, type StanceName, type Wears } from '../car/wardrobe';
-import { DECOR, decorNamed, fittedFrom, JOBS, KINDS, kindNamed, MOST_SLIDES, yen, type DecorName, type Job, type JobName, type KindName } from './goods';
+import { DECOR, decorNamed, fittedFrom, HEAT, JOBS, KINDS, kindNamed, TROUBLE_DOCKS, yen, type DecorName, type Job, type JobName, type KindName } from './goods';
 import type { Free } from './home';
 import { SPOT_KINDS, SPOT_NAMES, SPOTS, type SpotName } from './place';
 import { owns, type Save } from './save';
@@ -31,8 +30,36 @@ export interface Showing {
   fit: { kind: KindName; stage: number; tight: number; turn: number } | null;
   /** How the car is handled: easy, or drift (src/car/handling.ts). */
   easy: boolean;
-  /** A paper with words on it: the receipt at the town's gate, the pay when it comes home. */
-  note: { title: string; rows: Array<[string, string]>; words: string; buttons: Array<[string, string]> } | null;
+  /** A paper with words on it: an errand offered in the street, the receipt at a door, the pay when it comes home. `face` is whose words they are: a picture, a name and where they are. */
+  note: { title: string; rows: Array<[string, string]>; words: string; buttons: Array<[string, string]>; face?: { picture: string; called: string; at: string } } | null;
+}
+
+/** What the paper on the road shows: the money, the job in hand, and its one measure. */
+export interface RoadView {
+  /** In the tin at home, and in the pocket: earned on this outing and not yet brought home. */
+  money: number;
+  carried: number;
+  job: Job | null;
+  handed: boolean;
+  whole: number;
+  slides: number;
+  most: number;
+  /** A slide is being held now. */
+  sliding: boolean;
+  /** Hot food: seconds since it was taken. */
+  seconds: number;
+  /** Trouble: the worth of what has been broken that was not asked for. */
+  other: number;
+}
+
+/** Minutes and seconds, as a clock shows them. */
+export const clock = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+/** What a job pays and for what, in a line or two: on the job board before it is taken, and on an errand's card. */
+export function paysFor(j: Job): string[] {
+  if (j.kind === 'sideways') return [`${yen(j.slide)} a clean slide, up to ${j.most ?? 4}`, `${yen(j.pays)} for arriving`];
+  if (j.kind === 'clock' && j.marks) return HEAT.slice(0, 3).map((heat, i) => `${heat.name}: under ${clock(j.marks![i])}, ${yen(j.pays * heat.share)}`);
+  if (j.kind === 'trouble') return [`${yen(j.pays)} when it is down`, `less ${yen(TROUBLE_DOCKS * 2)} for each barrel's worth of anything else`];
+  return [`${yen(j.pays)} if whole`, ...(j.slide ? [`+${yen(j.slide)} a clean slide`] : [])];
 }
 
 const CSS = `
@@ -73,7 +100,7 @@ const CSS = `
 .crt .job.on { border-color:#9ff2bb; background:rgba(143,242,187,.1); }
 .crt .job b { font-size:15.5px; } .crt .tag { background:#9ff2bb; color:#0c1f18; padding:1px 7px; font-weight:800; margin-right:8px; font-size:13px; }
 .crt .job p { margin:6px 0 7px; color:#79c795; font-size:13px; line-height:1.4; }
-.crt .pay { display:flex; justify-content:space-between; gap:10px; font-size:13px; }
+.crt .pay { display:flex; justify-content:space-between; gap:10px; font-size:13px; } .crt .pays { display:block; font-size:13px; } .crt .pays span { display:block; }
 .crt .foot { color:#79c795; font-size:12.5px; margin:2px 0 0; }
 /* Parts. */
 .g .rack { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; } .g .rack.four { grid-template-columns:repeat(4,1fr); gap:7px; }
@@ -130,10 +157,25 @@ const CSS = `
 .g table { width:100%; border-collapse:collapse; } .g td { padding:7px 0; border-bottom:1.5px dashed var(--edge); } .g td:last-child { text-align:right; font-weight:750; font-variant-numeric:tabular-nums; } .g tr:last-child td { font-size:19px; font-weight:800; border-bottom:0; }
 /* On the road. */
 #g-road { position:fixed; left:10px; right:10px; top:calc(10px + env(safe-area-inset-top)); z-index:4; display:flex; align-items:flex-start; justify-content:space-between; gap:8px; pointer-events:none; }
-#g-road .slip { background:var(--paper); border-radius:5px; padding:8px 12px 9px; box-shadow:0 2px 0 rgba(0,0,0,.35); min-width:172px; }
-#g-road .meter { height:9px; background:#c9b78f; border-radius:3px; margin:5px 0 7px; overflow:hidden; } #g-road .meter i { display:block; height:100%; background:#2f6a4c; }
-#g-road .marks { display:flex; gap:5px; align-items:center; } #g-road .marks i { width:11px; height:11px; transform:rotate(45deg); border:2px solid var(--ink); margin-right:3px; } #g-road .marks i.on { background:var(--red); border-color:var(--red); } #g-road .marks i.now { background:#f2b13c; }
+#g-road .left { display:flex; flex-direction:column; align-items:flex-start; gap:7px; min-width:0; }
+#g-road .tin { position:relative; background:var(--paper); padding:5px 12px 5px 22px; border-radius:3px 6px 6px 3px; box-shadow:0 2px 0 rgba(0,0,0,.35); font-size:16px; transform:rotate(-1.2deg); }
+#g-road .tin::before { content:""; position:absolute; left:8px; top:50%; width:7px; height:7px; margin-top:-4px; border-radius:50%; background:#2b2220; }
+#g-road .tin small { font-size:12.5px; color:#2f6a4c; margin-left:7px; }
+#g-road .slip { background:var(--paper); border-radius:5px; padding:7px 11px 8px; box-shadow:0 2px 0 rgba(0,0,0,.35); width:204px; max-width:calc(100vw - 118px); box-sizing:border-box; }
+#g-road .slip .tag { display:inline-block; background:var(--ink); color:var(--paper); font-weight:800; font-size:10.5px; letter-spacing:.07em; padding:2px 6px; border-radius:2px; vertical-align:2px; margin-right:6px; }
+#g-road .slip b { font-size:14.5px; line-height:1.2; } #g-road .slip .who { font-size:12.5px; color:var(--soft); line-height:1.25; margin:1px 0 0; }
+#g-road .meter { height:9px; background:#c9b78f; border-radius:3px; margin:6px 0 0; overflow:hidden; } #g-road .meter i { display:block; height:100%; background:#2f6a4c; }
+#g-road .row { display:flex; justify-content:space-between; align-items:baseline; gap:8px; font-size:12.5px; margin-top:4px; }
+#g-road .marks { display:flex; gap:5px; align-items:center; margin-top:7px; } #g-road .marks i { width:11px; height:11px; transform:rotate(45deg); border:2px solid var(--ink); margin-right:3px; } #g-road .marks i.on { background:var(--red); border-color:var(--red); } #g-road .marks i.now { background:#f2b13c; }
+#g-road .marks.few i { width:8px; height:8px; border-width:1.5px; }
+#g-road .time { font-size:25px; font-weight:800; font-variant-numeric:tabular-nums; line-height:1; margin-top:6px; } #g-road .time small { display:block; font-size:12px; font-weight:700; margin-top:4px; color:var(--soft); }
 #g-road .side { display:flex; flex-direction:column; gap:7px; pointer-events:auto; } #g-road .side button { min-height:44px; min-width:76px; padding:0 12px; border-radius:7px; background:rgba(28,22,24,.72); color:#fff7e8; font-weight:700; font-size:13.5px; }
+#g-road #trouble { margin:1px 0 0 2px; }
+/* Whose words a paper's are. */
+.g .face { display:flex; gap:12px; align-items:center; margin:0 0 9px; } .g .face img { width:62px; height:62px; flex:none; border-radius:7px; border:2.5px solid var(--ink); background:#e3d3ae; object-fit:cover; }
+.g .face b { display:block; font-size:16.5px; } .g .face span { color:var(--soft); font-size:13px; line-height:1.25; display:block; }
+.g .said { margin:0 0 9px; font-size:15.5px; line-height:1.4; }
+#g-sheet.note { height:auto; max-height:min(58vh,500px); }
 #g-toast { position:fixed; left:50%; top:max(22%, calc(168px + env(safe-area-inset-top))); transform:translateX(-50%); z-index:5; background:var(--ink); color:#fff2d8; font-weight:750; font-size:17px; padding:9px 18px; border-radius:5px; white-space:nowrap; max-width:92vw; overflow:hidden; text-overflow:ellipsis; pointer-events:none; }
 #g-toast.good { background:var(--red); }
 #g-hint { background:rgba(28,22,24,.78); color:#fff2d8; border-radius:6px; padding:7px 13px; font-size:14px; text-align:center; pointer-events:none!important; }
@@ -147,6 +189,14 @@ export class Ui {
   private foot = document.createElement('div');
   private sheet = document.createElement('div');
   private road = document.createElement('div');
+  /** The left of the paper on the road: whatever else belongs under the job is put in here. */
+  readonly roadLeft = document.createElement('div');
+  private roadTin = document.createElement('div');
+  private roadSlip = document.createElement('div');
+  /** Everything that is on the page: for whatever else is laid over the picture. */
+  get page(): HTMLElement {
+    return this.root;
+  }
   private toast = document.createElement('div');
   private black = document.createElement('div');
   private images = new Map<string, string>();
@@ -175,6 +225,15 @@ export class Ui {
     this.black.id = 'g-black';
     this.toast.setAttribute('role', 'status');
     this.toast.style.display = 'none';
+    // The paper on the road: the money and the job (written again when they change), the trouble marks under them
+    // (whoever makes them hands them over: `roadLeft`), and three buttons, which are made once.
+    this.roadTin.className = 'tin num';
+    this.roadLeft.className = 'left';
+    this.roadLeft.append(this.roadTin, this.roadSlip);
+    const side = document.createElement('div');
+    side.className = 'side';
+    side.innerHTML = '<button data-act="open" data-with="ecu">ECU</button><button data-act="home">Go home</button><button data-act="unstick">Back on road</button>';
+    this.road.append(this.roadLeft, side);
     this.root.append(this.black, this.money, this.foot, this.sheet, this.road, this.toast);
     document.body.appendChild(this.root);
     this.root.addEventListener('click', (e) => {
@@ -262,7 +321,7 @@ export class Ui {
     sheet.dataset.page = page;
     const tabsAt = sheet.querySelector('nav')?.scrollLeft ?? 0;
     sheet.style.display = s.panel ? 'flex' : 'none';
-    sheet.className = s.panel === 'jobs' ? 'crt' : s.panel === 'ecu' ? 'ecu' : '';
+    sheet.className = s.panel === 'jobs' ? 'crt' : s.panel === 'ecu' ? 'ecu' : s.panel === 'note' ? 'note' : '';
     if (!s.panel) return;
     const [title, body] = this.panel(save, s);
     const tabs = s.panel === 'car' ? `<nav>${TABS.map((t) => `<button class="${t.name === s.tab ? 'on' : ''}" data-act="tab" data-with="${t.name}">${t.title}</button>`).join('')}</nav>` : '';
@@ -343,8 +402,9 @@ export class Ui {
         `${JOBS.map((j: Job) => {
           const on = save.job === j.name;
           const times = save.done[j.name as JobName] ?? 0;
-          return `<button class="job ${on ? 'on' : ''}" data-act="job" data-with="${j.name}" aria-pressed="${on}"><span class="tag">${j.tag}</span><b>${j.title}</b><p>${j.asks}</p><span class="pay"><span>${yen(j.pays)} if whole</span><span>+${yen(j.slide)} a clean slide</span></span><span class="pay" style="margin-top:5px"><span>${times ? `done ${times} time${times > 1 ? 's' : ''}` : '&nbsp;'}</span><span>${on ? 'LOADED &#9632;' : 'TAKE IT &gt;'}</span></span></button>`;
-        }).join('')}<p class="foot">Nobody pays for speed. Up to ${MOST_SLIDES} slides count on one run.</p>`,
+          const best = save.best[j.name as JobName] ?? 0;
+          return `<button class="job ${on ? 'on' : ''}" data-act="job" data-with="${j.name}" aria-pressed="${on}"><span class="tag">${j.tag}</span><b>${j.title}</b><p>${j.asks}</p><span class="pays">${paysFor(j).map((line) => `<span>${line}</span>`).join('')}</span><span class="pay" style="margin-top:6px"><span>${times ? `done ${times} time${times > 1 ? 's' : ''}${best ? `, best ${yen(best)}` : ''}` : `to ${j.to.split(',')[0]}`}</span><span>${on ? 'LOADED &#9632;' : 'TAKE IT &gt;'}</span></span></button>`;
+        }).join('')}<p class="foot">Each job is paid for one thing done well. Only hot food is paid for speed. More work is found in the town, from whoever waves.</p>`,
       ];
     if (s.panel === 'parts') {
       const mine = save.cars[save.car]!;
@@ -422,7 +482,7 @@ export class Ui {
       ];
     }
     const note = s.note!;
-    return [note.title, `${note.words ? `<p style="margin:0 0 8px">${note.words}</p>` : ''}${note.rows.length ? `<table>${note.rows.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</table>` : ''}${note.buttons.map(([act, words], i) => `<button class="${i ? 'plain' : 'main'}" data-act="${act}">${words}</button>`).join('')}`];
+    return [note.title, `${note.face ? `<div class="face"><img src="${note.face.picture}" alt=""><div><b>${note.face.called}</b><span>${note.face.at}</span></div></div>` : ''}${note.words ? `<p class="said">${note.words}</p>` : ''}${note.rows.length ? `<table>${note.rows.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</table>` : ''}${note.buttons.map(([act, words], i) => `<button class="${i ? 'plain' : 'main'}" data-act="${act}">${words}</button>`).join('')}`];
   }
 
   private carPanel(save: Save, s: Showing): string {
@@ -481,15 +541,31 @@ export class Ui {
     if (left) left.textContent = `${fit.tight} of ${n} tight`;
   }
 
-  /** The slip of paper on the road. */
-  roadSlip(d: Delivery, left: number, handed: boolean): void {
-    const whole = Math.round(d.whole * 100);
-    const now = d.sliding > 0.25;
-    const said = [whole, d.slides, now, Math.round(left / 10), handed, d.job?.name].join();
+  /** The paper on the road: the money, and the job in hand with its one measure. Written again only when what it says has changed. */
+  roadPaper(v: RoadView): void {
+    const { job } = v;
+    const whole = Math.round(v.whole * 100);
+    const heat = job?.marks ? Math.max(0, job.marks.findIndex((mark) => v.seconds <= mark)) : 0;
+    const cold = !!job?.marks && v.seconds > job.marks[2];
+    const said = [v.money, v.carried, job?.name, v.handed, whole, v.slides, v.sliding, job?.kind === 'clock' && !v.handed ? Math.floor(v.seconds) : 0, v.other].join();
     if (said === this.roadSaid) return;
     this.roadSaid = said;
-    const slip = d.job && !handed ? `<div class="slip"><span class="up">Load</span> <span class="num" style="float:right">${whole}%</span><div class="meter"><i style="width:${whole}%;background:${whole > 60 ? '#2f6a4c' : whole > 30 ? '#c98a2b' : '#c8412f'}"></i></div><div class="marks">${Array.from({ length: MOST_SLIDES }, (_, i) => `<i class="${i < d.slides ? 'on' : i === d.slides && now ? 'now' : ''}"></i>`).join('')}<span class="num" style="margin-left:auto;font-size:13px">${Math.max(0, Math.round(left / 10) * 10)} m</span></div></div>` : `<div class="slip"><span class="up">${handed ? 'Load delivered' : 'No load'}</span><div style="font-size:13.5px;margin-top:2px">Home is up through the red gate.</div></div>`;
-    this.road.innerHTML = `${slip}<div class="side"><button data-act="open" data-with="ecu">ECU</button><button data-act="home">Go home</button><button data-act="unstick">Back on road</button></div>`;
+    this.roadTin.innerHTML = `${yen(v.money)}${v.carried ? `<small>+${yen(v.carried)}</small>` : ''}`;
+    if (!job || v.handed) {
+      this.roadSlip.innerHTML = `<div class="slip"><b>${v.handed ? 'Done' : 'No load'}</b><div class="who">${v.carried ? 'What is in your pocket is counted at home, up through the red gate.' : 'The valley is open. Somebody in the town may be waving.'}</div></div>`;
+      return;
+    }
+    const pips = (few: boolean) => `<div class="marks ${few ? 'few' : ''}">${Array.from({ length: v.most }, (_, i) => `<i class="${i < v.slides ? 'on' : i === v.slides && v.sliding ? 'now' : ''}"></i>`).join('')}</div>`;
+    const bar = `<div class="meter"><i style="width:${whole}%;background:${whole > 60 ? '#2f6a4c' : whole > 30 ? '#c98a2b' : '#c8412f'}"></i></div>`;
+    const measure =
+      job.kind === 'sideways'
+        ? `${pips(false)}<div class="row"><span>Clean slides</span><span class="num">${v.slides} of ${v.most}</span></div>`
+        : job.kind === 'clock'
+          ? `<div class="time">${clock(v.seconds)}<small>${cold ? HEAT[3].name : `${HEAT[heat].name} until ${clock(job.marks![heat])}`}</small></div>`
+          : job.kind === 'trouble'
+            ? `<div class="row"><span>${v.other ? 'Else broken' : 'Nothing else broken'}</span><span class="num">${v.other ? `&minus;${yen(Math.min(job.pays * 0.8, v.other * TROUBLE_DOCKS))}` : ''}</span></div>`
+            : `${bar}<div class="row"><span>Whole</span><span class="num">${whole}%</span></div>${job.slide ? pips(true) : ''}`;
+    this.roadSlip.innerHTML = `<div class="slip"><span class="tag">${job.tag}</span><b>${job.load || job.title}</b><div class="who">${job.kind === 'trouble' ? job.to : `for ${job.to.split(',')[0]}`}</div>${measure}</div>`;
   }
 }
 

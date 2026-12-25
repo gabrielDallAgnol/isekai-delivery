@@ -5,10 +5,13 @@ import { LabDrive, STOCK } from '../car/labDrive';
 import { dress } from '../car/looks';
 import { loadArt } from '../garage/art';
 import { BARE as carBare, LOOK_NAMES, LOOKS, STANCE, STANDS, type LookName, type StanceName, type Wears } from '../car/wardrobe';
-import { decorNamed, DECOR, fittedFrom, JOBS, KEEPSAKE_WHOLE, kindNamed, KINDS, yen, type DecorName, type Fitted, type JobName, type KindName } from '../garage/goods';
+import { ERRANDS, errandJob, type Errand } from '../garage/errands';
+import { faceOf } from '../garage/faces';
+import { decorNamed, DECOR, fittedFrom, HEAT, JOBS, KEEPSAKE_WHOLE, kindNamed, KINDS, yen, type DecorName, type Fitted, type Job, type JobName, type KindName } from '../garage/goods';
 import { Home, type View } from '../garage/home';
 import { DOOR, PICTURE, SPOT_NAMES, SPOTS, type SpotName } from '../garage/place';
 import { Load } from '../garage/load';
+import { Pointer } from '../garage/pointer';
 import { Road } from '../garage/road';
 import { garageView } from '../garage/room';
 import { fresh, owns, readSave, writeSave, type CarSave, type Save } from '../garage/save';
@@ -16,10 +19,12 @@ import { basket, kitOf, POSES, TABS, turnedFor, type Shelf, type TabName } from 
 import { Studio } from '../garage/studio';
 import { bars, DIALS, dialNamed, OWN_SETUPS, PRESETS, setUp, tidy } from '../garage/tuning';
 import { Turbo } from '../garage/turbo';
-import { Ui, type Panel, type Showing } from '../garage/ui';
+import { clock, paysFor, Ui, type Panel, type RoadView, type Showing } from '../garage/ui';
 import { Input, wantsTouch, type DriveInput } from '../input';
 import { developPicture } from '../look/daylight';
 import { Grade, STORYBOOK_DAY, type Look } from '../look/grade';
+import { trouble } from '../town/trouble';
+import { makeTroubleMarks } from '../town/troubleMarks';
 
 /** How the picture is finished indoors: quieter than out of doors, so a paint on the car is the paint in the pot. */
 const INDOORS: Look = { ...STORYBOOK_DAY, colour: 0.98, contrast: 0.16 };
@@ -120,9 +125,10 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
   const paint = (at_once = false) => {
     document.body.classList.toggle('at-home', mode === 'home' || (mode === 'leaving' && !home.driving) || (mode === 'road' && !!s.panel));
     ui.show(mode, save, s, hint());
-    if (mode !== 'road') load.show(!!save.job);
+    if (mode !== 'road') load.show(!!job()?.load);
     const free = ui.free(!!s.panel);
     road?.cover(innerWidth - free.right, innerHeight - free.bottom);
+    if (mode !== 'road' || s.panel) pointer.hide();
     home.furnish(mine().fitted, s.tries && s.panel === 'room' ? { ...save.hung, [s.spot]: s.tries } : save.hung);
     home.say(save.job ? ['LOADED', JOBS.find((j) => j.name === save.job)!.tag] : ['JOBS', `${JOBS.length} NEW`]);
     const view: View = mode === 'leaving' ? 'leave' : !s.panel ? 'all' : s.panel === 'room' ? { spot: s.spot } : VIEWS[s.panel];
@@ -151,7 +157,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     // (Let the words be drawn before the seconds of building.)
     await new Promise((done) => setTimeout(done, 60));
     try {
-      road = await Road.build(car, looks, load, { light, easy: s.easy, people: asks.has('people') ? Number(asks.get('people')) : null, standIns: asks.has('standins') });
+      road = await Road.build(car, looks, load, { light, easy: s.easy, people: asks.has('people') ? Number(asks.get('people')) : null, standIns: asks.has('standins'), errands: save.errands });
       road.setWithin(room);
       road.resize();
       ui.say('', false, 0.01);
@@ -175,7 +181,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     home.setOutside(out.throughTheDoor(renderer, job(), Math.round(PICTURE.width * scale), Math.round((PICTURE.width * scale * room.height) / room.width)));
     size.set(0, 0);
     grade.set(INDOORS, INDOORS, 0);
-    load.show(!!save.job);
+    load.show(!!job()?.load);
     home.aim = 0;
     home.opens = true;
     home.drive.tune = { ...driven().tune };
@@ -378,6 +384,15 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
       home.putBack();
     } else if (what === 'home') return void goHome();
     else if (what === 'drive') (s.panel = null), (s.note = null);
+    else if (what === 'take' || what === 'leave_it') {
+      // An errand offered in the street: taken, it is roped to the roof and its door has a kite over it.
+      const taken = what === 'take' ? road?.senders.take() : null;
+      if (taken) {
+        road!.take(taken);
+        ui.say(`${taken.load}: on the roof`, true, 2.2);
+      } else road?.senders.leave();
+      s.panel = s.note = null;
+    }
     else if (what === 'unstick') road?.backOnRoad();
     keep();
   };
@@ -416,6 +431,77 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
   page.addEventListener('pointerup', lift);
   page.addEventListener('pointercancel', lift);
 
+  // ---- Out in the valley: what is on the page there, and the papers that come up at a door.
+  const HELD: DriveInput = { steer: 0, throttle: 0, brake: 0, handbrake: 1, reset: false };
+  const view: RoadView = { money: 0, carried: 0, job: null, handed: false, whole: 1, slides: 0, most: 4, sliding: false, seconds: 0, other: 0 };
+  const marks = makeTroubleMarks(trouble);
+  ui.roadLeft.appendChild(marks.el);
+  const pointer = new Pointer(ui.page);
+  /** Whoever the job in hand is for, as the pointer calls them: worked out when the job changes, not each frame. */
+  let calledFor: Job | null = null;
+  let called = '';
+  /** Whoever a job is for, in a word or two. */
+  const calls = (j: Job, short = false): string => (j.kind === 'trouble' ? 'The stall' : j.to.split(short ? /,| at | on / : ',')[0].replace(/^the /, 'The '));
+  /** The face of a kind of townsperson, from the sheet the town's people are drawn from. */
+  const face = (who: string): string => {
+    const figures = road?.world.people?.figures;
+    return figures ? faceOf(figures.sheet, figures.kind(who)) : '';
+  };
+  /** What is in his pocket grows: it is counted out at home. */
+  const pocket = (pay: number, from: string, keepsake: DecorName | null = null) => {
+    const had = save.owed;
+    save.owed = { pay: (had?.pay ?? 0) + pay, words: had?.words ? `${had.words.replace(/\.$/, '')}, and ${from}.` : `From ${from}.`, keepsake: had?.keepsake ?? keepsake };
+  };
+  /** Somebody has something to send: their card, with their face, what they say, what it is, who it is for and what it pays. */
+  const offer = (errand: Errand) => {
+    const j = errandJob(errand);
+    s.panel = 'note';
+    s.note = {
+      title: errand.load,
+      face: { picture: face(errand.from.who), called: errand.from.called, at: errand.from.at },
+      words: `&ldquo;${errand.says}&rdquo;`,
+      rows: [['For', `${errand.to.called}, ${errand.to.at}`], ...(j.kind === 'clock' ? ([['Hot food', 'against the clock']] as Array<[string, string]>) : paysFor(j).slice(1).map((line): [string, string] => [line, ''])), [j.kind === 'sideways' ? 'For arriving' : j.kind === 'clock' ? `If it ${HEAT[0].name.toLowerCase()}` : 'Pays, if whole', yen(errand.pays)]],
+      buttons: [['take', 'Take it'], ['leave_it', 'Leave it']],
+    };
+    paint();
+  };
+  /** A load has been handed over, or what was to come down is down: what it came to, and whose words go with it. */
+  const received = () => {
+    const { delivery } = road!;
+    const j = delivery.job!;
+    const { load, slides, sum } = delivery.pay();
+    const errand = j.name.startsWith('errand:') ? ERRANDS.find((e) => `errand:${e.name}` === j.name) : undefined;
+    const whole = Math.round(delivery.whole * 100);
+    const well = j.kind === 'sideways' ? delivery.slides > 0 : j.kind === 'clock' ? delivery.heat < 3 : j.kind === 'trouble' ? true : delivery.whole >= KEEPSAKE_WHOLE;
+    const how = delivery.whole > 0.95 ? 'Not a scratch on it.' : delivery.whole > KEEPSAKE_WHOLE ? 'Most of it is as it should be.' : delivery.whole > 0.25 ? 'There were more when you left.' : 'They thanked you for the crate.';
+    const rows: Array<[string, string]> =
+      j.kind === 'clock'
+        ? [[`${j.load}: ${HEAT[delivery.heat].name.toLowerCase()}, in ${clock(delivery.seconds)}${whole < 100 ? `, ${whole}% whole` : ''}`, yen(load)]]
+        : j.kind === 'trouble'
+          ? [[`The stall is down${delivery.other ? `, and ${delivery.other} worth of what was not asked for` : ', and nothing else'}`, yen(load)]]
+          : [[`${j.load}, ${whole}% whole`, yen(load)]];
+    if (j.slide) rows.push([`${delivery.slides} clean slide${delivery.slides === 1 ? '' : 's'}`, yen(slides)]);
+    let keepsake: DecorName | null = null;
+    if (!errand) {
+      const name = j.name as JobName;
+      keepsake = well && !save.done[name] ? j.keepsake : null;
+      if (well) save.done[name] = (save.done[name] ?? 0) + 1;
+      if (sum > (save.best[name] ?? 0)) save.best[name] = sum;
+      save.job = null;
+    }
+    pocket(sum, errand ? errand.to.called : j.kind === 'trouble' ? 'the brewer on the east side' : j.to.split(',')[0], keepsake);
+    rows.push([errand ? 'In your pocket' : 'Paid: counted when you are home', yen(sum)]);
+    s.panel = 'note';
+    s.note = {
+      title: j.kind === 'trouble' ? 'It is down' : 'Received',
+      face: j.kind === 'trouble' ? undefined : { picture: face(j.who), called: errand ? errand.to.called : calls(j), at: errand ? errand.to.at : j.to.split(',').slice(1).join(',').trim() },
+      words: j.kind === 'trouble' ? 'The whole street heard that. So, before long, will the watch.' : j.thanks ? `&ldquo;${j.thanks}&rdquo;${j.kind === 'careful' && whole <= 95 ? ` ${how}` : ''}` : how,
+      rows,
+      buttons: [['drive', 'Drive on'], ['home', 'Go straight home']],
+    };
+    keep();
+  };
+
   // ---- Each frame.
   const size = new THREE.Vector2();
   let manual = false;
@@ -436,31 +522,43 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
       if (draws) road.draw(renderer);
     } else if (mode === 'road' && road) {
       const asked = pilot?.() ?? input.read();
-      const told = road.step(dt, s.note ? { steer: 0, throttle: 0, brake: 0, handbrake: 1, reset: false } : asked);
-      const { delivery } = road;
+      // (While a paper is being read the car is held where it stands, and the world goes on round it.)
+      const told = road.step(dt, s.note ? HELD : asked);
+      const { delivery, senders } = road;
       for (const news of told.news) {
         if (!delivery.job) continue;
         if (news.kind === 'slide') ui.say(`Clean slide  +${yen(news.by)}`, true);
         else if (news.kind === 'spoilt') ui.say('Untidy: that one does not count');
+        else if (!delivery.job.load) continue;
         else if (news.kind === 'knock' && news.by > 0.03) ui.say('The load took a knock');
         else if (news.kind === 'rough') ui.say('Rough ground: mind the load');
         else if (news.kind === 'splash') ui.say(news.by > 0.02 ? 'Too fast into the water' : 'Through the ford, gently', news.by <= 0.02);
       }
-      if (told.delivered) {
-        const { load, slides, sum } = delivery.pay();
-        const j = delivery.job!;
-        const words = delivery.whole > 0.95 ? 'Not a scratch on it.' : delivery.whole > KEEPSAKE_WHOLE ? 'Most of it is as it should be.' : delivery.whole > 0.25 ? 'There were more when you left.' : 'They thanked you for the crate.';
-        const name = j.name as JobName;
-        save.owed = { pay: sum, words: `From ${j.to}.`, keepsake: delivery.whole >= KEEPSAKE_WHOLE && !save.done[name] ? j.keepsake : null };
-        save.done[name] = (save.done[name] ?? 0) + (delivery.whole >= KEEPSAKE_WHOLE ? 1 : 0);
-        if (!save.done[name]) delete save.done[name];
-        save.job = null;
-        s.panel = 'note';
-        s.note = { title: 'Received', words, rows: [[`${j.load}, ${Math.round(delivery.whole * 100)}% whole`, yen(load)], [`${delivery.slides} clean slide${delivery.slides === 1 ? '' : 's'}`, yen(slides)], ['Paid when you are home', yen(sum)]], buttons: [['drive', 'Drive back up to the gate'], ['home', 'Go straight home']] };
-        keep();
-      }
+      if (told.delivered) received();
       if (told.home) goHome();
-      ui.roadSlip(delivery, road.place ? Math.hypot(road.place.x - road.drive.x, road.place.z - road.drive.z) : 0, road.handed);
+      // Somebody the car has stopped beside has something to send: their card comes up.
+      if (senders.offer && !s.panel && !fade) offer(senders.offer);
+      const job = delivery.job;
+      view.money = save.money;
+      view.carried = save.owed?.pay ?? 0;
+      view.job = job;
+      view.handed = road.handed;
+      view.whole = delivery.whole;
+      view.slides = delivery.slides;
+      view.most = delivery.most;
+      view.sliding = delivery.sliding > 0.25;
+      view.seconds = delivery.seconds;
+      view.other = delivery.other;
+      ui.roadPaper(view);
+      marks.show();
+      // The pointer: to the door the load goes to; with no load, to whoever is waving nearby, or else to the red gate and home.
+      const { drive, place, kite, gate } = road;
+      const hailing = !job || road.handed ? senders.nearest(drive.x, drive.z) : null;
+      if (job !== calledFor) called = (calledFor = job) ? calls(job, true) : '';
+      if (s.panel) pointer.hide();
+      else if (job && !road.handed && place) pointer.show(road.chase.camera, kite.at.x, kite.at.y, kite.at.z, called, Math.hypot(place.x - drive.x, place.z - drive.z), 'door');
+      else if (hailing && hailing.far < 130) pointer.show(road.chase.camera, hailing.x, drive.y + 3.2, hailing.z, 'Someone waves', hailing.far, 'sender');
+      else pointer.show(road.chase.camera, gate.x, gate.y + 4.6, gate.z, 'Home', Math.hypot(gate.x - drive.x, gate.z - drive.z), 'home');
       if (draws) road.draw(renderer);
     } else {
       const was = { ready: home.ready, arriving: home.arriving };
@@ -483,7 +581,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
           road!.enter(job(), driven(), x - (DOOR.left + DOOR.right) / 2, speed, steer);
           paint();
           const j = job();
-          if (j) ui.say(j.load ? `${j.load}. Follow the kite.` : 'Follow the kite.', false, 3);
+          ui.say(j ? 'Follow the kite' : 'The valley is open', false, 3);
         });
       }
       if (draws) grade.draw(renderer, home.painted.scene, home.painted.camera);
@@ -544,7 +642,32 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     bench: { LabDrive, STOCK, fittedFrom, Turbo, KINDS, DIALS, PRESETS, setUp, bars },
     looks,
     wanted: () => wanted.length,
-    state: () => ({ mode, panel: s.panel, wears: { ...s.wears }, save: structuredClone(save), up: +home.up.toFixed(2), art: art.says, car: car.which, along: road && Math.round(road.along), off: road && +road.off.toFixed(1), whole: road && +road.delivery.whole.toFixed(3), slides: road?.delivery.slides, speed: +(mode === 'road' ? road!.drive : home.drive).speed.toFixed(1) }),
+    state: () => ({
+      mode,
+      panel: s.panel,
+      note: s.note && { title: s.note.title, words: s.note.words, rows: s.note.rows, who: s.note.face?.called },
+      wears: { ...s.wears },
+      save: structuredClone(save),
+      up: +home.up.toFixed(2),
+      art: art.says,
+      car: car.which,
+      along: road && Math.round(road.along),
+      off: road && +road.off.toFixed(1),
+      whole: road && +road.delivery.whole.toFixed(3),
+      slides: road?.delivery.slides,
+      /** The job in hand out in the valley, and what it is measured by. */
+      job: road?.delivery.job?.name ?? null,
+      kind: road?.delivery.job?.kind ?? null,
+      seconds: road && +road.delivery.seconds.toFixed(1),
+      other: road?.delivery.other,
+      handed: road?.handed,
+      place: road?.place && { x: +road.place.x.toFixed(1), z: +road.place.z.toFixed(1) },
+      speed: +(mode === 'road' ? road!.drive : home.drive).speed.toFixed(1),
+    }),
+    /** The world the road is (src/world/world.ts), once the door has been up: for run files, as the town's own page gives it. */
+    get world() {
+      return road?.world ?? null;
+    },
     goods: { DECOR: DECOR.map((d): DecorName => d.name) },
   };
 }

@@ -17,8 +17,10 @@ import { buildWorld, type World } from '../world/world';
 import { Delivery, type News } from './delivery';
 import { findDoor, RING, type Place } from './doors';
 import { fittedFrom, type Fitted, type Job } from './goods';
+import { Kite } from './kite';
 import type { Load } from './load';
 import { DOOR, garageCamera } from './place';
+import { Senders } from './senders';
 import { Turbo } from './turbo';
 
 /**
@@ -27,8 +29,9 @@ import { Turbo } from './turbo';
  * (its people, what breaks, the trouble made, the watch, the animals) is in every delivery without a line here.
  *
  * What this adds is the garage's own: the crossing at the red gate, the hour a job asks for, the stream over the
- * road, the car's own lamps at night, the load on the roof, the door a load goes to and the place before it to
- * stop, and what a delivery is worth (delivery.ts).
+ * road, the car's own lamps at night, the load on the roof, the door a load goes to with the kite flown over it
+ * (kite.ts) and the place before it to stop, whoever waits there and whoever has something to send (senders.ts),
+ * and what a delivery is worth (delivery.ts).
  *
  * The red gate stands for the garage's door. A plane through it is the door's plane: whatever is a metre in front of
  * the one is a metre in front of the other, so the car comes out of the gate as it went in at the door, and the view
@@ -56,6 +59,8 @@ export interface RoadAsks {
   /** How many townspeople, if not the usual number; 0 for none. And whether they are drawn in code. */
   people?: number | null;
   standIns?: boolean;
+  /** How many times each errand has been done before (the save): senders.ts adds to it. */
+  errands?: Record<string, number>;
 }
 
 export class Road {
@@ -75,6 +80,9 @@ export class Road {
   place: Place | null = null;
   /** What a trouble job asks to be brought down. */
   target: Thing | null = null;
+  /** The kite flown over the door a load goes to, and the people the courier deals with: a part of the world, called 'errands'. */
+  readonly kite = new Kite();
+  readonly senders: Senders;
   /** The red gate: where it stands and the way the road runs down from it. */
   gate = { x: 0, z: 0, y: 0, heading: 0 };
   /** How strongly the under-glow shows at this hour. */
@@ -97,7 +105,8 @@ export class Road {
     readonly world: World,
     private car: Car,
     private looks: Looks,
-    private load: Load
+    private load: Load,
+    errands: Record<string, number>
   ) {
     const { scene, plan, land } = world;
     const drive = (this.drive = world.drive);
@@ -105,6 +114,9 @@ export class Road {
     this.lamps = new THREE.SpotLight(0xffe6b0, 0, 70, 0.52, 0.75, 0.9);
     this.lamps.visible = false;
     scene.add(this.lamps, this.lamps.target, this.spray.mesh);
+    this.senders = new Senders(world, { done: errands });
+    world.add(this.senders);
+    scene.add(this.kite.group, this.senders.group);
 
     // ---- The road as a line, from the red gate down to the town and on through it.
     const points = plan.roads[0].points;
@@ -149,7 +161,7 @@ export class Road {
     const stood = car.group.parent;
     const world = await buildWorld({ base: import.meta.env.BASE_URL, place: 'town', light: asks.light, car, easy: asks.easy, evening: false, season: asks.season ?? 'summer', people: asks.people, standIns: asks.standIns });
     stood?.add(car.group);
-    return new Road(world, car, looks, load);
+    return new Road(world, car, looks, load, asks.errands ?? {});
   }
 
   /** How far the car is down the road's side of the gate's plane: less than nothing is through it. */
@@ -340,6 +352,7 @@ export class Road {
     drive.steer = steer;
     this.heard = world.trouble.total;
     this.take(job);
+    this.senders.refill();
     this.settle();
   }
 
@@ -362,11 +375,18 @@ export class Road {
     }
     this.load.show(!!job?.load);
     this.ring.visible = !!this.place && job?.kind !== 'trouble';
-    if (this.place) {
-      this.ring.position.set(this.place.x, world.ground(this.place.x, this.place.z) + 0.06, this.place.z);
-      this.length = this.nearest(this.place.x, this.place.z, true).s;
+    this.kite.land();
+    const place = this.place;
+    if (job && place) {
+      this.ring.position.set(place.x, world.ground(place.x, place.z) + 0.06, place.z);
+      this.length = this.nearest(place.x, place.z, true).s;
       this.nearest(this.drive.x, this.drive.z, true);
+      // The kite: its string is tied by the door, a little to one side of whoever waits there (or to the thing
+      // they wait by, in the square; or to the stall that is to come down).
+      const tied = this.target ? { x: this.target.x, z: this.target.z } : place.front ? { x: place.door.x - place.out.x * 0.8 + place.out.z * 0.75, z: place.door.z - place.out.z * 0.8 - place.out.x * 0.75 } : { x: place.door.x - place.out.x * 2.4, z: place.door.z - place.out.z * 2.4 };
+      this.kite.fly(job.kind, tied.x, world.ground(tied.x, tied.z) + 2.3, tied.z, place.roof);
     }
+    this.senders.expect(job, place);
     this.delivery.moved();
   }
 
@@ -433,6 +453,10 @@ export class Road {
         this.handed = told.delivered = true;
         this.ring.visible = false;
         this.load.show(false);
+        // (The kite is pulled in; one tied to a stall that has come down is let go, and climbs away.)
+        if (job.kind === 'trouble') this.kite.letGo();
+        else this.kite.land();
+        this.senders.received(job);
       }
     }
     // (The garage is seen in the gate by whoever is on the way home: with nothing to carry, from a little way down the road.)
@@ -470,6 +494,7 @@ export class Road {
     }
     // (By night the dark comes nearer than the day's haze does.)
     if (this.night) (world.scene.fog as THREE.Fog).near = 24;
+    this.kite.update(dt, chase.camera);
     world.see(dt, chase.camera);
   }
 

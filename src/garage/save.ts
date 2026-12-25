@@ -1,5 +1,6 @@
 import { CARS, type CarName } from '../car/cars';
 import { BARE, isFree, LEVEL, LOOK_NAMES, LOOKS, optionNamed, STANCE, STANCE_NAMES, type LookName, type Stance, type Wears } from '../car/wardrobe';
+import { ERRANDS } from './errands';
 import { DECOR, decorNamed, JOBS, KINDS, type DecorName, type Hung, type JobName, type Stages } from './goods';
 import { SPOT_NAMES, SPOTS } from './place';
 import { OWN_SETUPS, tidy, type Dials } from './tuning';
@@ -20,11 +21,15 @@ export interface CarSave {
 /** What is remembered between visits, kept in the browser under one name. Read back with care: whatever is not known is left out. */
 export interface Save {
   money: number;
-  /** Earned at the town gate and not yet brought home. */
+  /** Earned out in the valley and not yet brought home: what is in his pocket, who it is from, and anything given with it. */
   owed: { pay: number; words: string; keepsake: DecorName | null } | null;
   /** The job that has been taken. */
   job: JobName | null;
+  /** How many times each of the computer's jobs has been done well, and the most each has paid. */
   done: Partial<Record<JobName, number>>;
+  best: Partial<Record<JobName, number>>;
+  /** How many times each errand found in the street has been delivered (errands.ts). */
+  errands: Record<string, number>;
   /** The car on the turntable, and every car that has been bought. */
   car: CarName;
   cars: Partial<Record<CarName, CarSave>>;
@@ -38,7 +43,7 @@ const KEY = 'isekai-garage-2';
 const OLD = 'isekai-garage-1';
 
 export const freshCar = (): CarSave => ({ bought: {}, fitted: {}, dials: {}, setups: Array.from({ length: OWN_SETUPS }, () => null), wears: { ...BARE }, stance: { ...LEVEL }, owned: [] });
-export const fresh = (): Save => ({ money: 3000, owed: null, job: null, done: {}, car: 'coupe', cars: { coupe: freshCar() }, owned: [], decor: [], hung: {} });
+export const fresh = (): Save => ({ money: 3000, owed: null, job: null, done: {}, best: {}, errands: {}, car: 'coupe', cars: { coupe: freshCar() }, owned: [], decor: [], hung: {} });
 
 export const owns = (save: Save, look: LookName, name: string): boolean => isFree(look, name) || (LOOKS[look].shared ? save.owned : save.cars[save.car]!.owned).includes(key(look, name));
 /** (A second colour is a paint like any other: bought once.) */
@@ -65,6 +70,8 @@ export function readSave(): Save {
   if (isObject(from.owed) && sum(from.owed.pay)) save.owed = { pay: sum(from.owed.pay), words: String(from.owed.words ?? ''), keepsake: decorNamed(from.owed.keepsake as string)?.name ?? null };
   save.job = (JOBS.find((j) => j.name === from.job)?.name as JobName | undefined) ?? null;
   if (isObject(from.done)) for (const job of JOBS) if (sum(from.done[job.name])) save.done[job.name as JobName] = sum(from.done[job.name]);
+  if (isObject(from.best)) for (const job of JOBS) if (sum(from.best[job.name])) save.best[job.name as JobName] = sum(from.best[job.name]);
+  if (isObject(from.errands)) for (const errand of ERRANDS) if (sum(from.errands[errand.name])) save.errands[errand.name] = sum(from.errands[errand.name]);
   if (Array.isArray(from.decor)) save.decor = DECOR.map((d) => d.name).filter((name) => (from.decor as unknown[]).includes(name));
   if (isObject(from.hung)) {
     for (const spot of SPOT_NAMES) {
