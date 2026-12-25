@@ -564,6 +564,20 @@ Two things the measuring found.
 
 The old runs: `scripts/runs/breaking.js` prints what it printed before. `town.js` prints the same with one more block, the watch's own state. `people.js` drives badly for a minute and breaks 199 worth of things, which now calls the watch out, so its first lines tell the watch to stay at home (`watch.test.rest = true`); with that it prints what it printed before.
 
+### Changed after the measuring: a flick of the tail counts
+
+25 December 2026, by the main session, after the builder's report. A slide takes about 0.8 s from the handbrake to show, so a driver had to begin it fifteen metres before the men, and in a street this narrow that ended in the shop fronts. Now the handbrake and the steering going on together at 6 m/s or more count as sideways to a waiting pole at once, for up to 0.9 s, and for 0.45 s after they are let go (`SWING_COUNTS`, `SWING_PACE`, `SWING_LINGERS` in `src/town/watch.ts`). It throws nobody off who already has hold: only a real slide does that.
+
+The same run as above (`&part=line`), with the brief's slide (handbrake and steering from 0.6 s before the nose reaches the line, for half a second):
+
+| | Before | Now |
+|---|---|---|
+| Hooks, below three marks and above | 1 and 1 | 0 and 0 |
+| Men made to leap back from the tail | 0 | 2 and 2 |
+| The straight car, and the car that passes wide | hooked as before | hooked as before |
+
+The key-driven car still goes into the shop fronts after the line, because nothing written in a run file catches a slide. Whether a thumb can is the first thing for the owner to try.
+
 ### Decisions that are the owner's
 
 Each was taken as the brief recommended, for now.

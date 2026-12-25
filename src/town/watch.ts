@@ -63,6 +63,18 @@ const STRAIGHT = (5 * Math.PI) / 180;
 /** Sideways this long in a row shakes them off; and a pole does not hook a car that was sideways this short a time ago. */
 const SHAKES = 0.2;
 const WAS = 0.25;
+/**
+ * The tail being swung counts as sideways to a waiting pole before the car has had time to come round. A slide takes
+ * about 0.8 s from the handbrake to show (measured), which at 19 m/s is fifteen metres: begun that early in a street
+ * four and a half metres wide, the car is in the shop fronts before it reaches the men, and no held key ever slid
+ * clean through a line. So for this long after the handbrake and the steering go on together, at this pace or more,
+ * a pole misses: the driver who flicks the tail as he passes has done the thing asked of him. It throws nobody off
+ * who already has hold; only a real slide does that.
+ */
+const SWING_COUNTS = 0.9;
+const SWING_PACE = 6;
+/** And for this long after the swing is let go: the tail passes the men a moment after the thumb has come off. */
+const SWING_LINGERS = 0.45;
 
 // ---- Caught: the seconds of it.
 const CARD_AT = 0.4;
@@ -381,6 +393,10 @@ export function makeWatch(world: World): Watch {
   let rodeHome = false;
   let gaveIn = false;
   let handHeld = false;
+  /** The handbrake and the steering held together, and for how long (see SWING_COUNTS). */
+  let swinging = false;
+  let swingFor = 0;
+  let sinceSwing = Infinity;
   let noCatch = false;
   let rest = false;
   /** A run file has set a line by hand: nobody is sent or stood down by the trouble. */
@@ -1349,7 +1365,9 @@ export function makeWatch(world: World): Watch {
     sidewaysNow = sliding && !stale;
     nowFor = sidewaysNow ? nowFor + dt : 0;
     sinceSideways = sidewaysNow ? 0 : sinceSideways + dt;
-    wasSideways = sinceSideways <= WAS;
+    swingFor = swinging && way.speed >= SWING_PACE ? swingFor + dt : 0;
+    sinceSwing = swingFor > 0 && swingFor <= SWING_COUNTS ? 0 : sinceSwing + dt;
+    wasSideways = sinceSideways <= WAS || sinceSwing <= SWING_LINGERS;
     // (Once the car is caught nothing is thrown off it.)
     shaken = nowFor >= SHAKES && caughtFor < 0;
     slowFor = driven && way.speed < SLOW ? slowFor + dt : 0;
@@ -1529,6 +1547,7 @@ export function makeWatch(world: World): Watch {
     pedals(asked: DriveInput): void {
       if (asked.reset && caughtFor < 0 && !noCatch && (out || hooks > 0)) gaveIn = true;
       handHeld = asked.handbrake > 0.2;
+      swinging = handHeld && Math.abs(asked.steer) > 0.35;
       if (caughtFor < 0) return;
       asked.throttle = 0;
       asked.brake = 0;
