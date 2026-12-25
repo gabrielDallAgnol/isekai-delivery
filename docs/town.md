@@ -143,9 +143,9 @@ So the car had an **easy handling** unless asked otherwise, and the old tuning b
 | The same with every part | 2.1 s; 166 km/h; 212 km/h |
 | Braking from 140 km/h | 2.4 s, 47 m |
 | Circle on full lock from 10, 20, 30 and 36 m/s | 11, 27, 57 and 75 m radius |
-| A tap (0.06 s) of handbrake at 18 m/s, steering held: turned in 2.5 s | 147 degrees; the tail out 30 to 31; never under 18.1 m/s |
+| A tap (0.06 s) of handbrake at 18 m/s, steering held: turned in 2.5 s | 162 degrees; the tail out 34 to 52, wherever it is let get to; never under 14.7 m/s |
 | Straight again once let go | 0.7 s |
-| One slide straight into another | 31 degrees one way to 31 the other |
+| One slide straight into another | 51 degrees one way to 50 the other |
 
 #### A tap is a drift
 
@@ -156,9 +156,9 @@ So the car had an **easy handling** unless asked otherwise, and the old tuning b
 | The handbrake had to be held an eighth of a second **with** the steering already well over. A quick tap, or one just before the steering, started nothing | Any tap asks for a slide, and the asking stands for 0.3 s, so the steering may come before, with or after it. A short tap starts the same slide as a long one (`ASKS`, `SWINGS_IN`) |
 | A thumb that came off GAS and tapped DRIFT, as the pedal itself says to, had let the throttle go, and nothing slides without it | On the stick that took the pedals' place the handbrake always has the accelerator with it |
 | The steering let go for 0.12 s, or held the other way for 0.3 s, or any lift of the throttle, ended it | 0.35 s let go or 0.45 s lifted (`LETS_GO`, `LIFTS`): a correction is not the end. Held the other way, it does not end at all: see [Across, and right round](#across-and-right-round) |
-| The other way only ended it | Steering says how deep: right in about 31 degrees, let go about 21, half way out about 14, and it widens the line |
+| The other way only ended it | Steering brings the tail in or pushes it further out: see [A free tail](#a-free-tail) |
 | The tyres took hold again all at once, and threw the car straight | They take hold over 0.4 s (`TAKES_HOLD`); steer in again before that and it slides on |
-| A slide swung out to 47 degrees and back to 20 before it settled | It is steadied at its angle, and never deeper than 48 whatever the parts and the ECU say (`STEADIES`, `EASY_DEEPEST`) |
+| A slide swung out to 47 degrees and back to 20 before it settled | It was then held at an angle for the driver, which the owner had taken off again: see [A free tail](#a-free-tail) |
 | A slide thrown over to the other side was still taken for the old one, and ended | Each tap says anew which way |
 | On grip, hard cornering hung the tail out 5 to 7 degrees, which was taken for the start of a spin: the wheels were turned straight and the power cut, in the middle of the bend | That much is let be (`EASY_HANGS`) |
 | The engine pushed on in a tight bend, so a stronger engine ran wider | With the wheel far over it pushes only so hard, whatever is bolted on (`BEND_PUSH`) |
@@ -192,6 +192,18 @@ So the car had an **easy handling** unless asked otherwise, and the old tuning b
 | After a bend on grip, with the steering let go and the wheels straight, the car went on turning by itself for most of a second | What it turns beyond what the hands ask is taken off it (`STOPS_TURNING`), unless the nose is coming back in line |
 
 The numbers are in [bench.md](bench.md#friction).
+
+##### A free tail
+
+The same evening. The owner: "can we remove the force holding of the drift direction, I would like it to move more freely". Until then each position of the steering had its angle (31 degrees right in, 21 let go, 14 half way out), and a hand no real car has brought the slide there and kept it there. That hand is gone. Now:
+
+- **The steering pushes, and does not place.** Held in, the tail goes on out; eased, it comes back; held out, it comes back quickly and then goes across. Where it is depends on what was done before, so a slide is kept by working the steering (`HANDS`, `WHEELS`).
+- **Lifting off the gas** takes most of that push away, so the tail tucks in.
+- **The tyres** pull the tail in, the more the further out it is, and take the swing out of it (`PULLS_IN`, `SWING_FADES`). That is all there is against it below 45 degrees.
+- **Past 45 degrees** something leans on it (`LEANS`), so that the steering held right in ends at about 52 and not in a spin. A better differential puts that further out. To go right round is still the handbrake held.
+- **The way it goes** is drawn round by how far out the tail is, and no more by where the steering is. So a deep slide turns harder, and costs more.
+
+The numbers are in [bench.md](bench.md#a-free-tail).
 
 The pattern is the one [other games were seen to use](research/real-places-and-games.md#1-drifting-on-a-mountain-road): one clear trigger, then a state of its own in which the steering places the car and does not spin it.
 

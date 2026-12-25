@@ -119,6 +119,24 @@ The owner felt "too little friction". Three tests were added (`after turn`, `bit
 
 The job times moved by a tenth or two of a second and the marks are still the fair ones.
 
+### A free tail
+
+The owner asked for the slide not to be held at an angle for him ([town.md](town.md#a-free-tail)). `steers` measured that hold, and gave way to two tests that ask whether a person can do it himself: a thumb that sees everything 0.2 s late tries to keep the slide at 20, 30 and 40 degrees. `placed` is how far off it is on average, `range` is between the shallowest and the deepest slide it managed.
+
+| The car as found | Held | Free |
+|---|---|---|
+| Between the shallowest and the deepest slide that thumb can keep | 7° | 15° |
+| How far off the chosen angle it is | 6° | 7° |
+| Most the tail comes out, steering held right in | 33° | 53° |
+| Slides that live through a correction | 100% | 100% |
+| Straight again after letting go | 0.68 s | 0.79 s |
+| How hard it snaps straight | 87°/s | 133°/s |
+| From one slide into the other | 0.90 s | 1.10 s |
+| What two seconds of a slide cost, steering held right in | 0.13 g | 0.19 g |
+| Room for a right angle at 80 km/h, sliding | 29.0 m | 26.8 m |
+
+Every part and preset starts every slide; with On rails and with Hairpins one correction in 27 now ends it. Grip driving, the ratings and the job times did not move: the bench's driver does not slide.
+
 ## Empty ground
 
 The owner: "for the tests is better if you use a clean environment with no assets". `?flat` (`src/labs/flatLab.ts`) is that: the game's own car, hands, camera and dial on a chequered plain, with a car made of boxes that draws its line on the ground, a row of posts to weave through and a ring of them to slide round. Nothing is loaded, so it opens at once and a run of `tap.js` takes a second or two. The driving is tried and tested there. The built world is for what only it can say: walls, crowds, the jobs, and `bench_check.js`, which asks whether the two agree.

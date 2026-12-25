@@ -165,7 +165,7 @@ export const KINDS: Kind[] = [
     name: 'diff', title: 'Differential', stock: 'The open differential', where: 'tail', bolts: 4,
     stages: [
       { title: 'Tightened differential', says: 'Both rear wheels start to push together.', price: 8000, tune: { hold: 1.2, push: 1.04, rear: 1.01 } },
-      { title: 'Plate differential', says: 'A slide goes deeper and holds steadier.', price: 19000, tune: { hold: 1.3, push: 1.07, front: 1.01, rear: 1.01 } },
+      { title: 'Plate differential', says: 'The tail can go further out before it spins.', price: 19000, tune: { hold: 1.3, push: 1.07, front: 1.01, rear: 1.01 } },
       { title: 'Two-way differential', says: 'Hold the slide as long as there is road.', price: 36000, tune: { hold: 1.5, push: 1.1, front: 1.02, rear: 1.02 } },
     ],
   },

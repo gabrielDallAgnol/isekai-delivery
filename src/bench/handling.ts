@@ -1,12 +1,12 @@
 import { KMH } from './pad';
-import { Rig, STEP, type Build } from './rig';
+import { REST, Rig, STEP, type Build } from './rig';
 
 /**
  * How a car answers its driver: not how fast it is (pad.ts) but whether it does what the hands asked. Every test is
  * what a thumb or a key really does, all of it or none of it: a short tap of the handbrake a little before or after
  * the steering, a correction in the middle of a slide, the steering let go at the end of one, a street corner.
  */
-export type FeelName = 'starts' | 'soon' | 'keeps' | 'deep' | 'steers' | 'exit' | 'snap' | 'round' | 'corner' | 'fast' | 'drifted' | 'across' | 'spin' | 'after' | 'after turn' | 'bites' | 'costs' | 'nudge' | 'steady';
+export type FeelName = 'starts' | 'soon' | 'keeps' | 'deep' | 'placed' | 'range' | 'exit' | 'snap' | 'round' | 'corner' | 'fast' | 'drifted' | 'across' | 'spin' | 'after' | 'after turn' | 'bites' | 'costs' | 'nudge' | 'steady';
 export interface FeelTest {
   name: FeelName;
   title: string;
@@ -21,7 +21,8 @@ export const FEELS: FeelTest[] = [
   { name: 'soon', title: 'From the tap to sideways', unit: 's', better: -1, digits: 2, says: 'Until the tail is 15 degrees out.' },
   { name: 'keeps', title: 'Slides that live through a correction', unit: '%', better: 1, digits: 0, says: 'In a slide: steering the other way, letting it go or lifting off the gas, for 0.15 to 0.45 s, then steering in again.' },
   { name: 'deep', title: 'Most the tail swings out', unit: '°', better: 0, digits: 0, says: 'In the slide a short tap starts, with the steering held in. Past 45 or so the car looks lost.' },
-  { name: 'steers', title: 'Angle the steering commands', unit: '°', better: 1, digits: 0, says: 'Between the slide with the steering held in and with it held half way out.' },
+  { name: 'placed', title: 'How near a chosen angle is held', unit: '°', better: -1, digits: 0, says: 'A driver with a thumb, who sees everything 0.2 s late, tries to hold the slide at 20, 30 and 40 degrees for three seconds: how far off he is, on average. 10 or less is a slide that can be placed.' },
+  { name: 'range', title: 'Angles the steering can reach', unit: '°', better: 0, digits: 0, says: 'Between the shallowest and the deepest slide that driver holds. A slide that is held for him has a narrow range.' },
   { name: 'exit', title: 'Straight again after letting go', unit: 's', better: 0, digits: 2, says: 'From the steering let go in a slide until the tail is within 4 degrees. Too soon is a snap, too late is a car that will not stop turning.' },
   { name: 'snap', title: 'How hard it snaps straight', unit: '°/s', better: -1, digits: 0, says: 'The fastest the tail comes back when the steering is let go.' },
   { name: 'round', title: 'Way it still turns after letting go', unit: '°', better: -1, digits: 0, says: 'How much further its path bends once the steering is let go in a slide.' },
@@ -107,6 +108,30 @@ export function rightAngle(build: Build, speed: number, tap: number): { far: num
   return { far, seconds, out: rig.going };
 }
 
+/** A thumb that tries to hold a slide at an angle, and sees everything LATE seconds after it happened: how far off it is on average, and the angle it kept. */
+const LATE = 0.2;
+export function places(build: Build, speed: number, angle: number): { off: number; mean: number } {
+  const rig = at(build, speed);
+  rig.hold({ ...GO, steer: 1, handbrake: 1 }, 0.1);
+  const seen: number[] = [];
+  let off = 0;
+  let sum = 0;
+  let n = 0;
+  const lag = Math.round(LATE / STEP);
+  for (let t = 0; t < 4; t += STEP) {
+    // (Steered right, the car goes to the left of its nose.)
+    const now = deg(rig.drive.slip);
+    seen.push(now);
+    const saw = seen[Math.max(0, seen.length - 1 - lag)];
+    const swings = (saw - seen[Math.max(0, seen.length - 1 - lag * 2)]) / LATE;
+    rig.step({ ...REST, throttle: 1, steer: Math.max(-1, Math.min(1, 0.35 + (angle - saw) * 0.05 - swings * 0.012)) });
+    if (t < 1) continue;
+    off += Math.abs(now - angle);
+    sum += now;
+    n++;
+  }
+  return { off: off / n, mean: sum / n };
+}
 export function feel(build: Build): Feel {
   const out = {} as Feel;
   const all = taps(build);
@@ -117,7 +142,7 @@ export function feel(build: Build): Feel {
   const held = corrections(build);
   out.keeps = (100 * held.filter((c) => c.keeps).length) / held.length;
 
-  const [exits, snaps, rounds, spans] = [[], [], [], []] as number[][];
+  const [exits, snaps, rounds, spans, offs] = [[], [], [], [], []] as number[][];
   for (const speed of SPEEDS) {
     const rig = sliding(build, speed);
     const from = way(rig);
@@ -131,17 +156,18 @@ export function feel(build: Build): Feel {
     }));
     snaps.push(snap);
     rounds.push(Math.abs(deg(way(rig) - from)));
-    const deep = sliding(build, speed);
-    deep.hold({ ...GO, steer: 1 }, 1);
-    const slight = sliding(build, speed);
-    slight.hold({ ...GO, steer: -0.5 }, 1);
-    // (A slide that is over is no shallower slide.)
-    spans.push(outOf(slight) > 5 ? outOf(deep) - outOf(slight) : 0);
+    const [slight, , deep] = [20, 30, 40].map((angle) => {
+      const got = places(build, speed, angle);
+      offs.push(got.off);
+      return got;
+    });
+    spans.push(deep.mean - slight.mean);
   }
   out.exit = mean(exits);
   out.snap = mean(snaps);
   out.round = mean(rounds);
-  out.steers = mean(spans);
+  out.range = mean(spans);
+  out.placed = mean(offs);
 
   out.corner = rightAngle(build, 50 / KMH, 0).far;
   out.fast = rightAngle(build, 80 / KMH, 0).far;
