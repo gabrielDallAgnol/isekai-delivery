@@ -1,7 +1,7 @@
 # Whatever is on main is built and put on the repository's public page, by itself, every time main changes:
 #   https://<owner>.github.io/<repository>/
-# It asks first what to play, the valley or the game (src/main.ts, `choose`). For this to run, the repository's
-# Settings > Pages > Source has to be set to "GitHub Actions", once.
+# It opens the game: the garage. The valley to come is at the same address with ?valley after it. For this to run, the
+# repository's Settings > Pages > Source has to be set to "GitHub Actions", once.
 name: Public page
 
 on:
@@ -36,7 +36,7 @@ jobs:
       - run: npx tsc --noEmit
       # (The people's sheets are written smaller with it: scripts/portable.mjs.)
       - run: sudo apt-get update -q && sudo apt-get install -yq python3-pil
-      - run: npm run build:portable -- dist-portable choose
+      - run: npm run build:portable -- dist-portable
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist-portable
