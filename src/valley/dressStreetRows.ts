@@ -30,6 +30,12 @@ export function reach(ground: StreetGround, way: OnWay, side: number, things: Re
 /** A piece for the street's side, and how much of the street's breadth it takes to either side of its middle. */
 export type Piece = [things: Stood[], deep: number];
 
+/** Something of a district's own that hangs across a street from eave to eave: how it is made (its own x runs across, `k` is which of many it is), and what it weighs. */
+export interface Over {
+  make: (b: Parameters<Stood['make']>[0], at: Parameters<Stood['make']>[1], half: number, left: number, right: number, k: number) => void;
+  weighs: (half: number) => number;
+}
+
 export interface RowStreet {
   name: string;
   /** What the numbers below are: metres east (`x`) or south (`z`) in the world, or metres along the road from where it begins (`s`), for a street that bends. */
@@ -44,7 +50,7 @@ export interface RowStreet {
   /** Where something reaches half across it, and from which side of whoever drives from its beginning. */
   narrows?: Array<[at: number, side: number, things: Reach]>;
   /** What hangs across it from eave to eave, and how often. Left out, nothing does. */
-  over?: 'lanterns' | 'cloths';
+  over?: 'lanterns' | 'cloths' | Over;
   overEvery?: number;
 }
 
@@ -73,15 +79,17 @@ export function hang(ground: StreetGround, street: Pick<RowStreet, 'name' | 'axi
   const off = (ends[0].far - ends[1].far) / 2;
   const [left, right] = ends.map((end) => end.y - floor);
   const n = Math.round(half * 0.72);
-  const line: Stood['make'] =
-    street.over === 'cloths'
+  const own = typeof street.over === 'object' ? street.over : null;
+  const line: Stood['make'] = own
+    ? (b, place) => own.make(b, place, half, left, right, k)
+    : street.over === 'cloths'
       ? (b, place) => clothLine(b, place, half, left, right, Array.from({ length: n + 1 }, (_, i) => DYES[(k * 2 + i * (k % 2 ? 1 : 3)) % 4]))
       : (b, place) => lanternLine(b, place, half, left, right, n);
   // (Its own x runs across the street, toward the second house.)
   ground.stand(x - dz * off, z + dx * off, facing(dx, dz), [
     {
       make: canes ? (b, place, solid) => onCanes(b, place, half, 5, () => line(b, place, solid)) : line,
-      weighs: (street.over === 'cloths' ? 36 + 6 * n : 40 + 84 * n) + (canes ? 60 : 0),
+      weighs: (own ? own.weighs(half) : street.over === 'cloths' ? 36 + 6 * n : 40 + 84 * n) + (canes ? 60 : 0),
       feet: canes ? [[-half, 0, 0.15], [half, 0, 0.15]] : [],
       y: floor,
       itself: true,

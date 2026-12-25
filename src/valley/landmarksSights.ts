@@ -1,6 +1,7 @@
 import { castleGate, cityGate, cityWall, moatFront, townGate, wallTower } from './landmarksGates';
 import { canalLamp, harbourLight, harbourShip, quayEdge } from './landmarksHarbour';
 import { fishers } from './landmarksRiver';
+import { bayStakes, boatSlip, ropeRocks, saltYard, sandCloth, sandPine, sandRibs, seaGate, wreck } from './landmarksCoast';
 import { C, chance, Kit, type Paint, type Point, type RoofPaints } from './landmarksKit';
 import { foamRound } from './waterFoam';
 import { offRoad, type Site } from './landmarksSites';
@@ -155,25 +156,6 @@ function* bellTower(k: Kit, far: boolean): Generator<void> {
 }
 
 // ---- Gates.
-
-/** The great red gate in the sea, on six feet. */
-function seaGate(k: Kit, far: boolean): void {
-  k.stand(1290, SEA, 110, QUARTER);
-  const [half, high] = [9.2, 23];
-  k.shrineGate(half, high, 1.05, far ? 0 : 10, C.red, -4);
-  for (const s of [1, -1])
-    for (const e of [1, -1]) {
-      k.rod(C.red, 0.68, 0.6, 15, s * half, -4, e * 5.4, far ? 4 : 8, false);
-      k.taper(C.black, 1.9, 1.9, 0.5, 0.5, 0.8, s * half, 11, e * 5.4, 0, !far);
-      if (!far) k.rod(C.stoneDark, 0.95, 0.9, 4.9, s * half, -4, e * 5.4, 8, true);
-    }
-  for (const s of [1, -1]) for (const y of far ? [7.6] : [3.6, 8.2]) k.box(C.red, 0.55, 0.85, 12.6, s * half, y, 0, 0, true);
-  if (far) return;
-  for (const s of [1, -1]) for (const [e, r] of [[-5.4, 1], [0, 1.5], [5.4, 1]]) k.undo.push(foamRound(...k.world(s * half, e), r));
-  // Weed and salt at its feet, and a roof of bark along the top.
-  for (const s of [1, -1]) k.rod(C.pineDark, 1.5, 1.45, 5.1, s * half, -4, 0, 10, true);
-  k.box(C.goldDim, 3, 3.4, 0.5, 0, high * 0.8, 0);
-}
 
 function gateOverRoad(k: Kit, half: number, high: number, r: number, lamps: boolean): void {
   k.shrineGate(half, high, r, 10, C.red, -1.2);
@@ -391,24 +373,6 @@ function* pineIslands(k: Kit, far: boolean): Generator<void> {
   }
   if (!far) k.within(30, 13, 41, 0, () => k.shrineGate(2.4, 5.4, 0.28, 6));
 }
-/** Two rocks in the sea, tied to each other with a rope of straw. */
-function* ropeRocks(k: Kit, far: boolean): Generator<void> {
-  k.stand(1568, SEA, 905, (-107 * Math.PI) / 180);
-  sheer(k, -10, 0, 12, 23, 11, far, C.stone);
-  sheer(k, 14, 1, 8, 17, 23, far, C.stone);
-  yield;
-  k.rope([-3, 17, 1], [11.5, 14, 1], 1.8, 0.95, 0);
-  if (far) return;
-  for (let i = 1; i < 5; i++) {
-    // (Its streamers are large ones: they are read from the headland.)
-    const t = i / 5;
-    const [x, y] = [-3 + 14.5 * t, 17 - 3 * t - 7.2 * t * (1 - t)];
-    for (let j = 0; j < 3; j++) k.sheet([x - 0.5 + (j % 2) * 0.4, y - 1.3 - j, 1], [x + 0.4 + (j % 2) * 0.4, y - 1.3 - j, 1], [x + 0.4 + (j % 2) * 0.4, y - 0.3 - j, 1], [x - 0.5 + (j % 2) * 0.4, y - 0.3 - j, 1], C.paper);
-  }
-  for (const x of [-9.7, 14]) k.rod(C.rope, x < 0 ? 8.4 : 6, x < 0 ? 8.1 : 5.7, 1, x, x < 0 ? 16.2 : 13.2, 0.4, 9, false);
-  k.within(-10, 22, 0, 0, () => k.shrineGate(1.7, 4.2, 0.22, 6));
-  k.pineTree(-13, 19, -2, 6, 3, 3);
-}
 
 /** A long low sea cave, or a hollow in old lava, or a house of earth: rock with a way through it along z. */
 export function hollow(k: Kit, half: number, high: number, long: number, out: Paint, seed: number, top?: Paint): void {
@@ -584,20 +548,6 @@ function redBridge(k: Kit): void {
   for (const z of [-0.36, 0.36]) for (const s of [1, -1]) k.box(C.redDeep, 0.5, 9, 0.5, s * wide * 0.8, y(0.5 + z / 2) - 9.6, z * half);
   for (const e of [1, -1]) k.stopBox(0, e * half, 2.2, 0.3);
 }
-/** A boat that the sand has half taken. */
-function dunesBoat(k: Kit): void {
-  const y = k.floor(0, 0);
-  const rib = (z: number, w: number, up: number): [Point, Point, Point] => [[-w, y + up + 1.1, z], [0, y + up - 0.9, z], [w, y + up + 1.1 + 0.5, z]];
-  const ribs = [rib(-6, 0.7, 0.9), rib(-3, 1.6, 0.4), rib(1, 1.9, 0.2), rib(4.4, 1.4, 0.6), rib(7, 0.12, 1.5)];
-  for (let i = 0; i + 1 < ribs.length; i++) {
-    const [p, q] = [ribs[i], ribs[i + 1]];
-    k.sheet(p[0], p[1], q[1], q[0], C.timberPale, 0.95);
-    k.sheet(p[1], p[2], q[2], q[1], C.timberPale, 0.85);
-  }
-  k.rod(C.timber, 0.16, 0.09, 8, 0.2, y, 0.6, 5, true, 1.7, 0.6);
-  k.beam(C.timber, [-1.2, y + 6.4, 0.4], [3.6, y + 5.5, 1.8], 0.12, 0.12);
-  k.stopBox(0, 0, 1.7, 6);
-}
 /** Houses with the sea for a ground floor, along the inner shore of the bay. */
 function* boatHouses(k: Kit, far: boolean, _site: Site, land: ValleyLand): Generator<void> {
   for (let i = 0; i < 10; i++) {
@@ -685,5 +635,11 @@ export const SIGHT_KINDS: Record<string, SightKind> = {
   cairns: { make: (k, _far, site) => cairns(k, site.x), sees: 420 },
   monkey_pool: { make: (k) => monkeyPool(k), sees: 420 },
   cherry_hill: { make: (k) => cherryHill(k), sees: 480 },
-  dunes: { make: (k) => dunesBoat(k), sees: 420 },
+  dunes: { make: (k) => wreck(k), sees: 420 },
+  bay_stakes: { make: bayStakes, sees: 420 },
+  boat_slip: { make: boatSlip, sees: 420 },
+  salt_yard: { make: (k) => saltYard(k), sees: 420 },
+  sand_ribs: { make: (k) => sandRibs(k), sees: 420 },
+  sand_pine: { make: (k) => sandPine(k), sees: 420 },
+  sand_cloth: { make: (k) => sandCloth(k), sees: 420 },
 };

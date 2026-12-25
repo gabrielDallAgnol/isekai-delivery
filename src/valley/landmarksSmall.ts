@@ -1,5 +1,6 @@
 import { C, chance, Kit, type Paint, type Point } from './landmarksKit';
 import { mast } from './landmarksBridges';
+import { seaCave } from './landmarksCoast';
 import { boat } from './landmarksRiver';
 import { offRoad, type Lookout, type Mouth, type Site } from './landmarksSites';
 import { hollow, parasol, teaHouse } from './landmarksSights';
@@ -303,7 +304,7 @@ const HIDE_MAKERS: Record<string, (k: Kit, site: Site, land: ValleyLand) => void
       k.stopBox(s * 4.1, 0, 1.4, 5.4);
     }
   },
-  hide_cave: (k) => hollow(k, 4, 5.2, 15, C.stone, 5, C.moss),
+  hide_cave: (k) => void [...seaCave(k)],
   hide_lava: (k) => lavaCave(k),
   hide_ice_house: (k) => {
     // Earth heaped over a way through, with a porch of timber at each end and thatch on the top.

@@ -43,10 +43,10 @@ const STANDING: Array<[string, number, number, number, number, number, string?]>
   ['spring_field', -935, -1129, 0, 15, 8],
   ['monkey_pool', -1330, -1215, 40, 9, 9],
   ['cherry_hill', 622, -1457, 200, 5, 4, 'the spot is on the cherry climb'],
-  ['sea_gate', 1290, 110, 90, 22, 8],
+  ['sea_gate', 1165, 380, -24, 44, 16],
   ['pine_islands', 1290, -1420, 0, 150, 110],
-  ['rope_rocks', 1568, 905, -107, 26, 12],
-  ['dunes', 985, 1478, 35, 4, 8],
+  ['rope_rocks', 1568, 905, -107, 47, 22],
+  ['dunes', 985, 1478, 35, 4, 9],
   ['boat_houses', 800, 560, 90, 130, 16],
   // The harbour's light, at the end of Anchor Street and at the head of the long bridge.
   ['harbour_light', 972, -1022, -78, 3.6, 3.6],
@@ -84,7 +84,7 @@ const STANDING: Array<[string, number, number, number, number, number, string?]>
   ['riding_ground', -155, -925, -45, 45, 6.6],
   // Hiding places that are beside a road, or far from any.
   ['hide_grove', -601, -205, 25, 6, 6],
-  ['hide_cave', 1400, 960, -118, 10, 10],
+  ['hide_cave', 1400, 960, -118, 11, 12],
   ['hide_ice_house', -1000, -1270, 60, 6, 11],
   ['hide_cedars', -952, 722, 0, 6, 9],
   ['hide_boat_house', 772, 600, 90, 6, 10],
@@ -96,6 +96,22 @@ const STANDING: Array<[string, number, number, number, number, number, string?]>
   ['cairns', -697, -2091, -14, 7, 5],
   // Across the road from the ice cutters' hut, down the bank and out on the lake: its front is toward the water.
   ['ice_jetty', -2090, -928, 180, 7, 17],
+  // The coast (landmarksCoast.ts): five times a hundred metres of what stands in the bay beside the causeway; the gaps in Boat
+  // House Lane, each as wide as two houses, their front to the sea; the salt makers' yard; and the marks on the sand.
+  ['bay_stakes', 1102, 750, 0, 30, 54],
+  ['bay_stakes', 1101, 650, 0, 30, 54],
+  ['bay_stakes', 1088, 550, 13, 30, 54],
+  ['bay_stakes', 1061, 450, 17, 30, 54],
+  ['bay_stakes', 1024, 350, 20, 30, 54],
+  ['boat_slip', 826.8, 349.9, 45, 5.4, 11],
+  ['boat_slip', 758.8, 465.8, 74, 5.4, 11],
+  ['boat_slip', 742.2, 572.8, 99, 5.4, 11],
+  ['boat_slip', 774.9, 684, 128, 5.4, 11],
+  ['boat_slip', 884.1, 784.9, 159, 5.4, 11],
+  ['salt_yard', 962, 114.6, 180, 9.5, 5.4],
+  ['sand_ribs', 1148.6, 1282.5, -33, 3, 5, 'the way over the sand runs through 1143, 1279 itself: a mark is something to go round, so it stands six metres beside it'],
+  ['sand_pine', 1040, 1420, 0, 3, 3],
+  ['sand_cloth', 899.2, 1474.4, 0, 2, 2, 'the way over the sand runs through 901, 1481 itself'],
 ];
 
 /** Sights that are built round a house of the plan, which stays there with its door: they take no ground from the houses. */

@@ -44,7 +44,18 @@ const SPRINGS: Clearing[] = [
   [-1512, -606, 26, LOW], [-1502, -644, 24, LOW], [-1546, -640, 24, LOW], [-1504, -686, 28, LOW], [-1548, -700, 34, LOW], [-1502, -728, 26, LOW], [-1534, -760, 22, LOW], [-1472, -742, 16, LOW], [-1482, -778, 20, LOW],
 ];
 
-const COAST: Clearing[] = [];
+/** The way one looks from the headland road, coming from the valley, to the two rocks in the sea over the brow of the headland: from Cape Lantern's grass back to the road. */
+const COAST: Clearing[] = [
+  [1390, 855, 26],
+  [1430, 868, 28],
+  [1470, 880, 30],
+  [1505, 890, 30],
+  [1345, 830, 22],
+  [1305, 815, 16],
+  // (And the fence and the bushes before the mouth of the sea cave.)
+  [1382, 951, 9],
+  [1421, 971, 9],
+];
 
 const HILLS: Clearing[] = [];
 
