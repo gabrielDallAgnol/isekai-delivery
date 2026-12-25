@@ -14,6 +14,7 @@ Everything in this repository that was not made for it, and on what terms. Add a
 | The real pass's land | `public/land/usui.json` (`near`, `far`) | Terrain Tiles on AWS (Mapzen's), which in Japan are NASA's SRTM; smoothed by the same tool | SRTM terrain data courtesy of the U.S. Geological Survey. Credit on screen |
 | The car built from the drawings | `public/models/car/car.glb` | Made by `tools/build_car.py` from the owner's model sheet, 24 December 2026 | The owner's own work |
 | The car on a generated shape | `public/models/car/car_generated.glb` | A body shape made from the owner's model sheet by Tencent's Hunyuan3D-2mv (the public Space, with the owner's own key); made small, its wheels replaced and painted with the sheet by `tools/build_car.py --shape`, 24 December 2026 | The drawings are the owner's. The shape comes under the Hunyuan3D licence, as the generated house does |
+| The page's lettering | `src/garage/fonts/` | Dela Gothic One (the Dela Gothic Project Authors), Yusei Magic (the Yusei Magic Project Authors) and Zen Maru Gothic (the Zen Maru Gothic Authors): their Latin letters, unchanged, from the Fontsource packages on npm, 25 December 2026 | SIL Open Font License 1.1; each one's licence stands beside it and must go with it |
 | The car's model sheet | `art/reference/car/` | Drawn by the owner with Nano Banana from the prompt in [car.md](car.md), 24 December 2026 | The owner's own work |
 
 Libraries are not copied in; they are installed from `package.json` (three.js, Vite, TypeScript: all MIT or Apache 2.0).
