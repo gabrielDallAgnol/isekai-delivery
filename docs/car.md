@@ -138,9 +138,10 @@ It is read from no file. The body is one smooth surface made of a few curves tra
 | The surface: curves melted together, with no corner anywhere | `src/car/maker/skin.ts` |
 | Joints, panels, lines and the ink round them | `src/car/maker/sheet.ts` |
 | This car: its curves, its joints, its fixed body (`fixed`) and the parts it came with (`OWN`) | `src/car/maker/coupe.ts` |
+| Its body kits, and every choice a slot has (`CHOICES`) | `src/car/maker/kits.ts` |
 | Putting it together, the pieces that open, and its wheels | `src/car/maker/made.ts` |
 
-**Slots.** Bonnet, arches, sides, front, rear, wing, exhaust, mirrors, lamps. What the car came with is only the first choice in each; the others are in `MORE`. A part takes the place of what was there, so nothing is hidden under anything. A part's edges are the car's named joints; a wide arch is a whole panel cut from a surface that swells between them (`skinOf`), and only a true cut gets lines of its own.
+**Slots.** Bonnet, arches, sides, front, rear, wing, exhaust, mirrors, lamps. What the car came with is only the first choice in each; the others are in `CHOICES`. A part takes the place of what was there, so nothing is hidden under anything. A part's edges are the car's named joints; a wide arch is a whole panel cut from a surface that swells between them (`skinOf`), and only a true cut gets lines of its own.
 
 **Another car** is another file like `coupe.ts`: its curves and joints from its own drawing, and the same slots.
 
@@ -148,11 +149,23 @@ It is read from no file. The body is one smooth surface made of a few curves tra
 
 **The stance.** Let down, the body comes over the wheels, so a wheel stands only as far out as the wing has room for (`roomFor`); lifted, it may stand out as far as it is asked to. The glow under the car lies a little over the ground, and is not laid over the tyres' feet (`uWheels` in `looks.ts`, which knows how each wheel leans and is steered).
 
+**The kits** are drawn from nothing on the car's own joints. The cabin, glass, doors, lamps and bonnet are never touched.
+
+| Kit | What it does | New lines on the body |
+|---|---|---|
+| Street | Wider mouth and lamp slots in the same bumper, an opening with fins under the tail, and a painted lip hung all the way round | None: only the lip's own joint |
+| Broad | The body itself swells over the wheels (46 mm in front, 60 mm behind) and the wheels move out with it. Square open nose with a cooler, deep skirts, taller fins, black blades along the ground | The edge of the swelling; the slots behind the front wheel, before the rear wheel and in the skirt |
+
+- `bodyOf(arches)` is the body a part is cut from. Wide arches change it, and front, sides and rear are then cut from that same body, so any bumper meets any arch. That is why the four rows can be mixed.
+- A new wide arch is a line in `FLARES`; a new part is an entry in `CHOICES` and its name in `CUT` (`src/garage/shop.ts`), or the shop does not sell it.
+- The swelling must die away slowly toward the nose and the tail (`FLARE`). When it stopped short, the edge of the shadow broke into patches there, and cutting the panels finer did not mend it.
+- Small blades on the front corners were tried and left out: at the size a car is seen they were only scratches.
+
 **The scoop** on the bonnet is the first bolt-on made anew for this car.
 
-**What is there and what is not.** Doors, bonnet and boot open, the roof comes off, and paint, patterns, wheels, stance and lamps work. There are no kits for it yet: the garage leaves those rows out (`UNMADE` in `src/garage/shop.ts`). Wings, exhausts and the other two bonnets are still the old ones, set on it by measure, until they are made anew. The sheet has no view from above, so how the bonnet and roof curve across is an estimate. It is about 79,000 triangles to draw with its ink (43,000 for the usual car, 59,000 for the first trial), and has not been timed on a phone.
+**What is there and what is not.** Doors, bonnet and boot open, the roof comes off, and paint, patterns, wheels, stance and lamps work. Of the kits Street and Broad are made; the garage does not show the other three on this car. Wings, exhausts and the other two bonnets are still the old ones, set on it by measure, until they are made anew. The sheet has no view from above, so how the bonnet and roof curve across is an estimate. With its ink it is about 78,000 triangles to draw, 81,000 with Street and 92,000 with Broad (43,000 for the usual car, 59,000 for the first trial), and has not been timed on a phone.
 
-**What is next**: the owner says whether the shape is right. Then two very different kits, Street and Broad, to prove the slots; then Pass, Trail and Smith's; then a second car. It becomes the usual car when the owner prefers it.
+**What is next**: the owner has said the shape is right. They look at Street and Broad; then Pass, Trail and Smith's; then a second car. It becomes the usual car when the owner prefers it.
 
 ### The new sheet's prompts
 

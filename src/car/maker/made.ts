@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { addInk, inkMaterial, toonMaterial } from '../../look/toon';
 import { lineMaterial, TOUGE_LINE, tougeMade } from '../touge';
-import { fixed, lampAt, MORE, OWN, PIECES, popUp, RISE, roomFor, type Piece, type Pieces, type Slot } from './coupe';
+import { bodyOf, fixed, lampAt, OWN, PIECES, popUp, RISE, roomFor, type Piece, type Pieces, type Slot } from './coupe';
+import { CHOICES } from './kits';
 import { Sheet } from './sheet';
 
 /**
@@ -23,6 +24,8 @@ export interface Made {
   has(slot: string, name: string): boolean;
   /** How far out the middle of a wheel may stand (coupe.ts). */
   roomFor: typeof roomFor;
+  /** How much further out the wheels stand under these arches, metres. */
+  outBy(arches: string, front: boolean): number;
   /** The parts to wear in each slot, by name: its own where nothing is said or there is none of that name, `none` for an empty slot. */
   wear(parts: Partial<Record<Slot, string>>): void;
   /** One piece by itself, kept up to date as other parts are worn. `then` is called with its shape, and the thickness of its edges, each time those are new. */
@@ -83,7 +86,7 @@ export function makeCoupe(): Made {
   whole.name = 'made';
   // ---- The lamps. What they look like at each step is kept, so that lifting them costs nothing the second time.
   const lampSheets = (): Pieces => {
-    if (lampsWorn !== 'own') return parts(`lamps/${lampsWorn}`, MORE.lamps![lampsWorn]);
+    if (lampsWorn !== 'own') return parts(`lamps/${lampsWorn}`, CHOICES.lamps![lampsWorn]);
     const [degrees] = LIFT[step];
     return parts(`lamps/${degrees}`, degrees ? (into) => popUp(into, degrees) : OWN.lamps);
   };
@@ -121,22 +124,24 @@ export function makeCoupe(): Made {
       step += Math.sign(to - step);
       showLamps();
     },
-    has: (slot, name) => !!MORE[slot as Slot]?.[name],
+    has: (slot, name) => !!CHOICES[slot as Slot]?.[name],
     roomFor,
+    outBy: (arches, front) => bodyOf(arches).out[front ? 0 : 1],
     wear(asked) {
-      const lamps = asked.lamps && MORE.lamps?.[asked.lamps] ? asked.lamps : 'own';
+      const lamps = asked.lamps && CHOICES.lamps?.[asked.lamps] ? asked.lamps : 'own';
       if (lamps !== lampsWorn || !as) {
         lampsWorn = lamps;
         showLamps();
       }
-      const ids = SLOTS.map((slot) => {
-        const id = asked[slot] ?? 'own';
-        return `${slot}/${id === 'none' || MORE[slot]?.[id] ? id : 'own'}`;
-      });
+      const has = (slot: Slot): string => { const id = asked[slot] ?? 'own'; return id === 'none' || CHOICES[slot]?.[id] ? id : 'own'; };
+      // (What stands beside the arches is cut from the body they make.)
+      const body = bodyOf(has('arches'));
+      const beside = ['front', 'sides', 'rear', 'arches'];
+      const ids = SLOTS.map((slot) => `${slot}/${has(slot)}${beside.includes(slot) && body.out.some(Boolean) ? `/${body.arches}` : ''}`);
       if (ids.join() === as) return;
       as = ids.join();
       worn = [parts('fixed', fixed)];
-      SLOTS.forEach((slot, i) => ids[i].endsWith('/none') || worn.push(parts(ids[i], MORE[slot]?.[ids[i].split('/')[1]] ?? OWN[slot])));
+      SLOTS.forEach((slot, i) => has(slot) === 'none' || worn.push(parts(ids[i], (into) => (CHOICES[slot]?.[has(slot)] ?? OWN[slot])(into, body))));
       shown.forEach(refresh);
     },
     piece(name, then) {

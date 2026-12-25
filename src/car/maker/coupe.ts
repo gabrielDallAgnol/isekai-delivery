@@ -18,7 +18,7 @@ const sideX = (z: number, y: number): number => SIDE(y + SHOULDER(z) * ease(y, 0
 /** How far the nose and the tail reach beyond their axles, by height. */
 const NOSE = curve([[0.12, 0.872], [0.2, 0.876], [0.28, 0.872], [0.38, 0.884], [0.47, 0.897], [0.55, 0.893], [0.62, 0.862], [0.68, 0.822], [0.76, 0.76], [0.9, 0.64]]);
 const TAIL = curve([[0.15, 0.79], [0.25, 0.835], [0.35, 0.885], [0.45, 0.925], [0.54, 0.941], [0.605, 0.932], [0.65, 0.878], [0.7, 0.858], [0.8, 0.848], [0.9, 0.836], [1.0, 0.818], [1.1, 0.79]]);
-const AXLE = 1.277;
+export const AXLE = 1.277;
 /** Along its middle: the bonnet and the tail's deck (between them it runs on out of sight, under the cabin), and the glass and roof. */
 const DECK = curve([[-2.4, 0.9], [-2.1, 0.974], [-1.75, 1.018], [-1.2, 1.045], [-0.4, 1.05], [0.3, 1.01], [0.8, 0.976], [1.05, 0.95], [1.3, 0.915], [1.55, 0.866], [1.8, 0.796], [2, 0.713], [2.2, 0.6]]);
 const DECK_ROUND = curve([[-2.2, 0.07], [-1.6, 0.06], [-0.5, 0.06], [0.3, 0.1], [0.7, 0.098], [1, 0.08], [1.3, 0.057], [1.8, 0.03], [2.2, 0.03]]);
@@ -62,7 +62,7 @@ export const SKIN = skinOf();
 const { side: S, front: F, back: B, top: T } = seen(SKIN);
 const on = (...through: V3[]): Path => joint(SKIN, through);
 /** Where a path crosses from one side of something to the other, it is cut in two. */
-function part(path: Path, where: (p: V3) => number): [Path, Path] {
+export function part(path: Path, where: (p: V3) => number): [Path, Path] {
   for (let i = 1; i < path.length; i++) {
     const [a, b] = [where(path[i - 1]), where(path[i])];
     if (a === 0 || a * b < 0) {
@@ -74,19 +74,19 @@ function part(path: Path, where: (p: V3) => number): [Path, Path] {
   }
   throw new Error('That path never crosses there');
 }
-const last = (p: Path): V3 => p[p.length - 1];
+export const last = (p: Path): V3 => p[p.length - 1];
 /** An arch, seen from the side: from one height to another, over the wheel. `way` 1 begins at the side of the nose. */
 export const ARCH = { y: 0.362, r: 0.402 };
-function arch(axle: number, y0: number, way0: number, y1: number, way1: number, r = ARCH.r): Path {
+export function arch(axle: number, y0: number, way0: number, y1: number, way1: number, r = ARCH.r, side = S): Path {
   const a0 = Math.atan2(y0 - ARCH.y, way0 * Math.sqrt(r * r - (y0 - ARCH.y) ** 2));
   let a1 = Math.atan2(y1 - ARCH.y, way1 * Math.sqrt(r * r - (y1 - ARCH.y) ** 2));
   if (way1 < 0 && a1 < 0) a1 += Math.PI * 2;
   const many = Math.max(3, Math.ceil((Math.abs(a1 - a0) * r) / 0.022));
-  return Array.from({ length: many + 1 }, (_, i) => { const a = a0 + ((a1 - a0) * i) / many; return S(axle + Math.cos(a) * r, ARCH.y + Math.sin(a) * r); });
+  return Array.from({ length: many + 1 }, (_, i) => { const a = a0 + ((a1 - a0) * i) / many; return side(axle + Math.cos(a) * r, ARCH.y + Math.sin(a) * r); });
 }
-const along = (axle: number, y: number, way: number): number => axle + way * Math.sqrt(ARCH.r ** 2 - (y - ARCH.y) ** 2);
+export const along = (axle: number, y: number, way: number): number => axle + way * Math.sqrt(ARCH.r ** 2 - (y - ARCH.y) ** 2);
 
-const LEVEL = { nose: 0.66, wing: 0.569, crease: 0.438, tail: 0.642, boot: 0.759, sill: 0.16, chin: 0.163, hem: 0.25, quarter: 0.235 };
+export const LEVEL = { nose: 0.66, wing: 0.569, crease: 0.438, tail: 0.642, boot: 0.759, sill: 0.16, chin: 0.163, hem: 0.25, quarter: 0.235 };
 // The front.
 const lidTop = on(F(0.422, LEVEL.nose), F(0.4215, 0.7), F(0.4225, 0.735), F(0.428, 0.753), F(0.446, 0.764), F(0.5, 0.765), F(0.6, 0.761), F(0.717, 0.752));
 const lidOut = on(F(0.717, 0.752), F(0.704, 0.7), F(0.69, LEVEL.nose));
@@ -178,22 +178,22 @@ export const PIECES = ['shell', 'left', 'right', 'leftGlass', 'rightGlass', 'bon
 export type Piece = (typeof PIECES)[number];
 export type Pieces = Record<Piece, Sheet>;
 /** Lines of ink: round glass and openings, along a joint, and where the drawing has only a crease. */
-const INK = { bold: 0.011, joint: 0.0068, fine: 0.0042 };
+export const INK = { bold: 0.011, joint: 0.0068, fine: 0.0042 };
 
-const LOOK = { front: from([0.62, 0.55, 0.42]), rear: from([0.6, 0.45, -0.5]), over: from([0.25, 1, 0.12]), boot: from([0, 0.75, -0.7]), screen: from([0, 0.8, 0.6]), window: from([0, 0.9, -0.44]), nose: round(0.95, 1), tail: round(-1.1, -1) };
+export const LOOK = { front: from([0.62, 0.55, 0.42]), rear: from([0.6, 0.45, -0.5]), over: from([0.25, 1, 0.12]), boot: from([0, 0.75, -0.7]), screen: from([0, 0.8, 0.6]), window: from([0, 0.9, -0.44]), nose: round(0.95, 1), tail: round(-1.1, -1) };
 const paint = { skin: SKIN, as: STUFF.paint };
 /** The same where the car turns fast, at its nose and its tail: cut finer, or the edge of a shadow is ragged there. */
-const turning = { ...paint, cell: [0.035, 0.022] as [number, number] };
-const closed = (path: Path): Path => [...path, path[0]];
-const ring = (view: (x: number, y: number) => V3, x: number, y: number, r: number, many = 28): Path => Array.from({ length: many }, (_, i) => { const a = (i / many) * Math.PI * 2; return view(x + Math.cos(a) * r, y + Math.sin(a) * r); });
+export const FINE: [number, number] = [0.035, 0.022];
+export const closed = (path: Path): Path => [...path, path[0]];
+export const ring = (view: (x: number, y: number) => V3, x: number, y: number, r: number, many = 28): Path => Array.from({ length: many }, (_, i) => { const a = (i / many) * Math.PI * 2; return view(x + Math.cos(a) * r, y + Math.sin(a) * r); });
 
 /** An edge turned in, so that it has thickness: a strip going `by` from it, which looks `way`. */
-const drop = (path: Path, deep: number): Path => path.map((p) => { const n = facing(SKIN, p); return [p[0] - n[0] * deep, p[1] - n[1] * deep, p[2] - n[2] * deep]; });
-function turnIn(sheet: Sheet, path: Path, by: V3, way: V3, as: Stuff = STUFF.dark, sides?: Side[]): void {
+export const drop = (path: Path, deep: number): Path => path.map((p) => { const n = facing(SKIN, p); return [p[0] - n[0] * deep, p[1] - n[1] * deep, p[2] - n[2] * deep]; });
+export function turnIn(sheet: Sheet, path: Path, by: V3, way: V3, as: Stuff = STUFF.dark, sides?: Side[]): void {
   sheet.strip(path, path.map((p): V3 => [Math.max(0, p[0] + by[0]), p[1] + by[1], p[2] + by[2]]), { skin: SKIN, as, sides }, () => way, 1, true);
 }
 /** The same, all along a wheel's arch. */
-function lip(sheet: Sheet, path: Path, axle: number, deep = 0.12): void {
+export function lip(sheet: Sheet, path: Path, axle: number, deep = 0.12): void {
   const middle = (path.length - 1) / 2;
   sheet.strip(path, path.map((p): V3 => [p[0] - deep, p[1], p[2]]), { skin: SKIN, as: STUFF.dark }, (t) => { const p = path[Math.round(t * middle * 2)]; const [dy, dz] = [ARCH.y - p[1], axle - p[2]]; const far = Math.hypot(dy, dz); return [0, dy / far, dz / far]; });
 }
@@ -267,9 +267,63 @@ export function fixed({ shell, left, right, leftGlass, rightGlass, boot, roof }:
   }
 }
 
+/**
+ * The body that the changeable parts are cut from. Wide arches swell the body itself, and whatever stands next to them
+ * is cut from the same swollen shape, so any bumper meets any arch along the same joint. `lay` puts one of the car's
+ * joints on it.
+ */
+export interface Body {
+  skin: Skin;
+  arches: string;
+  /** How far the arches stand out at the front and at the rear, metres. */
+  out: readonly [number, number];
+  S: typeof S;
+  F: typeof F;
+  B: typeof B;
+  on(...through: V3[]): Path;
+  lay(path: Path): Path;
+}
+/** The swelling over the wheels, for each kind of arch that has one: how far it stands out, front and rear. */
+const FLARES: Record<string, readonly [number, number]> = { box: [0.046, 0.06] };
+/** How far out from the wheel's middle it begins, and where it has come all the way out: it is gone before the door, the lamps and the tail. */
+export const FLARE = { from: 0.592, to: 0.44, further: 0.16 };
+export const flareOf = ([front, rear]: readonly [number, number]) => (z: number, y: number): number => {
+  const [axle, out] = z > 0 ? [AXLE, front] : [-AXLE, rear];
+  if (!out) return 0;
+  // (Toward the car's ends there is more room for it to die away in.)
+  const far = Math.hypot(z - axle, y - ARCH.y);
+  const from = FLARE.from + FLARE.further * Math.max(0, ((z - axle) * Math.sign(axle)) / (far || 1)) ** 2;
+  return out * (1 - ease(far, FLARE.to, from)) * (1 - ease(y, 0.62, 0.89));
+};
+const bodies = new Map<string, Body>();
+export function bodyOf(arches: string): Body {
+  const had = bodies.get(arches);
+  if (had) return had;
+  const out = FLARES[arches] ?? [0, 0];
+  const plainly = !FLARES[arches];
+  const skin = plainly ? SKIN : skinOf({ side: flareOf(out) });
+  const views = plainly ? { side: S, front: F, back: B } : seen(skin);
+  const body: Body = { skin, arches, out, S: views.side, F: views.front, B: views.back, on: (...through) => joint(skin, through), lay: plainly ? (path) => path : (path) => path.map((p) => (Math.abs(skin(...p)) < 1e-5 ? p : views.side(p[2], p[1]))) };
+  // (Straight out sideways: seen from the side, a joint runs just as it does on the plain car.)
+  bodies.set(arches, body);
+  return body;
+}
+/** All the joints a changeable part may meet. */
+export const JOINTS = { noseLine, lidFoot, lidOut, wingDrop, wingFoot, chin, bonnetSide, seamWing, doorTop, doorFrontUp, doorFrontLow, doorFoot, doorBackLow, doorBackUp, beltBack: beltDoor[0], creaseFront, creaseBack, sill, seamQuarter, bootSide, lampOut, lampDrop, tailTop, tailCut, hem, quarterHem };
+/** The same car's joints, on that body. */
+const laid = new Map<Body, typeof JOINTS>();
+export function jointsOn(b: Body): typeof JOINTS {
+  const had = laid.get(b);
+  if (had) return had;
+  const all = Object.fromEntries(Object.entries(JOINTS).map(([name, path]) => [name, b.lay(path)])) as typeof JOINTS;
+  laid.set(b, all);
+  return all;
+}
+
 /** The parts that can be changed, as the car came with them. Each takes its place between the same joints. */
 export type Slot = 'bonnet' | 'arches' | 'sides' | 'front' | 'rear' | 'wing' | 'exhaust' | 'mirrors' | 'lamps';
-export const OWN: Record<Slot, (into: Pieces) => void> = {
+export type Make = (into: Pieces, body?: Body) => void;
+export const OWN: Record<Slot, Make> = {
   bonnet({ bonnet }) {
     bonnet.panel(chain(noseLine, lidTop, bonnetSide, back(bonnetBack)), VIEWS.top, paint);
     bonnet.line(noseLine, SKIN, INK.joint);
@@ -277,80 +331,96 @@ export const OWN: Record<Slot, (into: Pieces) => void> = {
     bonnet.line(bonnetBack, SKIN, INK.bold);
   },
   /** The front wings, and the panels behind the doors that go round the rear wheels and the corners. */
-  arches({ shell }) {
-    const over = arch(AXLE, LEVEL.wing, 1, LEVEL.crease, -1);
-    shell.panel(chain(bonnetSide, seamWing, doorTop, doorFrontUp, back(creaseFront), back(over), back(wingFoot), back(wingDrop), back(lidOut)), LOOK.front, paint);
-    shell.line(chain(wingDrop, wingFoot), SKIN, INK.joint);
-    const rear = arch(-AXLE, LEVEL.crease, 1, LEVEL.quarter, -1);
-    shell.panel(chain(doorBackUp, back(beltDoor[0]), seamQuarter, bootSide, lampOut, lampDrop, tailCut, quarterHem, back(rear), back(creaseBack)), LOOK.rear, turning);
+  arches({ shell }, b = bodyOf('own')) {
+    const { skin, S, F, B, on } = b;
+    const j = jointsOn(b);
+    const paint = { skin, as: STUFF.paint };
+    const turning = { ...paint, cell: FINE };
+    const over = arch(AXLE, LEVEL.wing, 1, LEVEL.crease, -1, ARCH.r, S);
+    shell.panel(chain(j.bonnetSide, j.seamWing, j.doorTop, j.doorFrontUp, back(j.creaseFront), back(over), back(j.wingFoot), back(j.wingDrop), back(j.lidOut)), LOOK.front, paint);
+    shell.line(chain(j.wingDrop, j.wingFoot), skin, INK.joint);
+    const rear = arch(-AXLE, LEVEL.crease, 1, LEVEL.quarter, -1, ARCH.r, S);
+    shell.panel(chain(j.doorBackUp, back(j.beltBack), j.seamQuarter, j.bootSide, j.lampOut, j.lampDrop, j.tailCut, j.quarterHem, back(rear), back(j.creaseBack)), LOOK.rear, turning);
     for (const [path, axle] of [[over, AXLE], [rear, -AXLE]] as Array<[Path, number]>) {
-      shell.line(path, SKIN, INK.joint);
-      lip(shell, path, axle);
+      shell.line(path, skin, INK.joint);
+      lip(shell, path, axle, 0.12 + (axle > 0 ? b.out[0] : b.out[1]));
     }
-    shell.line(quarterHem, SKIN, INK.joint);
-    turnIn(shell, quarterHem, [-0.08, 0.01, 0], [0, -1, 0]);
+    shell.line(j.quarterHem, skin, INK.joint);
+    turnIn(shell, j.quarterHem, [-0.08, 0.01, 0], [0, -1, 0]);
   },
-  sides({ shell }) {
-    const [fore, aft] = [arch(AXLE, LEVEL.crease, -1, LEVEL.sill, -1), arch(-AXLE, LEVEL.crease, 1, LEVEL.sill, 1)];
-    shell.panel(chain(creaseFront, doorFrontLow, doorFoot, doorBackLow, creaseBack, aft, back(sill), back(fore)), VIEWS.side, paint);
-    for (const line of [creaseFront, creaseBack, fore, aft, sill]) shell.line(line, SKIN, INK.joint);
-    shell.line(on(S(0.583, 0.303), S(0.583, 0.24), S(0.583, LEVEL.sill + 0.012)), SKIN, INK.fine);
-    lip(shell, fore, AXLE);
-    lip(shell, aft, -AXLE);
-    turnIn(shell, sill, [-0.12, 0.03, 0], [0, -1, 0]);
+  sides({ shell }, b = bodyOf('own')) {
+    const { skin, S, F, B, on } = b;
+    const j = jointsOn(b);
+    const paint = { skin, as: STUFF.paint };
+    const turning = { ...paint, cell: FINE };
+    const [fore, aft] = [arch(AXLE, LEVEL.crease, -1, LEVEL.sill, -1, ARCH.r, S), arch(-AXLE, LEVEL.crease, 1, LEVEL.sill, 1, ARCH.r, S)];
+    shell.panel(chain(j.creaseFront, j.doorFrontLow, j.doorFoot, j.doorBackLow, j.creaseBack, aft, back(j.sill), back(fore)), VIEWS.side, paint);
+    for (const line of [j.creaseFront, j.creaseBack, fore, aft, j.sill]) shell.line(line, skin, INK.joint);
+    shell.line(on(S(0.583, 0.303), S(0.583, 0.24), S(0.583, LEVEL.sill + 0.012)), skin, INK.fine);
+    lip(shell, fore, AXLE, 0.12 + b.out[0]);
+    lip(shell, aft, -AXLE, 0.12 + b.out[1]);
+    turnIn(shell, j.sill, [-0.12, 0.03, 0], [0, -1, 0]);
   },
-  front({ shell }) {
-    const side = arch(AXLE, LEVEL.wing, 1, LEVEL.chin, 1);
+  front({ shell }, b = bodyOf('own')) {
+    const { skin, S, F, B, on } = b;
+    const j = jointsOn(b);
+    const paint = { skin, as: STUFF.paint };
+    const turning = { ...paint, cell: FINE };
+    const side = arch(AXLE, LEVEL.wing, 1, LEVEL.chin, 1, ARCH.r, S);
     // The mouth is open: its edge, and a smaller one that much further in.
     const mouth = on(F(0, 0.412), F(0.2, 0.411), F(0.36, 0.408), F(0.392, 0.4), F(0.404, 0.375), F(0.396, 0.32), F(0.376, 0.262), F(0.346, 0.234), F(0.3, 0.226), F(0.15, 0.223), F(0, 0.222));
     const throat = on(F(0, 0.4), F(0.2, 0.399), F(0.345, 0.397), F(0.374, 0.389), F(0.384, 0.366), F(0.376, 0.322), F(0.356, 0.28), F(0.326, 0.262), F(0.285, 0.256), F(0.15, 0.253), F(0, 0.252));
     const pocket = on(F(0.44, 0.384), F(0.56, 0.392), F(0.68, 0.396), F(0.712, 0.39), F(0.722, 0.366), F(0.708, 0.316), F(0.675, 0.275), F(0.62, 0.257), F(0.54, 0.252), F(0.44, 0.246), F(0.437, 0.315), F(0.44, 0.384));
     const slot = on(F(0.575, 0.38), F(0.65, 0.384), F(0.69, 0.38), F(0.702, 0.36), F(0.69, 0.32), F(0.662, 0.288), F(0.62, 0.274), F(0.575, 0.272), F(0.572, 0.326), F(0.575, 0.38));
-    shell.panel(chain(noseLine, back(lidFoot), wingDrop, wingFoot, side, back(chin), back(mouth)), LOOK.nose, turning, [pocket]);
-    const sunk = { skin: SKIN, deep: 0.03 };
+    shell.panel(chain(j.noseLine, back(j.lidFoot), j.wingDrop, j.wingFoot, side, back(j.chin), back(mouth)), LOOK.nose, turning, [pocket]);
+    const sunk = { skin: skin, deep: 0.03 };
     for (const [edge, inner] of [[mouth, throat], [pocket, pocket]] as Array<[Path, Path]>) {
       const to = edge === inner ? drop(inner, sunk.deep) : drop(resample(inner, edge.length), sunk.deep);
       const middle: V3 = edge === mouth ? [0, 0.32, 2.1] : [0.57, 0.32, 2.0];
-      shell.strip(edge, to, { skin: SKIN, as: STUFF.shade }, (t) => { const p = edge[Math.round(t * (edge.length - 1))]; const [x, y] = [middle[0] - p[0], middle[1] - p[1]]; const far = Math.hypot(x * 0.3, y) || 1; return [(x * 0.24) / far, (y * 0.8) / far, 0.6]; });
-      shell.line(edge, SKIN, edge === mouth ? INK.joint : INK.bold);
+      shell.strip(edge, to, { skin: skin, as: STUFF.shade }, (t) => { const p = edge[Math.round(t * (edge.length - 1))]; const [x, y] = [middle[0] - p[0], middle[1] - p[1]]; const far = Math.hypot(x * 0.3, y) || 1; return [(x * 0.24) / far, (y * 0.8) / far, 0.6]; });
+      shell.line(edge, skin, edge === mouth ? INK.joint : INK.bold);
     }
     shell.panel(throat, VIEWS.front, { ...sunk, as: STUFF.dark });
-    shell.line(throat, SKIN, INK.bold, undefined, sunk.deep);
+    shell.line(throat, skin, INK.bold, undefined, sunk.deep);
     shell.panel(pocket, VIEWS.front, { ...sunk, as: STUFF.shade });
-    shell.panel(slot, VIEWS.front, { skin: SKIN, as: STUFF.dark, deep: sunk.deep - 0.002 });
-    shell.line(slot, SKIN, INK.joint, undefined, sunk.deep - 0.002);
+    shell.panel(slot, VIEWS.front, { skin: skin, as: STUFF.dark, deep: sunk.deep - 0.002 });
+    shell.line(slot, skin, INK.joint, undefined, sunk.deep - 0.002);
     for (const [r, as, deep] of [[0.047, STUFF.lens, 0.012], [0.024, STUFF.lensCore, 0.01]] as const) {
       const lamp = ring(F, 0.508, 0.322, r);
-      shell.panel(lamp, VIEWS.front, { skin: SKIN, as, deep });
-      if (r > 0.04) shell.line(closed(lamp), SKIN, INK.bold, undefined, deep);
+      shell.panel(lamp, VIEWS.front, { skin: skin, as, deep });
+      if (r > 0.04) shell.line(closed(lamp), skin, INK.bold, undefined, deep);
     }
     // The lip along its foot, and the crease in its side.
-    shell.line(on(F(0, 0.205), F(0.3, 0.208), F(0.52, 0.219), F(0.7, 0.236), S(1.76, 0.256), S(1.69, 0.262)), SKIN, INK.fine);
-    shell.line(on(S(1.93, 0.42), S(1.8, 0.417), S(1.69, 0.417)), SKIN, INK.fine);
-    shell.line(side, SKIN, INK.joint);
-    shell.line(chin, SKIN, INK.joint);
-    lip(shell, side, AXLE);
-    turnIn(shell, chin, [-0.02, 0.012, -0.1], [0, -1, 0]);
+    shell.line(on(F(0, 0.205), F(0.3, 0.208), F(0.52, 0.219), F(0.7, 0.236), S(1.76, 0.256), S(1.69, 0.262)), skin, INK.fine);
+    shell.line(on(S(1.93, 0.42), S(1.8, 0.417), S(1.69, 0.417)), skin, INK.fine);
+    shell.line(side, skin, INK.joint);
+    shell.line(j.chin, skin, INK.joint);
+    lip(shell, side, AXLE, 0.12 + b.out[0]);
+    turnIn(shell, j.chin, [-0.02, 0.012, -0.1], [0, -1, 0]);
     plate(shell, 0.413, F(0, 0.413)[2] + 0.006, 1, -0.1);
   },
-  rear({ shell }) {
+  rear({ shell }, b = bodyOf('own')) {
+    const { skin, S, F, B, on } = b;
+    const j = jointsOn(b);
+    const paint = { skin, as: STUFF.paint };
+    const turning = { ...paint, cell: FINE };
     // On the right its foot is cut away round the exhaust.
     const notch = on(B(0.395, LEVEL.hem), B(0.408, 0.285), B(0.43, 0.312), B(0.47, 0.322), B(0.565, 0.322), B(0.605, 0.312), B(0.628, 0.285), B(0.64, LEVEL.hem));
-    const [near] = part(hem, (p) => p[0] - 0.395);
-    const [, far] = part(hem, (p) => p[0] - 0.64);
+    const [near] = part(j.hem, (p) => p[0] - 0.395);
+    const [, far] = part(j.hem, (p) => p[0] - 0.64);
     const foot = chain(near, notch, far);
-    for (const [s, edge] of [[1, hem], [-1, foot]] as Array<[Side, Path]>) {
-      shell.panel(chain(tailTop, tailCut, back(edge)), LOOK.tail, { ...turning, sides: [s] });
-      shell.line(edge, SKIN, INK.joint, [s]);
+    for (const [s, edge] of [[1, j.hem], [-1, foot]] as Array<[Side, Path]>) {
+      shell.panel(chain(j.tailTop, j.tailCut, back(edge)), LOOK.tail, { ...turning, sides: [s] });
+      shell.line(edge, skin, INK.joint, [s]);
       turnIn(shell, edge, [0, 0.008, 0.1], [0, -1, 0], STUFF.dark, [s]);
     }
-    shell.line(tailTop, SKIN, INK.joint);
-    shell.line(tailCut, SKIN, INK.joint);
+    shell.line(j.tailTop, skin, INK.joint);
+    shell.line(j.tailCut, skin, INK.joint);
     // The hollow the number plate sits in, and the crease in each side.
     const hollow = on(B(0, 0.514), B(0.17, 0.514), B(0.2, 0.509), B(0.215, 0.49), B(0.217, 0.44), B(0.208, 0.39), B(0.198, 0.362));
-    shell.line(hollow, SKIN, INK.joint);
-    shell.line(on(S(-1.69, 0.47), S(-1.85, 0.474), S(-1.975, 0.482)), SKIN, INK.fine);
-    shell.line(on(S(-1.99, 0.483), S(-2.07, 0.487), S(-2.13, 0.49)), SKIN, INK.fine);
+    shell.line(hollow, skin, INK.joint);
+    shell.line(on(S(-1.69, 0.47), S(-1.85, 0.474), S(-1.975, 0.482)), skin, INK.fine);
+    shell.line(on(S(-1.99, 0.483), S(-2.07, 0.487), S(-2.13, 0.49)), skin, INK.fine);
     plate(shell, 0.41, B(0, 0.41)[2] - 0.012, -1, 0.2);
   },
   mirrors(into) {
@@ -560,7 +630,7 @@ function scoop({ bonnet }: Pieces): void {
   bonnet.line(row(1).map((p) => top(p[0], p[2])), SKIN, INK.fine);
 }
 /** What else there is to put in a slot, by the name it has in the garage. */
-export const MORE: Partial<Record<Slot, Record<string, (into: Pieces) => void>>> = {
+export const MORE: Partial<Record<Slot, Record<string, Make>>> = {
   bonnet: { scoop },
   lamps: {
     up: (into) => popUp(into, RISE.up),
@@ -575,8 +645,9 @@ export const MORE: Partial<Record<Slot, Record<string, (into: Pieces) => void>>>
  * leans in, radians, `half` half the tyre's width.
  */
 const room = new Map<string, number>();
-export function roomFor(front: boolean, drop: number, lean: number, half: number): number {
-  const id = [front, drop.toFixed(3), lean.toFixed(3), half.toFixed(4)].join();
+export function roomFor(front: boolean, drop: number, lean: number, half: number, arches = 'own'): number {
+  const body = bodyOf(arches);
+  const id = [body.out.some(Boolean) ? arches : 'own', front, drop.toFixed(3), lean.toFixed(3), half.toFixed(4)].join();
   const had = room.get(id);
   if (had !== undefined) return had;
   const axle = front ? AXLE : -AXLE;
@@ -588,7 +659,7 @@ export function roomFor(front: boolean, drop: number, lean: number, half: number
       const [x, y, z] = [t * half, r * Math.sin(a), r * Math.cos(a)];
       const up = RADIUS + x * Math.sin(lean) + y * Math.cos(lean) + drop;
       if (Math.hypot(up - ARCH.y, z) < ARCH.r - 0.012 || up < LEVEL.sill) continue;
-      most = Math.min(most, seen(SKIN).side(axle + z, up)[0] - 0.016 - (x * Math.cos(lean) - y * Math.sin(lean)));
+      most = Math.min(most, body.S(axle + z, up)[0] - 0.016 - (x * Math.cos(lean) - y * Math.sin(lean)));
     }
   }
   room.set(id, most);
@@ -596,7 +667,7 @@ export function roomFor(front: boolean, drop: number, lean: number, half: number
 }
 
 /** A path of as many places as another, evenly laid. */
-function resample(path: Path, many: number): Path {
+export function resample(path: Path, many: number): Path {
   const far = [0];
   for (let i = 1; i < path.length; i++) far.push(far[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1], path[i][2] - path[i - 1][2]));
   return Array.from({ length: many }, (_, k) => {
@@ -608,7 +679,7 @@ function resample(path: Path, many: number): Path {
   });
 }
 /** A number plate, flat, leaning by `lean`. */
-function plate(sheet: Sheet, y: number, z: number, end: 1 | -1, lean: number): void {
+export function plate(sheet: Sheet, y: number, z: number, end: 1 | -1, lean: number): void {
   const flat = new THREE.Shape();
   const [w, h, r] = [0.176, 0.091, 0.012];
   flat.moveTo(-w + r, -h).lineTo(w - r, -h).quadraticCurveTo(w, -h, w, -h + r).lineTo(w, h - r).quadraticCurveTo(w, h, w - r, h).lineTo(-w + r, h).quadraticCurveTo(-w, h, -w, h - r).lineTo(-w, -h + r).quadraticCurveTo(-w, -h, -w + r, -h);

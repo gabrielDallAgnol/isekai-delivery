@@ -8,7 +8,7 @@ import type { Free } from './home';
 import { Pins, PIN_CSS } from './pins';
 import { PLACES, SPOT_NAMES, SPOTS, type PlaceName, type SpotName } from './place';
 import { owns, type Save } from './save';
-import { basket, GROUPS, KIT_CHOICES, kitOf, kitWorn, SHELVES, shelvesOf, wornLines, type GroupName, type Line, type Picks, type Shelf } from './shop';
+import { basket, GROUPS, KIT_CHOICES, kitOf, kitWorn, SHELVES, shelvesOf, sold, wornLines, type GroupName, type Line, type Picks, type Shelf } from './shop';
 import { layOutSkin } from './skin';
 import { bars, DIALS, PRESETS, same, setUp, type Dials } from './tuning';
 
@@ -528,7 +528,7 @@ export class Ui {
     if (shelf === 'kit') {
       const worn = kitWorn(s.wears);
       const at = KIT_CHOICES.find((k) => k.name === worn);
-      return deep(group.title, at ? `<b>${at.title}</b>` : 'A mixture', among, `<div class="row">${KIT_CHOICES.map((k) => {
+      return deep(group.title, at ? `<b>${at.title}</b>` : 'A mixture', among, `<div class="row">${KIT_CHOICES.filter((k) => sold('kit', k.name)).map((k) => {
         const more = wornLines(save, { ...mine.wears, ...kitOf(k.name) }).filter((l) => ['front', 'sides', 'rear', 'arches'].includes(l.look)).reduce((sum, l) => sum + l.price, 0);
         return `<button class="one ${k.name === worn ? (more ? 'pick' : 'on') : ''}" data-act="kit" data-with="${k.name}">${photo(k.name)}${k.title}<em class="price">${more ? yen(more) : k.name === 'own' ? 'Free' : 'Yours'}</em></button>`;
       }).join('')}</div>`);
@@ -536,7 +536,7 @@ export class Ui {
     const look = shelf as LookName;
     const now = s.wears[look];
     const says = (name: string, price: number) => (isFree(look, name) ? 'Free' : owns(save, look, name) ? 'Yours' : yen(price));
-    const options = optionsOf(look);
+    const options = optionsOf(look).filter((o) => sold(look, o.name));
     const chosen = options.find((o) => o.name === now)!;
     const cls = (name: string) => (name === now ? (owns(save, look, name) ? 'on' : 'pick') : '');
     const words = `<b>${chosen.title}</b>, ${says(chosen.name, chosen.price).replace(/^[FY]/, (c) => c.toLowerCase())}`;
