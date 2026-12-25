@@ -1,6 +1,6 @@
 # Whatever is on main is built and put on the repository's public page, by itself, every time main changes:
 #   https://<owner>.github.io/<repository>/
-# It opens the game: the garage. The valley to come is at the same address with ?valley after it. For this to run, the
+# It opens the game: the garage. The valley alone is at the same address with ?valley after it. For this to run, the
 # repository's Settings > Pages > Source has to be set to "GitHub Actions", once.
 name: Public page
 

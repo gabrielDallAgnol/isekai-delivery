@@ -1,14 +1,15 @@
 /**
  * The one page. With no switch in its address it is THE GAME: the garage, which is home, and through its roller
- * door the whole valley (docs/garage.md, "One world"). The garage's page simply is the game, so `?garage` and no
+ * door the whole valley (docs/garage.md, "The door opens on the new valley"). The garage's page simply is the game, so `?garage` and no
  * switch at all open the same thing. The other switches are labs, for trying one thing at a time.
  *
- *   (no switch)       the game: the garage, and through its door the world
+ *   (no switch)       the game: the garage, and through its door the valley
+ *   ?world=town       the same garage with the town of before outside, its people, their errands and the watch
  *   ?garage           the same
  *   ?town             the town and the valley on their own, with a lab's buttons (docs/town.md)
  *   ?pass             a real mountain pass: the real road and the real land (docs/real-pass.md)
  *   ?house            the house look test (docs/house-look-test.md); ?house=scene starts in the painted scene
- *   ?valley           the whole valley to come, bare: every road of the map, to be driven (docs/valley-plan.md, step 1)
+ *   ?valley           the valley with no garage: every road of the map, to be driven (docs/valley-plan.md)
  *   ?bench            the test bench: what the car, its parts and the jobs come to, measured (docs/bench.md)
  *   ?flat             empty ground and a car made of boxes, nothing loaded: to feel and to test the driving by itself
  *   ?people           the people's sheets, drawn or stand-in, as the town will show them (docs/people.md)

@@ -8,6 +8,35 @@ The room, the parts, all 48 decorations, and the page's signs and shelf are the 
 
 **25 December 2026, at night.** The owner asked for "an open world kind of", for "the deliveries, which means the races", and for "the NPCs there alive. And the interactions and everything". The other side of the roller door is now the whole valley with everyone in it, and this page is the game. [One world](#one-world-25-december-2026) says what changed; the loop, the jobs and the pay below are as they stand after it.
 
+## The door opens on the new valley
+
+The owner, December 2026: "yes, connect the garage to the new valley", and "also make a better pre loading so the exit is quicker and make it instant if possible". What stands below about the loop, the jobs and the people is the town of before: it is all still there, with `?world=town` in the address, and comes back when its people are built properly.
+
+**The loop now**
+
+1. **The computer** has the valley's five deliveries (`src/garage/work.ts` makes its rows from `src/valley/jobsList.ts`). Taking one does not put it on the roof: its load waits in the valley.
+2. **Drive.** The car turns to the door while the door flies up, pulls away by itself, and comes out under the red gate.
+3. **The load** has a kite over it. Stopping in the ring ropes it on, and the clock waits for the wheels. The valley's own Jobs button still takes any of them, from anywhere.
+4. **Home** is standing still under the red gate, or the Garage button. Driving through the gate is only driving: the road goes on south. A load that is on the roof is left behind, and its job stays taken.
+5. **Paid at home**, as before. The first good delivery of the tea bowls, the eel and the umbrellas each brings a keepsake.
+
+The car is the one that stands in the garage: its parts, its turbo, its springs under the load, its paint, and the ECU, which can be opened on the road under More.
+
+**Why the way out is quick**
+
+- The valley is asked for as soon as the garage is seen, and made behind it (`src/garage/way.ts`). Everything that makes it can be left lying every few milliseconds (`src/valley/pace.ts`), and takes only what each picture has left over: less while a finger is on the page, more when nothing moves.
+- When it stands, every kind of thing is drawn once in a corner of the picture that the garage then covers (`src/valley/ready.ts`), so that the graphics chip has it all before the car comes out. The view through the door is drawn beforehand, too.
+- Pressed before it is ready, the car turns at once and stands at the shut door, and the rest is made at full speed.
+
+| Measured here, on four slow cores with no graphics chip | Before | Now |
+|---|---|---|
+| Drive to the road, by the wall's clock | 10 s | 2 s |
+| The same by the game's own clock, as a phone that keeps up would show it | not measured | 1.4 s |
+| The longest step of making the valley's parts | 780 ms | 7 ms |
+| The longest step of drawing things for the first time | 3,450 ms, all at once | 25 to 180 ms, one thing at a time |
+
+The last line is the graphics chip's work, which is done by the processor here: a phone's own figure is not known. A phone has not been measured yet. The run is `scripts/runs/way.js`, the whole loop `scripts/runs/loop.js`.
+
 ## Running it
 
 - `npm run dev`, then `http://127.0.0.1:5174/`. Since 25 December 2026 the page with no switch in its address is the game, and the garage's page is the game: `?garage` opens the same thing. (`#garage` works too, for a host that drops the `?`.) The town on its own, with a lab's buttons, is `?town`.

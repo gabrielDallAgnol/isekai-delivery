@@ -136,6 +136,8 @@ Shapes took 18 MB and pictures 47.5 MB. So the first of the three is passed on t
 
 **Decide then** how large the finished map is. The work and pictures that this stretch took for each 100 m are written down, and they say what the rest costs. If it is too much, some quarters stay behind closed gates and open later: the map is made of districts for this reason.
 
+**The garage's door opens onto it** (December 2026): the valley is the game's world now, and is made behind the garage while the car is being looked at ([garage.md](garage.md#the-door-opens-on-the-new-valley)). So step 2, today's town in pieces, waits for the people.
+
 ### 4. The rest of the city
 
 One quarter at a time. Each gets one thing that no other has (canal, harbour, temples, storehouses, samurai walls), so that a player knows where they are without the map.
