@@ -936,7 +936,7 @@ export async function makePeople(plan: TownPlan, options: PeopleOptions): Promis
       // How the car is moving over the ground, from where it was a frame ago (nothing, if it has just been put here).
       const vx = car.known && dt > 0 ? (drive.x - car.x) / dt : 0;
       const vz = car.known && dt > 0 ? (drive.z - car.z) / dt : 0;
-      const jumped = Math.hypot(vx, vz) > 60;
+      const jumped = Math.hypot(vx, vz) > 90;
       // (A car that has just been put somewhere has not driven there: for a moment nothing is measured against it.)
       car.putDown = jumped || !car.known ? 0.5 : Math.max(0, car.putDown - dt);
       car.vx = jumped ? 0 : vx;

@@ -206,10 +206,11 @@ export class Land {
   }
 }
 
-/** A road through these points as a smooth line of many: a curve that passes through each, a point every few metres. */
-export function winding(points: RoadPoint[], every = 4): RoadPoint[] {
+/** A road through these points as a smooth line of many: a curve that passes through each, a point every few metres. `round` is for one whose last point is its first: it closes with no corner. */
+export function winding(points: RoadPoint[], every = 4, round = false): RoadPoint[] {
   const out: RoadPoint[] = [];
-  const at = (i: number) => points[Math.min(points.length - 1, Math.max(0, i))];
+  const n = points.length - 1;
+  const at = (i: number) => (round ? points[(i + n) % n] : points[Math.min(n, Math.max(0, i))]);
   for (let i = 0; i + 1 < points.length; i++) {
     const [p0, p1, p2, p3] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
     const steps = Math.max(1, Math.round(Math.hypot(p2.x - p1.x, p2.z - p1.z) / every));

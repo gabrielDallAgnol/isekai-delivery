@@ -784,8 +784,7 @@ export function fence(b: TownBuilder, at: THREE.Matrix4, long: number, solid: Ci
  * feet, two beams braced at the corners, a roof, a lantern under each end of the beam, and a wing of fence to each
  * side so the gate is a way through something.
  */
-export function gate(b: TownBuilder, at: THREE.Matrix4, solid: Circle[]): void {
-  const half = 5.1;
+export function gate(b: TownBuilder, at: THREE.Matrix4, solid: Circle[], half = 5.1): void {
   for (const s of [-1, 1]) {
     b.add(block(0.5, 4.7, 0.5, s * half, 0, 0), timber(b), at, BOLD);
     b.add(block(0.84, 0.3, 0.84, s * half, 0, 0), stone(b), at, LINE);
@@ -795,9 +794,9 @@ export function gate(b: TownBuilder, at: THREE.Matrix4, solid: Circle[]): void {
     b.add(block(0.2, 2.0, 0.2, s * (half + 4.1), 0, 0), timber(b), at, LINE);
     keepOut(solid, at, s * half, 0, 0.5);
   }
-  b.add(block(12.2, 0.42, 0.42, 0, 4.1, 0), timber(b), at, BOLD);
-  b.add(block(10.6, 0.26, 0.3, 0, 3.4, 0), timber(b), at);
-  b.roof(at, 'gable', 6.6, 1.25, 4.6, 30, 1, true, 0.3);
+  b.add(block(half * 2 + 2, 0.42, 0.42, 0, 4.1, 0), timber(b), at, BOLD);
+  b.add(block(half * 2 + 0.4, 0.26, 0.3, 0, 3.4, 0), timber(b), at);
+  b.roof(at, 'gable', half + 1.5, 1.25, 4.6, 30, 1, true, 0.3);
 }
 
 /**

@@ -9,8 +9,8 @@
 - It starts in a golden evening, for now. **dusk** turns that into the day and back, over about four seconds; `&hour=day` starts by day. **glow** leaves out the evening's glow alone, for a slow phone. See [The evening](#the-evening).
 - The button with a season's name on it goes on to the next one: spring, summer, autumn, winter, turning over about four seconds. It starts in summer; `&season=winter` starts elsewhere. See [The seasons](#the-seasons).
 - **from above** lifts the camera to look down on the town. **names** says what each building is.
-- Arrows or WASD: up to go, down to brake and then reverse, Space for the handbrake, R to be put back. On a phone the left thumb steers and the right thumb has three pedals: GAS, BRAKE (held at a standstill, it reverses) and, on top of GAS, a smaller one, DRIFT, which is the handbrake. The thumb rolls up from GAS onto DRIFT and holds both. A gamepad: left stick, the two triggers, A or the right bumper for the handbrake, Y to be put back. The car does nothing by itself (it used to drive on its own on a phone; the owner asked for this instead).
-- The car can be slid: see [The drive](#the-drive).
+- Arrows or WASD: up to go, down to brake and then reverse, Space for the handbrake (tap it with the steering held to start a drift), Shift or N for nitro, R to be put back. On a phone the left thumb steers and the right thumb has four pedals: GAS; BRAKE (held at a standstill, it reverses); on top of GAS a smaller one, DRIFT, which is the handbrake (the thumb rolls up from GAS onto it and back); and on top of BRAKE, NITRO, which holds the gas down as well. A gamepad: left stick, the two triggers, A or the right bumper for the handbrake, B or X for nitro, Y to be put back. The car does nothing by itself (it used to drive on its own on a phone; the owner asked for this instead).
+- The car is quick and can be drifted: see [Street handling](#street-handling). The dial shows its speed, its gear and how much nitro there is.
 - Most of the small things break when the car hits them, a shop's lean-to and a shed can be brought down, and paper screens tear: see [Things break](#things-break). `&proving` puts a yard of things to break in place of the town.
 - People live in it, on walkways along the two old roads: see [Walkways and people](#walkways-and-people). `&people=0` leaves them out, `&people=40` says how many there are, and `&standins` shows the figures drawn in code whatever the owner has drawn.
 - **night** sends the hour on past the evening into the night and back; `&hour=night` starts there. **rich look** is the one switch for the night's lights, the car's lamps and shine, and speed at the picture's edges; `&rich=0` starts without it and `&rich=night,car` keeps only those kinds. See [The rich look](#the-rich-look).
@@ -47,9 +47,9 @@
 
 Also made from the same parts, and from a few flat colours: a gate at each end of the main street, everything in the square, and what stands at each door. These are "The small things", below.
 
-**The town is laid out from a number** (`src/town/plan.ts`): a main street with a cross street through its middle and a square at the crossing, two lanes behind the main street and two more joining them, so there are blocks. Shops and inns stand at the middle, houses further out, storehouses and sheds inside the blocks, twelve farmhouses outside.
+**The town is laid out from a number** (`src/town/plan.ts`): a main street with a cross street through its middle and a square at the crossing, two lanes behind the main street and two more joining them, so there are blocks, and a road in a loop round the whole of it ([Room to drive](#room-to-drive)). Shops and inns stand at the middle, houses further out, storehouses and sheds inside the blocks, twelve farmhouses outside.
 
-**Everything that shares a material is joined into one mesh.** 103 buildings and all their things are 86 meshes (96 before the small things were made properly: they use fewer colours than the boxes they replaced). Measured in the lab from the car in the middle of the main street (software drawing, so only the counts mean anything): 535 draw calls and 369,000 triangles a frame on a phone's settings, 699 and 458,000 on a desktop's. Most of both are the trees, not the town. `npm run play -- "?town&quality=low&blind" run=scripts/runs/props.js` gives the numbers again.
+**Everything that shares a material is joined into one mesh.** (Counted when the town had 103 buildings; it now has 153.) 103 buildings and all their things are 86 meshes (96 before the small things were made properly: they use fewer colours than the boxes they replaced). Measured in the lab from the car in the middle of the main street (software drawing, so only the counts mean anything): 535 draw calls and 369,000 triangles a frame on a phone's settings, 699 and 458,000 on a desktop's. Most of both are the trees, not the town. `npm run play -- "?town&quality=low&blind" run=scripts/runs/props.js` gives the numbers again.
 
 ## The small things
 
@@ -119,16 +119,69 @@ Pictures: `scratch/shots/props_*.jpg` and `close_*.jpg`, from `scripts/runs/prop
 | At a fast pace (21 m/s) | Left the road and stayed stuck | Reached the foot; hit five things; stuck for 2.4 s in all |
 | With the throttle never lifted | Left the road and stayed stuck | Reached the foot in 122 s; hit three things; stuck for 2.5 s in all |
 
-So the car now has **easy handling** unless asked otherwise, and the old tuning is the **drift handling** button (or `&handling=drift`), remembered between visits.
+So the car had an **easy handling** unless asked otherwise, and the old tuning became the **drift handling** button (or `&handling=drift`), remembered between visits. The easy handling was slow (20 m/s at most) and safe, and it has since been replaced: see [Street handling](#street-handling), just below. Its numbers in the table above, and in the older sections of this page, are history.
 
-- **Easy: the car holds its line.** Full lock with the throttle held slides it 2 to 5 degrees, where the drift handling slides it 34 to 38. The power comes off as the tail steps out, the wheels are turned to bring it back, lifting off slows all four wheels and the brakes are more at the front. The engine is a little weaker and the top speed is 20 m/s where the drift handling's is 26. The steering follows a key a little late, so a tap is a nudge (a thumb or a stick is followed at once).
-- **Easy: it lifts for a bend.** A pedal on a phone is all or nothing, and nothing else slowed the car for a bend. With the wheel held far over the power comes off and the engine holds the car back, down to about 10 m/s, whatever the pedal says.
-- **Easy: a slide is held, not started.** Hold the handbrake (Space, or roll the thumb up from GAS onto DRIFT) with the throttle and the steering, and the car slides for as long as it is held: 15 to 31 degrees, never under 9 m/s in eight seconds, or 18 to 23 degrees with the steering held against the slide. Let the handbrake go and it is straight in half a second. The handbrake locks the rear wheels only for the first 0.4 s, to swing the tail out. Brushing DRIFT by mistake for 0.3 s in a bend costs 0.3 s of slide, where at first it put the car into the drift tuning for the rest of the bend.
 - **Drift:** as described below. Its eight manoeuvres measure the same, but for the two things changed for everyone.
+
+### Street handling
+
+25 December 2026. The owner asked for "the game feeling in terms of driving to be more like a nfs game", and said the town's space did not help. Street handling takes the easy handling's place (in the code and in what is saved it is still `easy`). It is an arcade car, and not a real one: far more grip than a dirt road has, all four wheels pulling, a slide that one tap starts and the steering keeps, and nitro.
+
+- **It is quick.** 100 km/h in 3.9 s and 140 km/h at most, where it was 72 km/h. With every part bolted on, 2.1 s and 166 km/h.
+- **It holds its line.** With no slide asked for, full lock at any speed never put the tail out more than 8 degrees. Below about 60 km/h the steering is held to about 50 degrees of turn a second: the tyres could hold more, but a tap of a key then put the car across the road.
+- **A drift is started with a tap.** Steer and tap the handbrake (Space, or roll the thumb up from GAS onto DRIFT and back). The slide goes on by itself, at 22 to 41 degrees, for as long as the throttle is down and the steering is held in. It turns the car half as far again as grip does and costs almost no speed. Let the steering go, or hold it the other way, or lift, and the car is straight in half a second. Brushing the pedal for less than an eighth of a second starts nothing.
+- **Drifting fills the nitro.** Two and a half seconds of drift is about two thirds of the bar; going fast fills it too, slowly. A full bar burns for 3 s and takes the car to 177 km/h (212 with every part).
+- **A wall is scraped, not hit.** Into a wall 15, 30 and 60 degrees off its line at 28 m/s with the throttle held, the car was doing 36, 32 and 23 m/s a second or two later.
+- **The camera shows it** (`src/world/chase.ts`). It drops and closes in as the car speeds up, the view widens from 54 to about 76 degrees, more on nitro, it hangs back a little under power, looks further ahead, and trembles near top speed (not for whoever has asked their machine for less motion). The speed lines go by the car's own top speed.
+- **A dial** (`src/car/dial.ts`): km/h, gear, revs and nitro. Bottom right, or bottom left where thumbs drive. The gears are for show and for a small dip in the pull at each change. **Flames** at the back while nitro burns (`src/car/flames.ts`).
+
+`node --experimental-strip-types --no-warnings scripts/runs/street.mjs` measures all of that in a second, with no page:
+
+| | Measured |
+|---|---|
+| 0 to 100 km/h; at most; with nitro | 3.9 s; 140 km/h; 177 km/h |
+| The same with every part | 2.1 s; 166 km/h; 212 km/h |
+| Braking from 140 km/h | 2.4 s, 47 m |
+| Circle on full lock from 10, 20, 30 and 36 m/s | 18, 35, 58 and 79 m radius |
+| 0.3 s of handbrake at 18 m/s, steering held: turned in 2.5 s | 147 degrees (96 on grip); the tail out 28 to 34; never under 18.4 m/s |
+| Straight again once let go | 0.5 s |
+| One slide straight into another | 39 degrees one way to 48 the other |
+
+The clumsy driver of the table above, down the real pass, with the handling before and now (the same run on both):
+
+| | Easy handling, just before | Street handling |
+|---|---|---|
+| Gentle (11 m/s) | 135 s; hit nothing; 31 s with its middle more than 3.5 m from the road's | 131 s; hit two things; 47 s |
+| Brisk (16 m/s) | 120 s; one; 13 s | 95 s; three; 38 s |
+| Fast (21 m/s) | 118 s; four; 18 s | 78 s; one; 25 s |
+| Throttle never lifted | 115 s; three; 9 s | **Did not reach the foot.** At up to 120 km/h it left the road, and ended stuck in the trees |
+
+So it is not the forgiving car the easy handling was. It cuts the bends more, and the pass now has to be braked for. The pass itself was not changed. A driver who never lifts has R.
+
+The drift handling did not change: `scripts/runs/drift.js` with `&handling=drift` prints what it printed before, line for line. Nitro is street handling's alone.
+
+All of this is numbers and pictures. Nobody has felt it with their hands yet. There is also still no engine sound, which is a large part of how fast a car feels.
+
+### Room to drive
+
+25 December 2026, the same evening. What was wrong with the town, measured: the main street was 7 m from house to house, and the walkways had since taken all but 4.6 m of that, for a car 1.7 m wide that slides at 30 degrees. Every way through it ended in a right angle or a field, and the cross street ran out through the rice.
+
+| | Was | Now |
+|---|---|---|
+| Main street, house to house; clear between the kerbs | 7 m; 4.6 m | 12 m; 9.6 m |
+| Cross street, the same | 6 m; 4 m | 11 m; 8.6 m |
+| Lanes behind the main street | 5 m | 8 m, further out |
+| **A loop road round the whole town** | none | 13 m wide, with wide bends, joined to every road out |
+| Corners where streets meet | houses up to the corner | kept open for 4.5 m |
+| Buildings | 103 | 153 |
+
+The fields and farms moved outward to make room. The big red gate is wider, and so is the garage's door in it. The doors that jobs and errands go to are named by their order along the street, so those were pointed at the right houses again ([garage.md](garage.md)).
+
+A driver written in code, on keys alone, drove a lap of the loop in 30.3 s: 98 km/h on average, 126 at most, nothing hit, 5.4 s with a wheel off the road. Everything that stands on a road or within reach of it was looked for along all seven roads: nothing does.
 
 **Changed for everyone, in both handlings** (found by two testers who measured the first easy handling):
 
-- **A hill cannot run away with it.** Past its top speed the engine holds the car back: down a 10 degree slope with the throttle held it does 20.5 m/s, where it did 40 and was still gaining.
+- **A hill cannot run away with it.** Past its top speed the engine holds the car back, so a slope adds little to it.
 - **It stands where it stops.** With no pedal down the car does not roll back down a climb.
 - **It comes away from what it hits.** Held on the throttle against a tree or a wall, the nose is turned along it and the car comes off; it used to stay there until it was reversed. Scraping along a wall takes off much less speed. If the car does stand still on the throttle for a second and a half, the page says how to back up.
 - **A stop is a stop.** After braking to a stop the brake has to be held half a second more before it backs the car up.
@@ -258,7 +311,7 @@ A season is four numbers that always add up to one (`src/look/season.ts`), which
 
 **Checked:** the drive on dry ground measures exactly as in [The drive](#the-drive). (That is the drift handling.) In winter, by the same run, the tail comes out sooner, a slide holds at 35 degrees and still never spins round, and a stop from the handbrake takes 2.7 s and not 2.2.
 
-With easy handling, the clumsy driver of `scripts/runs/novice.js` was sent down the real pass in snow: it reached the foot at all four paces, with 0, 3, 6 and 5 things hit, where in summer it was 1, 1, 5 and 3. It was stuck for 3.5 s at the most.
+With the easy handling of that day, the clumsy driver of `scripts/runs/novice.js` was sent down the real pass in snow: it reached the foot at all four paces, with 0, 3, 6 and 5 things hit, where in summer it was 1, 1, 5 and 3. It was stuck for 3.5 s at the most.
 
 **On the real pass** the seasons turn the ground, the light, what falls and the grip. Its trees are plain cones and stay green, with snow on the ones by the road, and there are no fields.
 
@@ -411,7 +464,7 @@ An old post town had no pavements, but it had what does their job and looks righ
 | Where the two roads cross | A band of the flat stones laid level with the road along each walkway's line, so that people have somewhere to cross, and a slab over each channel it meets |
 | On the square | A terrace of the flat stones before the inn and the tea house, edged in ink |
 
-**Its size.** The walkway stands 12 cm above the road. The main street was 7 m of earth from house to house and is now a road 4.6 m wide between its kerbs; the cross street was 6 m and is now 4 m. A channel is 54 cm across with its two kerbs. The paving runs from there to each house's own wall (under a shop's lean-to as well, so its goods stand on stone), and 0.9 m past the street's old edge where no house stands.
+**Its size.** The walkway stands 12 cm above the road. When it was first laid it left a road 4.6 m wide between the main street's kerbs and 4 m between the cross street's; both streets have since been widened, to 9.6 m and 8.6 m of clear road ([Room to drive](#room-to-drive)). A channel is 54 cm across with its two kerbs. The paving runs from there to each house's own wall (under a shop's lean-to as well, so its goods stand on stone), and 0.9 m past the street's old edge where no house stands.
 
 **Nothing moved.** No house, tree or small thing is anywhere but where it was: the walkways throw no dice. The small things at the doors along the two roads now stand on the paving, 12 cm higher than they did (`dress` in props.ts asks the ground how high it stands). None was in the channel: nothing was ever allowed nearer the middle of a street than 0.45 m past its edge, and the channel is inside the street.
 
@@ -520,14 +573,14 @@ It is one file, `src/town/watch.ts`, and it is a part of the world (`world.add(m
 | What | How it is |
 |---|---|
 | Called out | From one mark of trouble (10) with the last thing broken inside the town. They stand down under 5. |
-| Where the watchmen go | Two pairs, to the two ends of the stretch of street where the last thing was broken: just inside a meeting of streets, or 5 m beyond a street's end. Each man 1.15 m off the street's middle, pole level. They come from 8 m up the side street, out of sight if anywhere is. |
+| Where the watchmen go | Two pairs, to the two ends of the stretch of street where the last thing was broken: just inside a meeting of streets, or 5 m beyond a street's end. Each man 2.2 m off the street's middle, pole level. They come from 8 m up the side street, out of sight if anywhere is. |
 | A car in a man's way | He leaps (7 m/s or more) or steps aside, as the townspeople do, and lands ready with his pole. |
 | The pass | As the car's rear axle goes by a ready man: within 1.6 m of the body and not sideways, he hooks on. Below three marks only one of a pair takes a passing car. |
-| Hooked | Carried at the car's flank, 1.6 m off its line (behind its tail while a wall or a post is at that flank), dust at his heels. Each one on takes 0.30 a second off the car's speed for each metre a second. A man holds 5 s, lets go if the car backs, and lets go 25 m outside the town. |
+| Hooked | Carried at the car's flank, 1.6 m off its line (behind its tail while a wall or a post is at that flank), dust at his heels. Each one on takes 0.30 a second off the car's speed for each metre a second (0.62 in street handling, whose engine pulls harder). A man holds 5 s, lets go if the car backs, and lets go 25 m outside the town. |
 | Sideways | Going 8 degrees or more off its nose (20 in the drift handling) at 3.5 m/s or more, in a slide begun with the handbrake. 0.2 s of that throws everyone off. A slide held 2.5 s is stale and throws nobody. |
 | Thrown off | A man goes 2.5 m out across the car's way of going at a leap's speed from the first moment, then shakes his fist for 1.6 s and runs back to his mark if it is within 30 m. A horse rears for 2.2 s, getting out from beside the car as it does. |
 | A car that will not move | Under 6 m/s for 2 s: the men at their marks run at it (5.5 m/s) and hook it where it stands. |
-| The rider | From three marks (30), one rider. He comes in on the car's own tracks 70 m back, out of sight, follows them at up to 1.05 times the car's top speed (8 m/s round a corner), leaves them for the car's rear quarter, rides up to its bonnet and hooks on there. He does not let go by himself. Outside the town he is held to 0.65 of the car's top speed, and 110 m out he pulls up and goes home. |
+| The rider | From three marks (30), one rider. He comes in on the car's own tracks 70 m back, out of sight, follows them at up to 23 m/s (8 round a corner), which is well under the car's top speed: he gains in the corners, and whenever it stops, leaves them for the car's rear quarter, rides up to its bonnet and hooks on there. He does not let go by himself. Outside the town he is held to 14 m/s, and 110 m out he pulls up and goes home. |
 | Caught | Three on, or two for 4 s. The watch takes the pedals (handbrake on), the card reads "The watch has you. Fine: ¥N." with N ¥500 for each point of everything broken since the town was last calm (5 points at least), the price the garage's trouble job docks for a point (`TROUBLE_DOCKS`, src/garage/goods.ts), the page fades, the car is at the top of the pass (on the garage's road, just below its red gate, where a car comes out of the door) and the town is calm. Nothing is mended. |
 | R | Pressed while they are out, it is giving himself up: the same fine, the same card. |
 | Getting away | Outside the town with no figure of the watch within 60 m for 6 s: "They have given up.", and the trouble is cut to 8. |
@@ -578,6 +631,22 @@ The same run as above (`&part=line`), with the brief's slide (handbrake and stee
 | The straight car, and the car that passes wide | hooked as before | hooked as before |
 
 The key-driven car still goes into the shop fronts after the line, because nothing written in a run file catches a slide. Whether a thumb can is the first thing for the owner to try.
+
+### With street handling
+
+25 December 2026. The car became half as fast again as it had been and the street wider, so the men stand further apart, their weight counts for more, and the rider's speed is his own and no longer a share of the car's. The same runs, now:
+
+| Part | Measured |
+|---|---|
+| drag | One on, 3 s later: 13.9 m/s. Two on: 7.3. A slide throws both in 0.85 to 0.88 s (it was 1.33) |
+| caught | Two on, no keys: 4.02 s. Three on: that frame |
+| line, straight, at 31.7 m/s | One hook below three marks, two above; 15.6 and 7.6 m/s 3 s on |
+| line, 4.2 m off the middle | One hook |
+| line, slid | No hooks, both men made to leap, and never under 25 m/s: the street is wide enough now to slide through a line and drive on |
+| away | Out of the south gate from five starts: no hooks, given up in 6 s |
+| parked | First hook after 6.0 to 6.6 s, caught after 10.8 to 13.0 |
+| rider | Hooked a car held at 12 m/s after 5.0 s; thrown 0.72 s into a slide |
+| never | Nearest 0.25 m, nobody put out. Figures were inside a wall for 273 frames (men hanging on a car driven against a house). The same run on the code before gives 337, so this is old: the run used to wedge its car in the first minute and test little, and now puts it back in the street |
 
 ### Decisions that are the owner's
 

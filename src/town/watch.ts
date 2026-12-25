@@ -30,6 +30,8 @@ import type { Figure } from './figures';
 // ---- The hook.
 /** What each one hanging on the car takes off its speed, a second, for each metre a second: with one on, a car held flat out settles near 11.7 m/s in easy handling; with two, near 7. */
 const HOOK_DRAG = 0.3;
+/** The same in street handling, whose engine pulls harder: it leaves the car as fast, or as slow. */
+const HOOK_DRAG_STREET = 0.62;
 /** While the handbrake is held they are swung off their heels and take nothing off the car's speed: with their drag on it, a car with two men on (7.6 m/s) could not be made to slide at all, which was measured. */
 const SWUNG = 0;
 /** Caught is this many on the car at once, or two for this long. */
@@ -106,7 +108,7 @@ const UNREST = 2.9;
 const MAN_ROOM = 0.3;
 const HORSE_ROOM = 0.6;
 /** A pair stands this far either side of the street's middle. */
-const STAND_OUT = 1.15;
+const STAND_OUT = 2.2;
 /** A man is sent to his mark when the car is at least this far from it and this long from reaching it; or when the car has been slow for a while. */
 const ISSUE_FAR = 22;
 const ISSUE_SOON = 2.2;
@@ -148,9 +150,10 @@ const ENTER_BACK = 70;
 const ENTER_FAR = 40;
 /** Within this of the car he leaves its tracks for its quarter. */
 const LEAVES_TRAIL = 12;
-/** He goes this much faster than the car can inside the town and this much of it outside; and this fast round a corner. */
-const RIDER_FAST = 1.05;
-const RIDER_OUTSIDE = 0.65;
+/** How fast he goes, metres a second, inside the town and outside it. A horse is no match for the car on a straight: he gains on it in the corners, and whenever it stops. A better engine brings a better horse. */
+const RIDER_FAST = 23;
+const RIDER_OUTSIDE = 14;
+/** And this fast round a corner. */
 const RIDER_CORNER = 8;
 /** He comes up from the quarter to the bow no faster than this against the car, and gives it up after this long. */
 const REACHES = 4;
@@ -159,9 +162,6 @@ const REACH_FOR = 4;
 const SPOOK_BEHIND = 9;
 const SPOOK_NEAR = 4;
 
-// ---- The engine's numbers, as car/labDrive.ts has them: the rider's speed is set against the car's own top speed.
-const TOP_SPEED = 26;
-const EASY_TOP = 0.77;
 
 type ManState = 'away' | 'runout' | 'set' | 'runat' | 'hooked' | 'tumble' | 'fist' | 'runback' | 'down';
 type RiderState = 'away' | 'trail' | 'close' | 'quarter' | 'reach' | 'hooked' | 'spooked' | 'halt' | 'home';
@@ -1150,7 +1150,7 @@ export function makeWatch(world: World): Watch {
 
   // ---- The rider, for this frame.
   /** How fast he may go where he is. */
-  const riderCap = (rider: Rider) => (drive.easy ? TOP_SPEED * EASY_TOP : TOP_SPEED) * drive.tune.top * (outside(rider.x, rider.z) > 0 ? RIDER_OUTSIDE : RIDER_FAST);
+  const riderCap = (rider: Rider) => drive.tune.top * (outside(rider.x, rider.z) > 0 ? RIDER_OUTSIDE : RIDER_FAST);
   /** Ride toward a place, gathering or shedding speed toward what is wanted; how far is left. */
   const ride = (rider: Rider, x: number, z: number, want: number, dt: number): number => {
     rider.speed += clamp(want - rider.speed, -14 * dt, 7 * dt);
@@ -1493,7 +1493,7 @@ export function makeWatch(world: World): Watch {
       hintedTwo = true;
       say('Two on! Slide or be stopped', 3);
     }
-    drive.drag += HOOK_DRAG * hooks * (handHeld ? SWUNG : 1);
+    drive.drag += (drive.easy ? HOOK_DRAG_STREET : HOOK_DRAG) * hooks * (handHeld ? SWUNG : 1);
     if (caughtFor >= 0) {
       caughtFor += dt;
       if (caughtFor < HOME_AT) drive.drag += CAUGHT_DRAG;

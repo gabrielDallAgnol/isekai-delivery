@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { makeDial } from '../car/dial';
 import { chosenHandling, setHandling } from '../car/handling';
 import { Input, wantsTouch } from '../input';
 import { developPicture } from '../look/daylight';
@@ -108,10 +109,10 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
   });
 
   const info = document.createElement('div');
-  info.style.cssText = 'position:fixed;left:10px;bottom:10px;right:10px;font:12px/1.45 ui-sans-serif,system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.9);pointer-events:none;z-index:3;white-space:pre-line';
+  info.style.cssText = 'position:fixed;left:10px;bottom:10px;right:min(200px,45vw);font:12px/1.45 ui-sans-serif,system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.9);pointer-events:none;z-index:3;white-space:pre-line';
   const counts = new Map<string, number>();
   for (const f of plan.footprints) counts.set(f.name, (counts.get(f.name) ?? 0) + 1);
-  info.textContent = `${wantsTouch() ? 'Left thumb steers. Right thumb: GAS to go, BRAKE to stop, and held, to reverse. To slide: roll the thumb up from GAS onto DRIFT and hold it there; steer against the slide to keep it; slide back down to GAS to end it.' : 'Arrows or WASD drive: up to go, down to brake and then reverse. Hold Space with the throttle and the steering to slide; let it go to end the slide. R puts the car back.'}\n${pass ? pass.words : `${plan.footprints.length} buildings from one wall sheet and one thatch square.`}`;
+  info.textContent = `${wantsTouch() ? 'Left thumb steers. Right thumb: GAS to go, BRAKE to stop, and held, to reverse. To drift: steer, roll the thumb up from GAS onto DRIFT and back down, and keep steering; straighten up to end it. Drifting fills NITRO: slide the thumb across from GAS onto it.' : 'Arrows or WASD drive: up to go, down to brake and then reverse. To drift, tap Space with the throttle and the steering held, and keep steering; straighten up to end it. Drifting fills the nitro: hold Shift to burn it. R puts the car back.'}\n${pass ? pass.words : `${plan.footprints.length} buildings from one wall sheet and one thatch square.`}`;
   // (On a phone the words go up under the buttons: at the foot they ran under the pedals.)
   if (wantsTouch()) {
     Object.assign(info.style, { bottom: 'auto', fontSize: '11px' });
@@ -143,6 +144,8 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
     seat();
   }
 
+  const dial = makeDial(() => wantsTouch() || input.touching);
+
   // ---- Each frame.
   const size = new THREE.Vector2();
   const spot = new THREE.Vector3();
@@ -163,6 +166,7 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
     }
     world.step(dt, asked);
     showTrouble();
+    dial.show(drive);
     stuck.style.display = drive.pinned > 1.4 ? 'block' : 'none';
     chase.update(dt);
     world.see(dt, chase.camera);

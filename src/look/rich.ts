@@ -73,9 +73,9 @@ export function makeRichLook(world: World, asks: RichAsks = {}): RichLook {
   // camera leaning into the slide, and one short shake when something is broken or the car is stopped hard.
   const lines = makeSpeedLines();
   scene.add(lines.mesh);
-  /** The pace at which the lines begin, and at which there are all of them, metres a second (the car's most is about 26). */
-  const FAIR = 11;
-  const FLAT_OUT = 22;
+  /** The pace at which the lines begin, and at which there are all of them, as shares of the car's most. */
+  const FAIR = 0.45;
+  const FLAT_OUT = 0.95;
   let rush = 0;
   /** How long the slide has been held, seconds; how far the camera leans, radians; what is left of the shake, 1 to 0. */
   let held = 0;
@@ -151,7 +151,7 @@ export function makeRichLook(world: World, asks: RichAsks = {}): RichLook {
       carLamps.update(dt, world.car.group, kinds.car ? lit : 0, deep, brake, swing);
 
       // Speed.
-      const fast = kinds.speed ? THREE.MathUtils.smoothstep(pace, FAIR, FLAT_OUT) : 0;
+      const fast = kinds.speed ? Math.min(1, THREE.MathUtils.smoothstep(pace / drive.top, FAIR, FLAT_OUT) + (drive.burning ? 0.35 : 0)) : 0;
       rush += (fast - rush) * Math.min(1, dt * 3);
       world.grade.rush = rush < 0.01 ? 0 : rush;
       held = drive.sliding > 0.5 && pace > 4 ? held + dt : Math.max(0, held - dt * 2);
