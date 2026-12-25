@@ -146,9 +146,8 @@ export class Input {
     this.pedals = box;
     // (A phone on its side has no height to spare: 92 px up, the handbrake lay over the buttons at the top right. On a
     // page wider than it is tall the pedals sit at the foot.)
-    const wide = matchMedia('(min-aspect-ratio:1/1)');
-    const sit = () => (box.style.bottom = wide.matches ? '12px' : '92px');
-    wide.addEventListener('change', sit);
+    const sit = () => (box.style.bottom = innerWidth >= innerHeight ? '12px' : '92px');
+    addEventListener('resize', sit);
     sit();
   }
 
