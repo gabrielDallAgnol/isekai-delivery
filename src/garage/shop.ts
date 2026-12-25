@@ -69,11 +69,11 @@ export const kitWorn = (wears: Wears): string | null => KIT_CHOICES.find((k) => 
 
 /** Is this one seen at all? A second colour with no pattern, or the metal of the wheels it came with, is not. */
 export const counts = (wears: Wears, look: LookName): boolean => (look === 'paint2' ? wears.split !== 'none' : look === 'metal' || look === 'size' || look === 'tyre' ? wears.wheel !== 'own' : look === 'pulse' ? wears.neon !== 'none' : true);
+/** (The car made of panels has its kits cut for it from nothing, one at a time: car/maker/kits.ts. What it has not got yet is not in its shop.) */
+const CUT: Partial<Record<Shelf, string[]>> = { kit: ['own', 'street', 'broad'], front: ['own', 'street', 'broad'], sides: ['own', 'street', 'broad'], rear: ['own', 'street', 'broad'], arches: ['own', 'box'] };
+export const sold = (shelf: Shelf, option: string): boolean => !madeAsked() || (CUT[shelf]?.includes(option) ?? true);
 /** The rows of a group that have something to show on this car now. */
-/** (The car made of panels has no kits yet: car/maker. They are cut for it from nothing, one at a time.) */
-const UNMADE: Shelf[] = ['kit', 'front', 'sides', 'rear', 'arches'];
-export const lacks = (s: Shelf): boolean => UNMADE.includes(s) && madeAsked();
-export const shelvesOf = (group: GroupName, wears: Wears): Shelf[] => GROUPS.find((g) => g.name === group)!.shelves.filter((s) => !lacks(s)).filter((s) => s === 'kit' || s === 'stand' || counts(wears, s));
+export const shelvesOf = (group: GroupName, wears: Wears): Shelf[] => GROUPS.find((g) => g.name === group)!.shelves.filter((s) => s === 'kit' || s === 'stand' || counts(wears, s));
 
 // ---- The basket ------------------------------------------------------------------------------------------------------
 /** What is being tried and is not yet paid for, besides what the car wears: a stage of each kind of part, and things in their places. */
