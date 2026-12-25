@@ -11,6 +11,7 @@
 - **from above** lifts the camera to look down on the town. **names** says what each building is.
 - Arrows or WASD: up to go, down to brake and then reverse, Space for the handbrake, R to be put back. On a phone the left thumb steers and the right thumb has three pedals: GAS, BRAKE (held at a standstill, it reverses) and, on top of GAS, a smaller one, DRIFT, which is the handbrake. The thumb rolls up from GAS onto DRIFT and holds both. A gamepad: left stick, the two triggers, A or the right bumper for the handbrake, Y to be put back. The car does nothing by itself (it used to drive on its own on a phone; the owner asked for this instead).
 - The car can be slid: see [The drive](#the-drive).
+- Most of the small things break when the car hits them, a shop's lean-to and a shed can be brought down, and paper screens tear: see [Things break](#things-break). `&proving` puts a yard of things to break in place of the town.
 - For a phone: `npm run build:portable`, or the artifact the owner was given.
 
 ## How one sheet becomes a town
@@ -269,6 +270,127 @@ With easy handling, the clumsy driver of `scripts/runs/novice.js` was sent down 
 
 Pictures: `npm run play -- "?town&blind" run=scripts/runs/seasons.js`, saved as `scratch/shots/<season>_<hour>_<place>.jpg`.
 
+## Things break
+
+24 December 2026. The owner asked for a town that can be broken, "kind of a GTA style": "If I start breaking stuff or creating chaos in the cities, that the police, like basically the people in the horses trying to get me". It is being built in three parts. This is the first: things break, and the trouble is counted. The second (walkways, and people who live on them) was built beside it by someone else. The third, the town's watch, comes after both and reads the count kept here.
+
+It is slapstick and stays so. What breaks is wood, straw, paper and pots. Nothing here hurts anyone, and nothing rewards anything but breaking a barrel.
+
+**What breaks, and into what.** A thing's pieces start where they were in the thing as it stood (a barrel's staves stand in their ring), wear what the thing wore, and are thrown outward and along with the car.
+
+| Thing | Its pieces |
+|---|---|
+| Barrel, tub | staves of the owner's boards, dark hoops, a pale lid that goes straight up; or drops of water, if it was open |
+| Rain barrel | the same, the board that lay on it and its three pails, whole |
+| Sake cask | staves of straw matting, two rings of rope, a lid |
+| Rice bale | loose straw: sheaves come untied, wisps, the round caps off its ends |
+| Crate | boards and battens |
+| Handcart | its two wheels, whole, off to either side; its bed, its shafts, its axle; and whatever it carried |
+| Firewood | every log by itself, some with pale cut ends, and the two stakes |
+| Fence | the planks of the stretch that was hit, driven out; its rail and its post left lying where it stood. The rest of the fence stands |
+| Potted pine | shards of the pot, the little trunk, three clumps of needles |
+| Paper lantern | flattened: a round of paper with its ribs and its cap showing as rings |
+| Banner | the pole falls its length, and the cloth and its band come down after it |
+| Straw stack | its sheaves, its hat, its pole, and a great deal of straw |
+| Bench, trough, ladder, broom, bucket, tea tray, parasol | their boards, legs, rails and rungs; the bucket whole; the parasol as a red round with its ribs out of it |
+| A shop's lean-to | the roof in slabs in front of the wall, the rail, the posts, the curtain strip by strip with its crests, the signboard with its mark, the lantern, and the goods that stood under it |
+| A shed | its plank doors, its plastered sides with the boards at their foot, posts, beams, the thatch in four slabs and the cap of its ridge. What leaned on it goes with it |
+| Paper screens in a building's front | torn where the car's nose goes into them: a ragged dark hole stuck on the wall, the torn paper standing out round it, scraps in the street. The wall still stops the car |
+
+**What does not.** Stone (the well, stone lanterns, doorstones, the notice board's bank), the watch tower, the gates, every building but a shed, trees. The car stops at them as before.
+
+**How hard.** Each kind has a speed it must be hit at: 2 m/s for a lantern, a broom or a bucket, 3 to 3.5 for bales, barrels and crates, 5 for a cart or a fence, 6 for a lean-to's post, 9 for a shed. Below that the thing stands and the car is stopped by it, as it always was, so below a walking pace nothing breaks at all. A thing brushed in passing is hit at six tenths of the car's whole speed.
+
+**The tail counts.** The drive keeps the car out of things as one circle (see [The drive](#the-drive)), and that circle is asked before the car is stopped on anything that might give way. But the car is longer than its circle, and in a slide its tail swings wide of it. So each frame the car's own outline, 4.2 m by 1.7, is also laid over the things near it, and whatever a corner of it is moving into fast enough breaks. A tail swung along a shop's front takes the front with it.
+
+**What it costs the car.** Nothing but speed, and not much: breaking through takes so much off the square of the car's speed for each kilogram the thing weighs (a barrel is 60, a cart 110, a shed 450), and never leaves it with less than six tenths of what it had. A barrel costs 1 m/s at 6 m/s and 0.3 at 18. The car is not marked, and a broken thing never stops it again: its circle is gone.
+
+**A lean-to comes down when half its posts are gone.** Each post is a thing of its own. A shop with two posts loses its lean-to to one; with three or four, to two. What stood under it or on it comes down with it, quietly. The shop's box used to take in the lean-to. It is the walls alone now, and the posts and the goods have circles of their own, so the car can put its nose in between two posts, and at speed drive along under the roof.
+
+**Paper tears where the nose goes in.** The car's circle is stopped by a building's box, but its nose is 0.9 m ahead of that circle and goes a little way into the wall first, as it always has. Where that is a paper screen in the building's front, and the car is doing 3 m/s or more, the paper is torn there, for good. Two tears are never nearer than 0.75 m, so a wide screen takes two or three. Only fronts: a building's sides and back are not known bay by bay.
+
+**The pieces** (`src/town/pieces.ts`, `wreckage.ts`). They fly, fall, bounce once or twice, flop flat, lie for 20 seconds to a minute (the big ones longest) and draw in on themselves and are gone. However many there are, they are two things to draw: one mesh and its ink line. Both are one pool of corners (12,000 on a phone, 24,000 on a desktop) that is filled as pieces are thrown and used again from the start when it runs out, the oldest going first. A piece is one of ten shapes (a board, a hoop, a disc, a split log, a flake, a loose sheaf, a wheel, a lump, a cone, a flattened lantern) written into the pool turned and sized. The first twelve places in the pool are kept for tears, which do not lie on the ground and are not tidied away; a thirteenth takes the place of the first. One small picture holds everything a piece can be painted with: the owner's boards, his thatch in five tones, a square of each flat colour, and the crests and marks. Only a piece that is moving is written again. With none about nothing is drawn. Where something breaks, a puff or two of the car's own dust.
+
+**How a thing is taken out of a town that is one mesh a material** (`src/town/things.ts`, `breaking.ts`). Nothing in the town is an object, which is why it is cheap. So:
+
+1. While the town is made, whoever stands a thing wraps the standing in `builder.things.one(...)`. Every piece handed to the builder meanwhile is that thing's, and so is every circle put meanwhile on the plan's list. Each maker says what it is making in one line (`b.things.part('barrel', at, ...)`), which is what its pieces are thrown by.
+2. `finish()` joins the pieces as before, and tells each thing where its corners ended up in each joined mesh, and in the ink.
+3. To break it, those corners are folded onto one point, which draws nothing, and only those stretches of the meshes are sent to the graphics chip again. Its circle comes off the list the car is kept out of.
+
+The town is the same 98 meshes before and after. 440 things in it can break (seed 1603): 74 stretches of fence, 72 posts under 23 lean-tos, 22 sheds, and some 250 small things. A thing that was not wrapped is as it always was.
+
+**The town did not move.** The first 710 circles on the plan's list are the same circles in the same order, and every building and tree stands where it stood (checked for seed 1603). 121 circles were added after them: the lean-tos' posts, and the goods under them.
+
+**The drive did not change.** `src/car/labDrive.ts` gained only the asking (`gives`, and `soft` on a circle or a box) and `knock`. `scripts/runs/drift.js` gives the same numbers as before, line for line. (It has to be run with `&handling=drift`: without, it stops at its first manoeuvre, as it did before this.) A run file that gives the drive lists of its own, as that one does for its open ground, is left alone: the car's outline is only laid over the town's things while the drive has the town's list.
+
+### The trouble
+
+`src/town/trouble.ts` keeps one count, and it is the handle for the third part. Every break adds what the thing was worth: 1 for a pot, a broom or a torn screen, 2 for a barrel, a crate or a stretch of fence, 5 for a cart, 12 for a lean-to, 15 for a shed. What only came down with something else is not counted again. Ten fill a mark, and there are five marks. It stays as it is for six seconds after the last of it and then cools by one a second: a lean-to's worth is gone in eighteen seconds, a full count in under a minute.
+
+On the page it is a row of five marks in the top right corner that fill from the bottom, with no number and no word. They are not there at all while the town is calm.
+
+For whoever reads it (the watch, a run file through `g.state().trouble`):
+
+| | |
+|---|---|
+| `trouble.heat` | how much there is now, 0 to 50 |
+| `trouble.marks` | the same in marks, 0 to 5 |
+| `trouble.total` | everything this visit, which never cools |
+| `trouble.quiet` | seconds since anything was added |
+| `trouble.latest` | the last eight places, newest first: `x`, `z`, `what`, `worth`, `ago` |
+| `trouble.add(worth, x, z, what)` | something happened here. Worth nothing, it still keeps the count from cooling |
+| `trouble.cool(dt)` | once a frame (the lab does it) |
+| `trouble.calm()` | forget everything |
+
+The lab also gives `g.breaking`: `things` (each with where it is, its parts and whether it is broken), `smash(thing)`, `broken()`, `torn()` and `mend()`, which puts everything back.
+
+### Proved
+
+`npm run play -- "?town&proving&numbers&blind" run=scripts/runs/breaking.js` drives the car through set things in the yard and reads back what happened. These are the numbers from the last run. Nobody has felt any of it yet.
+
+| What was done | What happened |
+|---|---|
+| A row of six barrels, into it at 6 m/s | Two broke, and the car was down to 3.5 m/s. The third stood and stopped it |
+| The same at 12 m/s | All six, in 0.45 s. 7.9 m/s as the last one broke (going that long with no pedal costs 1.0 by itself) |
+| The same at 18 m/s | All six, in 0.23 s. 15.3 m/s as the last one broke (0.7 by itself) |
+| The broken row again, at 3 m/s | Straight through. It was never slower than 2.98 m/s |
+| A barrel by itself, at 1 m/s, 3 m/s and 4 m/s | It stood, and stopped the car 1.59 m from its middle. The same. It broke |
+| A stone lantern at 12 m/s | Nothing broke. The car was at rest a tenth of a second later, 1.65 m from it |
+| A fence of four stretches, through the middle at 12 m/s | Two stretches driven out, two standing. 11.0 m/s on the far side |
+| A lean-to on three posts, one post at 10 m/s, then the next | 9.65 m/s as each broke. After the first the lean-to stood on two. After the second it came down, and the car went on into the wall behind and tore its paper |
+| A tail swung along a shop's front: in toward its posts at 16 m/s, then Space with W and A | The first thing broke with the car 27 degrees sideways and its nose 40 degrees off its line. All three posts, the lean-to, its lantern and the three barrels under it went |
+| A shed at 12 m/s, firewood on one side of it and a ladder on the other | All three. 7.9 m/s as it broke |
+| One of each of seventeen small things in a line, at 9 to 10 m/s | All seventeen. 378 pieces lying |
+| A paper screen at 8 m/s, nose first; the same place again; 1.2 m along | One tear, and the car at rest with its middle 1.4 m from the wall. No second tear. A second tear |
+| A lean-to brought down, and then nothing | 1.2 marks; still 1.2 after 5 s; 1.1 after 7; 0.8 after 10; 0.3 after 15; none after 20 |
+
+**What it costs to draw.** The same file without `&proving` is the town. A triangle is counted as in "The small things".
+
+| A frame, on a phone's settings (a desktop's) | Draw calls | Triangles |
+|---|---|---|
+| The middle of the main street, before this was built | 311 (334) | 481,798 (629,963) |
+| The same, now | 311 (334) | 484,558 (632,723) |
+| Stood by a shop, nothing broken | 314 (338) | 486,323 (635,595) |
+| The same, its lean-to coming down | 317 (341) | 488,477 (637,749) |
+| The same, the wreckage lying | 316 (340) | 488,443 (637,715) |
+| The same, the pieces tidied away | 314 (338) | 486,323 (635,595) |
+
+The 2,760 triangles are the fences, which are made a stretch at a time now. A break is three more things to draw (the pieces, their ink, the dust) and then two. Once a screen has been torn the two stay for the rest of the visit, because the tears are in the same pool: with every place for a tear taken that is 480 triangles a frame.
+
+**Pictures.** `npm run play -- "?town&proving&hour=day" run=scripts/runs/breaking.js` saves `scratch/shots/break_*.jpg`: each of the above before, the moment after and the wreckage, from the chase camera and from the side. `npm run play -- "?town" run=scripts/runs/breaking.js screen=break_town_5_page` is a shop on the main street in the evening, and the page with its marks.
+
+**What was seen in them.** Barrels read as barrels broken: staves, hoops and lids. So do the fence, the cart (by its wheels), the lean-to (by its curtain's crests and its signboard lying in front of a bare shop front) and the shed. A tear is a black star in the paper, as a comic would draw it. Straw was first thrown as solid lumps and read as stones. It is loose sheaves now, and reads as straw, though on trodden earth it is near the ground's own colour. Pot shards and pine needles are small and are only seen from a stopped car.
+
+**Not done, not checked**
+
+- Whole houses do not fall, on purpose. A tear is a black hole in the paper whatever the hour: in the evening the lamp behind the screen does not show through it.
+- The marker stones on the road down from the pass still have no circle, as before: the car passes through them. Giving them one would put something solid 0.6 m inside the road's edge on the inside of every bend.
+- The post-and-rail fence on that road does not break, and is as it was. Nor does what hangs out of reach: the gates' lanterns, a merchant's curtain, persimmons drying.
+- Pieces pass through the car, through each other and through walls. A piece cannot stop the car. A lean-to brought down from close behind comes down through the chase camera.
+- A broken thing stays broken until the page is loaded again.
+- The trouble does nothing yet but fill its marks.
+- The speeds, weights and worths are set by numbers, not by hands. Not run on a real phone: the marks sit under the buttons and the words there, which was worked out and not seen.
+
 ## What was seen
 
 In still pictures (`scratch/shots/town_*.jpg`); the owner has to judge it moving.
@@ -286,7 +408,7 @@ In still pictures (`scratch/shots/town_*.jpg`); the owner has to judge it moving
 - **Thatch on everything.** Storehouses and town houses had tile or board roofs. The dark tone is the thatch drawing tinted, and reads as old thatch.
 - **No people, no animals, nothing moving but the car** and the trees.
 - The back of a building is its front the other way round. Nothing can be driven into.
-- The car is kept out of buildings by a circle round itself and a box round each building; narrow gaps between houses cannot be driven through. Small things are circles, and none of them can be knocked over.
+- The car is kept out of buildings by a circle round itself and a box round each building; narrow gaps between houses cannot be driven through. Small things are circles. (Most of them now break: [Things break](#things-break).)
 - The small things are shapes and flat colours chosen in code, wearing the owner's boards and thatch where they have boards or straw. Cloth, stone, lanterns and signs are not his drawing. A sheet of small things in his hand is the drawing that would change them most.
 - A farm can be laid out on one of the two roads that run on out of the town (in the town of seed 1603, the farm east of it on the cross street). The house itself then stands in the road, as it did before. Its fence now stops short of the road and a straw stack that would stand in the road is left out. Where the farms go is the plan's, and was not changed.
 - A pine can be planted in a road outside the town, as before (seed 1603: on the highway north of the far gate).

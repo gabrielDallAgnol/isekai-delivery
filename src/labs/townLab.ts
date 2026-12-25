@@ -19,9 +19,13 @@ import { AIR, addSky } from '../look/sky';
 import { carInWater, Fields, youngRice } from '../look/water';
 import { loadTrees, plantTrees, swayTrees, type TreeModels } from '../look/trees';
 import { takeApart } from '../town/bays';
+import { makeBreaking } from '../town/breaking';
 import { TownBuilder } from '../town/builder';
 import { buildPass, loadPass } from '../town/pass';
+import { makePieces } from '../town/pieces';
 import { buildTown } from '../town/plan';
+import { buildProving } from '../town/proving';
+import { Trouble, trouble } from '../town/trouble';
 import { loadFolder } from './house/pictures';
 
 /**
@@ -71,7 +75,9 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
   const builder = new TownBuilder(kit, pictures.get('roof')?.canvas ?? null, light);
   // The town in its made-up valley, or a real pass read from a file (tools/real_pass.py).
   const pass = place === 'pass' ? buildPass(builder, await loadPass(import.meta.env.BASE_URL, asks.get('pass') || 'usui'), light ? 90 : 150, light ? 200 : 300) : null;
-  const plan = pass ?? buildTown(builder, Number(asks.get('seed')) || 1603, light ? 120 : 190, light ? 170 : 256);
+  // (`&proving`: in place of the town, a yard of things to break. See town/proving.ts.)
+  const proving = !pass && asks.has('proving') ? buildProving(builder, light ? 170 : 256) : null;
+  const plan = pass ?? proving ?? buildTown(builder, Number(asks.get('seed')) || 1603, light ? 120 : 190, light ? 170 : 256);
   const land = plan.land;
   if (pass) world.add(pass.beyond);
   const town = builder.finish();
@@ -108,7 +114,11 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
   world.add(dust.mesh);
 
   const drive = new LabDrive(plan.posts, plan.limits);
-  drive.blocks = plan.footprints;
+  // Things break (town/breaking.ts): the pieces they throw, and the buildings' boxes now that some of them give way.
+  const pieces = makePieces(kit, pictures.get('roof')?.canvas ?? null, builder.plaster, light ? 12000 : 24000, land.height);
+  world.add(pieces.group);
+  const breaking = makeBreaking({ things: builder.things, posts: plan.posts, footprints: plan.footprints, drive, pieces, dust });
+  drive.blocks = breaking.blocks;
   drive.ground = land.height;
   drive.bumps = fields?.bump ?? null;
   drive.easy = chosenHandling(asks);
@@ -179,6 +189,40 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
   stuck.textContent = wantsTouch() ? 'Stuck? Hold BRAKE to back up.' : 'Stuck? Hold the down arrow to back up.';
   stuck.style.cssText = 'position:fixed;left:50%;top:38%;transform:translateX(-50%);padding:6px 12px;border-radius:8px;background:rgba(20,22,30,.78);color:#fff;font:600 14px ui-sans-serif,system-ui,sans-serif;pointer-events:none;z-index:4;display:none';
   document.body.appendChild(stuck);
+  // The trouble made (town/trouble.ts), in the corner: a row of marks that fill, with no number and no word. It is
+  // not there at all while the town is calm.
+  const marks = document.createElement('div');
+  marks.id = 'trouble';
+  marks.style.cssText = 'position:fixed;right:10px;top:10px;display:flex;gap:5px;pointer-events:none;z-index:3;opacity:0;transition:opacity .6s';
+  const fills = Array.from({ length: Trouble.MARKS }, () => {
+    const mark = document.createElement('div');
+    mark.style.cssText = 'position:relative;width:13px;height:20px;border-radius:6px;background:rgba(20,22,30,.6);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.8);overflow:hidden';
+    const fill = mark.appendChild(document.createElement('div'));
+    fill.style.cssText = 'position:absolute;left:0;right:0;bottom:0;height:0;background:#e2562f';
+    marks.appendChild(mark);
+    return fill;
+  });
+  document.body.appendChild(marks);
+  {
+    // (Under whatever already has that corner: the buttons where they run right across, and on a phone the words under them.)
+    const seat = () => {
+      const row = bar.getBoundingClientRect();
+      marks.style.top = `${Math.max(10, row.right > innerWidth - 120 ? row.bottom + 2 : 0, wantsTouch() ? info.getBoundingClientRect().bottom + 4 : 0)}px`;
+    };
+    const watch = new ResizeObserver(seat);
+    watch.observe(bar);
+    watch.observe(info);
+    seat();
+  }
+  /** How much is shown, in eighths of a mark: the page is touched only when that changes. */
+  let shown = 0;
+  const showTrouble = () => {
+    const now = Math.round(trouble.marks * 8);
+    if (now === shown) return;
+    shown = now;
+    marks.style.opacity = now ? '1' : '0';
+    fills.forEach((fill, i) => (fill.style.height = `${Math.min(1, Math.max(0, now / 8 - i)) * 100}%`));
+  };
 
   // ---- Each frame.
   const size = new THREE.Vector2();
@@ -216,6 +260,10 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
     if (deep) drive.drag = 0.36 * (deep / 4);
     else drive.drag = field ? 0.3 * seasonNow.z : 0;
     drive.hold = 1 - 0.22 * seasonNow.w;
+    breaking.update(dt);
+    pieces.update(dt);
+    trouble.cool(dt);
+    showTrouble();
     dust.update(drive, dt, deep ? -1 : seasonNow.w);
     tracks.update(drive);
     if (rice && field && Math.abs(drive.speed) > 0.3) {
@@ -311,6 +359,12 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
     renderer,
     scene: world,
     drive,
+    /** What can break and what has (town/breaking.ts), the pieces lying about, and the trouble made (town/trouble.ts). */
+    breaking,
+    pieces,
+    trouble,
+    /** Where each thing stands in the yard of things to break, if the address asked for that (`&proving`). */
+    proving: proving?.spots ?? null,
     /** Put the car somewhere, facing a way (degrees, 0 is north, growing to the left). */
     place: (x: number, z: number, degrees = 0) => {
       drive.place(x, z, THREE.MathUtils.degToRad(degrees));
@@ -345,6 +399,10 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
       meshes: town.children.length,
       calls: renderer.info.render.calls,
       triangles: renderer.info.render.triangles,
+      broken: breaking.broken(),
+      torn: breaking.torn(),
+      pieces: pieces.live(),
+      trouble: { heat: +trouble.heat.toFixed(2), marks: +trouble.marks.toFixed(2), total: trouble.total, latest: trouble.latest.map((spot) => ({ what: spot.what, x: +spot.x.toFixed(1), z: +spot.z.toFixed(1), worth: spot.worth, ago: +spot.ago.toFixed(1) })) },
     }),
   };
   (window as unknown as Record<string, unknown>).__LAB__ = lab;

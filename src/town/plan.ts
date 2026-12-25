@@ -232,13 +232,13 @@ export function buildTown(builder: TownBuilder, seed = 1603, most = 170, cells =
   {
     const bx = square.x1 - 11;
     const bz = (square.z0 + square.z1) / 2 + 4;
-    teaSeat(builder, at(bx, bz, 0.25), posts);
+    builder.things.one(() => teaSeat(builder, at(bx, bz, 0.25), posts), { at: at(bx, bz, 0.25), radius: 1.1, claims: posts });
   }
   // The board the town's notices hang on, turned to the crossing; a cart left standing before the inn; and a stone
   // lantern at each side of the way to the inn's door.
   {
     noticeBoard(builder, at(square.x0 + 3.2, square.z0 - 19, -Math.PI / 4), posts);
-    handcart(builder, at(square.x1 - 9.5, square.z1 + 15.5, 2.3), 'crates', posts);
+    builder.things.one(() => handcart(builder, at(square.x1 - 9.5, square.z1 + 15.5, 2.3), 'crates', posts), { at: at(square.x1 - 9.5, square.z1 + 15.5, 2.3), radius: 1.2, claims: posts });
     const lz = square.z1 + widthOf(kit, inn.side) + 5.3;
     for (const s of [-1, 1]) stoneLantern(builder, at((square.x0 + square.x1) / 2 + 3 + s * 3.4, lz, 0), posts);
   }
