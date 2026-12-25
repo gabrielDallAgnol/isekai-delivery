@@ -1,0 +1,406 @@
+import * as THREE from 'three';
+import { groundTiles } from '../look/ground';
+import { ON_BRIDGE, type ValleyLand } from './valleyLand';
+
+/**
+ * What the valley's ground is painted from: pictures of the whole valley, made once from the land and its roads. The
+ * shader (terrainSkin.ts) looks everything up in them, so no road and no field needs a mesh or a painted sheet of its own.
+ *
+ *   heights   how high each corner of the land is, whole numbers of centimetres
+ *   normals   which way the land faces there: read for every pixel, so a coarse far tile is shaded as finely as a near one
+ *   roads     how far it is to the nearest road's edge, and how far across that road
+ *   cover     wood, sand, bare rock, dry grass
+ *   works     fields, built ground, highway, crossings
+ *   waters    how high the water stands that is nearest
+ *   noise     four kinds of unevenness, so that the shader has to work none out
+ */
+
+/** How far from a road's edge its picture tells: this deep inside, and this far outside, metres. */
+export const ROAD_IN = 10;
+export const ROAD_OUT = 15.5;
+/** Steps to a metre in it. */
+export const ROAD_FINE = 10;
+/** Heights are kept as whole numbers of these, from this far down. (Twice as fine as the land's own file, so nothing is lost.) */
+export const HIGH_UNIT = 0.01;
+export const HIGH_BASE = -60;
+/** Water levels: from the first, over so many metres. */
+export const WATER_FROM = -8;
+export const WATER_SPAN = 62.4;
+
+export interface TerrainMaps {
+  heights: THREE.DataTexture;
+  normals: THREE.DataTexture;
+  roads: THREE.DataTexture;
+  cover: THREE.DataTexture;
+  works: THREE.DataTexture;
+  waters: THREE.DataTexture;
+  noise: THREE.DataTexture;
+  turf: THREE.Texture;
+  earth: THREE.Texture;
+  mould: THREE.Texture;
+  /** What they take on the graphics chip, bytes. */
+  bytes: number;
+  /** How long each took to make, milliseconds. */
+  took: Record<string, number>;
+}
+
+/** The numbers of a picture that are let go once the graphics chip has them, and worked out again if it ever loses them (a phone may take them back while the page is hidden). */
+class Kept {
+  private held: Uint8Array | Uint16Array | null = null;
+  constructor(
+    readonly width: number,
+    readonly height: number,
+    private make: () => Uint8Array | Uint16Array
+  ) {}
+  get data(): Uint8Array | Uint16Array {
+    return (this.held ??= this.make());
+  }
+  letGo(): void {
+    this.held = null;
+  }
+}
+
+function picture(side: number, format: THREE.PixelFormat, make: () => Uint8Array | Uint16Array, sharp = 1): THREE.DataTexture {
+  const kept = new Kept(side, side, make);
+  void kept.data;
+  const map = new THREE.DataTexture(null, side, side, format);
+  map.image = kept as unknown as typeof map.image;
+  map.minFilter = THREE.LinearMipmapLinearFilter;
+  map.magFilter = THREE.LinearFilter;
+  map.generateMipmaps = true;
+  map.anisotropy = sharp;
+  map.unpackAlignment = 1;
+  map.onUpdate = () => kept.letGo();
+  map.needsUpdate = true;
+  return map;
+}
+
+const ease = (a: number, b: number, t: number) => {
+  const k = Math.min(1, Math.max(0, (t - a) / (b - a)));
+  return k * k * (3 - 2 * k);
+};
+
+// ---- The shape of the land.
+
+function heightUnits(land: ValleyLand): Uint16Array {
+  const { heights } = land;
+  const out = new Uint16Array(heights.length);
+  for (let i = 0; i < out.length; i++) out[i] = Math.round((heights[i] - HIGH_BASE) / HIGH_UNIT);
+  return out;
+}
+
+/** x and z of the way each corner faces; up is what is left of one. */
+function facings(land: ValleyLand): Uint8Array {
+  const { count: n, heights: h, step } = land;
+  const out = new Uint8Array(n * n * 2);
+  for (let j = 0, k = 0; j < n; j++) {
+    const up = j ? n : 0;
+    const down = j < n - 1 ? n : 0;
+    for (let i = 0; i < n; i++, k++) {
+      const left = i ? 1 : 0;
+      const right = i < n - 1 ? 1 : 0;
+      const dx = (h[k - left] - h[k + right]) / ((left + right) * step);
+      const dz = (h[k - up] - h[k + down]) / (((up ? 1 : 0) + (down ? 1 : 0)) * step);
+      const long = 127 / Math.sqrt(dx * dx + dz * dz + 1);
+      out[k * 2] = Math.round(128 + dx * long);
+      out[k * 2 + 1] = Math.round(128 + dz * long);
+    }
+  }
+  return out;
+}
+
+// ---- The roads.
+
+/** A straight piece of a road that lies on the land. */
+interface Piece {
+  road: number;
+  half: number;
+  ax: number;
+  az: number;
+  /** The way it runs, one long, and its length. */
+  ux: number;
+  uz: number;
+  long: number;
+  /** It is the first, or the last, of its road (or of the road as far as a bridge). */
+  begins: boolean;
+  ends: boolean;
+}
+
+/** Every road as straight pieces, as long as they can be without leaving its line by more than a hand's breadth. Pieces that are bridges are left out. */
+function pieces(land: ValleyLand): Piece[] {
+  const out: Piece[] = [];
+  land.roads.forEach((road, r) => {
+    const { x, z, on } = road;
+    const last = x.length - 1;
+    const bridge = (i: number) => on[i] === ON_BRIDGE && on[i + 1] === ON_BRIDGE;
+    for (let i = 0; i < last; ) {
+      if (bridge(i)) {
+        i++;
+        continue;
+      }
+      let to = i + 1;
+      grow: while (to < last && !bridge(to) && to - i < 16) {
+        const [bx, bz] = [x[to + 1] - x[i], z[to + 1] - z[i]];
+        const long = Math.hypot(bx, bz) || 1;
+        for (let k = i + 1; k <= to; k++) if (Math.abs((x[k] - x[i]) * bz - (z[k] - z[i]) * bx) > 0.06 * long) break grow;
+        to++;
+      }
+      const [bx, bz] = [x[to] - x[i], z[to] - z[i]];
+      const long = Math.hypot(bx, bz);
+      if (long > 0.01) out.push({ road: r, half: road.width / 2, ax: x[i], az: z[i], ux: bx / long, uz: bz / long, long, begins: !road.round && (i === 0 || bridge(i - 1)), ends: !road.round && (to === last || bridge(to)) });
+      i = to;
+    }
+  });
+  return out;
+}
+
+/** Go over every point of a grid that is within `reach` of a piece: the point's number, how far it is from the piece, and how far to the right of its line. */
+function near(p: Piece, reach: number, x0: number, z0: number, step: number, count: number, each: (at: number, far: number, side: number) => void): void {
+  const { ax, az, ux, uz, long } = p;
+  const [bx, bz] = [ax + ux * long, az + uz * long];
+  const j0 = Math.max(0, Math.ceil((Math.min(az, bz) - reach - z0) / step));
+  const j1 = Math.min(count - 1, Math.floor((Math.max(az, bz) + reach - z0) / step));
+  for (let j = j0; j <= j1; j++) {
+    const z = z0 + j * step - az;
+    // Only as much of the row as lies in the strip along the piece.
+    let x1 = Math.min(0, ux * long) - reach;
+    let x2 = Math.max(0, ux * long) + reach;
+    if (Math.abs(uz) > 0.02) {
+      const [m, w] = [(z * ux) / uz, reach / Math.abs(uz)];
+      x1 = Math.max(x1, m - w);
+      x2 = Math.min(x2, m + w);
+    }
+    const i0 = Math.max(0, Math.ceil((x1 + ax - x0) / step));
+    const i1 = Math.min(count - 1, Math.floor((x2 + ax - x0) / step));
+    for (let i = i0; i <= i1; i++) {
+      const x = x0 + i * step - ax;
+      const along = x * ux + z * uz;
+      const side = z * ux - x * uz;
+      const past = along < 0 ? -along : along > long ? along - long : 0;
+      const far = past ? Math.sqrt(side * side + past * past) : Math.abs(side);
+      if (far <= reach) each(j * count + i, far, past && !(along < 0 ? p.begins : p.ends) ? (side < 0 ? -far : far) : side);
+    }
+  }
+}
+
+/**
+ * One picture of all the roads. In red how far it is to the nearest road's edge, less than nothing on the road; in
+ * green how far across that road, left less and right more. Both change evenly over the ground, so that between its
+ * points, two metres apart, an edge and a wheel rut are still straight lines. Where two roads meet, whichever's edge is
+ * nearer (or whoever is deeper inside) has the say, which makes one outline of the two.
+ */
+function roadMap(land: ValleyLand, all: Piece[], side: number, crossed?: Uint8Array): Uint8Array {
+  const out = new Uint8Array(side * side * 2);
+  for (let i = 0; i < out.length; i += 2) (out[i] = 255), (out[i + 1] = 128);
+  const step = ((land.count - 1) * land.step) / side;
+  const owner = crossed ? new Uint8Array(side * side) : null;
+  const [inside, coarse] = [(ROAD_IN - 0.6) * ROAD_FINE, land.coverGrid('wood')];
+  for (const p of all) {
+    const id = (p.road % 255) + 1;
+    const lift = ROAD_IN - p.half;
+    near(p, p.half + ROAD_OUT, land.x0 + step / 2, land.z0 + step / 2, step, side, (at, far, across) => {
+      const d = Math.max(0, Math.round((far + lift) * ROAD_FINE));
+      const was = out[at * 2];
+      if (owner && d < inside && was < inside && owner[at] !== id) {
+        const i = Math.round((((at % side) + 0.5) * step) / coarse.step);
+        const j = Math.round(((Math.floor(at / side) + 0.5) * step) / coarse.step);
+        crossed![j * coarse.count + i] = 255;
+      }
+      if (d >= was) return;
+      out[at * 2] = d;
+      out[at * 2 + 1] = Math.max(1, Math.min(255, 128 + Math.round(across * ROAD_FINE)));
+      if (owner) owner[at] = id;
+    });
+  }
+  return out;
+}
+
+// ---- What covers it.
+
+function covers(land: ValleyLand): Uint8Array {
+  const each = (['wood', 'sand', 'bare', 'dry'] as const).map((name) => land.coverGrid(name).share);
+  const out = new Uint8Array(each[0].length * 4);
+  for (let i = 0; i < each[0].length; i++) for (let c = 0; c < 4; c++) out[i * 4 + c] = each[c][i];
+  // The dry grass is a square on the plan, with a frayed edge. From a lookout it is still a square, so its outline is
+  // bent here, by up to eighty metres.
+  const { count, step } = land.coverGrid('dry');
+  const bend = (a: number, b: number) => 46 * Math.sin(a / 71 + 1.3 * Math.sin(b / 97)) + 34 * Math.sin(b / 43 + a / 160);
+  for (let j = 0, at = 0; j < count; j++)
+    for (let i = 0; i < count; i++, at++) {
+      const [x, z] = [i * step, j * step];
+      out[at * 4 + 3] = each[3][Math.min(count - 1, Math.max(0, Math.round((z + bend(x, z)) / step))) * count + Math.min(count - 1, Math.max(0, Math.round((x + bend(z + 900, x)) / step)))];
+    }
+  return out;
+}
+
+/** Fields; ground that is built on (near a street with houses); highways; and where roads cross and everything is trodden alike. */
+function works(land: ValleyLand, all: Piece[], crossed: Uint8Array): Uint8Array {
+  const { count, step, share: field } = land.coverGrid('field');
+  const [wood, dry, sand] = [land.coverGrid('wood').share, land.coverGrid('dry').share, land.coverGrid('sand').share];
+  const out = new Uint8Array(count * count * 4);
+  for (const p of all) {
+    const road = land.roads[p.road];
+    if (road.city)
+      near(p, 85, land.x0, land.z0, step, count, (at, far) => {
+        const much = 255 * (1 - ease(52, 85, far));
+        if (much > out[at * 4 + 1]) out[at * 4 + 1] = much;
+      });
+    if (road.kind === 'highway')
+      near(p, p.half + 14, land.x0, land.z0, step, count, (at, far) => {
+        const much = 255 * (1 - ease(p.half + 2, p.half + 14, far));
+        if (much > out[at * 4 + 2]) out[at * 4 + 2] = much;
+      });
+  }
+  for (let j = 0, at = 0; j < count; j++)
+    for (let i = 0; i < count; i++, at++) {
+      out[at * 4] = field[at];
+      out[at * 4 + 1] *= 1 - Math.min(255, wood[at] + dry[at] + field[at] + sand[at] * 0.5) / 255;
+      // (A crossing is told of a little way off, so that the ruts are gone before they would break.)
+      let most = crossed[at];
+      if (!most) for (const by of [-1, 1, -count, count]) if (crossed[at + by]) most = 150;
+      out[at * 4 + 3] = most;
+    }
+  return out;
+}
+
+/** How high the nearest water stands, for the wet strip along it and the bed under it. The sea's level where there is none. */
+function waterLevels(land: ValleyLand): Uint8Array {
+  const { count, step } = land.coverGrid('wood');
+  const out = new Uint8Array(count * count);
+  const units = (level: number) => Math.round(((level - WATER_FROM) / WATER_SPAN) * 255);
+  const round = (x: number, z: number, reach: number, level: number) => {
+    const v = units(level);
+    for (let j = Math.max(0, Math.ceil((z - reach - land.z0) / step)); j <= Math.min(count - 1, (z + reach - land.z0) / step); j++)
+      for (let i = Math.max(0, Math.ceil((x - reach - land.x0) / step)); i <= Math.min(count - 1, (x + reach - land.x0) / step); i++) if (Math.hypot(land.x0 + i * step - x, land.z0 + j * step - z) <= reach) out[j * count + i] = v;
+  };
+  // The moats lie either side of the street between them, and that is a ring round the keep.
+  const between = land.roads.filter((road) => road.round && road.name.includes('moat'));
+  if (between.length) {
+    const outer = between.reduce((a, b) => (a.x.length > b.x.length ? a : b));
+    const mean = (list: Float32Array) => list.reduce((sum, v) => sum + v, 0) / list.length;
+    const [x, z] = [mean(outer.x), mean(outer.z)];
+    round(x, z, Math.hypot(outer.x[0] - x, outer.z[0] - z) + 6, land.moat);
+  }
+  for (const river of land.rivers) for (let k = 0; k < river.x.length; k++) round(river.x[k], river.z[k], river.width / 2 + 34, river.level[k]);
+  const { x, z } = land.lakeRing;
+  const [mx, mz] = [(Math.min(...x) + Math.max(...x)) / 2, (Math.min(...z) + Math.max(...z)) / 2];
+  for (let k = 0; k < x.length; k++) for (let t = 0; t <= 1; t += 0.1) round(mx + (x[k] - mx) * t, mz + (z[k] - mz) * t, 40, land.lake);
+  return out;
+}
+
+// ---- Unevenness.
+
+const NOISE = 256;
+/**
+ * A square of it that repeats. Red and green: broad, in three sizes. Blue: fine, in two. Alpha: loose spots of every
+ * size, each a cone, for stones and tufts (cut through it at some height and there they lie).
+ */
+function unevenness(): Uint8Array {
+  let seed = 90127;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const out = new Uint8Array(NOISE * NOISE * 4);
+  const sum = new Float32Array(NOISE * NOISE);
+  const layer = (cells: number, much: number) => {
+    const grid = Float32Array.from({ length: cells * cells }, rand);
+    const size = NOISE / cells;
+    const soft = Float32Array.from({ length: size }, (_, k) => (k / size) ** 2 * (3 - (2 * k) / size));
+    for (let y = 0; y < NOISE; y++) {
+      const v = soft[y % size];
+      const row = Math.floor(y / size) * cells;
+      const next = (row + cells) % grid.length;
+      for (let x = 0; x < NOISE; x++) {
+        const u = soft[x % size];
+        const i = Math.floor(x / size);
+        const i2 = (i + 1) % cells;
+        const above = grid[row + i] + (grid[row + i2] - grid[row + i]) * u;
+        sum[y * NOISE + x] += much * (above + (grid[next + i] + (grid[next + i2] - grid[next + i]) * u - above) * v);
+      }
+    }
+  };
+  [[8, 0.58, 16, 0.27, 32, 0.15], [8, 0.58, 16, 0.27, 32, 0.15], [32, 0.6, 64, 0.4]].forEach((sizes, c) => {
+    sum.fill(0);
+    for (let k = 0; k < sizes.length; k += 2) layer(sizes[k], sizes[k + 1]);
+    // (Spread over the whole of 0 to 1: added up, it keeps to the middle.)
+    for (let i = 0; i < sum.length; i++) out[i * 4 + c] = 255 * Math.min(1, Math.max(0, (sum[i] - 0.5) * 1.5 + 0.5));
+  });
+  const spots = 16;
+  const size = NOISE / spots;
+  // (Each is written on the points round it, across the picture's edges too.)
+  for (let n = 0; n < spots * spots; n++) {
+    const [x0, y0, r, flat, turn] = [((n % spots) + rand()) * size, (Math.floor(n / spots) + rand()) * size, (0.25 + 0.75 * rand() ** 2) * size, 0.55 + 0.45 * rand(), rand() * 3.14];
+    const [c, s] = [Math.cos(turn), Math.sin(turn)];
+    for (let y = Math.ceil(y0 - r); y <= y0 + r; y++)
+      for (let x = Math.ceil(x0 - r); x <= x0 + r; x++) {
+        const [dx, dy] = [x - x0, y - y0];
+        const much = (r - Math.hypot(dx * c + dy * s, (dy * c - dx * s) / flat)) / size;
+        const at = (((y + NOISE) % NOISE) * NOISE + ((x + NOISE) % NOISE)) * 4 + 3;
+        if (much > 0) out[at] = Math.max(out[at], 255 * Math.min(1, much));
+      }
+  }
+  return out;
+}
+
+/** The game's own painted tiles, smaller for a phone: a tile of 2.6 m needs no thousand points there. */
+function tiles(light: boolean): Pick<TerrainMaps, 'turf' | 'earth' | 'mould'> {
+  const all = groundTiles();
+  if (!light) return all;
+  const less = (from: THREE.Texture): THREE.Texture => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 512;
+    const g = canvas.getContext('2d')!;
+    g.imageSmoothingQuality = 'high';
+    const large = from.image as HTMLCanvasElement;
+    g.drawImage(large, 0, 0, 512, 512);
+    large.width = large.height = 1;
+    from.dispose();
+    const map = new THREE.CanvasTexture(canvas);
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = 4;
+    return map;
+  };
+  return { turf: less(all.turf), earth: less(all.earth), mould: less(all.mould) };
+}
+
+export function makeTerrainMaps(land: ValleyLand, light: boolean): TerrainMaps {
+  const took: Record<string, number> = {};
+  const timed = <T>(name: string, make: () => T): T => {
+    const from = performance.now();
+    const made = make();
+    took[name] = Math.round(performance.now() - from);
+    return made;
+  };
+  const { count } = land;
+  const cells = land.coverGrid('wood').count;
+  const side = 2048;
+  const sharp = light ? 4 : 8;
+
+  const heights = timed('heights', () => picture(count, THREE.RedIntegerFormat, () => heightUnits(land)));
+  heights.type = THREE.UnsignedShortType;
+  heights.internalFormat = 'R16UI';
+  heights.minFilter = heights.magFilter = THREE.NearestFilter;
+  heights.generateMipmaps = false;
+  const normals = timed('normals', () => picture(count, THREE.RGFormat, () => facings(land), 2));
+
+  const all = pieces(land);
+  const crossed = new Uint8Array(cells * cells);
+  let first: Uint8Array | null = crossed;
+  const roads = timed('roads', () =>
+    picture(side, THREE.RGFormat, () => {
+      const into = first ?? undefined;
+      first = null;
+      return roadMap(land, all, side, into);
+    }, sharp)
+  );
+  const cover = picture(cells, THREE.RGBAFormat, () => covers(land));
+  const works_ = timed('works', () => picture(cells, THREE.RGBAFormat, () => works(land, all, crossed)));
+  const waters = timed('waters', () => picture(cells, THREE.RedFormat, () => waterLevels(land)));
+  const noise = timed('noise', () => picture(NOISE, THREE.RGBAFormat, unevenness, 2));
+  noise.wrapS = noise.wrapT = THREE.RepeatWrapping;
+  const painted = timed('painted', () => tiles(light));
+
+  const third = 4 / 3;
+  const tile = light ? 512 : 1024;
+  const bytes = count * count * 2 + (count * count * 2 + side * side * 2 + cells * cells * 9 + NOISE * NOISE * 4 + 3 * tile * tile * 4) * third;
+  return { heights, normals, roads, cover, works: works_, waters, noise, ...painted, bytes: Math.round(bytes), took };
+}

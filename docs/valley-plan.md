@@ -1,6 +1,6 @@
 # From the painted map to the real valley
 
-25 December 2026. The owner has a painted map of the whole valley (4.5 × 4.5 km, 66 km of road, a city, a white mountain to drive round) and asked how it becomes the real game. This is the plan. Nothing in it is built yet. The map as data is `src/map/valley.ts`; its roads lie on the painting's roads.
+25 December 2026. The owner has a painted map of the whole valley (4.5 × 4.5 km, 66 km of road, a city, a white mountain to drive round) and asked how it becomes the real game. This is the plan. Step 1 is being built. The map as data is `src/map/valley.ts`; its roads lie on the painting's roads.
 
 ## The short version
 
@@ -49,8 +49,10 @@ So the city cannot be today's town made larger. It needs three grades of house:
 | Distance | What stands there |
 |---|---|
 | To about 120 m | The house as it is today, with its things at the door, and it can break |
-| To about 560 m | The same walls and roof as a plain box with the same drawings on it, no ink lines, no small things: about 60 triangles |
+| To about 560 m | Its front wall and roof with the same drawings on them, no ink lines, no small things: 10 to 16 triangles |
 | Beyond | One low shape for each block of roofs, in the far air, seen from the lookouts |
+
+**The owner's rule: what cannot be seen is not built.** The city's houses stand wall to wall, so a house in a row is its front wall and its roof and nothing more: no shared walls, no backs, no undersides, no floors, and an end wall only where a row ends or the next roof is lower. A plain house at a distance is then about 10 to 16 triangles instead of 60, and further off about 4. The near house keeps its small things at the door but loses its hidden sides in the same way. One thing to watch when houses can break (step 3): whatever a broken front lays open has to be made at that moment, because nothing stands behind it before.
 
 The change from one to the next has to be hidden by corners and haze. Whether it can be seen is judged by eye in step 3.
 
