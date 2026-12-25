@@ -5,6 +5,7 @@ import { mirrorWater } from '../look/water';
 import { pictureTexture } from '../labs/house/pictures';
 import { baysOf, boards, plasterColour, wallStrip, type BayAsk, type BayKind, type StripOptions, type WallKit } from './bays';
 import { curtain, paperLantern, within } from './props';
+import { dressKura, KURA_WHITE } from './kura';
 import { coverFor, roofSet, roofWear, type RoofCover } from './roofs';
 import { Things, type Thing } from './things';
 
@@ -439,6 +440,9 @@ export class TownBuilder {
     const d = side.width;
     const h = front.height * tall;
     const timber = this.flat(TIMBER, 0.08);
+    // (A storehouse's walls are plaster to the corners: no timber shows on a kura. kura.ts.)
+    const kura = spec.name === 'storehouse';
+    const frame = kura ? this.flat(KURA_WHITE, 0.05, 0.2) : timber;
     // What it is roofed with, and that roof's own slope and eave (roofs.ts). `eaves` below stays as the plan asked,
     // so whatever is stood by a building's eaves stands where it did.
     const cover = coverFor(spec.name, spec.roof);
@@ -463,8 +467,8 @@ export class TownBuilder {
       // Corner posts and the beam the roof sits on: real timber, a hand's width proud of the paint.
       const post = 0.2;
       const proud = 0.05;
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) this.box(timber, at, post, sh, post, sx * (sw / 2 - post / 2 + proud), y0, sz * (sd / 2 - post / 2 + proud), 0.03);
-      this.box(timber, at, sw + proud * 2 + 0.08, 0.22, sd + proud * 2 + 0.08, 0, y0 + sh - 0.22, 0);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) this.box(frame, at, post, sh, post, sx * (sw / 2 - post / 2 + proud), y0, sz * (sd / 2 - post / 2 + proud), 0.03);
+      this.box(frame, at, sw + proud * 2 + 0.08, 0.22, sd + proud * 2 + 0.08, 0, y0 + sh - 0.22, 0);
     };
     storey({ front: front.material, back: back.material, side: side.material }, w, d, 0, h);
 
@@ -499,6 +503,7 @@ export class TownBuilder {
     }
     const door = bays.find((b) => b.kind === 'door')?.x ?? 0;
     let leanTo: Frontage['leanTo'];
+    if (kura) dressKura(this, at, w, d, h, bays);
 
     let reach = overhang;
     if (spec.awning) {

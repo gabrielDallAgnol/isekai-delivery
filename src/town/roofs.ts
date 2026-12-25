@@ -389,7 +389,7 @@ function riverStone(wide: number, high: number, deep: number, turn: number): THR
 export function roofWear(b: TownBuilder, cover: 'boards' | 'tile'): RoofWear {
   const px = drawn.light ? 256 : 512;
   if (cover === 'boards') {
-    const top = material(b, 'shingles', () => toonMaterial({ map: pictureTexture(drawn.shingles ?? shingleTile(b.kit, px), true), rimStrength: 0.1 }));
+    const top = material(b, 'shingles', () => toonMaterial({ map: pictureTexture(drawn.shingles ?? shingleTile(b.kit, px), true), color: drawn.shingles ? 0xffffff : 0xdcd4ca, rimStrength: 0.1 }));
     const timber = b.flat(TIMBER, 0.08);
     // (Two greys the town already has: the kerbs' and the marker stones' on the road from the pass.)
     const stones = [b.flat(0x8b8680, 0.05, 0.1), b.flat(0x9a968e, 0.06)];
@@ -436,7 +436,7 @@ export function roofWear(b: TownBuilder, cover: 'boards' | 'tile'): RoofWear {
       },
     };
   }
-  const top = material(b, 'tiles', () => toonMaterial({ map: pictureTexture(drawn.tiles ?? tileStandIn(px), true), rimStrength: 0.1 }));
+  const top = material(b, 'tiles', () => toonMaterial({ map: pictureTexture(drawn.tiles ?? tileStandIn(px), true), color: drawn.tiles ? 0xffffff : 0xcfc6c0, rimStrength: 0.1 }));
   const clay = b.flat(RIDGE_TILE, 0.1);
   return {
     top,
