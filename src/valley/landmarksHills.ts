@@ -1,5 +1,7 @@
 import { C, chance, Kit, paint, type Point } from './landmarksKit';
+import { BARK, patch, walls } from './landmarksWalls';
 import { LIFT, OPEN, paddiesIn, paddyPieces, PIECE, THICK, type PaddyBank } from './paddies';
+import type { Site } from './landmarksSites';
 import type { ValleyLand } from './valleyLand';
 
 /**
@@ -106,4 +108,234 @@ export function hillWorks(land: ValleyLand): Array<{ x: number; y: number; z: nu
     const [mx, mz] = [x + PIECE / 2, z + PIECE / 2];
     return { x: mx, y: land.height(mx, mz), z: mz, r: PIECE * 0.71, work: (k) => paddies(k, land, x, z) };
   });
+}
+
+// ---- The temple on its stage.
+
+const POST = paint(0x3d2f27);
+const TIE = paint(0x4b3a2f);
+
+/**
+ * A hall on the hillside, and before it a floor on posts as thick as old trees. They are few and dark, because it is seen
+ * from a road a hundred and forty metres off, where many thin ones are a grey haze. Downhill is +z.
+ */
+export function* stageTemple(k: Kit, far: boolean): Generator<void> {
+  const FLOOR = 11.5;
+  const [halfX, front] = [15, 16];
+  const xs = far ? [-14, 0, 14] : [-14, -7, 0, 7, 14];
+  const zs = far ? [14.8] : [14.8, 8, 1.2];
+  for (const z of zs) {
+    for (const x of xs) {
+      const y = k.floor(x, z);
+      if (FLOOR - y < 0.6) continue;
+      if (far) k.box(POST, 1.5, FLOOR - y + 1, 1.5, x, y - 1, z);
+      else k.rod(POST, 0.78, 0.68, FLOOR - y + 0.6, x, y - 0.6, z, 7, false), k.rock(C.stoneDark, x, y - 0.5, z, 1.25, 0.8, 1.25, x + z, 6, 2, 0.2);
+    }
+    yield;
+  }
+  // The timbers that tie them, let through the posts and longer than they need to be.
+  const low = k.floor(0, front);
+  for (let y = FLOOR - 4.4; y > low + 1.4; y -= 4.8) {
+    for (const z of far ? [14.8] : [14.8, 8]) if (k.floor(0, z) < y) k.box(TIE, halfX * 2 + 1.4, 0.75, 0.42, 0, y, z, 0, !far);
+    if (!far)
+      for (const x of xs) {
+        // (Each runs back only as far as the hillside.)
+        let back = 14.8;
+        while (back > -4 && k.floor(x, back) < y) back -= 2;
+        if (back < 13) k.box(TIE, 0.42, 0.75, 16.2 - back, x, y - 0.8, (16.2 + back) / 2);
+      }
+  }
+  yield;
+  // The stage, its edge pale against the dark under it, and the rail.
+  k.box(C.plank, halfX * 2 + 1.6, 0.6, front + 6, 0, FLOOR - 0.1, front / 2 - 2.6, 0, true);
+  k.box(TIE, halfX * 2 + 0.8, 0.8, front + 5, 0, FLOOR - 0.9, front / 2 - 2.6, 0, true);
+  const rail = (y: number) => {
+    for (const s of [1, -1]) k.rail(C.red, [s * halfX, y, 4], [s * halfX, y, front - 0.2], 0.26, 0.24);
+    k.rail(C.red, [-halfX, y, front - 0.2], [halfX, y, front - 0.2], 0.26, 0.24);
+  };
+  rail(FLOOR + 1.55);
+  if (!far) {
+    rail(FLOOR + 1);
+    for (const s of [1, -1]) for (let z = 5; z < front; z += 3.6) k.box(C.red, 0.28, 1.5, 0.28, s * halfX, FLOOR + 0.4, z);
+    for (let x = -halfX; x <= halfX; x += 3.75) k.box(C.red, 0.28, 1.6, 0.28, x, FLOOR + 0.4, front - 0.2);
+  }
+  // At dusk the stage is lit: a lamp on a post at every other length of its rail.
+  for (const x of far ? [-14, 0, 14] : [-14.4, -7.5, 0, 7.5, 14.4]) {
+    k.box(POST, 0.22, 2.9, 0.22, x, FLOOR + 0.4, front - 0.8);
+    k.rod(C.lamp, 0.46, 0.46, 1.15, x, FLOOR + 2.7, front - 0.8, far ? 4 : 7, true);
+  }
+  yield;
+  // The hall: red posts, white between them, open to the front under a wide roof of bark, and light behind its screens.
+  const [w, d, z] = [12.5, 7.5, -4];
+  k.within(0, 0, z, 0, () => {
+    k.footing(C.stone, w + 1, d + 0.5, FLOOR + 0.4, 0, 12);
+    k.box(C.ivory, w * 2, 6, d * 2, 0, FLOOR + 0.4, 0);
+    walls(k, w, d, (reach, out, side) => {
+      if (side === 0) {
+        patch(k, C.hollow, 0, FLOOR + 0.5, out + 0.04, reach * 1.9, 4.6);
+        for (const u of [-0.62, 0, 0.62]) patch(k, C.lamp, u * reach, FLOOR + 1, out + 0.08, reach * 0.42, 3);
+      }
+      if (far) return;
+      const n = Math.round(reach / 2);
+      for (let i = 0; i <= n; i++) k.box(C.red, 0.5, 5.9, 0.5, (i / n - 0.5) * reach * 1.96, FLOOR + 0.4, out + 0.2);
+      patch(k, C.redDeep, 0, FLOOR + 5.2, out + 0.1, reach * 2, 0.5);
+    });
+    k.hipGable({ w: w + 4.2, d: d + 4.2, y: FLOOR + 6.3, rise: 9, wallW: w, wallD: d, curl: 1.2, cols: far ? 2 : 12, thick: 0.6, hipped: 0.5 }, BARK, C.redDeep);
+  });
+}
+
+// ---- The long fall.
+
+const WET = paint(0x47484a);
+const CRAG = paint(0x5d5b57);
+const CRAG_PALE = paint(0x716e67);
+const MOSS = paint(0x4c5d36);
+const MOSS_DARK = paint(0x435434);
+/** Metres from its foot to its brow, half the width of the river at its lip, and the pool's own height in the world. */
+const HIGH = 37;
+const LIP = 5.2;
+const POOL = 9;
+
+/**
+ * The long fall: a headland of dark rock that stands out of the hillside, whose foot is hollow behind the water. Downhill
+ * is +z. At both its ends the rock lies in the hill's own surface, so there is no edge where the one stops and the other
+ * goes on. A worn track leads to it from the road, with a lantern at the end that is seen from the bridge.
+ */
+export function* longFall(k: Kit, far: boolean, site: Site): Generator<void> {
+  const cols = far ? 12 : 34;
+  const rows = far ? 3 : 6;
+  const WIDE = 50;
+  /** How far in the hill's own surface has this height, on a line up the slope. */
+  const slopeAt = (x: number, y: number): number => {
+    let z = 6;
+    while (z > -64 && k.floor(x, z) < y) z -= 1.5;
+    return z;
+  };
+  const grid: Point[][] = [];
+  for (let i = 0; i <= cols; i++) {
+    const u = (i / cols) * 2 - 1;
+    const x = u * WIDE;
+    const side = Math.abs(u);
+    // (Up and down along the brow, and as deep in the hill as it has come out of it.)
+    const brow = HIGH - 13 * side ** 2.4 + (side > 0.13 ? 3.6 * (chance(i, 3, 1) - 0.35) : -0.6);
+    // Behind the water the rock hangs over: there its foot is a roof.
+    const under = side < 0.3 ? 5.8 * (1 - (side / 0.3) ** 4) : 0;
+    // (Every third or so stands out as a pillar, from the foot to the brow: that is how such rock breaks.)
+    const crag = side < 0.12 || i === 0 || i === cols ? 0 : 4.6 * (chance(i, 7, 2) - 0.5);
+    grid.push(
+      Array.from({ length: rows + 1 }, (_, j): Point => {
+        const v = j / rows;
+        const foot = under > 0 ? under : k.floor(x, slopeAt(x, 1)) - 3;
+        const y = foot + (brow - foot) * v;
+        const hill = slopeAt(x, Math.max(1, y)) - 1.2;
+        const front = -5.5 - 3 * v - 1.4 * (chance(i, j, 4) - 0.5) * (j && j < rows ? 2 : 0) + crag * (0.5 + v * 0.5);
+        const t = Math.min(1, side ** 2.6 + (side > 0.93 ? 1 : 0));
+        return [x + (j && j < rows ? 2 * (chance(i, j, 5) - 0.5) : 0), y, Math.max(hill, front + (hill - front) * t)];
+      })
+    );
+    if (i % 5 === 4) yield;
+  }
+  for (let i = 0; i < cols; i++) {
+    const wet = Math.abs(((i + 0.5) / cols) * 2 - 1) < 0.2;
+    for (let j = 0; j < rows; j++) {
+      const [a, b, c, d] = [grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]];
+      const own = chance(i * 3 + j, j * 5, 7);
+      const column = chance(i, 31, 9);
+      // Moss hangs down from the brow, in some of its clefts further than in others, and creeps up from the wet foot.
+      const hangs = rows * (0.12 + 0.5 * Math.max(0, chance(i, 5, 6) - 0.45));
+      const tone = j >= rows - hangs || (j === 0 && column > 0.5) ? (own > 0.5 ? MOSS : MOSS_DARK) : wet ? WET : column > 0.55 ? CRAG : CRAG_PALE;
+      const shade = 0.8 + 0.2 * column + 0.08 * own;
+      k.tri(a, b, c, tone, shade);
+      k.tri(a, c, d, tone, shade * 0.94);
+    }
+    // Its top, back to where the hill is as high.
+    const [a, b] = [grid[i][rows], grid[i + 1][rows]];
+    const back = (p: Point): Point => {
+      const z = Math.min(p[2] - 0.5, slopeAt(p[0], p[1] - 0.4) - 3);
+      return [p[0], Math.max(p[1] - 0.2, k.floor(p[0], z) - 0.6), z];
+    };
+    k.quad(a, b, back(b), back(a), MOSS, 0.86 + 0.2 * chance(i, 5));
+    // And the roof over the way behind the water, dark.
+    if (!far && Math.abs(((i + 0.5) / cols) * 2 - 1) < 0.32) {
+      const [p, q] = [grid[i][0], grid[i + 1][0]];
+      k.quad([p[0], p[1] - 0.6, p[2] - 9], [q[0], q[1] - 0.6, q[2] - 9], q, p, C.basalt, 0.55);
+    }
+    if (i % 4 === 3) yield;
+  }
+  if (!far) for (let i = -4; i <= 4; i++) k.stopBox(i * 9.5, (Math.abs(i) < 2 ? -8.6 : -8.4 - 26 * (Math.abs(i) / 5.2) ** 2.6), 5, 3, -Math.sign(i) * 0.09 * i * i);
+
+  // The river to the lip, then out and down in one long sheet, and a thin one beside it.
+  k.quad([-LIP, HIGH - 1.1, -8], [LIP, HIGH - 1.1, -8], [LIP * 0.8, HIGH + 0.6, -50], [-LIP * 0.8, HIGH + 0.6, -50], C.water);
+  const [drops, strips] = far ? [3, 2] : [9, 5];
+  // (Wrapped round the lip, its two sides further back than its middle: the road that passes it sees it from beside, where a flat sheet is a line.)
+  const fall = (u: number, v: number): Point => {
+    const t = Math.sqrt(v);
+    return [u * (LIP + 1.8 * v), HIGH - 1 - (HIGH + 4.4) * v, -7.6 + 14.5 * t - 5.5 * u * u * Math.min(1, 0.4 + v * 2) + (far ? 0 : 0.5 * Math.sin(u * 7 + v * 4))];
+  };
+  for (let j = 0; j < drops; j++) for (let i = 0; i < strips; i++) k.sheet(fall((i / strips) * 2 - 1, (j + 1) / drops), fall(((i + 1) / strips) * 2 - 1, (j + 1) / drops), fall(((i + 1) / strips) * 2 - 1, j / drops), fall((i / strips) * 2 - 1, j / drops), C.fall, 1);
+  const thread = (x: number, wide: number, top: number, foot: number): void => {
+    const n = far ? 1 : 4;
+    const at = (v: number): Point => [x + 0.7 * Math.sin(v * 5), top + (foot - top) * v, -5.6 + 3.4 * Math.sqrt(v)];
+    for (let j = 0; j < n; j++) {
+      const [p, q] = [at(j / n), at((j + 1) / n)];
+      k.sheet([q[0] - wide, q[1], q[2]], [q[0] + wide, q[1], q[2]], [p[0] + wide * 0.7, p[1], p[2]], [p[0] - wide * 0.7, p[1], p[2]], C.fall, 0.96);
+    }
+  };
+  thread(9.6, 0.9, HIGH - 4, 1);
+  yield;
+  // Pines along the brow, bent over the edge.
+  for (const [x, high] of far ? [[-15, 12], [16, 11], [33, 12]] : [[-10, 9], [-17, 12], [-27, 10], [-38, 12], [11, 11], [19, 12], [30, 10], [41, 13]]) {
+    const i = Math.round(((x / WIDE + 1) / 2) * cols);
+    const edge = grid[i][rows];
+    k.pineTree(x, edge[1] - 0.6, edge[2] - 4.5, high, x, far ? 2 : 5);
+  }
+  // The rope that is hung across the top of a fall that is prayed to.
+  k.rope([-LIP - 2.6, HIGH + 0.8, -7.4], [LIP + 2.6, HIGH + 0.8, -7.4], 1.4, far ? 0.7 : 0.5, far ? 0 : 4);
+  if (far) return;
+  yield;
+
+  // Where it lands: white water down the bank into the pool, spray that stands over it, and boulders.
+  const water = POOL - site.y;
+  const run = (u: number, v: number): Point => {
+    const [x, z] = [u * (8 - 1.6 * v + 0.8 * Math.sin(v * 9 + u)), 5 + 11 * v];
+    return [x, Math.max(water + 0.12, k.floor(x, z)) + 0.4 * (1 - u * u) - 0.05, z];
+  };
+  for (let j = 0; j < 5; j++) for (let i = 0; i < 4; i++) k.quad(run(i / 2 - 1, (j + 1) / 5), run((i + 1) / 2 - 1, (j + 1) / 5), run((i + 1) / 2 - 1, j / 5), run(i / 2 - 1, j / 5), C.fall);
+  for (let i = 0; i < 15; i++) {
+    const a = (i / 15) * Math.PI * 2;
+    const [x, z] = [Math.sin(a) * (4.5 + 4 * chance(i, 1)), 11 + Math.cos(a) * 4.5];
+    k.pad(C.fall, C.fall, x, Math.max(water, k.floor(x, z)) + 0.2 + 2.6 * chance(i, 2) * Math.max(0, 1 - Math.abs(x) / 9), z, 1.6 + 1.5 * chance(i, 4), 1.2 + 1.6 * chance(i, 6), 6, i);
+  }
+  for (const [x, z, r] of [[-12, 10, 2.8], [12.5, 11, 3], [-16, 13, 1.9], [15.5, 14, 1.8], [-9.6, 17, 1.5], [10.4, 17, 1.6], [-22, 9, 2.4], [21, 11, 2]]) k.rock(CRAG, x, k.floor(x, z) - 0.8, z, r, r * 1.1, r * 0.9, x + z, 6, 3, 0.35, MOSS), k.stopPost(x, z, r * 0.8);
+  yield;
+  yield* trackBehindTheWater(k, site);
+}
+
+/** The worn track to the fall: from the road beyond the bridge along the bank, in under the water and out at its other side. Everything here is in the world's own places. */
+function* trackBehindTheWater(k: Kit, site: Site): Generator<void> {
+  const way: Array<[number, number]> = [];
+  for (let x = -1452; x >= -1586; x -= 6) {
+    // It keeps to one height, a little over the river; and rises to the road at its beginning.
+    const y = 10.7 + Math.max(0, -1522 - x) * 0.03;
+    let z = -738;
+    while (z > -775 && k.ground(x, z) < y) z -= 0.5;
+    // (Under the cliff it leaves the bank, and goes in behind the sheet.)
+    const near = Math.max(0, Math.min(1, (27 - Math.abs(x - site.x)) / 17));
+    way.push([x, z + (site.z + 0.5 - z) * near * near * (3 - 2 * near)]);
+  }
+  k.stand(0, 0, 0);
+  for (let i = 0; i + 1 < way.length; i++) {
+    const [[ax, az], [bx, bz]] = [way[i], way[i + 1]];
+    const at = (x: number, z: number, off: number, up: number): Point => [x, k.ground(x, z + off) + up, z + off];
+    // (Two ruts and the trodden earth they are in: it lies on the ground, as wide as the car and no wider.)
+    for (const [from, to, up, tone] of [[1.9, -1.9, 0.1, C.earth], [1.25, 0.6, 0.13, C.rut], [-0.6, -1.25, 0.13, C.rut]] as const)
+      k.plain(() => k.quad(at(bx, bz, from, up), at(ax, az, from, up), at(ax, az, to, up), at(bx, bz, to, up), tone, 0.95 + 0.1 * chance(i, 2)));
+    if (i % 6 === 5) yield;
+  }
+  // The lanterns: one small where the track leaves the road, one tall under the cliff, and one behind the water itself.
+  for (const [n, side, high] of [[1, -3.2, 1.9], [15, -3.4, 3], [21, -3.2, 2.2]] as const) {
+    const [x, z] = way[Math.min(n, way.length - 1)];
+    k.stoneLantern(x, k.ground(x, z + side) - 0.1, z + side, high);
+  }
+  yield;
 }

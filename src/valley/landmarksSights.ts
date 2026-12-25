@@ -1,5 +1,6 @@
 import { castleGate, cityGate, cityWall, moatFront, townGate, wallTower } from './landmarksGates';
 import { fishers } from './landmarksRiver';
+import { longFall, stageTemple } from './landmarksHills';
 import { C, chance, Kit, type Paint, type Point, type RoofPaints } from './landmarksKit';
 import { foamRound } from './waterFoam';
 import { offRoad, type Site } from './landmarksSites';
@@ -192,56 +193,6 @@ export function smallGate(k: Kit, n: number): void {
 
 // ---- Temples and shrines.
 
-/** The temple on its stage: a hall on the hillside, and before it a floor on a forest of posts. Downhill is +z. */
-function* stageTemple(k: Kit, far: boolean): Generator<void> {
-  const FLOOR = 11.5;
-  const [halfX, front] = [15, 16];
-  // The posts, and the timbers that tie them.
-  const xs = far ? [-14.4, 0, 14.4] : [-14.4, -10.3, -6.2, -2.1, 2.1, 6.2, 10.3, 14.4];
-  const zs = far ? [15.2] : [15.2, 10.8, 6.4, 2, -2.4];
-  for (const z of zs) {
-    for (const x of xs) {
-      const y = k.floor(x, z);
-      if (FLOOR - y > 0.6) far ? k.box(C.timber, 1, FLOOR - y + 1, 1, x, y - 1, z) : k.rod(C.timber, 0.42, 0.38, FLOOR - y + 0.6, x, y - 0.6, z, 5, false);
-    }
-    yield;
-  }
-  const low = k.floor(0, front);
-  for (let y = FLOOR - 4.2; y > low + 1; y -= 4.2) {
-    for (const z of far ? [15.2] : [15.2, 10.8]) if (k.floor(0, z) < y) k.box(C.timberPale, halfX * 2 - 0.4, 0.42, 0.3, 0, y, z, 0, !far);
-    for (const x of far ? [-14.4, 14.4] : xs) {
-      // (Each runs back only as far as the hillside.)
-      let back = 15.2;
-      while (back > -6 && k.floor(x, back) < y) back -= 2.2;
-      if (back < 13) k.box(C.timberPale, 0.3, 0.42, 15.6 - back, x, y - 0.4, (15.6 + back) / 2);
-    }
-  }
-  yield;
-  // The stage and its rail.
-  k.box(C.plank, halfX * 2 + 1.2, 0.6, front + 6, 0, FLOOR - 0.1, front / 2 - 2.6, 0, true);
-  for (const s of [1, -1]) {
-    k.rail(C.timber, [s * halfX, FLOOR + 1.5, 4], [s * halfX, FLOOR + 1.5, front - 0.2], 0.24, 0.2);
-    if (!far) for (let z = 5; z < front; z += 2.6) k.box(C.timber, 0.24, 1.3, 0.24, s * halfX, FLOOR + 0.4, z);
-  }
-  k.rail(C.timber, [-halfX, FLOOR + 1.5, front - 0.2], [halfX, FLOOR + 1.5, front - 0.2], 0.24, 0.2);
-  if (!far) for (let x = -halfX; x <= halfX; x += 2.5) k.box(C.timber, 0.24, 1.3, 0.24, x, FLOOR + 0.4, front - 0.2);
-  // The hall: red posts, white between them, open to the front under a wide roof of bark.
-  const [w, d, z] = [12.5, 7.5, -4];
-  k.within(0, 0, z, 0, () => {
-    k.footing(C.stone, w + 1, d + 0.5, FLOOR + 0.4, 0, 12);
-    k.box(C.ivory, w * 2, 6, d * 2, 0, FLOOR + 0.4, 0);
-    walls(k, w, d, (reach, out, side) => {
-      if (side === 0) patch(k, C.hollow, 0, FLOOR + 0.5, out + 0.04, reach * 1.9, 4.6);
-      if (far) return;
-      const n = Math.round(reach / 2);
-      for (let i = 0; i <= n; i++) k.box(C.red, 0.5, 5.9, 0.5, (i / n - 0.5) * reach * 1.96, FLOOR + 0.4, out + 0.2);
-      patch(k, C.redDeep, 0, FLOOR + 5.2, out + 0.1, reach * 2, 0.5);
-      if (side === 0) for (const u of [-0.5, -0.17, 0.17, 0.5]) k.rod(C.lamp, 0.36, 0.36, 0.95, u * reach * 1.4, FLOOR + 3.6, out + 0.7, 7, true);
-    });
-    k.hipGable({ w: w + 4.2, d: d + 4.2, y: FLOOR + 6.3, rise: 9, wallW: w, wallD: d, curl: 1.2, cols: far ? 2 : 12, thick: 0.6, hipped: 0.5 }, BARK, C.redDeep);
-  });
-}
-
 /** The old pine and its shrine beside the highway, on a terrace of stone with steps up to it. */
 function* oldPine(k: Kit, far: boolean): Generator<void> {
   k.stones(7, 6.4, 6.4, 5.8, -0.8, 3.4, far ? 2 : 8, far ? 1 : 3);
@@ -325,66 +276,6 @@ function* goldPavilion(k: Kit, far: boolean): Generator<void> {
 }
 
 // ---- Rock and water.
-
-/** The long fall: a wall of rock built out from the hillside, the river over its lip, and a way behind the water. Downhill is +z. */
-function* waterfall(k: Kit, far: boolean): Generator<void> {
-  const cols = far ? 8 : 18;
-  const rows = far ? 3 : 7;
-  const [WIDE, TOP] = [43, 37];
-  const LIP = 5.5;
-  const at = (i: number, j: number): Point => {
-    const u = (i / cols) * 2 - 1;
-    const v = j / rows;
-    // Lower to both sides, where the hill takes over, with a notch in the middle that the river runs through.
-    const brow = TOP * (1 - 0.72 * Math.abs(u) ** 2.6) + 4 * (chance(i, 3, 1) - 0.4) * Math.min(1, Math.abs(u) * 5);
-    const x = u * WIDE + (j && j < rows ? 2.4 * (chance(i, j, 2) - 0.5) : 0);
-    const y = -9 + (brow + 9) * v;
-    const z = -1.5 - 6.5 * v - 9 * u * u + (j < rows ? 3.6 * (chance(i, j, 4) - 0.5) : 0) + (Math.abs(u) < 0.2 ? -1.6 : 0);
-    return [x, y, z];
-  };
-  for (let i = 0; i < cols; i++) {
-    for (let j = 0; j < rows; j++) {
-      const shade = 0.78 + 0.34 * chance(i * 3 + j, j * 5, 7);
-      const [a, b, c, d] = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)];
-      const tone = j === rows - 1 && !far && chance(i, 9) > 0.45 ? C.moss : j % 3 === 1 ? C.stoneDark : C.stone;
-      k.tri(a, b, c, tone, shade);
-      k.tri(a, c, d, tone, shade * (0.92 + 0.14 * chance(i, j, 8)));
-    }
-    // Its top runs back into the hill.
-    const [a, b] = [at(i, rows), at(i + 1, rows)];
-    const back = (p: Point): Point => [p[0], Math.max(p[1] + 0.4, k.floor(p[0], -58)) - 0.6, -58];
-    k.quad(a, b, back(b), back(a), C.moss, 0.9 + 0.15 * chance(i, 5));
-    if (i % 6 === 5) yield;
-  }
-  if (!far) for (let i = -3; i < 4; i++) k.stopBox(i * 11, -3.5 - 9 * ((i * 11) / WIDE) ** 2, 5.6, 2.6, -Math.sign(i) * 0.12 * Math.abs(i));
-  // The river to the lip, then out and down in one long sheet.
-  k.quad([-LIP, TOP - 0.9, -7], [LIP, TOP - 0.9, -7], [LIP * 0.8, TOP + 0.9, -50], [-LIP * 0.8, TOP + 0.9, -50], C.water);
-  const drops = far ? 3 : 9;
-  const strips = far ? 2 : 4;
-  // (Wrapped round the lip, its two sides further back than its middle: the road that passes it sees it from beside, where a flat sheet is a line.)
-  const fall = (u: number, v: number): Point => {
-    const t = Math.sqrt(v);
-    return [u * (LIP + 1.4 * v), TOP - 0.9 - (TOP + 5.5) * v, -7 + 15 * t - 5.5 * u * u * Math.min(1, 0.4 + v * 2) + (far ? 0 : 0.5 * Math.sin(u * 7 + v * 4))];
-  };
-  for (let j = 0; j < drops; j++) for (let i = 0; i < strips; i++) k.sheet(fall((i / strips) * 2 - 1, (j + 1) / drops), fall(((i + 1) / strips) * 2 - 1, (j + 1) / drops), fall(((i + 1) / strips) * 2 - 1, j / drops), fall((i / strips) * 2 - 1, j / drops), C.fall, 1);
-  yield;
-  // Where it lands: white water down the bank into the pool, and boulders.
-  if (!far) {
-    const run = (u: number, v: number): Point => {
-      const [x, z] = [u * (7.6 - 1.6 * v + 0.8 * Math.sin(v * 9 + u)), 4 + 16 * v];
-      return [x, k.floor(x, z) + 0.45 * (1 - u * u) - 0.05, z];
-    };
-    for (let j = 0; j < 6; j++) for (let i = 0; i < 4; i++) k.quad(run(i / 2 - 1, (j + 1) / 6), run((i + 1) / 2 - 1, (j + 1) / 6), run((i + 1) / 2 - 1, j / 6), run(i / 2 - 1, j / 6), C.fall);
-    for (let i = 0; i < 9; i++) {
-      const a = (i / 9) * Math.PI * 2;
-      k.pad(C.fall, C.fall, Math.sin(a) * 6, k.floor(0, 21) + 0.3, 20 + Math.cos(a) * 3, 2.4 + chance(i, 4), 1.5 + chance(i, 6), 6, i);
-    }
-    for (const [x, z, r] of [[-11, 9, 2.6], [11.5, 11, 3], [-14, 15, 1.8], [13, 17, 1.7], [-8.6, 19, 1.4], [9, 20, 1.6]]) k.rock(C.stoneDark, x, k.floor(x, z) - 0.8, z, r, r * 1.05, r * 0.9, x + z, 6, 3, 0.35, C.moss), k.stopPost(x, z, r * 0.8);
-  }
-  // The rope that is hung across the top of a fall that is prayed to.
-  k.rope([-LIP - 2.4, TOP + 1, -6.6], [LIP + 2.4, TOP + 1, -6.6], 1.4, far ? 0.7 : 0.5, far ? 0 : 4);
-  for (const [x, h] of far ? [[-14, 12], [15, 11]] : [[-10, 9], [-19, 12], [-29, 10], [12, 11], [23, 12], [32, 9]]) k.pineTree(x, k.floor(x, -24) + 1, -24, h, x, far ? 2 : 5);
-}
 
 function sheer(k: Kit, x: number, z: number, r: number, high: number, seed: number, far: boolean, top: Paint = C.moss): void {
   k.rock(C.stoneDark, x, -4, z, r, high + 4, r * 0.86, seed, far ? 6 : 9, far ? 2 : 5, 0.36, top);
@@ -723,7 +614,7 @@ export const SIGHT_KINDS: Record<string, SightKind> = {
   stage_temple: { make: stageTemple, sees: 420, far: true },
   old_pine: { make: oldPine, sees: 360, far: true },
   gold_pavilion: { make: goldPavilion, sees: 360, far: true },
-  waterfall: { make: waterfall, sees: 460, far: true },
+  waterfall: { make: longFall, sees: 460, far: true },
   pine_islands: { make: pineIslands, sees: 480, far: true },
   rope_rocks: { make: ropeRocks, sees: 420, far: true },
   boat_houses: { make: boatHouses, sees: 420, far: true },
