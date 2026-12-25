@@ -506,6 +506,95 @@ In still pictures (`scratch/shots/people_*.jpg`, by day), looked at full size an
 
 Pictures and numbers: `npm run play -- "?town&hour=day" run=scripts/runs/people.js` (add `&blind` to draw only the pictures, `&quality=low` for a phone's settings).
 
+## The watch
+
+25 December 2026. The owner asked: "If I start breaking stuff or creating chaos in the cities, that the police, like basically the people in the horses trying to get me or whatever field of style they can get." He drew them: a watchman on foot with a long forked pole, and an officer of the watch on a small horse (`public/art/people/watchman.png` and `rider.png`). This is the first build of them. It was built in one short night from a brief that three designs were judged into, and a critic's findings on that brief. It runs, and its parts were measured by a run file. **Nobody has driven against it yet.**
+
+The whole of it: a forked pole hooks a car that passes within reach and is not sideways. Whoever hooks on hangs on the car and slows it. A slide throws them all off: a man tumbles and gets up shaking his fist, a horse rears. Three on the car at once, or two for four seconds, is caught: a card with the fine, a fade, and the top of the pass. Nobody is ever hurt, the car is not damaged and there is no game over.
+
+It is one file, `src/town/watch.ts`, and it is a part of the world (`world.add(makeWatch(world))` in `src/world/world.ts`), so it is in every page that has the town with people in it. Where there are no people (the real pass, the yard of things to break, `&people=0`) there is no watch, and `&watch=0` leaves it out. Its figures are cards in the people's one mesh: four watchmen and one rider, five at most, no draw call of their own. Its words, its card and its fade are three small elements it makes itself.
+
+### What was built
+
+| What | How it is |
+|---|---|
+| Called out | From one mark of trouble (10) with the last thing broken inside the town. They stand down under 5. |
+| Where the watchmen go | Two pairs, to the two ends of the stretch of street where the last thing was broken: just inside a meeting of streets, or 5 m beyond a street's end. Each man 1.15 m off the street's middle, pole level. They come from 8 m up the side street, out of sight if anywhere is. |
+| A car in a man's way | He leaps (7 m/s or more) or steps aside, as the townspeople do, and lands ready with his pole. |
+| The pass | As the car's rear axle goes by a ready man: within 1.6 m of the body and not sideways, he hooks on. Below three marks only one of a pair takes a passing car. |
+| Hooked | Carried at the car's flank, 1.6 m off its line (behind its tail while a wall or a post is at that flank), dust at his heels. Each one on takes 0.30 a second off the car's speed for each metre a second. A man holds 5 s, lets go if the car backs, and lets go 25 m outside the town. |
+| Sideways | Going 8 degrees or more off its nose (20 in the drift handling) at 3.5 m/s or more, in a slide begun with the handbrake. 0.2 s of that throws everyone off. A slide held 2.5 s is stale and throws nobody. |
+| Thrown off | A man goes 2.5 m out across the car's way of going at a leap's speed from the first moment, then shakes his fist for 1.6 s and runs back to his mark if it is within 30 m. A horse rears for 2.2 s, getting out from beside the car as it does. |
+| A car that will not move | Under 6 m/s for 2 s: the men at their marks run at it (5.5 m/s) and hook it where it stands. |
+| The rider | From three marks (30), one rider. He comes in on the car's own tracks 70 m back, out of sight, follows them at up to 1.05 times the car's top speed (8 m/s round a corner), leaves them for the car's rear quarter, rides up to its bonnet and hooks on there. He does not let go by himself. Outside the town he is held to 0.65 of the car's top speed, and 110 m out he pulls up and goes home. |
+| Caught | Three on, or two for 4 s. The watch takes the pedals (handbrake on), the card reads "The watch has you. Fine: N." with N everything broken since the town was last calm (5 at least), the page fades, the car is at the top of the pass and the town is calm. Nothing is mended. |
+| R | Pressed while they are out, it is giving himself up: the same fine, the same card. |
+| Getting away | Outside the town with no figure of the watch within 60 m for 6 s: "They have given up.", and the trouble is cut to 8. |
+| While they are out | The town is kept indoors (its unrest held at 2.9, asked once a second), and the trouble does not cool while any of them is within 60 m of the car. |
+| The fine | A number the watch keeps. No money is taken. `world.part('watch').fines` is the sum, and `.happened` the list of what happened, newest last (`out`, `rider`, `caught` or `gave in` with its fine, `escaped`, `stood down`), for whoever keeps the money. |
+
+Never hit, in three layers. No place the watch stands or rides is in the car's lane. Whoever is in the car's way gets out of it before it comes (the world's `way`, shared with the townspeople). And at the end of every frame whoever would be where the car is has been put out by its side; with a wall there, or the car sliding that way, he goes over it (1.5 m up, and is set down where he was) when the car is doing 3 m/s or more, and only under that is he gone in a puff of dust.
+
+### What was measured
+
+`npm run play -- "?town&hour=day&blind&quality=low&part=drag" run=scripts/runs/watch.js` (parts: drag, caught, line, never, away, parked, rider; `&part=view` with `size=390x844` and without `&blind` takes the pictures, `scratch/shots/watch_*.jpg`). Easy handling, a phone's settings, keys only.
+
+| Part | Wanted | Measured |
+|---|---|---|
+| drag: one on, W held, 3 s later | 11.7 m/s within 1 | 12.3 |
+| drag: two on | 7.0 within 1 | 7.6 |
+| drag: W+A+Space with two on | nobody on within 0.8 s | 1.33 s, both thrown. See the first note below. |
+| caught: two on, no keys | caught at 4.0 s | 4.02 s; the car was already still; 3.5 s later it stood at the top of the pass with the trouble at 0, nobody shown, fines 23, nothing mended |
+| caught: three on | that frame | that frame |
+| caught: R while they are out | caught +1 | caught +1, the fine added, the car at the top of the pass |
+| line, straight, below three marks | 1 hook, 11.7 m/s 3 s on, lets go at 5.0 s | 1 hook, 12.9, 5.02 s |
+| line, straight, above three marks | 2 hooks, 7.0 | 2 hooks, 8.2 |
+| line, along x = 2.4 | 1 hook or more | 1 |
+| line, slid | 0 hooks, 2 forced leaps | **1 hook, no forced leap.** See the second note. |
+| line, all | nearest above 0.25 m; nobody put out or hidden | 0.70 m; 0 put out, 0 over, 0 hidden, 0 frames in a wall |
+| never: 60 s driven at whoever is nearest, 30 s at 5 m/s, 20 s of doughnuts in the square, 10 s backing at a man | nearest above 0; 0.15 or more after everyone has moved; no frame in a wall; put out and hidden under 10 | 0.15 and 0.15 (a man standing down, with the car turning onto him at 5 m/s); put out 2, over 0, hidden 0; 0 frames in a wall, 37 frames with a figure inside a post's circle; 5 shown at most |
+| away: out of the south gate below three marks, five starts | 1 on at most; let go by z = 135; given up within 25 s of the gate; not caught; trouble 8 or less | 1 on; let go at z = 110.6; given up 9.1 s after the gate; caught 0; trouble 8. The same in all five |
+| parked: 12 of trouble at (0, 17), (0, 30) and (-20, -12), car standing | first hook within 9 s, caught within 14 s (20 s at the last two) | first hook 6.4, 6.1 and 6.8 s; caught 11.0, 13.1 and 9.9 s |
+| rider: 25 m behind a car held at 12 m/s | hooks at the bow | after 5.2 s; then W held: 11.6 m/s 3 s on; W+A+Space: thrown 0.93 s later, the horse rearing; 5 frames inside a post's circle on the way |
+
+Two things the measuring found.
+
+1. **A car with men on it could not be made to slide.** With their drag on it, a car with two men on did 5.3 m/s under the handbrake and never went more than 6 degrees off its nose, so two on was the end. So those hanging on take nothing off the car's speed while the handbrake is held (they are swung off their heels), and sideways is 8 degrees and not the brief's 10. With that, two are thrown in 1.33 s and one in about 1.1 s. That is slower than the 0.8 s hoped for, and it leaves about 2.7 s of the 4 s to see two on and answer.
+2. **No run has slid a car clean through a line.** The slide the brief asked for (handbrake and steering from 0.6 s before the nose reaches the line, for half a second, at 19 m/s) is not yet sideways when the tail goes by: the men hook it. One begun 1.3 s before, held a second, ends in the shop fronts before the line. Easy handling takes about 0.8 s from the handbrake to 8 degrees, and the main street is 7 m wide. A thumb may do what held keys cannot; no run file has. The forced leap (a man jumping back from a sliding tail and shaking his fist) is written and has never happened in a run.
+
+The old runs: `scripts/runs/breaking.js` prints what it printed before. `town.js` prints the same with one more block, the watch's own state. `people.js` drives badly for a minute and breaks 199 worth of things, which now calls the watch out, so its first lines tell the watch to stay at home (`watch.test.rest = true`); with that it prints what it printed before.
+
+### Decisions that are the owner's
+
+Each was taken as the brief recommended, for now.
+
+| The question | What was done | The other choice |
+|---|---|---|
+| May the pole take speed, with a man or a rider hanging on the car until a slide throws him off? | Yes: 0.30 for each one on. | The watch only counts, and a bar fills. |
+| What is caught? | Three on, or two for 4 s. | 5 s, if 4 is too short for a thumb. Given the 1.3 s a slide takes with two on, try 5 first. |
+| The fine | A bare number: everything broken since the town was last calm, 5 at least. Kept by the watch, taken from nobody. | Its unit, and docking it from the day's pay, when there is pay. |
+| "Home" after being caught | The top of the pass. | Just outside the nearest gate, if the 40 s drive back grates. |
+| R during a chase | Counts as being caught. | A free escape. |
+| Making fools of the watch raises the trouble | **Not built.** A man thrown off or a horse made to rear adds nothing. The critic's point was that it fines good sliding. | +1 a watchman and +2 a horse, capped so that it cannot bring the rider by itself. |
+| Paying at the window (under three marks, pay and drive on) | Not built. | One branch at the capture. |
+| The watch seen in a quiet town | Not built. | Six men at the ways in, an officer in the square. |
+| A rider behind cannot be seen on an upright phone, and there is no sound | Nothing yet: he is first seen beside the bonnet. | A small mirror strip at the top of the page, or hooves and the tok of a pole. |
+| The drift handling slides on any firm steering | Accepted: 20 degrees there in place of 8, and it is the easier chase. | Its own rule, once both have been tried. |
+| The words | "Hooked! Slide: DRIFT + steer" (on keys: "Space + steer"), "Two on! Slide or be stopped", "The watch has you. Fine: N.", "They have given up." | His to reword. |
+| One rider, not three | One, from three marks. | A second with him and a third from four marks, once one has been felt. |
+
+### What nobody has felt, and what is not right
+
+- Nobody has driven it. Every number above is from held keys in a run file. Whether a line of poles can be slid through at all on the main street is the first thing to find out (the second note above).
+- On a phone the only way to give up is to stop: there is no R. The men then run at the car.
+- A horse thrown off beside a shop front can end up rearing under its lean-to, with the rider's pole through the roof (seen in `scratch/shots/watch_6_horse_rearing_from_the_roadside.jpg`). Walkways and lean-tos are not walls to the watch.
+- The rearing is mostly off an upright phone's picture: the horse is left behind at the edge within a few frames (`watch_5_horse_rearing.jpg`).
+- Figures of the watch walk through posts, barrels and lantern stands now and then (37 frames in 120 s of the worst driving). They test their standing and landing places against them, not every step.
+- The townspeople do not see the watch and the watch does not see them: a rider can ride through a person hurrying home. The rider is not sent in until the street has emptied, or 12 s have gone by.
+- The words stand 136 px down the page, under the town page's buttons and the trouble marks. They were moved there after the last picture was taken (`watch_8_the_card_on_the_page.jpg` shows them over the buttons), and have not been looked at since.
+- Left out for now, in the order to take them up: the second and third riders; a rider coming from ahead and planting his horse across the road; the mirror strip; the watch's own additions to the trouble; the cartwheel (a thrown man leaps, he does not turn over); the pulse of the trouble marks while two are on; the count that calls them out for one more broom after a town has been wrecked.
+- Not proved by a run: the corner (whether a slid corner beats the poles and a lifted one does not), marks moving when the trouble moves to another street, a rider entering by himself at three marks (the rider part puts him on the tracks by hand), his pulling up 110 m out, what a frame costs with five shown, and anything at all in the drift handling.
+
 ## What was seen
 
 In still pictures (`scratch/shots/town_*.jpg`); the owner has to judge it moving.

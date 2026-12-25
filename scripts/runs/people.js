@@ -1,6 +1,9 @@
 // npm run play -- "?town&hour=day" run=scripts/runs/people.js   The walkways and the people of the town from a command: the main street from the car and from the side, a door's slab over the channel, the square, two people talking, the crossing; the car coming at someone at 4 m/s and at 16 m/s (before, the dodge, after); the street emptying after trouble and filling again. Pictures in scratch/shots/people_*.jpg. What is returned is the numbers in docs/town.md, "Walkways and people": what a frame costs, how near anyone ever was to the car in a minute of bad driving, and how far the car rises onto a walkway. ("&quality=low" gives a phone's numbers; "&blind" draws only the pictures, which is many times faster; "&tag=phone" names the pictures phone_*.jpg, so that two runs can be kept side by side.)
 g.names(false);
 const { people, walks, drive } = g;
+// (The town's watch stays at home: this measures the people, and a minute of bad driving would call it out.)
+const watch = g.world?.part('watch');
+if (watch?.test) watch.test.rest = true;
 const tag = new URLSearchParams(location.search).get('tag') ?? 'people';
 if (!people || !walks) return 'This place has no walkways and no people.';
 const out = {};

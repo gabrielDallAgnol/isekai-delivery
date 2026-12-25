@@ -416,7 +416,7 @@ export function makeWatch(world: World): Watch {
   // ---- The page: a line of words, a card, and the dark. Touched only when something changes.
   const words = document.createElement('div');
   words.id = 'watch-words';
-  words.style.cssText = 'position:fixed;left:8px;right:8px;top:54px;text-align:center;pointer-events:none;z-index:4;display:none';
+  words.style.cssText = 'position:fixed;left:8px;right:8px;top:136px;text-align:center;pointer-events:none;z-index:4;display:none';
   const line = document.createElement('span');
   line.style.cssText = 'display:inline-block;padding:6px 12px;border-radius:8px;background:rgba(20,22,30,.78);color:#fff;font:600 14px/1.35 ui-sans-serif,system-ui,sans-serif';
   words.appendChild(line);
