@@ -28,6 +28,7 @@ import { makePieces } from '../town/pieces';
 import { buildTown } from '../town/plan';
 import { buildProving } from '../town/proving';
 import { trouble } from '../town/trouble';
+import { makeWatch } from '../town/watch';
 import { WATCH_KINDS } from '../town/watchKinds';
 
 /**
@@ -79,6 +80,8 @@ export interface WorldAsks {
   people?: number | null;
   /** Draw the people's stand-ins even where the owner has drawn their sheets. */
   standIns?: boolean;
+  /** The town's watch (town/watch.ts) answers trouble unless this is false. */
+  watch?: boolean;
 }
 
 export type World = Awaited<ReturnType<typeof buildWorld>>;
@@ -343,6 +346,7 @@ export async function buildWorld(asks: WorldAsks) {
   };
 
   // ---- PARTS: whatever lives in the world, one line each. (`import` its maker at the top of this file.)
+  if (asks.watch !== false) world.add(makeWatch(world));
 
   return world;
 }

@@ -48,6 +48,8 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
     // (`&people=0` leaves the townspeople out, `&people=40` says how many; `&standins` draws them in code.)
     people: asks.has('people') ? Number(asks.get('people')) : null,
     standIns: asks.has('standins'),
+    // (`&watch=0` leaves the town's watch at home.)
+    watch: asks.get('watch') !== '0',
   });
   const { plan, land, drive, grade, pass, kit, town, breaking, pieces, trouble } = world;
   const chase = new Chase(world);
