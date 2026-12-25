@@ -16,7 +16,18 @@ const HARBOUR: Clearing[] = [];
 
 const SPRINGS: Clearing[] = [];
 
-const COAST: Clearing[] = [];
+/** The way one looks from the headland road, coming from the valley, to the two rocks in the sea over the brow of the headland: from Cape Lantern's grass back to the road. */
+const COAST: Clearing[] = [
+  [1390, 855, 26],
+  [1430, 868, 28],
+  [1470, 880, 30],
+  [1505, 890, 30],
+  [1345, 830, 22],
+  [1305, 815, 16],
+  // (And the fence and the bushes before the mouth of the sea cave.)
+  [1382, 951, 9],
+  [1421, 971, 9],
+];
 
 const HILLS: Clearing[] = [];
 

@@ -221,7 +221,7 @@ function seaBoat(k: Kit, long: number, cloth: Paint | null): void {
 }
 
 /**
- * A gap in Boat House Lane: down a slip of squared timber and rollers one looks out of the street onto the bay, and may drive
+ * A gap in Boat House Lane: down a slip of trunks one looks out of the street onto the bay, and may drive
  * there. One boat lies beside it, drawn up, with the winch that draws her; on the other side stay five metres of open sand.
  * The street is behind (-z), the sea ahead (+z). Each has a cloth of its own, high enough to be seen over the roofs.
  */
@@ -233,19 +233,21 @@ export function* boatSlip(k: Kit, _far: boolean, site: Site): Generator<void> {
   // The slip runs as far as there is dry sand, and a little into the sea.
   let end = 10;
   while (end < 62 && k.floor(0, end) + site.y > SEA - 0.5) end += 2;
-  for (let z = -11; z < end; z += 5.5) for (const s of [1, -1]) k.beam(DRIFT_DARK, at(s * 1.35, z, -0.02), at(s * 1.35, Math.min(end, z + 5.5), -0.02), 0.3, 0.2, false, 0.95 + 0.1 * chance(z, s));
-  for (let z = -10; z < end; z += 1.9) {
-    const [a, b] = [at(-1.85, z + 0.2 * chance(z, 2)), at(1.85, z + 0.2 * chance(z, 3))];
-    k.beam(z > end - 12 ? C.pineDark : DRIFT, [a[0], a[1] + 0.05, a[2]], [b[0], b[1] + 0.05, b[2]], 0.24, 0.17, true, 0.86 + 0.26 * chance(z, 4));
+  for (let z = -10; z < end; ) {
+    // (Trunks laid across, each a little off from the last: evenly spaced, and with beams under them, they would be a railway.)
+    const [reach, off] = [1.7 + 0.5 * chance(z, 5), 0.5 * (chance(z, 6) - 0.5)];
+    const [a, b] = [at(off - reach, z + 0.5 * (chance(z, 2) - 0.5)), at(off + reach, z + 0.5 * (chance(z, 3) - 0.5))];
+    k.beam(z > end - 12 ? C.pineDark : chance(z, 7) < 0.4 ? DRIFT_DARK : DRIFT, [a[0], a[1] + 0.02, a[2]], [b[0], b[1] + 0.02, b[2]], 0.26, 0.16, true, 0.86 + 0.26 * chance(z, 4));
+    z += z < 6 ? 0.75 + 0.5 * chance(z, 8) : 1.5 + 1.3 * chance(z, 8);
   }
   yield;
   // The boat on her blocks, and her winch up by the street.
-  const [bx, bz] = [side * 5.2, 3.5];
+  const [bx, bz] = [side * 4.7, 3.5];
   const [stern, bow] = [k.floor(bx, bz - 3), k.floor(bx, bz + 3)];
-  k.within(bx, Math.max(stern, bow, k.floor(bx, bz)) + 0.35, bz, Math.PI + side * 0.12, () => seaBoat(k, 8.6, cloth));
+  k.within(bx, (stern + bow) / 2 + 0.55, bz, Math.PI + side * 0.12, () => seaBoat(k, 8.6, cloth));
   for (const z of [-2.4, 2.2]) k.box(C.timberDark, 2.2, 0.75, 0.4, bx, k.floor(bx, bz + z) - 0.1, bz + z);
   k.stopBox(bx, bz, 1.25, 4.2, side * 0.12);
-  const [wx, wz] = [side * 4.6, -7];
+  const [wx, wz] = [side * 4.4, -7];
   const wy = k.floor(wx, wz);
   for (const x of [-1, 1]) k.box(C.timberDark, 0.24, 1.7, 0.24, wx + x, wy - 0.2, wz);
   k.box(C.timberDark, 2.6, 0.22, 0.3, wx, wy + 1.4, wz, 0, true);
@@ -256,15 +258,15 @@ export function* boatSlip(k: Kit, _far: boolean, site: Site): Generator<void> {
   k.stopPost(wx, wz, 0.8);
   yield;
   // Nets hung up along the wall of the next house, and the tall cloth at the street's edge.
-  const nx = side * 7.7;
-  for (const z of [-2, 2.2, 6.4]) k.rod(C.bamboo, 0.1, 0.08, 4.3, nx, k.floor(nx, z) - 0.3, z, 5, false), k.stopPost(nx, z, 0.15);
+  const nx = side * 6.7;
+  for (const z of [-2, 2.2, 6.4]) k.rod(DRIFT, 0.12, 0.09, 4.3, nx, k.floor(nx, z) - 0.3, z, 5, false), k.stopPost(nx, z, 0.15);
   hungNet(k, at(nx, -2, 3.8), at(nx, 2.2, 3.8), 2.5, 0.5, 5);
   hungNet(k, at(nx, 2.2, 3.8), at(nx, 6.4, 3.8), 2.5, 0.5, 5);
-  const fx = -side * 7.6;
+  const fx = -side * 6.6;
   const fy = k.floor(fx, -10.4);
-  k.rod(C.bamboo, 0.12, 0.06, 8.6, fx, fy - 0.3, -10.4, 5, false);
+  k.rod(C.timberPale, 0.13, 0.07, 8.6, fx, fy - 0.3, -10.4, 5, false);
   k.stopPost(fx, -10.4, 0.2);
-  k.beam(C.bamboo, [fx, fy + 8, -10.4], [fx + side * 1.3, fy + 8, -10.4], 0.08, 0.08);
+  k.beam(C.timberPale, [fx, fy + 8, -10.4], [fx + side * 1.3, fy + 8, -10.4], 0.08, 0.08);
   for (let i = 0; i < 4; i++) k.sheet([fx + side * 0.05, fy + 3.2 + i * 1.2, -10.4], [fx + side * 1.2, fy + 3.2 + i * 1.2, -10.4], [fx + side * 1.2, fy + 4.4 + i * 1.2, -10.4], [fx + side * 0.05, fy + 4.4 + i * 1.2, -10.4], i === 1 ? C.ivoryDim : cloth);
 }
 

@@ -77,6 +77,15 @@ const STANDING: Array<[string, number, number, number, number, number, string?]>
   ['bay_stakes', 1088, 550, 13, 30, 54],
   ['bay_stakes', 1061, 450, 17, 30, 54],
   ['bay_stakes', 1024, 350, 20, 30, 54],
+  ['boat_slip', 826.8, 349.9, 45, 5.4, 11],
+  ['boat_slip', 758.8, 465.8, 74, 5.4, 11],
+  ['boat_slip', 742.2, 572.8, 99, 5.4, 11],
+  ['boat_slip', 774.9, 684, 128, 5.4, 11],
+  ['boat_slip', 884.1, 784.9, 159, 5.4, 11],
+  ['salt_yard', 962, 114.6, 180, 9.5, 5.4],
+  ['sand_ribs', 1148.6, 1282.5, -33, 3, 5, 'the way over the sand runs through 1143, 1279 itself: a mark is something to go round, so it stands six metres beside it'],
+  ['sand_pine', 1040, 1420, 0, 3, 3],
+  ['sand_cloth', 899.2, 1474.4, 0, 2, 2, 'the way over the sand runs through 901, 1481 itself'],
 ];
 
 /** Gates and roofs that stand over a road, with the car going through: [name, road, near this place, half across, half deep]. */
