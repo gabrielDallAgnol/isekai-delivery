@@ -452,8 +452,18 @@ Still to be settled by the owner:
 | `small.jpg`, `large.jpg`, `walls.jpg`, `doors.jpg`, `tables.jpg` | 39 more decorations. **Drawn; made larger.** **No stand-ins:** what is on one of these comes into the shop when its sheet is there | 4 |
 | `rare.jpg` | Nine rare things for the computer's market. Not sold until they are drawn | [6](#6-the-computers-market-and-its-programs) |
 | `apps.jpg` | The computer's six programs. Small drawings made in code until then | 6 |
+| `turns/sofa.jpg` and eight more | The nine big things, each from six sides. **Nothing in the game reads these yet:** the game will be made to use them when the first one is there | [8](#8-the-big-things-from-every-side) |
 
 `.png` and `.webp` work too. Save a picture there under that name and load the page again. Each works without the others. If something on a sheet is not found, the stand-in is used for that one thing.
+
+### Two rules for drawings (25 December 2026)
+
+The owner: "Next time instead of fixing the assets by your self just ask me for proper ones. Also for new assets don't forget to ask for all orientations so we can have multiple uses."
+
+1. **A drawing that is wrong is asked for again, not mended.** No painting over marks, no bending a flat drawing into shape, no enlarging. The prompt says what was wrong and what is wanted. Until the new one comes, the old one or a stand-in is used, and the report says so.
+2. **A new thing that stands on its own is asked for from every side:** six views, as in [prompt 8](#8-the-big-things-from-every-side). Things with one face only (posters, signs, door pictures, turntable tops, the page's own signs) need one.
+
+**Mended by us before this rule, and still in the game:** the sofa, fridge, drinks machine, arcade cabinet and capsule machines are folded out of one view each; marks and writing were painted out on the amplifier, the wishing doll and the clay tanuki; the room and seven sheets were made larger. Prompt 8 replaces the big ones.
 
 ## The prompts
 
@@ -759,6 +769,53 @@ RULES
 - Plain pure white background (#FFFFFF). No labels, no numbers, no borders, no grid lines.
 
 Return one finished image.
+```
+
+### 8. The big things, from every side
+
+Nine sheets, one thing on each, in one conversation. Attach **the finished garage** (`public/art/garage/room.jpg`) and **the sheet of big things** (`public/art/garage/large.jpg`). Landscape, 3:2, at least 2304 × 1536. After each sheet write `next`. If the program cannot draw that large, ask for one view in each image; do not enlarge a small one.
+
+Save them in `public/art/garage/turns/` as `sofa.jpg`, `fridge.jpg`, `vending.jpg`, `arcade.jpg`, `capsules.jpg`, `stove.jpg`, `guitar.jpg`, `tanuki.jpg`, `armour.jpg`, in that order. The sofa is the one that needs it most.
+
+```text
+You are drawing the big things that stand in ONE painted garage, for an anime-style game. Each thing is drawn from SIX sides, so that it can stand against any wall. There are NINE sheets, one thing on each. Draw ONE sheet for each answer, as one image. Draw SHEET 1 now. When I write "next", draw the next sheet, in exactly the same style. Do not put two things in one image.
+
+The first attached picture is the finished garage. The second shows the same nine things, each from one side, by the same painter: keep their design and their colours. Everything you draw will be cut out and put into the garage, so it must look as if the SAME PAINTER painted it on the same day. Copy the style exactly:
+- Hand-drawn dark brown-black ink outlines, a little uneven, thicker outside and thin for the details inside.
+- Soft watercolour colour with visible brush texture, two or three shadow tones, and gentle warm lamplight from above.
+- Slightly faded, natural colours. Real wear: scratches, scuffs, a little rust, rubbed edges.
+- Real, believable objects with real depth and many small true details. NOT flat vector icons, NOT clip art, NOT a glossy 3D render, NOT a photograph.
+Do NOT draw the garage itself.
+
+THE SIX VIEWS, three across and two down, the same on every sheet
+Top row: 1. exactly from the front. 2. turned halfway, so that the front and the side on YOUR LEFT are both seen. 3. turned halfway the other way, so that the front and the side on YOUR RIGHT are both seen.
+Bottom row: 4. exactly from the side that was on your left in view 2. 5. exactly from the back. 6. exactly from the side that was on your right in view 3.
+
+ALL SIX VIEWS ARE THE SAME SINGLE THING
+- The same shape, the same proportions, the same colours. Every scratch, patch, button and knob is in the same place on the thing, seen or hidden as it turns.
+- The same size in every view: the same height from its foot to its top, and all feet in a row on one level.
+- Seen from the height of a standing person's eyes, a few steps away, looking very slightly down, so that a little of its top shows if the thing is lower than a person. Upright lines stay upright.
+
+THE NINE SHEETS
+SHEET 1: a worn dark green leather sofa for two with a patched seat and short wooden feet. 146 cm wide, 84 high, 84 deep. The back is plain stitched leather.
+SHEET 2: a rounded pale blue refrigerator with one door and a chrome handle. 64 cm wide, 130 high, 60 deep. The back has dark cooling pipes.
+SHEET 3: an old drinks machine, faded red and cream, with rows of plain coloured cans behind its lit window. 74 cm wide, 178 high, 66 deep. The sides are plain painted metal with some rust, the back is grey metal with an air grille.
+SHEET 4: an old upright arcade machine with a dark screen, a joystick, coloured buttons and plain painted waves on both its sides. 66 cm wide, 166 high, 70 deep. The back is a plain black board with an air grille.
+SHEET 5: two capsule-toy machines, one on top of the other, joined, with clear fronts full of coloured balls. 58 cm wide, 134 high, 46 deep. The sides and the back are plain painted metal.
+SHEET 6: a round oil stove with a glowing orange window and an iron kettle on top. 40 cm wide, 78 high, 40 deep.
+SHEET 7: a sunburst electric guitar of an invented shape leaning on a small black amplifier, joined to it. 60 cm wide, 100 high, 35 deep. No mark of any kind on the amplifier.
+SHEET 8: a big glazed clay raccoon-dog standing up, with a straw hat and a round belly, a plain flask in one paw. 55 cm wide, 95 high, 50 deep. No writing on the flask.
+SHEET 9: a suit of old Japanese armour, black and indigo with red cords, sitting on its wooden box. 80 cm wide, 130 high, 50 deep.
+
+EVERY SHEET
+- Keep the number, the order and the places of the views exactly as written, counting from the left and from the top.
+- Every view is whole, all in one piece, with one closed ink outline round it. It fills about three quarters of its place. Wide empty white space between them: none touch, nothing is cut off.
+- Plain pure white background (#FFFFFF) and nothing else on it: no floor, no wall, no shadow under or behind anything, no frames, no grid lines, no arrows.
+- Pale things are cream or ivory, never pure white, and no white background shows through a hole in an object: fill it with a soft dark or grey tone.
+- NO writing, letters, numbers, labels, badges or logos anywhere, and no copy of any real maker's design.
+- Landscape, 3:2, at the highest resolution you can make, at least 2304 x 1536.
+
+Draw SHEET 1 now.
 ```
 
 ### Why the prompts say what they say
