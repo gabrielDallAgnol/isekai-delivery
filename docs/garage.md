@@ -13,9 +13,9 @@ The room, the parts, all 48 decorations, and the page's signs and shelf are the 
 - `npm run dev`, then `http://127.0.0.1:5174/`. Since 25 December 2026 the page with no switch in its address is the game, and the garage's page is the game: `?garage` opens the same thing. (`#garage` works too, for a host that drops the `?`.) The town on its own, with a lab's buttons, is `?town`.
 - `&purse` lets the money tag be tapped for ¥100,000, to try things without earning them. The build made for a phone has it on by itself; **it must come off before the game is given to players**.
 - `&fresh` starts with a new save and forgets the old one. `&quality=low` is what a phone gets by itself.
-- On a phone held upright: tap the computer, the rack, the car or a hook to go to it, or use the five buttons. Slide a thumb along the wall to look along the room, and over the car to turn it on its turntable. On the road it drives as the town does ([docs/town.md](town.md), "The drive").
+- On a phone held upright: tap Jobs, Car or Garage, or the computer, the rack, the car or a hook itself. Slide a thumb along the wall to look along the room, and over the car to turn it on its turntable. On the road it drives as the town does ([docs/town.md](town.md), "The drive").
 - For a phone: `npm run build:portable -- dist-portable garage` makes a page that opens the garage by itself, or use the artifact the owner was given.
-- From a command, with pictures of every step in `scratch/shots/garage_*.jpg`: the line is at the top of `scripts/runs/garage.js`. The whole game's loop, with an errand taken from somebody in the street, in `scratch/shots/world_*.jpg`: the line is at the top of `scripts/runs/world.js`. Out with no job: `scripts/runs/roam.js`. Every paper in the shop: `scripts/runs/garage_shop.js`. The car opened and shut: `scripts/runs/garage_open.js`. The night job with everything lit, and the ECU opened on the road: `scripts/runs/garage_night.js`. What parts and dials do, measured: `scripts/runs/garage_parts.js`. The guide picture: `npm run play -- "?garage" run=scripts/runs/garage_guide.js`.
+- From a command, with pictures of every step in `scratch/shots/garage_*.jpg`: the line is at the top of `scripts/runs/garage.js`. The whole game's loop, with an errand taken from somebody in the street, in `scratch/shots/world_*.jpg`: the line is at the top of `scripts/runs/world.js`. Out with no job: `scripts/runs/roam.js`. Every page of the shop, and one receipt for all of it, checked to the yen: `scripts/runs/garage_shop.js`. The car opened and shut: `scripts/runs/garage_open.js`. The night job with everything lit, and the ECU opened on the road: `scripts/runs/garage_night.js`. What parts and dials do, measured: `scripts/runs/garage_parts.js`. The guide picture: `npm run play -- "?garage" run=scripts/runs/garage_guide.js`.
 
 ## The loop
 
@@ -199,14 +199,16 @@ Nothing else in that file was touched. With `STOCK` the car drives as it does on
 
 ## The car's looks
 
-Looks touch nothing the drive reads, so there can be as many as anyone cares to make. Anything can be tried on for nothing; one button buys all that is being tried, and another takes it off again.
+Looks touch nothing the drive reads, so there can be as many as anyone cares to make. Anything can be tried on for nothing, and is paid for at the [checkout](#the-page-from-afar-then-closer-25-december-2026) with everything else.
 
-| Tab | What is there |
+| Mark on the car | What is there |
 |---|---|
-| Body | Five kits (Street, Pass, Broad, Trail, Smith's), bought whole or mixed: front, skirts, rear, arches; five bonnets; and an open top |
+| Body | Five kits (Street, Pass, Broad, Trail, Smith's), bought whole or mixed: front, skirts, rear, arches |
+| Bonnet | Five bonnets, four ways with the lamps |
+| Roof | The open top, and seven things to put on a roof |
 | Paint | 24 colours; gloss, satin, matt, metal flake, pearl; nine patterns in a second colour |
 | Wheels | 16 rims, nine metals, three sizes, four tyre walls |
-| Extras | Eight wings (one is none at all), seven roofs, six exhausts, four ways with the lamps |
+| Tail | Eight wings (one is none at all), six exhausts |
 | Glow | Nine under-glows, steady, breathing, running round or flickering |
 | Stance | Front and rear height from 7 cm down to 12 cm up, wheels out, wheels leaning in; five ready-made. Free |
 
@@ -256,17 +258,37 @@ The owner asked "that when selecting a part that we can have to focusing of the 
 | Differential | The tail, on the jack. The part itself is out of sight under the car |
 | Body, paint, wheels, extras, glow | Each its own side of the car, close |
 
-**Doors, bonnet and boot** open with three small photographs over the paper's edge, or by tapping them on the car. What he opens himself stays open from one paper to the next, and all of it is shut before he drives. **The open top** is a look, under Body, for ¥18,000. The roof goes back on while something is roped to it, and while a roof piece is worn.
+**Doors, bonnet and boot** open by tapping them on the car, or all together with "Open her up". What he opens himself stays open while he looks round the car, and all of it is shut before he drives. **The open top** is a look, under Roof, for ¥18,000. The roof goes back on while something is roped to it, and while a roof piece is worn.
 
 **On the libraries.** The free one already here (`docs/research/assets-cars.md`: 89 cars, no fee, no credit needed) has cars with separate doors, bonnets and boots. One was stood in this garage and looked at. It opens, but it is a plain low block, much poorer than the owner's own car, and is shaped after a real rally car. So the owner's car was cut open instead. The library is still worth using for traffic.
 
 **How it is cut** (`src/car/panels.ts`). The model is one shell. It is cut along lines given in `src/car/cars.ts` (`cuts`), which follow the door and window lines on the owner's drawing. Behind the holes are a cabin, an engine and a boot made in code. **Shut and with its roof on, the car is still the one shell it always was**, so a car that has not been opened looks and costs the same on the road as before. Another car needs its own lines; without them it stays shut.
 
-## The page: signs, tape and tins (25 December 2026)
+## The page: from afar, then closer (25 December 2026)
 
-The owner wrote: "The bubble buttons don't fit the stetics of the room and game." Everything laid over the picture is now made of what a garage has (`src/garage/skin.ts`): enamel plates bolted on for what is to be pressed, strips of tape for what is chosen between, cards with a ring of red pencil round the chosen one, a wooden board along the top of each paper, tins of paint seen from above, the old computer's own case for the jobs, and a steel box for the ECU. Along the bottom is a shelf with a real thing on it for each place to go: a computer, a toolbox, the tuning box, a lantern with a small pine, and, for the car, a photograph of the player's own.
+The owner tried the first drawn page on his phone and wrote: "the ui is a bit convoluted where I want some simple interaction that allow you to go deeper. I would really prefer some minimalist but that does not feel cheap", and that "you can see what you can customize on the garage from far and for both you can add everything and have a checkout screen at the end".
 
-**The board, the plates, the card, the steel box and four of the five things on the shelf are the owner's own drawings** ([prompt 5](#5-the-signs-and-the-shelf)), brought in the same day from the branch `art/garage-ui-sheets`. All ten were cut out in the right order. The card is given an ink line and a shadow in code, because it is nearly the colour of the paper it lies on. The tape, the price tag, the pencil ring, the brush strokes, the paint tins and the computer's case are still drawn in code; so is any of the ten if its sheet is taken away. The lettering is three free typefaces, credited in [credits.md](credits.md). The pointer and the pedals on the road still look as they did; the pedals belong to `src/input.ts`.
+So there is one bar along the bottom, and it only says where you are and what can be done there.
+
+| How deep | What is on the page |
+|---|---|
+| **Home** | Three words, **Jobs**, **Car**, **Garage**, each with the owner's small drawing, and **Drive** |
+| **The car, or the room, from afar** | The bar gives way to the picture. On the car, eight marks with a thin line to a name, as on a workshop drawing; three sides to turn between (**Looks**, **Parts**, **ECU**). In the room, fourteen round marks, one on every place that takes something. A black dot: something of his is there. A red one: something is being tried there |
+| **One thing** | The eye goes in to it, and the bar becomes a single row of choices. Touching one tries it on at once. Two or more rows (a wheel's rim, metal, size and tyre) are words to turn between, never a second page |
+| **Checkout** | One receipt for the car and the room together: each thing with its picture, where it goes, its price and a cross to leave it out; the total, and what is left in the tin |
+
+- **The arrow at the left always goes one step back out.** Nothing being tried is lost by it.
+- **The red plate is the only button that looks like one.** It is always what comes next: drive, check out, pay.
+- **Driving off with something not paid for** opens the receipt first, with "Drive without them" under it.
+- **What is his goes on at once and costs nothing.** Parts just bought are bolted on by hand, one after another, or all at once with "Have it fitted for you".
+- **A row says only what a choice changes:** "Go +13%", and the price.
+- On an upright phone the room is wider than the page. It slides, and an arrow at each side says there is more that way.
+- While the roller door or the turntable is being chosen, the car is out of the way.
+- More than a row can hold is a sheet: the job board on the old computer, the ECU's thirteen dials, the stance set by hand.
+
+The marks are in `src/garage/pins.ts`, the page in `ui.ts`, what is where on the car and what is in the basket in `shop.ts`.
+
+**What it is made of.** Plain ivory paper with one ink line, two typefaces, and very few things that are drawn: the red plate, the price tag, the computer's case and the ECU's steel box (`src/garage/skin.ts`). The red plate, the steel plate and the box are from the owner's own sheet of signs ([prompt 5](#5-the-signs-and-the-shelf)), and so are the small computer and lantern. The board, the cream plate, the card, the toolbox and the tuning box from those sheets are not on the page any more; the drawings are kept.
 
 ## The room
 
@@ -277,6 +299,21 @@ One still picture, 4 to 3, and an eye that never moves. It is seen through a wid
 - **What is outside** is the real pass, drawn once from where the eye would be. The hill seen through the door is the hill the car comes out on.
 - Driving through uses the painted house's door code. For that, `src/labs/house/rooms.ts` now exports its `between` and `holdToDoor`, `paintedScene.ts` exports `byDay` and gained `look` (the sliding window) and `backdrop`, and `pictures.ts` exports `clearPaper`. The farmhouse's own door was run again afterwards and still works.
 - **Eighteen places** take decorations: the roller door, the turntable, four on the walls, three on the rack, the workbench, the red cushion, three on the floor, two beams and two hooks. There are 48 things for them: three keepsakes and 45 to buy, from ¥700 to ¥42,000. Each is tried in its place before it is paid for. A picture on the roller door has the slats laid over it by the game and rolls up with the door; a top on the turntable turns with the car. A thing is one row in `DECOR` (`src/garage/goods.ts`), a place one row in `SPOTS` (`src/garage/place.ts`).
+
+### Putting a drawing into the painting (25 December 2026)
+
+The owner, of the first decorations: "There is bad feeling when placing decorations. The image quality is to different and the items seams to no be so well positioned." He was right about both. A cut-out was as sharp as its own sheet whatever stood behind it, and close up the painting was stretched four to six times over, so a crisp sticker lay on a blur.
+
+Now a decoration is painted into the picture itself (`src/garage/dressing.ts`):
+
+- **As fine as the room, dot for dot.** It is made once, at the painting's own size, and moves with it. The two cannot differ in sharpness, however close the page looks.
+- **In the wall's perspective.** On a side wall it narrows as the wall does.
+- **In the light of its place:** half as much darker or lighter as the painting is there, with a little of the lamps' yellow, and darker toward its foot.
+- **With the room's ink line round it,** which a small thing's own thin line does not keep.
+- **With a shadow where it touches:** a pool under what stands, a soft fall down the wall behind what hangs. What shines by itself throws its own colour instead.
+- **Where it should be.** Every place was looked at again against the painting: the middle of the cushion, the front of the rack's top. Things on the rack are 1.3 times as large as they were.
+
+**The page no longer looks closer than the painting can bear.** And the painting can bear more: `room.jpg`, `doors.jpg` and `tables.jpg` were made larger (3456 across for the room, where it was 2304; 2304 for the other two, where they were 1152) with a small free network for drawings, run on our own machine, with a third of the plain picture mixed back in to keep the owner's brush. `scripts/enlarge.py` does it and says how. The owner's originals are in the repository's history, and a picture drawn larger to begin with is still better than one made larger.
 
 Money, parts, setups, looks, keepsakes, what hangs where, the job taken and money earned but not yet brought home are kept in the browser, under one name (`src/garage/save.ts`). They are kept on that phone only. A save from the first slice is read and turned into the new one.
 
@@ -308,12 +345,15 @@ Still to be settled by the owner:
 
 **The car that opens, and the new page (25 December 2026).** Seen, in pictures taken by a machine at 390 × 844: `scripts/runs/garage_open.js` (each of its six steps also stops with an error if the wrong thing stands open), the whole loop, and every paper of the shop. Seen as well: the eight parts close up, and four papers at 360 × 640 and at 844 × 390. Touches made by a script opened a door and the bonnet, and one on a wheel opened nothing. Only measured, on the machine that made the pictures and while it was busy with others: the cut takes about 0.6 seconds and the page's materials about 0.5, once, as the garage loads. **Nobody has tried** any of it on a real phone.
 
+**From afar, then closer (25 December 2026).** Seen, in pictures taken by a machine: every step of `scripts/runs/garage_shop.js` at 360 × 640, 390 × 844 and 667 × 411 (it fills one basket from the car and the room, leaves one thing out, pays, and stops with an error if the sum, the basket or what is his afterwards is wrong); `garage.js`, `garage_open.js` and `world.js` whole; and a dozen places with something in them at the sharpness of the owner's own phone held on its side. All 48 decorations were not looked at again one by one: about half were. **Nobody has tried** any of it on a real phone.
+
 ## Known limits
 
 - The first drive out takes a few seconds (about seven on the machine that made the pictures): the whole town is built then, and only once.
 - The road down from the red gate is the same one for every job: what differs is the door, the hour, the stream and what the job is paid for.
 - The differential cannot be seen on the car, and neither can a part's stage once everything is shut, but for the rims.
 - Where the car is cut, its edges are a little ragged close up, and its glass is painted on: an open door's window is dark, and the cabin cannot be seen through it.
+- The red-sun turntable top reads as the old war flag, and the car on the rain poster looks like a real maker's. Both want drawing again before anyone else plays.
 - The cut edges of the body show where the car's own wing comes off and where a bumper meets it, close up. The model was not made to be taken apart.
 - The best of everything takes about eighteen deliveries. The looks are on top of that.
 - No sound at all. A ratchet, a roller door and a bell would do more than any picture.
@@ -324,13 +364,13 @@ Still to be settled by the owner:
 
 | File, in `public/art/garage/` | What | Prompt |
 |---|---|---|
-| `room.jpg` | The garage, painted over the guide. **Drawn: in the game since 25 December 2026** | [1](#1-the-garage-first) |
+| `room.jpg` | The garage, painted over the guide. **Drawn: in the game since 25 December 2026; made larger the same day** | [1](#1-the-garage-first) |
 | `wheels.jpg` | The first six rims | [2](#2-the-wheels) |
 | `wheels_2.jpg` | Nine more rims | [3](#3-more-wheels) |
 | `parts.png` | Eight performance parts. **Drawn** | [4](#4-everything-that-stands-and-hangs-in-one-prompt) |
 | `decor.png` | The first nine decorations. **Drawn** | 4 |
 | `icons.png`, `frames.png` | The page's own signs, papers and shelf. **Drawn** | [5](#5-the-signs-and-the-shelf) |
-| `small.png`, `large.png`, `walls.png`, `doors.png`, `tables.png` | 39 more decorations. **Drawn.** **No stand-ins:** what is on one of these comes into the shop when its sheet is there | 4 |
+| `small.png`, `large.png`, `walls.png`, `doors.jpg`, `tables.jpg` | 39 more decorations. **Drawn.** **No stand-ins:** what is on one of these comes into the shop when its sheet is there | 4 |
 
 `.png` and `.webp` work too. Save a picture there under that name and load the page again. Each works without the others. If something on a sheet is not found, the stand-in is used for that one thing.
 

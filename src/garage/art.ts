@@ -129,8 +129,9 @@ export function cutSheet(sheet: HTMLCanvasElement, across: number, down: number,
 
 /** A rim is made square, so that it is laid on the wheel round whatever a trim or a drawing did to it. */
 function squared(rim: HTMLCanvasElement): HTMLCanvasElement {
-  const out = blank(512, 512);
-  out.getContext('2d')!.drawImage(rim, 0, 0, 512, 512);
+  const side = Math.min(768, Math.max(512, rim.width));
+  const out = blank(side, side);
+  out.getContext('2d')!.drawImage(rim, 0, 0, side, side);
   return out;
 }
 
@@ -201,10 +202,26 @@ async function find(slot: Slot): Promise<HTMLCanvasElement | null> {
   return null;
 }
 
+/** A drawing seen through everywhere (a fan's guard), whose gaps are too narrow to be found one by one: all its white goes. */
+function seeThrough(piece: HTMLCanvasElement): void {
+  const g = piece.getContext('2d')!;
+  const image = g.getImageData(0, 0, piece.width, piece.height);
+  const { data } = image;
+  for (let i = 0; i < data.length; i += 4) {
+    const [least, most] = [Math.min(data[i], data[i + 1], data[i + 2]), Math.max(data[i], data[i + 1], data[i + 2])];
+    // (White on ink is grey: it goes by as much as it is white, and what is left of it is the ink.)
+    if (most - least > 26) continue;
+    const white = Math.min(1, Math.max(0, (least - 130) / 100));
+    data[i + 3] *= 1 - white;
+    for (let c = 0; c < 3; c++) data[i + c] *= 1 - white * 0.7;
+  }
+  g.putImageData(image, 0, 0);
+}
+
 /** A picture file on white, no larger than is of use. */
 export async function toCanvas(blob: Blob): Promise<HTMLCanvasElement> {
   const bitmap = await createImageBitmap(blob);
-  const scale = Math.min(1, 2752 / Math.max(bitmap.width, bitmap.height));
+  const scale = Math.min(1, 3456 / Math.max(bitmap.width, bitmap.height));
   const canvas = blank(bitmap.width * scale, bitmap.height * scale);
   const g = canvas.getContext('2d', { willReadFrequently: true })!;
   g.fillStyle = '#ffffff';
@@ -239,13 +256,15 @@ export async function loadArt(given: Partial<Record<Slot, HTMLCanvasElement>> = 
     room.getContext('2d')!.drawImage(painted, 0, 0, room.width, room.height);
   }
   says.room = !room ? 'stand-in' : Math.abs(wide - 1) > 0.02 ? 'drawn, but not 4 to 3: the car will not sit right in it' : 'drawn';
+  const decor = new Map(DECOR_SHEETS.flatMap((slot, i) => [...cut(slot, sheets[i], slot === 'decor' ? decorSheet : null, DECOR.filter((d) => d.sheet === slot).map((d) => d.name), slot === 'tables' ? squared : slot === 'doors' ? slatted : small)]));
+  if (decor.has('fan')) seeThrough(decor.get('fan')!);
   return {
     room,
     wheels: new Map([...cut('wheels', wheels, wheelSheet, RIMS.slice(0, 6), squared), ...cut('wheels_2', wheels2, wheelSheet2, RIMS.slice(6), squared)]),
     icons: cut('icons', icons, null, [...ICONS]),
     frames: cut('frames', frames, null, [...FRAMES]),
     parts: cut('parts', parts, partSheet, KINDS.map((k) => k.name)),
-    decor: new Map(DECOR_SHEETS.flatMap((slot, i) => [...cut(slot, sheets[i], slot === 'decor' ? decorSheet : null, DECOR.filter((d) => d.sheet === slot).map((d) => d.name), slot === 'tables' ? squared : slot === 'doors' ? slatted : small)])),
+    decor,
     says,
   };
 }

@@ -42,6 +42,8 @@ export type SpotName =
   | 'door' | 'table';
 export interface Spot {
   says: string;
+  /** Which of the places there it is, if a pin has more than one. */
+  tab?: string;
   kind: SpotKind;
   /** A hung thing's top, a standing thing's foot, a wall thing's middle. */
   at: THREE.Vector3;
@@ -52,27 +54,44 @@ export interface Spot {
 const at = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const MATS = (STEP.near + STEP.far) / 2;
 export const SPOTS: Record<SpotName, Spot> = {
-  poster: { says: 'Over the desk', kind: 'poster', at: at(DESK.x + 0.1, 2.3, ROOM.far + 0.03), turn: 0 },
-  over_rack: { says: 'Over the rack', kind: 'poster', at: at(RACK.x + 0.3, 2.34, ROOM.far + 0.03), turn: 0 },
+  poster: { says: 'Over the desk', kind: 'poster', at: at(DESK.x + 0.1, 2.36, ROOM.far + 0.03), turn: 0 },
+  over_rack: { says: 'Over the rack', kind: 'poster', at: at(RACK.x + 0.3, 2.52, ROOM.far + 0.03), turn: 0 },
   high_left: { says: 'Over the paper doors', kind: 'poster', at: at(ROOM.left + 0.05, 2.92, -6.35), turn: Math.PI / 2, size: 0.95 },
   high_right: { says: 'Over the tools', kind: 'poster', at: at(ROOM.right - 0.05, 2.95, -6.5), turn: -Math.PI / 2, size: 0.95 },
-  shelf_a: { says: 'Rack, left', kind: 'shelf', at: at(RACK.x - 0.75, RACK.top + 0.03, RACK.z + 0.1), turn: 0 },
-  shelf_c: { says: 'Rack, middle', kind: 'shelf', at: at(RACK.x, RACK.top + 0.03, RACK.z + 0.1), turn: 0 },
-  shelf_b: { says: 'Rack, right', kind: 'shelf', at: at(RACK.x + 0.75, RACK.top + 0.03, RACK.z + 0.1), turn: 0 },
-  bench: { says: 'Workbench', kind: 'shelf', at: at(ROOM.right - 0.42, 0.92, -6.84), turn: -0.6 },
+  shelf_a: { says: 'Rack, left', tab: 'Left', kind: 'shelf', at: at(RACK.x - 0.74, RACK.top, RACK.z + 0.1), turn: 0, size: 1.3 },
+  shelf_c: { says: 'Rack, middle', tab: 'Middle', kind: 'shelf', at: at(RACK.x, RACK.top, RACK.z + 0.1), turn: 0, size: 1.3 },
+  shelf_b: { says: 'Rack, right', tab: 'Right', kind: 'shelf', at: at(RACK.x + 0.74, RACK.top, RACK.z + 0.1), turn: 0, size: 1.3 },
+  bench: { says: 'Workbench', kind: 'shelf', at: at(ROOM.right - 0.42, 0.92, -6.84), turn: -0.6, size: 1.15 },
   cushion: { says: 'Red cushion', kind: 'shelf', at: at(ROOM.left + 0.72, STEP.high + 0.09, MATS + 0.52), turn: 0.5, size: 1.2 },
-  corner: { says: 'Under the window', kind: 'floor', at: at(ROOM.right - 0.55, 0, -9.3), turn: -0.25 },
-  by_mats: { says: 'By the mats', kind: 'floor', at: at(-3.35, 0, -5.1), turn: 0.35 },
-  by_bench: { says: 'By the bench', kind: 'floor', at: at(3.5, 0, -5.1), turn: -0.35 },
-  hook_a: { says: 'Far hook', kind: 'hook', at: at(ROOM.left + 0.12, 2.15, -10.35), turn: Math.PI / 2 - 0.5 },
-  hook_b: { says: 'Near hook', kind: 'hook', at: at(ROOM.left + 0.12, 2.15, -9.35), turn: Math.PI / 2 - 0.5 },
-  beam_far: { says: 'Behind the lamps', kind: 'beam', at: at(0, ROOM.wall - 0.12, ROOM.far + 3.4), turn: 0 },
-  beam_near: { says: 'Nearest beam', kind: 'beam', at: at(0, ROOM.wall - 0.12, ROOM.far + 6.6), turn: 0, size: 0.74 },
+  corner: { says: 'Under the window', kind: 'floor', at: at(4.4, 0, -9.6), turn: -0.25 },
+  by_mats: { says: 'By the mats', kind: 'floor', at: at(-3, 0, -6.2), turn: 0.35 },
+  by_bench: { says: 'By the bench', kind: 'floor', at: at(3.2, 0, -5.4), turn: -0.35 },
+  hook_a: { says: 'Far hook', tab: 'Far', kind: 'hook', at: at(ROOM.left + 0.12, 2.15, -10.35), turn: Math.PI / 2 - 0.5 },
+  hook_b: { says: 'Near hook', tab: 'Near', kind: 'hook', at: at(ROOM.left + 0.12, 2.15, -9.35), turn: Math.PI / 2 - 0.5 },
+  beam_far: { says: 'Behind the lamps', tab: 'Back', kind: 'beam', at: at(0, ROOM.wall - 0.12, ROOM.far + 3.4), turn: 0 },
+  beam_near: { says: 'Nearest beam', tab: 'Front', kind: 'beam', at: at(0, ROOM.wall - 0.12, ROOM.far + 6.6), turn: 0, size: 0.74 },
   door: { says: 'Roller door', kind: 'door', at: at((DOOR.left + DOOR.right) / 2, DOOR.top / 2, DOOR.z), turn: 0 },
   table: { says: 'Turntable', kind: 'table', at: at(TABLE.x, 0, TABLE.z), turn: 0 },
 };
-/** The kinds of place, in the order they are offered. */
-export const SPOT_KINDS: Array<[SpotKind, string]> = [['door', 'Door'], ['table', 'Turntable'], ['poster', 'Walls'], ['shelf', 'Shelves'], ['floor', 'Floor'], ['beam', 'Beams'], ['hook', 'Hooks']];
+/** The pins on the picture: each is one place to go, with the one or more spots that are there, and where its mark stands. */
+export type PlaceName = 'door' | 'table' | 'desk_wall' | 'rack_wall' | 'left_wall' | 'right_wall' | 'rack' | 'bench' | 'cushion' | 'left_floor' | 'right_floor' | 'window' | 'hooks' | 'beams';
+export const PLACES: Array<{ name: PlaceName; title: string; spots: SpotName[]; pin?: THREE.Vector3 }> = [
+  { name: 'beams', title: 'Beams', spots: ['beam_far', 'beam_near'], pin: at(0, 3.12, ROOM.far + 3.4) },
+  { name: 'left_wall', title: 'Side wall', spots: ['high_left'], pin: at(ROOM.left + 0.05, 2.42, -6.35) },
+  { name: 'hooks', title: 'Hooks', spots: ['hook_b', 'hook_a'], pin: at(ROOM.left + 0.12, 1.95, -9.85) },
+  { name: 'desk_wall', title: 'Wall', spots: ['poster'] },
+  { name: 'door', title: 'Roller door', spots: ['door'], pin: at(0, 2.05, DOOR.z) },
+  { name: 'rack_wall', title: 'Wall', spots: ['over_rack'], pin: at(RACK.x + 0.3, 2.62, ROOM.far) },
+  { name: 'right_wall', title: 'Side wall', spots: ['high_right'], pin: at(ROOM.right - 0.05, 2.42, -6.5) },
+  { name: 'cushion', title: 'Cushion', spots: ['cushion'], pin: at(ROOM.left + 0.72, STEP.high + 0.25, MATS + 0.52) },
+  { name: 'left_floor', title: 'Floor', spots: ['by_mats'], pin: at(-3, 0.35, -6.2) },
+  { name: 'table', title: 'Turntable', spots: ['table'], pin: at(0, 0, TABLE.z + TABLE.radius * 0.93) },
+  { name: 'rack', title: 'Rack', spots: ['shelf_a', 'shelf_c', 'shelf_b'], pin: at(RACK.x - 0.2, RACK.top - 0.3, RACK.z + 0.1) },
+  { name: 'window', title: 'Corner', spots: ['corner'], pin: at(4.4, 0.4, -9.6) },
+  { name: 'right_floor', title: 'Floor', spots: ['by_bench'], pin: at(3.2, 0.35, -5.4) },
+  { name: 'bench', title: 'Workbench', spots: ['bench'], pin: at(ROOM.right - 0.42, 1.1, -6.84) },
+];
+export const placeOf = (spot: SpotName) => PLACES.find((p) => p.spots.includes(spot))!;
 export const SPOT_NAMES = Object.keys(SPOTS) as SpotName[];
 
 /** The painter's own camera, for making pictures of the room. */

@@ -1,20 +1,20 @@
 import dela from './fonts/dela-gothic-one-400.woff2?inline';
-import yusei from './fonts/yusei-magic-400.woff2?inline';
 import zen from './fonts/zen-maru-gothic-500.woff2?inline';
 import zenBlack from './fonts/zen-maru-gothic-900.woff2?inline';
 
 /**
- * What the page's papers, signs and labels are made of: wood, enamel, tape, card and steel, drawn here in the room's
- * own way (a wash of colour, wear, and a brown-black ink line that is never quite straight), so that what lies over the
- * painting looks as if it hung in it. Each is one small picture whose corners keep their size while its middle
+ * The few pieces of the page that are things and not plain paper: the red plate that says what comes next, the price
+ * tag, the computer's case and the ECU's box. They are drawn here in the room's own way (a wash of colour, wear, and a
+ * brown-black ink line that is never quite straight), and there is seldom more than one on the page at once. Each is one small picture whose corners keep their size while its middle
  * stretches (CSS border-image), so one plate serves for every width of button.
  *
- * Six of them can be painted instead (docs/garage.md, "The signs and papers"): a sheet of those goes before these.
+ * The owner's sheet of signs (frames.png) goes before these. Of its six the page now uses three: the red plate, the
+ * steel one and the box. The board, the cream plate and the card are kept on the sheet, and are not laid out.
  */
 export type FrameName = 'board' | 'red' | 'cream' | 'steel' | 'card' | 'box';
 /** In the order they stand on the sheet. */
 export const FRAMES: FrameName[] = ['board', 'red', 'cream', 'steel', 'card', 'box'];
-type Piece = FrameName | 'tape' | 'tape_red' | 'label' | 'label_on' | 'amber' | 'ring' | 'brush' | 'brush_red' | 'tag' | 'bezel' | 'paper';
+type Piece = 'red' | 'steel' | 'box' | 'brush' | 'brush_red' | 'tag' | 'bezel';
 
 const INK = '#231a16';
 let seed = 7;
@@ -169,50 +169,6 @@ const plate = (colour: string, dark: string, light: string, line: string | null,
     ink(g, again, 2.1);
     for (const [x, y] of [[13, 13], [w - 13, 13], [13, h - 17], [w - 13, h - 17]]) bolt(g, x, y, 3);
   });
-const tape = (colour: string, dark: string, light: string, see = 1) =>
-  sheet(150, 50, (g) => {
-    const [w, h] = [150, 50];
-    // Torn at its two ends.
-    const line: Array<[number, number]> = [];
-    for (let x = 6; x <= w - 6; x += 23) line.push([x, 3 + between(-0.4, 0.4)]);
-    for (let y = 3; y <= h - 5; y += 4) line.push([w - between(1, 6), y]);
-    for (let x = w - 6; x >= 6; x -= 23) line.push([x, h - 4 + between(-0.4, 0.4)]);
-    for (let y = h - 5; y >= 3; y -= 4) line.push([between(1, 6), y]);
-    const again = () => {
-      g.beginPath();
-      line.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x, y));
-      g.closePath();
-    };
-    g.save();
-    g.translate(0.8, 2);
-    again();
-    g.fillStyle = 'rgba(35,26,22,.34)';
-    g.fill();
-    g.restore();
-    again();
-    g.save();
-    g.clip();
-    g.globalAlpha = see;
-    g.fillStyle = colour;
-    g.fillRect(0, 0, w, h);
-    wash(g, w, h, dark, light, 0.24, 18);
-    // The creases of the paper.
-    g.strokeStyle = dark;
-    g.lineWidth = 0.7;
-    for (let x = 3; x < w; x += between(3, 8)) {
-      g.globalAlpha = between(0.05, 0.24);
-      g.beginPath();
-      g.moveTo(x, 0);
-      g.lineTo(x + between(-2, 2), h);
-      g.stroke();
-    }
-    g.restore();
-    again();
-    g.strokeStyle = INK;
-    g.globalAlpha = 0.72;
-    g.lineWidth = 1.2;
-    g.stroke();
-  });
 /** A brush gone once across and once back. */
 const brushed = (colour: string) =>
   sheet(220, 60, (g) => {
@@ -231,71 +187,10 @@ const brushed = (colour: string) =>
     g.fillRect(24, 8, 168, 44);
   });
 
-/** Each piece: how it is drawn, what share of it its corners are (from the top and from the side), and how large those are on the page. */
-const PIECES: Record<Piece, { draw: () => HTMLCanvasElement; cut: [number, number]; at: [number, number] }> = {
-  board: {
-    draw: () =>
-      sheet(260, 92, (g) => {
-        const [w, h] = [260, 92];
-        const again = () => box(g, 1.5, 1.5, w - 3, h - 4, 3, 0.7);
-        again();
-        g.save();
-        g.clip();
-        g.fillStyle = '#a06f42';
-        g.fillRect(0, 0, w, h);
-        wash(g, w, h, '#74492a', '#c08d58', 0.3, 24);
-        for (let i = 0; i < 34; i++) {
-          const y = between(2, h - 3);
-          g.strokeStyle = i % 4 ? '#5d3a22' : '#d2a06a';
-          g.globalAlpha = between(0.14, 0.42);
-          g.lineWidth = between(0.5, 1.3);
-          g.beginPath();
-          g.moveTo(-4, y);
-          g.bezierCurveTo(w * 0.3, y + between(-3, 3), w * 0.6, y + between(-3, 3), w + 4, y + between(-2, 2));
-          g.stroke();
-        }
-        g.globalAlpha = 1;
-        const shade = g.createLinearGradient(0, 0, 0, h);
-        shade.addColorStop(0, 'rgba(255,236,200,.5)');
-        shade.addColorStop(0.1, 'rgba(255,236,200,.05)');
-        shade.addColorStop(0.75, 'rgba(35,26,22,0)');
-        shade.addColorStop(1, 'rgba(35,26,22,.42)');
-        g.fillStyle = shade;
-        g.fillRect(0, 0, w, h);
-        g.restore();
-        ink(g, again, 2.2);
-        for (const [x, y] of [[11, 13], [w - 11, 13], [11, h - 15], [w - 11, h - 15]]) bolt(g, x, y, 2.4, '#6f6a62');
-      }),
-    cut: [0.26, 0.085],
-    at: [24, 22],
-  },
-  red: { draw: () => plate('#c43d2b', '#7e2417', '#e2644a', '#f4e3c0'), cut: [0.3, 0.13], at: [25, 26] },
-  cream: { draw: () => plate('#ecdfc0', '#b59c6d', '#fbf3dc', '#2f5a5f'), cut: [0.3, 0.13], at: [25, 26] },
-  steel: { draw: () => plate('#8b908c', '#5a615f', '#b4b8b2', null, 12), cut: [0.3, 0.13], at: [25, 26] },
-  amber: { draw: () => plate('#e3a133', '#97651a', '#f7c968', '#3a2a12'), cut: [0.3, 0.13], at: [25, 26] },
-  card: {
-    draw: () =>
-      sheet(150, 120, (g) => {
-        const [w, h] = [150, 120];
-        g.save();
-        g.translate(1, 2.5);
-        box(g, 3, 2, w - 7, h - 7, 2, 0.6);
-        g.fillStyle = 'rgba(35,26,22,.32)';
-        g.fill();
-        g.restore();
-        const again = () => box(g, 3, 2, w - 7, h - 7, 2, 0.6);
-        again();
-        g.save();
-        g.clip();
-        g.fillStyle = '#f7efda';
-        g.fillRect(0, 0, w, h);
-        wash(g, w, h, '#d9c79c', '#fffaf0', 0.24, 24);
-        g.restore();
-        ink(g, again, 1.5);
-      }),
-    cut: [0.12, 0.1],
-    at: [14, 15],
-  },
+/** Each piece: how it is drawn, what share of it its corners are (from the top and from the side), and how large those are on the page. (The plates are stretched as one from top to bottom: a low button would lose its middle, and show the join.) */
+const PIECES: Record<Piece, { draw: () => HTMLCanvasElement; cut: [number, number]; at: [number | string, number] }> = {
+  red: { draw: () => plate('#c43d2b', '#7e2417', '#e2644a', '#f4e3c0'), cut: [0.5, 0.13], at: ['50%', 15] },
+  steel: { draw: () => plate('#8b908c', '#5a615f', '#b4b8b2', null, 12), cut: [0.5, 0.13], at: ['50%', 15] },
   box: {
     draw: () =>
       sheet(260, 260, (g) => {
@@ -343,24 +238,6 @@ const PIECES: Record<Piece, { draw: () => HTMLCanvasElement; cut: [number, numbe
     cut: [0.12, 0.12],
     at: [31, 31],
   },
-  tape: { draw: () => tape('#ead9a8', '#b2955a', '#fbf2d2'), cut: [0.2, 0.08], at: [10, 12] },
-  tape_red: { draw: () => tape('#c8412f', '#8d2a1c', '#e36a50'), cut: [0.2, 0.08], at: [10, 12] },
-  label: { draw: () => tape('#1c2223', '#0b0e0e', '#343c3d'), cut: [0.2, 0.08], at: [10, 12] },
-  label_on: { draw: () => tape('#e8a636', '#a26c1b', '#f9cf74'), cut: [0.2, 0.08], at: [10, 12] },
-  ring: {
-    draw: () =>
-      sheet(150, 120, (g) => {
-        g.strokeStyle = '#c8412f';
-        for (const [inset, wide, alpha] of [[4, 3.6, 0.95], [5.5, 2, 0.7]]) {
-          box(g, inset, inset, 150 - inset * 2, 120 - inset * 2, 12, 1.5);
-          g.globalAlpha = alpha;
-          g.lineWidth = wide;
-          g.stroke();
-        }
-      }),
-    cut: [0.17, 0.14],
-    at: [20, 21],
-  },
   brush: { draw: () => brushed('#231a16'), cut: [0.2, 0.13], at: [12, 28] },
   brush_red: { draw: () => brushed('#c03726'), cut: [0.2, 0.13], at: [12, 28] },
   tag: {
@@ -400,61 +277,21 @@ const PIECES: Record<Piece, { draw: () => HTMLCanvasElement; cut: [number, numbe
     cut: [0.3, 0.21],
     at: [14, 27],
   },
-  // (This one is a ground, laid edge to edge, and not a frame.)
-  paper: {
-    draw: () =>
-      sheet(300, 300, (g) => {
-        g.fillStyle = '#e8d9b4';
-        g.fillRect(0, 0, 300, 300);
-        wash(g, 300, 300, '#cbb27c', '#f8efd6', 0.5, 70, true);
-        for (let i = 0; i < 260; i++) {
-          g.globalAlpha = between(0.08, 0.3);
-          g.strokeStyle = i % 3 ? '#8b6b3f' : '#fff8e2';
-          g.lineWidth = 0.6;
-          const [x, y] = [between(4, 296), between(4, 296)];
-          g.beginPath();
-          g.moveTo(x, y);
-          g.lineTo(x + between(-4, 4), y + between(-3, 3));
-          g.stroke();
-        }
-      }),
-    cut: [0, 0],
-    at: [0, 0],
-  },
 };
-
-/** A painted card, with the ink line and the shadow that lift it off a paper of nearly its own colour. */
-function lifted(card: HTMLCanvasElement): HTMLCanvasElement {
-  const line = Math.max(1.5, card.width / 130);
-  const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(card.width + line * 4), height: Math.round(card.height + line * 6) });
-  const g = canvas.getContext('2d', { willReadFrequently: true })!;
-  const [x, y] = [line * 1.5, line * 1.5];
-  const cast = (dx: number, dy: number, colour: string) => {
-    g.shadowColor = colour;
-    g.shadowOffsetX = dx;
-    g.shadowOffsetY = dy;
-    g.drawImage(card, x, y);
-  };
-  cast(line, line * 3.2, 'rgba(35,26,22,.45)');
-  for (let a = 0; a < 8; a++) cast(Math.cos((a * Math.PI) / 4) * line, Math.sin((a * Math.PI) / 4) * line, INK);
-  g.shadowColor = 'transparent';
-  g.drawImage(card, x, y);
-  return canvas;
-}
 
 /** Put them where the page's style can use them: `class="sk-red"`, or `var(--sk-paper)`. */
 export function layOutSkin(painted: Map<string, HTMLCanvasElement>): void {
   const css = [
-    ['"Dela Gothic One"', 400, dela], ['"Yusei Magic"', 400, yusei], ['"Zen Maru Gothic"', 500, zen], ['"Zen Maru Gothic"', 900, zenBlack],
+    ['"Dela Gothic One"', 400, dela], ['"Zen Maru Gothic"', 500, zen], ['"Zen Maru Gothic"', 900, zenBlack],
   ].map(([name, weight, url]) => `@font-face { font-family:${name}; font-weight:${weight}; font-display:block; src:url(${url}) format("woff2"); }`);
   const names: string[] = [];
   for (const [name, { draw, cut, at }] of Object.entries(PIECES)) {
     const given = painted.get(name);
-    const url = (given ? (name === 'card' ? lifted(given) : given) : draw()).toDataURL('image/webp', 0.9);
+    const url = (given ?? draw()).toDataURL('image/webp', 0.9);
     names.push(`--sk-${name}:url(${url});`);
     // (A painted one has its bolts in its outer fifth, whatever its shape.)
-    const [down, across] = given ? [0.24, 0.135] : cut;
-    if (at[0]) names.push(`--bi-${name}:var(--sk-${name}) ${(down * 100).toFixed(1)}% ${(across * 100).toFixed(1)}% fill / ${at[0]}px ${at[1]}px stretch;`);
+    const [down, across] = given ? [typeof at[0] === 'string' ? 0.5 : 0.24, 0.135] : cut;
+    if (at[0]) names.push(`--bi-${name}:var(--sk-${name}) ${(down * 100).toFixed(1)}% ${(across * 100).toFixed(1)}% fill / ${typeof at[0] === 'string' ? at[0] : `${at[0]}px`} ${at[1]}px stretch;`);
   }
   const style = document.createElement('style');
   style.textContent = `${css.join('\n')}\n.g { ${names.join(' ')} }`;

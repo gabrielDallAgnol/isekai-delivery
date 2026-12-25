@@ -41,13 +41,13 @@ const steps = [
   async () => (await g.act('drive'), g.pilot(null), (g.road.drive.heading += Math.PI), g.pilot(driver(12, -1)), until(() => g.road.along < 26, 90)),
   () => (until(() => g.state().mode === 'home', 20), g.pilot(null), until(() => g.state().panel === 'note', 6), settle()),
   async () => (await g.act('hang'), settle(), await g.act('decor', 'sandals'), settle()),
-  async () => (g.money(60000), await g.act('open', 'parts'), settle(), await g.act('kind', 'diff'), await g.act('stage', '2'), settle()),
-  async () => (await g.act('buy', '2'), settle(), g.hold(true), until(() => false, 0.9), g.hold(false), g.step(1 / 60, false), g.hold(true), until(() => false, 0.4)),
+  async () => (g.money(60000), await g.act('side', 'parts'), settle(), await g.act('kind', 'diff'), await g.act('stage', '2'), settle()),
+  async () => (await g.act('pay'), await g.act('buy'), settle(), g.hold(true), until(() => false, 0.9), g.hold(false), g.step(1 / 60, false), g.hold(true), until(() => false, 0.4)),
   () => (g.hold(false), bolt(), until(() => false, 0.8)),
-  async () => (await g.act('open', 'car'), await g.act('tab', 'paint'), await g.act('wear', 'paint:indigo'), await g.act('keep'), settle()),
-  async () => (await g.act('tab', 'wheels'), await g.act('wear', 'wheel:mesh'), await g.act('wear', 'metal:gold'), settle()),
-  async () => (await g.act('keep'), await g.act('tab', 'stance'), await g.act('stand', '1'), settle()),
-  async () => (await g.act('close'), settle()),
+  async () => (await g.act('group', 'paint'), await g.act('wear', 'paint:indigo'), await g.act('pay'), await g.act('buy'), settle()),
+  async () => (await g.act('group', 'wheels'), await g.act('wear', 'wheel:mesh'), await g.act('wear', 'metal:gold'), settle()),
+  async () => (await g.act('pay'), await g.act('buy'), await g.act('group', 'stance'), await g.act('stand', '1'), settle()),
+  async () => (await g.act('back'), await g.act('back'), settle()),
 ];
 window.__at = (window.__at ?? -1) + 1;
 const done = await steps[window.__at]?.();

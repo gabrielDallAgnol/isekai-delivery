@@ -1,38 +1,49 @@
 import type { Art, IconName } from './art';
 import { STANCE, STANCE_NAMES, STANDS, isFree, optionsOf, type LookName, type StanceName, type Wears } from '../car/wardrobe';
-import { DECOR, decorNamed, fittedFrom, HEAT, JOBS, KINDS, kindNamed, TROUBLE_DOCKS, yen, type DecorName, type Job, type JobName, type KindName } from './goods';
+import { DECOR, fittedFrom, HEAT, JOBS, KINDS, kindNamed, TROUBLE_DOCKS, yen, type DecorName, type Job, type JobName, type KindName } from './goods';
 import type { Free } from './home';
-import { SPOT_KINDS, SPOT_NAMES, SPOTS, type SpotName } from './place';
+import { Pins, PIN_CSS } from './pins';
+import { PLACES, SPOT_NAMES, SPOTS, type PlaceName, type SpotName } from './place';
 import { owns, type Save } from './save';
-import { basket, counts, KIT_CHOICES, kitOf, kitWorn, SHELVES, TABS, type Shelf, type TabName } from './shop';
+import { basket, GROUPS, KIT_CHOICES, kitOf, kitWorn, SHELVES, shelvesOf, wornLines, type GroupName, type Line, type Picks, type Shelf } from './shop';
 import { layOutSkin } from './skin';
 import { bars, DIALS, PRESETS, same, setUp, type Dials } from './tuning';
 
 /**
  * The garage's page: words, buttons and papers laid over the picture. It holds no rules: it shows what it is given and
- * says what was pressed (`act`). Everything is reachable with one thumb on a phone held upright: papers come up from the
- * bottom edge, nothing to press is smaller than 44 pixels, and the picture stays in view above them. On a wide page
- * the papers stand at the right instead.
+ * says what was pressed (`act`).
+ *
+ * At home there is one bar along the bottom, and it only ever says where you are and what can be done there. From afar
+ * it is three words and Drive. The car, or the room, puts pins on the picture (pins.ts); a pin goes in to that one
+ * thing, and the bar becomes a single row of choices, each tried on as it is touched. The arrow at its left goes back
+ * out, and the one red plate at its right is always what comes next: drive, or pay for what has been picked. The few
+ * things that are more than a row (the job board, every dial of the ECU, the receipt) are sheets.
  */
-export type Panel = 'jobs' | 'parts' | 'ecu' | 'car' | 'room' | 'fit' | 'note' | null;
+export type Panel = 'jobs' | 'car' | 'room' | 'ecu' | 'stance' | 'pay' | 'fit' | 'note' | null;
+export type Side = 'looks' | 'parts' | 'feel';
 export interface Showing {
   panel: Panel;
-  /** The kind of part being looked at on the rack, and which of its three stages. */
-  kind: KindName | null;
-  stage: number;
-  /** Where in the car's looks, and everything on the car now, paid for or not. */
-  tab: TabName;
+  /** Which of the car's three sides is open; and how deep: a pin on its looks and the row that is open there, or a kind of part. */
+  side: Side;
+  group: GroupName | null;
   shelf: Shelf;
-  wears: Wears;
+  kind: KindName | null;
+  /** Where in the room, if a pin there is open. */
+  place: PlaceName | null;
   spot: SpotName;
-  /** A decoration being tried in that place, not yet paid for. */
-  tries: DecorName | null;
-  /** The part being bolted on: its kind, its stage (0: back to the old one), how many nuts are tight, and how far round the next is. */
-  fit: { kind: KindName; stage: number; tight: number; turn: number } | null;
+  /** Everything on the car now, paid for or not; and what else is in the basket. */
+  wears: Wears;
+  picks: Picks;
+  /** The receipt was come to by way of Drive. */
+  leaving: boolean;
+  /** Everything on the car that opens stands open. */
+  opens: boolean;
+  /** The part being bolted on: its kind, its stage, how many nuts are tight, how far round the next is, and how many parts are still to come. */
+  fit: { kind: KindName; stage: number; tight: number; turn: number; more: number } | null;
   /** How the car is handled: easy, or drift (src/car/handling.ts). */
   easy: boolean;
-  /** What of the car stands open, while it is being looked at and can be opened. */
-  swings: Record<'doors' | 'bonnet' | 'boot', boolean> | null;
+  /** A build made to be tried out: the tin can be filled for nothing. */
+  trial: boolean;
   /** A paper with words on it: an errand offered in the street, the receipt at a door, the pay when it comes home. `face` is whose words they are: a picture, a name and where they are. */
   note: { title: string; rows: Array<[string, string]>; words: string; buttons: Array<[string, string]>; face?: { picture: string; called: string; at: string } } | null;
 }
@@ -69,154 +80,149 @@ export function paysFor(j: Job): string[] {
 }
 
 const CSS = `
-.g { --ink:#231a16; --soft:#6a5140; --red:#c8412f; --sign:"Dela Gothic One","Arial Black",sans-serif; --hand:"Yusei Magic","Comic Sans MS",cursive; font:500 15px/1.35 "Zen Maru Gothic","Hiragino Maru Gothic ProN",ui-rounded,ui-sans-serif,system-ui,sans-serif; color:var(--ink); }
+.g { --ink:#231a16; --soft:#6a5140; --red:#c8412f; --paper:#f3e8cf; --line:1.5px solid #231a16; --sign:"Dela Gothic One","Arial Black",sans-serif; font:500 15px/1.35 "Zen Maru Gothic","Hiragino Maru Gothic ProN",ui-rounded,ui-sans-serif,system-ui,sans-serif; color:var(--ink); }
 .g button { font:inherit; color:inherit; border:0; background:none; padding:0; margin:0; cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
 .g button:focus-visible { outline:3px solid #f2b13c; outline-offset:2px; }
 .g button:disabled { cursor:default; }
 .g b { font-weight:900; }
 .g .num { font-variant-numeric:tabular-nums; }
-#g-money, #g-road .tin { border:1px solid transparent; border-image:var(--bi-tag); font-family:var(--sign); font-size:18px; line-height:1.2; padding:9px 16px 11px 31px; transform:rotate(-1.6deg); }
+.g h2, .g h3 { margin:0; font:400 18px/1.15 var(--sign); }
+#g-money, #g-road .tin { border:1px solid transparent; border-image:var(--bi-tag); font-family:var(--sign); font-size:16px; line-height:1.2; padding:8px 14px 10px 29px; transform:rotate(-1.4deg); }
 #g-money { cursor:pointer; position:fixed; left:9px; top:calc(8px + env(safe-area-inset-top)); z-index:4; }
-#g-foot { position:fixed; left:0; right:0; bottom:0; z-index:4; display:flex; flex-direction:column; gap:7px; align-items:center; pointer-events:none; }
-#g-foot > * { pointer-events:auto; }
-/* What is pressed to do a thing is a painted plate, bolted on. */
-.g .main, #g-go, .g .plain { border:1px solid transparent; font-family:var(--sign); line-height:1.15; text-align:center; }
-#g-go { border-image:var(--bi-red); color:#fff1d6; min-height:66px; width:min(calc(100% - 28px),380px); padding:9px 30px 13px; font-size:21px; letter-spacing:.02em; }
-#g-go small { display:block; font:500 13px/1.25 "Zen Maru Gothic",sans-serif; letter-spacing:0; margin-top:2px; }
-.g .main:active, #g-go:active, .g .plain:active, #g-tabs button:active .on-it, #g-swing button:active { transform:translateY(2px); }
-/* The shelf along the bottom of the page, with a real thing on it for each place to go. */
-#g-tabs { position:relative; display:grid; grid-template-columns:repeat(5,1fr); width:100%; max-width:560px; padding:0 8px calc(4px + env(safe-area-inset-bottom)); box-sizing:border-box; }
-#g-tabs::before { content:""; position:absolute; left:-6px; right:-6px; bottom:-10px; height:calc(56px + env(safe-area-inset-bottom)); border:1px solid transparent; border-image:var(--bi-board); }
-#g-tabs button { position:relative; min-height:100px; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; }
-#g-tabs .on-it { height:64px; width:100%; margin-bottom:-6px; display:flex; align-items:flex-end; justify-content:center; filter:drop-shadow(0 3px 0 rgba(35,22,14,.5)); } #g-tabs .on-it img { max-height:100%; max-width:94%; object-fit:contain; display:block; }
-#g-tabs .on-it.wide img { max-width:112%; }
-.g .tape { display:inline-block; border:1px solid transparent; border-image:var(--bi-tape); font-family:var(--hand); font-size:16px; line-height:1; padding:7px 15px 9px; }
-#g-tabs .tape { position:relative; margin-bottom:2px; } #g-tabs button:nth-child(odd) .tape { transform:rotate(-2deg); } #g-tabs button:nth-child(even) .tape { transform:rotate(1.4deg); }
-/* A paper: a board to carry it by along its top, and what it says under that. */
-#g-sheet { position:fixed; left:0; right:0; bottom:0; z-index:6; height:min(50vh,450px); background:var(--sk-paper) 0 0/300px 300px; box-shadow:0 -8px 22px rgba(20,12,8,.45); display:flex; flex-direction:column; }
-#g-sheet header { position:relative; z-index:1; flex:none; display:flex; align-items:center; gap:8px; margin:-6px -5px 0; padding:6px 10px 9px 28px; min-height:42px; border:1px solid transparent; border-image:var(--bi-board); color:#fff1d6; }
-#g-sheet h2 { margin:0; flex:1; font:400 19px/1.1 var(--sign); text-shadow:0 2px 0 rgba(35,26,22,.75); }
-#g-sheet .shut { flex:none; width:46px; height:44px; position:relative; font-size:0; }
-#g-sheet .shut::before { content:""; position:absolute; left:5px; top:4px; width:34px; height:34px; border-radius:50%; border:2px solid var(--ink); background:radial-gradient(circle at 36% 30%,#e06a50,#c8412f 45%,#8d2a1c); box-shadow:0 2px 0 rgba(35,26,22,.5); }
-#g-sheet .shut::after { content:"\\00d7"; position:absolute; left:7px; top:2px; width:34px; text-align:center; font:400 24px/38px var(--sign); color:#fff1d6; }
-#g-sheet .in { flex:1; overflow:auto; overscroll-behavior:contain; touch-action:pan-y; padding:12px 14px calc(16px + env(safe-area-inset-bottom)); }
+/* The one plate on the page: what comes next. */
+.g .main { border:1px solid transparent; border-image:var(--bi-red); color:#fff1d6; font:400 17px/1.15 var(--sign); text-align:center; min-height:54px; padding:6px 24px 10px; display:block; width:100%; }
+.g .main small { display:block; font:500 12.5px/1.2 "Zen Maru Gothic",sans-serif; margin-top:1px; }
+.g .main:active { transform:translateY(2px); }
+.g .main:disabled { border-image:var(--bi-steel); color:#23201d; }
+.g .plain { display:block; width:100%; min-height:46px; padding:6px 14px; font-weight:900; text-decoration:underline; text-underline-offset:4px; text-decoration-thickness:1.5px; }
+/* The bar. */
+#g-bar { position:fixed; left:0; right:0; bottom:0; z-index:4; background:var(--paper); border-top:var(--line); box-shadow:0 -5px 18px rgba(20,12,8,.32); padding-bottom:env(safe-area-inset-bottom); }
+#g-bar .head { display:flex; align-items:center; gap:4px; min-height:64px; padding:4px 10px 4px 2px; box-sizing:border-box; max-width:1100px; margin:0 auto; }
+#g-bar.far .head { padding-left:8px; gap:2px; }
+#g-bar .far-to { flex:1 1 0; max-width:96px; min-height:58px; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:2px; font-weight:900; font-size:13.5px; line-height:1; padding-bottom:4px; }
+#g-bar .far-to img { height:32px; max-width:52px; object-fit:contain; } #g-bar .far-to .wide { max-width:62px; }
+#g-bar .head > .main { flex:none; width:auto; min-width:128px; margin-left:auto; }
+#g-bar.far .main { font-size:19px; min-width:138px; }
+#g-bar .back { flex:none; width:44px; height:52px; position:relative; } #g-bar .back::before { content:""; position:absolute; left:18px; top:19px; width:11px; height:11px; border-left:3px solid var(--ink); border-bottom:3px solid var(--ink); transform:rotate(45deg); }
+#g-bar .what { flex:0 1 auto; min-width:0; } #g-bar .what h2 { white-space:nowrap; } #g-bar .what p { margin:1px 0 0; font-size:13px; line-height:1.2; color:var(--soft); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } #g-bar .what p b { color:var(--ink); }
+/* Words to turn between: the chosen one is underlined in red. */
+.g .tabs { display:flex; gap:2px; overflow-x:auto; touch-action:pan-x; scrollbar-width:none; } .g .tabs::-webkit-scrollbar { display:none; }
+.g .tabs button { flex:none; min-height:44px; padding:0 10px; font-weight:900; font-size:14.5px; color:var(--soft); position:relative; } .g .tabs .on { color:var(--ink); } .g .tabs .on::after { content:""; position:absolute; left:9px; right:9px; bottom:7px; height:3px; background:var(--red); }
+#g-bar .head .tabs { flex:1 1 auto; min-width:0; margin-left:10px; }
+#g-bar .sides button { font:400 16px/1 var(--sign); }
+/* The row of choices. */
+#g-bar .row { display:flex; gap:4px; overflow-x:auto; overscroll-behavior-x:contain; touch-action:pan-x; scrollbar-width:none; padding:2px 12px 10px; max-width:1100px; margin:0 auto; box-sizing:border-box; } #g-bar .row::-webkit-scrollbar { display:none; }
+#g-bar .one { flex:none; position:relative; width:92px; min-height:98px; padding:5px 4px 6px; box-sizing:border-box; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:2px; text-align:center; font-weight:900; font-size:12.5px; line-height:1.12; border-radius:4px; }
+#g-bar .one img { height:46px; max-width:82px; object-fit:contain; margin:auto 0 2px; } #g-bar .one .shot { width:86px; height:56px; max-width:none; object-fit:cover; } .g img[data-photo] { mix-blend-mode:multiply; }
+#g-bar .one em { font:500 12px/1.1 "Zen Maru Gothic",sans-serif; color:var(--soft); font-variant-numeric:tabular-nums; } #g-bar .one em.gain { color:#2f6a4c; font-weight:900; }
+#g-bar .one.on { box-shadow:inset 0 0 0 2px var(--ink); } #g-bar .one.pick { box-shadow:inset 0 0 0 2px var(--red); } #g-bar .one.pick em.price { color:#a92f1f; font-weight:900; }
+#g-bar .one:disabled { opacity:.5; }
+#g-bar .one.word { width:auto; min-width:104px; max-width:176px; padding:9px 12px; align-items:flex-start; justify-content:flex-start; text-align:left; font-size:14.5px; } #g-bar .one.word em { font-size:12.5px; line-height:1.25; } #g-bar .one.word .price { margin-top:auto; }
+#g-bar .one .none { width:26px; height:26px; margin:auto; border-radius:50%; border:2px solid var(--soft); position:relative; } #g-bar .one .none::after { content:""; position:absolute; left:12px; top:-2px; height:30px; width:2px; background:var(--soft); transform:rotate(45deg); }
+#g-bar .asis { width:40px; height:40px; margin:auto 0 3px; border-radius:50%; border:9px solid #37343a; background:radial-gradient(circle,#8b9095 0 18%,#c9cdcf 20% 100%); box-sizing:border-box; }
+#g-bar .dabs { display:grid; grid-auto-flow:column; grid-template-rows:repeat(2,44px); grid-auto-columns:46px; gap:3px 2px; justify-content:start; min-height:91px; } #g-bar .dabs button { width:44px; height:44px; position:relative; }
+#g-bar .dabs i { position:absolute; inset:5px; border-radius:50%; border:var(--line); } #g-bar .dabs .on i { box-shadow:0 0 0 2.5px var(--paper),0 0 0 5px var(--ink); } #g-bar .dabs .pick i { box-shadow:0 0 0 2.5px var(--paper),0 0 0 5px var(--red); }
+@media (min-aspect-ratio:1/1) { #g-bar.deep .head { min-height:52px; } #g-bar.deep .main { min-height:48px; padding-top:4px; padding-bottom:8px; } #g-bar.deep .back { height:46px; } #g-bar.deep .back::before { top:16px; } }
+@media (max-aspect-ratio:1/1) { #g-bar.deep .head.many { flex-wrap:wrap; } #g-bar.deep .what { flex:1 1 0; } #g-bar.deep .what p { white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; } #g-bar.deep .head.many .tabs { order:3; flex:1 0 100%; margin:-4px 0 -2px 2px; } #g-bar.deep .head > .main { min-width:112px; font-size:15px; padding:5px 18px 9px; } }
+@media (max-width:480px) { #g-bar .sides { margin-left:2px!important; } #g-bar .sides button { padding:0 7px; font-size:15px; } #g-bar .sides button::after { left:6px!important; right:6px!important; } #g-bar .sides + .main { min-width:0; font-size:15px; padding:5px 15px 9px; } #g-bar .sides + .main .n { display:none; } }
+@media (max-width:374px) { #g-bar .sides button { padding:0 5px; font-size:14px; } #g-bar .sides button::after { left:4px!important; right:4px!important; } }
+#g-hint { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(80px + env(safe-area-inset-bottom)); z-index:4; white-space:nowrap; background:var(--paper); border:var(--line); border-radius:3px; font-weight:900; font-size:14px; padding:8px 13px 9px; pointer-events:none; } #g-hint.top { bottom:auto; top:calc(66px + env(safe-area-inset-top)); }
+/* A sheet: more than a row can hold. */
+#g-sheet { position:fixed; left:0; right:0; bottom:0; z-index:6; max-height:min(66vh,560px); background:var(--paper); border-top:var(--line); box-shadow:0 -5px 18px rgba(20,12,8,.32); display:flex; flex-direction:column; }
+#g-sheet header { flex:none; display:flex; align-items:center; gap:8px; padding:4px 6px 0 18px; min-height:48px; } #g-sheet header h2 { flex:1; }
+#g-sheet .shut { flex:none; width:46px; height:46px; position:relative; font-size:0; } #g-sheet .shut::before, #g-sheet .shut::after { content:""; position:absolute; left:14px; top:21.5px; width:18px; height:3px; background:currentColor; transform:rotate(45deg); } #g-sheet .shut::after { transform:rotate(-45deg); }
+#g-sheet .in { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; touch-action:pan-y; padding:4px 18px 14px; }
+#g-sheet .foot { flex:none; padding:8px 18px calc(12px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; gap:2px; }
 @media (min-aspect-ratio:1/1) {
-  #g-sheet { left:auto; top:0; width:min(390px,46vw); height:auto; box-shadow:-8px 0 22px rgba(20,12,8,.45); }
-  #g-sheet header { margin-top:-2px; }
-  #g-foot { flex-direction:row; justify-content:center; align-items:flex-end; gap:16px; }
-  #g-go { width:250px; margin-bottom:12px; } #g-tabs { width:470px; } #g-tabs::before { left:0; right:0; }
+  #g-sheet { left:auto; top:0; width:min(360px,48vw); max-height:none; border-top:0; border-left:var(--line); box-shadow:-5px 0 18px rgba(20,12,8,.32); }
+  #g-sheet .foot.two { flex-direction:row; }
 }
-.g .main { border-image:var(--bi-red); color:#fff1d6; display:block; width:100%; min-height:56px; margin-top:10px; padding:8px 26px 12px; font-size:17px; }
-.g .in > .main { position:sticky; bottom:0; }
-.g .main:disabled { border-image:var(--bi-steel); color:#23201d; font-size:14px; }
-.g .plain { border-image:var(--bi-cream); color:#2f4a4d; display:block; width:100%; min-height:54px; margin-top:6px; padding:8px 24px 12px; font-size:15px; }
+/* The receipt. */
+#g-sheet .lines { list-style:none; margin:0; padding:0; } #g-sheet .lines li { display:grid; grid-template-columns:46px 1fr auto 40px; gap:8px; align-items:center; min-height:54px; border-bottom:1.5px dashed #c4ae80; }
+#g-sheet .lines img { width:46px; height:42px; object-fit:contain; } #g-sheet .lines .dab { width:30px; height:30px; margin:0 8px; border-radius:50%; border:var(--line); box-sizing:border-box; }
+#g-sheet .lines b { display:block; font-size:14.5px; line-height:1.15; } #g-sheet .lines span { font-size:12.5px; color:var(--soft); line-height:1.2; } #g-sheet .lines .num { font-weight:900; font-size:14.5px; color:var(--ink); }
+#g-sheet .lines .off { width:40px; height:46px; position:relative; } #g-sheet .lines .off::before, #g-sheet .lines .off::after { content:""; position:absolute; left:13px; top:22px; width:14px; height:2px; background:var(--soft); transform:rotate(45deg); } #g-sheet .lines .off::after { transform:rotate(-45deg); }
+#g-sheet .sum { display:grid; grid-template-columns:1fr auto; gap:2px 12px; margin-bottom:8px; font-size:13.5px; color:var(--soft); } #g-sheet .sum span:nth-child(even) { text-align:right; } #g-sheet .sum .all { font:400 21px/1.3 var(--sign); color:var(--ink); } #g-sheet .sum .short { color:#a92f1f; font-weight:900; }
 /* The computer. */
-#g-sheet.crt { background:none; box-shadow:none; border:1px solid transparent; border-image:var(--bi-bezel); padding:24px 25px 27px; box-sizing:border-box; color:#9ff2bb; font-family:ui-monospace,Menlo,Consolas,monospace; height:min(56vh,490px); }
-#g-sheet.crt .in { padding:10px 8px 8px; margin:0 -2px; background-image:repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 2px,transparent 2px 4px); }
-#g-sheet.crt header { border-image:none; margin:0; padding:0 0 0 8px; border-bottom:1.5px dashed #2f6b4c; color:#9ff2bb; } #g-sheet.crt h2 { font:700 17px/1 ui-monospace,Menlo,Consolas,monospace; text-shadow:0 0 9px rgba(120,240,170,.6); }
-#g-sheet.crt .shut::before { border-radius:4px; background:none; border-color:#2f6b4c; box-shadow:none; } #g-sheet.crt .shut::after { color:#9ff2bb; font-family:ui-monospace,Menlo,Consolas,monospace; }
-@media (min-aspect-ratio:1/1) { #g-sheet.crt { height:auto; } }
-.crt .job { display:block; width:100%; text-align:left; border:1.5px solid #2f6b4c!important; padding:11px 12px!important; margin-bottom:10px!important; }
-.crt .job.on { border-color:#9ff2bb!important; background:rgba(143,242,187,.12); }
-.crt .job b { font-size:15.5px; font-weight:700; } .crt .tag { background:#9ff2bb; color:#0c1f18; padding:1px 7px; font-weight:800; margin-right:8px; font-size:13px; }
-.crt .job p { margin:6px 0 7px; color:#8bdcaa; font-size:13px; line-height:1.4; }
-.crt .pay { display:flex; justify-content:space-between; gap:10px; font-size:13px; } .crt .pays { display:block; font-size:13px; } .crt .pays span { display:block; }
-.crt .foot { color:#8bdcaa; font-size:12.5px; margin:2px 0 0; }
-/* Things for sale: each on a card of its own, and a ring in red pencil round the one that is chosen. */
-.g .rack { display:grid; grid-template-columns:repeat(3,1fr); gap:7px; } .g .rack.four { grid-template-columns:repeat(4,1fr); gap:5px; }
-.g .thing { position:relative; min-height:100px; padding:9px 7px 11px; border:1px solid transparent; border-image:var(--bi-card); display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:3px; font-family:var(--hand); font-size:13.5px; line-height:1.12; text-align:center; }
-.g .thing img { height:54px; max-width:92%; object-fit:contain; }
-.g .thing em { font:900 12px/1.2 "Zen Maru Gothic",sans-serif; color:var(--soft); font-variant-numeric:tabular-nums; }
-.g .thing.on::after, .g .stage.on::after, #g-swing .on::after { content:""; position:absolute; inset:-4px; border:1px solid transparent; border-image:var(--bi-ring); pointer-events:none; } .g .thing.on em { color:#a92f1f; }
-.g .thing.far { opacity:.62; }
-.g .part { display:grid; grid-template-columns:84px 1fr; gap:14px; align-items:center; margin-bottom:10px; } .g .part img { width:84px; height:84px; object-fit:contain; filter:drop-shadow(0 3px 0 rgba(35,26,22,.3)); } .g .part .bars { margin:0; }
-.g .asis { width:44px; height:44px; margin-bottom:4px; border-radius:50%; border:9px solid #37343a; background:radial-gradient(circle,#8b9095 0 18%,#c9cdcf 20% 100%); box-sizing:border-box; }
+#g-sheet.crt { background:none; box-shadow:none; border:1px solid transparent; border-image:var(--bi-bezel); padding:24px 25px 27px; box-sizing:border-box; color:#9ff2bb; font-family:ui-monospace,Menlo,Consolas,monospace; height:min(60vh,500px); }
+#g-sheet.crt .in { padding:8px 8px; margin:0 -2px; background-image:repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 2px,transparent 2px 4px); }
+#g-sheet.crt header { padding:0 0 0 8px; min-height:44px; border-bottom:1.5px dashed #2f6b4c; } #g-sheet.crt h2 { font:700 16px/1 ui-monospace,Menlo,Consolas,monospace; text-shadow:0 0 9px rgba(120,240,170,.6); }
+@media (min-aspect-ratio:1/1) { #g-sheet.crt { height:auto; width:min(400px,52vw); } }
+.crt .job { display:block; width:100%; text-align:left; padding:11px 6px!important; border-bottom:1.5px dashed #2f6b4c!important; min-height:48px; }
+.crt .job .t { display:flex; justify-content:space-between; gap:10px; font-size:14.5px; font-weight:700; }
+.crt .job.on { background:rgba(143,242,187,.13); }
+.crt .job p { margin:6px 0; color:#8bdcaa; font-size:13px; line-height:1.4; } .crt .pays { display:block; font-size:13px; } .crt .pays span { display:block; }
+.crt .foot { color:#8bdcaa; font-size:12.5px; margin:10px 6px 0; padding:0!important; display:block!important; }
 /* Bolting on. */
-.g .bolts { display:flex; gap:16px; align-items:center; justify-content:center; }
-#g-hold { flex:none; width:190px; height:190px; border-radius:50%; touch-action:none; user-select:none; -webkit-user-select:none; }
+.g .bolts { display:flex; gap:14px; align-items:center; justify-content:center; }
+#g-hold { flex:none; width:178px; height:178px; border-radius:50%; touch-action:none; user-select:none; -webkit-user-select:none; }
 #g-hold svg { width:100%; height:100%; display:block; pointer-events:none; }
-.g .bolts div { max-width:170px; } #g-turns { font:400 19px/1.1 var(--sign); margin:0 0 8px; }
-/* Paints: each a tin with its lid off, seen from above. */
-.g .paints { display:grid; grid-template-columns:repeat(6,1fr); gap:12px 11px; padding:3px 3px 6px; } .g .paints button { aspect-ratio:1; min-height:42px; border-radius:50%; position:relative; border:2px solid var(--ink); box-shadow:0 0 0 3.5px #b9b4a6,0 0 0 5.5px var(--ink),2px 6px 0 4px rgba(35,26,22,.28),inset 0 5px 0 rgba(20,12,8,.28),inset 9px 13px 0 -8px rgba(255,255,255,.4); }
-.g .paints .on::before { content:""; position:absolute; inset:-13px; border:1px solid transparent; border-image:var(--bi-ring); } .g .paints .new::after { content:""; position:absolute; right:-5px; bottom:-5px; width:13px; height:13px; border-radius:50%; background:#f7efda; border:2px solid var(--ink); }
-.g .line { display:flex; justify-content:space-between; gap:10px; margin:14px 0 0; align-items:baseline; } .g .line b { font:400 18px/1.2 var(--hand); }
-/* What is chosen between is written on strips of tape. */
-.g .chips { display:flex; gap:5px; overflow-x:auto; touch-action:pan-x; margin:-3px -14px 9px; padding:3px 14px; scrollbar-width:none; } .g .chips::-webkit-scrollbar { display:none; }
-.g .chips button, .g .seg button, .g .own button, #g-sheet header.tabs nav button { flex:none; min-height:44px; padding:4px 15px 7px; border:1px solid transparent; border-image:var(--bi-tape); font-family:var(--hand); font-size:15.5px; line-height:1; }
-.g .chips .on, .g .seg .on, .g .own .on, #g-sheet header.tabs nav .on { border-image:var(--bi-tape_red); color:#fff1d6; }
-.g .where button { opacity:.86; } .g .where .on { opacity:1; }
-.g .seg { display:flex; gap:5px; margin-bottom:12px; } .g .seg button { flex:1; padding:4px 8px 7px; }
-#g-sheet header.tabs { padding:2px 4px 5px 10px; gap:2px; }
-#g-sheet header.tabs nav { flex:1; display:flex; justify-content:space-between; gap:1px; overflow-x:auto; scrollbar-width:none; }
-#g-sheet header.tabs nav::-webkit-scrollbar { display:none; }
-#g-sheet header.tabs nav button { flex:1 0 auto; padding:3px 8px 6px; font-size:14.5px; color:var(--ink); } #g-sheet header.tabs nav .on { color:#fff1d6; }
-.g .shots { display:grid; grid-template-columns:repeat(3,1fr); gap:7px; } .g .shots .thing { justify-content:flex-start; padding:7px 7px 10px; }
-.g .shots .thing img { width:100%; max-width:none; height:auto; aspect-ratio:4/3; object-fit:cover; background:#d8c69c; display:block; box-shadow:0 0 0 1.5px var(--ink); margin-bottom:2px; }
-.g .buy { position:relative; flex:none; margin:0 -5px -6px; padding:7px 14px calc(13px + env(safe-area-inset-bottom)); border:1px solid transparent; border-image:var(--bi-board); display:flex; gap:7px; align-items:stretch; }
-.g .buy .main, .g .buy .plain { margin:0; } .g .buy .plain { width:auto; padding:8px 20px 12px; flex:none; }
-/* Upgrades. */
-.g .pips { display:flex; gap:3px; justify-content:center; } .g .pips i { width:14px; height:7px; border-radius:2px; border:1.5px solid var(--ink); box-sizing:border-box; background:#d9c79c; } .g .pips i.mine { background:#8f9a9a; } .g .pips i.on { background:var(--red); }
-.g .stage { position:relative; display:grid; grid-template-columns:1fr auto; gap:1px 12px; width:100%; min-height:60px; text-align:left; padding:9px 15px 12px!important; margin-bottom:5px!important; border:1px solid transparent!important; border-image:var(--bi-card)!important; }
-.g .stage b { font:400 16.5px/1.2 var(--hand); } .g .stage span { color:var(--soft); font-size:13px; line-height:1.25; } .g .stage em { font:900 13.5px/1 "Zen Maru Gothic",sans-serif; grid-row:1/3; grid-column:2; align-self:center; }
-.g .bars { display:grid; grid-template-columns:auto 1fr; gap:4px 10px; align-items:center; font-size:12.5px; font-weight:900; margin:0 0 12px; }
-.g .bars.two { grid-template-columns:auto 1fr auto 1fr; }
-.g .bars i { display:block; position:relative; height:11px; border-radius:2px; border:1.5px solid var(--ink); box-sizing:border-box; background:#cdbb90; overflow:hidden; } .g .bars i b, .g .bars i u { position:absolute; left:0; top:0; bottom:0; background:#3f5f63; } .g .bars i u { background:#5f9a6d; } .g .bars i.less u { background:#d0705a; }
-.g .bars i::after { content:""; position:absolute; top:0; bottom:0; left:40%; width:2px; background:rgba(35,26,22,.55); }
+.g .bolts div { max-width:150px; font-size:14px; color:var(--soft); } #g-turns { font:400 18px/1.1 var(--sign); margin:0 0 6px; color:var(--ink); }
+@media (min-aspect-ratio:1/1) { .g .bolts { flex-direction:column; text-align:center; gap:8px; } .g .bolts div { max-width:none; } }
 /* The ECU: a steel box with its lid off. */
-#g-sheet.ecu { --soft:#c6ccc2; background:none; border:1px solid transparent; border-image:var(--bi-box); padding:21px 21px 20px; box-sizing:border-box; color:#ece6d4; } #g-sheet.ecu .in { padding:10px 10px 12px; } #g-sheet.ecu .in, #g-sheet.ecu header { background:rgba(14,20,19,.56); } #g-sheet.ecu header { border-image:none; margin:0; padding:0 0 0 10px; border-bottom:2px solid rgba(8,10,10,.8); } #g-sheet.ecu .chips { margin:-3px -10px 9px; padding:3px 10px; }
-.ecu .chips button, .ecu .seg button, .ecu .own button { border-image:var(--bi-label); color:#ece6d4; } .ecu .chips .on, .ecu .seg .on, .ecu .own .on { border-image:var(--bi-label_on)!important; color:#231a16!important; } .ecu .bars i { background:#1a2122; border-color:#0a0d0d; } .ecu .bars i b { background:#f2b13c; } .ecu .bars i::after { background:rgba(255,255,255,.45); }
-.ecu .says { color:#d3d4c8; margin:-1px 0 12px; font-size:13.5px; }
-.g h3 { margin:16px 0 2px; font:400 15px/1.2 var(--sign); color:var(--soft); }
+#g-sheet.ecu { --soft:#c6ccc2; background:none; border:1px solid transparent; border-image:var(--bi-box); padding:21px 21px 20px; box-sizing:border-box; color:#ece6d4; height:min(60vh,500px); } #g-sheet.ecu .in { padding:4px 12px 12px; } #g-sheet.ecu .in, #g-sheet.ecu header { background:rgba(14,20,19,.6); } #g-sheet.ecu header { padding:0 0 0 12px; border-bottom:1.5px solid rgba(8,10,10,.8); }
+@media (min-aspect-ratio:1/1) { #g-sheet.ecu { height:auto; } }
+.ecu .tabs { margin:0 -12px; padding:0 4px; } .ecu .tabs .on { color:#f2b13c; } .ecu .tabs .on::after { background:#f2b13c; }
+.ecu .says { color:#d3d4c8; margin:4px 0 10px; font-size:13.5px; }
+.g .bars { display:grid; grid-template-columns:auto 1fr auto 1fr; gap:4px 10px; align-items:center; font-size:12.5px; font-weight:900; margin:0 0 8px; }
+.g .bars i { display:block; position:relative; height:9px; border-radius:2px; border:1.5px solid #0a0d0d; box-sizing:border-box; background:#1a2122; overflow:hidden; } .g .bars i b { position:absolute; left:0; top:0; bottom:0; background:#f2b13c; } .g .bars i::after { content:""; position:absolute; top:0; bottom:0; left:40%; width:2px; background:rgba(255,255,255,.45); }
+.ecu h3 { margin:16px 0 0; font-size:15px; }
 .g .dial { display:block; padding:7px 0 5px; } .g .dial.idle { opacity:.45; } .g .dial .t { display:flex; justify-content:space-between; font-weight:900; font-size:14.5px; } .g .dial output { font-variant-numeric:tabular-nums; min-width:2.6em; text-align:right; }
 .g .dial .e { display:flex; justify-content:space-between; font-size:12.5px; color:var(--soft); }
 .g .dial input { -webkit-appearance:none; appearance:none; width:100%; height:40px; margin:0; background:none; touch-action:pan-y; display:block; cursor:pointer; }
-.g .dial input::-webkit-slider-runnable-track { height:9px; border-radius:3px; box-shadow:0 0 0 1.8px #14110f; background:linear-gradient(90deg,transparent calc(var(--o) - 1.5px),var(--mark) calc(var(--o) - 1.5px) calc(var(--o) + 1.5px),transparent calc(var(--o) + 1.5px)),var(--track); }
-.g .dial input::-moz-range-track { height:9px; border-radius:3px; box-shadow:0 0 0 1.8px #14110f; background:linear-gradient(90deg,transparent calc(var(--o) - 1.5px),var(--mark) calc(var(--o) - 1.5px) calc(var(--o) + 1.5px),transparent calc(var(--o) + 1.5px)),var(--track); }
-.g .dial input::-webkit-slider-thumb { -webkit-appearance:none; width:28px; height:32px; margin-top:-12px; border-radius:5px; background:linear-gradient(90deg,transparent 45%,#fff1d6 45% 55%,transparent 55%),linear-gradient(180deg,rgba(255,255,255,.35),transparent 35% 70%,rgba(20,10,8,.35)),var(--thumb); border:2px solid #14110f; box-shadow:0 2px 0 rgba(20,10,8,.45); }
-.g .dial input::-moz-range-thumb { width:24px; height:28px; border-radius:5px; background:linear-gradient(90deg,transparent 45%,#fff1d6 45% 55%,transparent 55%),var(--thumb); border:2px solid #14110f; }
-.g { --track:#cdbb90; --mark:#231a16; --thumb:#c8412f; } #g-sheet.ecu { --track:#1a2122; --mark:#e9e4d4; --thumb:#d9972c; }
-.g .own { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; } .g .own div { display:flex; flex-direction:column; gap:4px; } .g .own button { padding:3px 6px 6px; font-size:14px; } .g .own button:disabled { opacity:.5; }
-.g table { width:100%; border-collapse:collapse; } .g td { padding:7px 0; border-bottom:1.5px dashed #b79f6e; } .g td:last-child { text-align:right; font-weight:900; font-variant-numeric:tabular-nums; } .g tr:last-child td { font-size:18px; font-weight:900; border-bottom:0; }
-/* The car's own doors and lids: three small photographs over the paper's edge. */
-#g-swing { position:absolute; right:7px; bottom:calc(100% + 11px); display:flex; gap:6px; }
-#g-swing button { position:relative; width:70px; height:62px; border:1px solid transparent; border-image:var(--bi-card); display:flex; flex-direction:column; align-items:center; justify-content:flex-end; padding:5px 4px 9px; font:400 13.5px/1 var(--hand); } #g-swing img { height:31px; max-width:58px; object-fit:contain; margin-bottom:2px; }
-@media (min-aspect-ratio:1/1) { #g-swing { right:calc(100% + 12px); bottom:12px; } }
+.g .dial input::-webkit-slider-runnable-track { height:7px; border-radius:3px; box-shadow:0 0 0 1.5px #14110f; background:linear-gradient(90deg,transparent calc(var(--o) - 1.5px),var(--mark) calc(var(--o) - 1.5px) calc(var(--o) + 1.5px),transparent calc(var(--o) + 1.5px)),var(--track); }
+.g .dial input::-moz-range-track { height:7px; border-radius:3px; box-shadow:0 0 0 1.5px #14110f; background:linear-gradient(90deg,transparent calc(var(--o) - 1.5px),var(--mark) calc(var(--o) - 1.5px) calc(var(--o) + 1.5px),transparent calc(var(--o) + 1.5px)),var(--track); }
+.g .dial input::-webkit-slider-thumb { -webkit-appearance:none; width:28px; height:30px; margin-top:-12px; border-radius:4px; background:linear-gradient(90deg,transparent 46%,#fff1d6 46% 54%,transparent 54%),var(--thumb); border:1.5px solid #14110f; }
+.g .dial input::-moz-range-thumb { width:25px; height:27px; border-radius:4px; background:linear-gradient(90deg,transparent 46%,#fff1d6 46% 54%,transparent 54%),var(--thumb); border:1.5px solid #14110f; }
+.g { --track:#d8c69c; --mark:#231a16; --thumb:#c8412f; } #g-sheet.ecu { --track:#1a2122; --mark:#e9e4d4; --thumb:#d9972c; }
+.g .own { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:6px; } .g .own div { display:flex; flex-direction:column; } .g .own button { min-height:44px; font-size:14px; font-weight:900; } .g .own .on { color:#f2b13c; } .g .own button:disabled { opacity:.5; } .g .own button + button { font-weight:500; text-decoration:underline; text-underline-offset:3px; }
+.g table { width:100%; border-collapse:collapse; } .g td { padding:7px 0; border-bottom:1.5px dashed #c4ae80; } .g td:last-child { text-align:right; font-weight:900; font-variant-numeric:tabular-nums; } .g tr:last-child td { font-size:17px; font-weight:900; border-bottom:0; }
 /* On the road. */
 #g-road { position:fixed; left:8px; right:8px; top:calc(8px + env(safe-area-inset-top)); z-index:4; display:flex; align-items:flex-start; justify-content:space-between; gap:8px; pointer-events:none; }
 #g-road .left { display:flex; flex-direction:column; align-items:flex-start; gap:5px; min-width:0; }
-#g-road .tin { position:relative; font-size:16px; padding:8px 14px 10px 29px; }
+#g-road .tin { position:relative; }
 #g-road .tin small { font-size:12.5px; color:#2f6a4c; margin-left:7px; }
-#g-road .slip { border:1px solid transparent; border-image:var(--bi-card); padding:9px 13px 13px; width:208px; max-width:calc(100vw - 118px); box-sizing:border-box; }
+#g-road .slip { background:var(--paper); border:var(--line); border-radius:3px; padding:8px 11px 10px; width:204px; max-width:calc(100vw - 118px); box-sizing:border-box; }
 #g-road .slip .tag { display:inline-block; background:var(--ink); color:#fff1d6; font-weight:900; font-size:10.5px; letter-spacing:.05em; padding:2px 6px; border-radius:2px; vertical-align:2px; margin-right:6px; }
-#g-road .slip b { font:400 16px/1.2 var(--hand); } #g-road .slip .who { font-size:12.5px; color:var(--soft); line-height:1.25; margin:1px 0 0; }
-#g-road .meter { height:10px; background:#c9b78f; border:1.5px solid var(--ink); box-sizing:border-box; border-radius:2px; margin:6px 0 0; overflow:hidden; } #g-road .meter i { display:block; height:100%; background:#2f6a4c; }
+#g-road .slip b { font-size:15px; line-height:1.2; } #g-road .slip .who { font-size:12.5px; color:var(--soft); line-height:1.25; margin:1px 0 0; }
+#g-road .meter { height:9px; background:#d8c69c; border:var(--line); box-sizing:border-box; border-radius:2px; margin:6px 0 0; overflow:hidden; } #g-road .meter i { display:block; height:100%; background:#2f6a4c; }
 #g-road .row { display:flex; justify-content:space-between; align-items:baseline; gap:8px; font-size:12.5px; margin-top:4px; } #g-road .row .num { font-weight:900; }
 #g-road .marks { display:flex; gap:5px; align-items:center; margin-top:7px; } #g-road .marks i { width:11px; height:11px; transform:rotate(45deg); border:2px solid var(--ink); margin-right:3px; } #g-road .marks i.on { background:var(--red); border-color:var(--red); } #g-road .marks i.now { background:#f2b13c; }
 #g-road .marks.few i { width:8px; height:8px; border-width:1.5px; }
 #g-road .time { font:400 24px/1 var(--sign); font-variant-numeric:tabular-nums; margin-top:6px; } #g-road .time small { display:block; font:900 12px/1.2 "Zen Maru Gothic",sans-serif; margin-top:4px; color:var(--soft); }
-#g-road .side { display:flex; flex-direction:column; gap:3px; pointer-events:auto; } #g-road .side button, #g-stay { min-height:46px; min-width:82px; padding:4px 15px 8px; border:1px solid transparent; border-image:var(--bi-tape); font:400 14.5px/1 var(--hand); }
-#g-stay { position:fixed; right:10px; top:calc(8px + env(safe-area-inset-top)); }
+#g-road .side { display:flex; flex-direction:column; gap:5px; pointer-events:auto; } #g-road .side button, #g-stay { min-height:44px; min-width:82px; padding:4px 12px 5px; background:var(--paper); border:var(--line); border-radius:3px; font-weight:900; font-size:13.5px; }
+#g-stay { position:fixed; right:10px; top:calc(8px + env(safe-area-inset-top)); z-index:4; }
 #g-road #trouble { margin:1px 0 0 2px; }
 /* Whose words a paper's are. */
-.g .face { display:flex; gap:12px; align-items:center; margin:0 0 9px; } .g .face img { width:62px; height:62px; flex:none; border:2px solid var(--ink); box-shadow:0 0 0 4px #f7efda,0 0 0 5.5px var(--ink); margin:5px; background:#e3d3ae; object-fit:cover; }
-.g .face b { display:block; font:400 18px/1.2 var(--hand); } .g .face span { color:var(--soft); font-size:13px; line-height:1.25; display:block; }
+.g .face { display:flex; gap:12px; align-items:center; margin:0 0 9px; } .g .face img { width:60px; height:60px; flex:none; border:var(--line); border-radius:3px; background:#e3d3ae; object-fit:cover; }
+.g .face b { display:block; font-size:17px; line-height:1.2; } .g .face span { color:var(--soft); font-size:13px; line-height:1.25; display:block; }
 .g .said { margin:0 0 9px; font-size:15.5px; line-height:1.4; }
-#g-sheet.note { height:auto; max-height:min(58vh,500px); }
 @media (max-height:699px) { #g-sheet.note { max-height:min(78vh,500px); } }
-/* A card's buttons stand under the part that scrolls, as what is to be paid does: on a short page they were over its words, or out of sight. */
-#g-sheet.note .buy { flex-direction:column; }
-@media (min-aspect-ratio:1/1) { #g-sheet.note { max-height:none; } #g-sheet.note .buy { flex-direction:row; } }
-#g-toast { position:fixed; left:50%; top:max(22%, calc(168px + env(safe-area-inset-top))); transform:translateX(-50%); z-index:5; border:1px solid transparent; border-image:var(--bi-brush); color:#fff1d6; font:400 19px/1.2 var(--hand); padding:11px 32px 13px; white-space:nowrap; max-width:92vw; box-sizing:border-box; overflow:hidden; text-overflow:ellipsis; pointer-events:none; }
+@media (min-aspect-ratio:1/1) { #g-sheet.note { max-height:none; } }
+#g-toast { position:fixed; left:50%; top:max(22%, calc(168px + env(safe-area-inset-top))); transform:translateX(-50%); z-index:5; border:1px solid transparent; border-image:var(--bi-brush); color:#fff1d6; font-weight:900; font-size:16.5px; line-height:1.2; padding:11px 32px 13px; white-space:nowrap; max-width:92vw; box-sizing:border-box; overflow:hidden; text-overflow:ellipsis; pointer-events:none; }
 #g-toast.good { border-image:var(--bi-brush_red); }
-#g-hint { border:1px solid transparent; border-image:var(--bi-tape); font:400 15px/1.2 var(--hand); padding:8px 20px 10px; text-align:center; pointer-events:none!important; }
+body.at-home #g-toast { top:calc(64px + env(safe-area-inset-top)); }
 #g-black { position:fixed; inset:0; background:#000; z-index:3; pointer-events:none; display:none; }
 body.at-home #pedals { display:none!important; }
+${PIN_CSS}
 `;
+
+/** A dab of a colour, as CSS has it. */
+function dabOf(look: LookName, name: string): string {
+  const { hex } = optionsOf(look).find((o) => o.name === name)!;
+  const c = `#${(hex ?? 0x2b2623).toString(16).padStart(6, '0')}`;
+  if (hex === undefined) return 'linear-gradient(135deg,#f3e8cf 46%,#231a16 47% 53%,#f3e8cf 54%)';
+  if (look === 'metal' && name === 'silver') return '#b9bec2';
+  if (look !== 'neon') return c;
+  return name === 'gate' ? 'radial-gradient(circle at 30% 30%,#ff4a2a,#2f8cff)' : `radial-gradient(circle,#fff 0 12%,${c} 42%,${c}66 100%),#231a16`;
+}
 
 export class Ui {
   private root = document.createElement('div');
   private money = document.createElement('div');
-  private foot = document.createElement('div');
+  private bar = document.createElement('div');
+  private hint = document.createElement('div');
+  readonly pins = new Pins();
   private sheet = document.createElement('div');
   private road = document.createElement('div');
   /** The left of the paper on the road: whatever else belongs under the job is put in here. */
@@ -251,7 +257,8 @@ export class Ui {
     this.money.id = 'g-money';
     this.money.dataset.act = 'tin';
     this.money.className = 'num';
-    this.foot.id = 'g-foot';
+    this.bar.id = 'g-bar';
+    this.hint.id = 'g-hint';
     this.sheet.id = 'g-sheet';
     this.road.id = 'g-road';
     this.toast.id = 'g-toast';
@@ -267,7 +274,12 @@ export class Ui {
     side.className = 'side';
     side.innerHTML = '<button data-act="open" data-with="ecu">ECU</button><button data-act="home">Go home</button><button data-act="unstick">Back on road</button>';
     this.road.append(this.roadLeft, side);
-    this.root.append(this.black, this.money, this.foot, this.sheet, this.road, this.toast);
+    this.root.append(this.black, this.pins.el, this.money, this.hint, this.bar, this.sheet, this.road, this.toast);
+    // (A mouse has no thumb to slide a row with: its wheel does it.)
+    this.bar.addEventListener('wheel', (e) => {
+      const row = (e.target as HTMLElement).closest<HTMLElement>('.row, .tabs');
+      if (row && Math.abs(e.deltaY) > Math.abs(e.deltaX)) row.scrollLeft += e.deltaY;
+    }, { passive: true });
     document.body.appendChild(this.root);
     // A phone sends a click only for a lone finger's tap, and this is driven with two thumbs: while one steers or
     // holds a pedal, the other's tap is a touch that goes down and comes up and nothing more. So a touch that comes
@@ -356,13 +368,13 @@ export class Ui {
   }
 
   /** What part of the page is left for the picture. */
-  free(open: boolean): Free {
+  free(): Free {
     const all = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
-    if (!open || this.sheet.style.display === 'none') return all;
-    const at = this.sheet.getBoundingClientRect();
-    // (The photographs of its doors stand over the paper's edge.)
-    const over = this.sheet.querySelector('#g-swing') ? 44 : 0;
-    return innerWidth >= innerHeight ? { ...all, right: at.left } : { ...all, top: 0, bottom: at.top - over };
+    if (this.sheet.style.display !== 'none') {
+      const at = this.sheet.getBoundingClientRect();
+      return innerWidth >= innerHeight ? { ...all, right: at.left } : { ...all, bottom: at.top };
+    }
+    return this.bar.style.display === 'none' ? all : { ...all, bottom: this.bar.getBoundingClientRect().top };
   }
 
   veil(dark: number): void {
@@ -382,56 +394,158 @@ export class Ui {
 
   /** Everything at home. `mode` says whether the car is standing, leaving, or away. */
   show(mode: 'home' | 'leaving' | 'road', save: Save, s: Showing, hint: string): void {
-    const home = mode === 'home';
     this.money.style.display = mode === 'road' ? 'none' : 'block';
     this.money.textContent = yen(save.money);
     this.road.style.display = mode === 'road' && !s.panel ? 'flex' : 'none';
-    const job = JOBS.find((j) => j.name === save.job);
-    this.foot.style.display = s.panel ? 'none' : 'flex';
-    if (home) {
-      this.foot.innerHTML = `${hint ? `<div id="g-hint">${hint}</div>` : ''}<button id="g-go" data-act="out">Drive out<small>${job ? `${job.load || job.title}, to ${job.to.split(',')[0]}` : 'No load: the open valley'}</small></button>
-      <div id="g-tabs">${[['jobs', 'Jobs'], ['parts', 'Parts'], ['ecu', 'ECU'], ['car', 'Car'], ['room', 'Room']].map(([k, t]) => `<button data-act="open" data-with="${k}"><span class="on-it ${k === 'car' ? 'wide' : ''}">${this.icon(k)}</span><span class="tape">${t}</span></button>`).join('')}</div>`;
-    } else this.foot.innerHTML = mode === 'leaving' ? `<div id="g-hint" style="position:fixed;left:50%;top:calc(66px + env(safe-area-inset-top));transform:translateX(-50%);white-space:nowrap">${hint}</div>` : '';
-    if (mode === 'leaving') this.foot.insertAdjacentHTML('beforeend', `<button data-act="stay" id="g-stay">Stay</button>`);
+    this.hint.style.display = hint ? 'block' : 'none';
+    this.hint.textContent = hint;
+    this.hint.className = mode === 'leaving' ? 'top' : '';
+    this.root.querySelector('#g-stay')?.remove();
+    // (One word at the top right, when there is one: to stay after all, or to throw the whole car open.)
+    const top = mode === 'leaving' ? ['stay', '', 'Stay'] : mode === 'home' && s.panel === 'car' && !s.group && !s.kind && s.side !== 'feel' ? ['swing', 'all', s.opens ? 'Shut her up' : 'Open her up'] : null;
+    if (top) this.root.insertAdjacentHTML('beforeend', `<button data-act="${top[0]}" data-with="${top[1]}" id="g-stay">${top[2]}</button>`);
 
-    const { sheet } = this;
-    const page = `${s.panel}/${s.panel === 'car' ? s.shelf + s.tab : s.panel === 'room' ? SPOTS[s.spot].kind : s.kind ?? ''}`;
-    const kept = sheet.dataset.page === page ? (sheet.querySelector('.in')?.scrollTop ?? 0) : 0;
-    const rowsAt = [...sheet.querySelectorAll('.chips, .row')].map((row) => row.scrollLeft);
-    sheet.dataset.page = page;
-    const tabsAt = sheet.querySelector('nav')?.scrollLeft ?? 0;
-    sheet.style.display = s.panel ? 'flex' : 'none';
-    sheet.className = s.panel === 'jobs' ? 'crt' : s.panel === 'ecu' ? 'ecu' : s.panel === 'note' ? 'note' : '';
-    if (!s.panel) return;
-    const [title, body] = this.panel(save, s);
-    const tabs = s.panel === 'car' ? `<nav>${TABS.map((t) => `<button class="${t.name === s.tab ? 'on' : ''}" data-act="tab" data-with="${t.name}">${t.title}</button>`).join('')}</nav>` : '';
-    sheet.innerHTML = `<header class="${tabs ? 'tabs' : ''}">${tabs || `<h2>${title}</h2>`}${s.panel === 'note' ? '' : '<button class="shut" data-act="close" aria-label="Close">×</button>'}</header><div class="in">${body}</div>${s.swings ? `<div id="g-swing">${(['doors', 'bonnet', 'boot'] as const).map((n) => `<button class="${s.swings![n] ? 'on' : ''}" data-act="swing" data-with="${n}" aria-pressed="${s.swings![n]}" aria-label="${s.swings![n] ? 'Shut' : 'Open'} the ${n}">${this.icon(n)}${n[0].toUpperCase()}${n.slice(1)}</button>`).join('')}</div>` : ''}`;
-    // (What is to be paid stands under the part that scrolls, always in reach.)
-    const buy = sheet.querySelector('.buy');
-    if (buy) sheet.append(buy);
-    sheet.querySelector('.in')!.scrollTop = kept;
-    if (tabs) sheet.querySelector('nav')!.scrollLeft = tabsAt;
-    for (const [i, chips] of sheet.querySelectorAll('.chips, .row').entries()) {
-      chips.scrollLeft = rowsAt[i] ?? 0;
-      const on = chips.querySelector<HTMLElement>('.on');
-      if (on && (on.offsetLeft < chips.scrollLeft || on.offsetLeft + on.offsetWidth > chips.scrollLeft + chips.clientWidth)) chips.scrollLeft = on.offsetLeft - 16;
+    // ---- The bar, when there is no sheet.
+    const { bar, sheet } = this;
+    const inBar = mode === 'home' && (!s.panel || s.panel === 'car' || s.panel === 'room');
+    bar.style.display = inBar ? 'block' : 'none';
+    if (inBar) {
+      const page = `${s.panel}/${s.side}/${s.group ?? s.kind ?? s.place}/${s.group ? s.shelf : s.place ? s.spot : ''}`;
+      const same = bar.dataset.page === page;
+      const at = [...bar.querySelectorAll('.row, .tabs')].map((r) => r.scrollLeft);
+      bar.dataset.page = page;
+      const [cls, html] = this.barOf(save, s);
+      bar.className = cls;
+      bar.innerHTML = html;
+      for (const [i, row] of [...bar.querySelectorAll<HTMLElement>('.row, .tabs')].entries()) {
+        if (same) row.scrollLeft = at[i] ?? 0;
+        // (Come to afresh, a row begins where what is chosen can be seen.)
+        const on = row.querySelector<HTMLElement>('.pick, .on');
+        const [left, right] = on ? [on.offsetLeft - row.offsetLeft, on.offsetLeft - row.offsetLeft + on.offsetWidth] : [0, 0];
+        if (on && (left < row.scrollLeft || right > row.scrollLeft + row.clientWidth)) row.scrollLeft = left - Math.max(16, (row.clientWidth - on.offsetWidth) / 2);
+      }
     }
+
+    // ---- A sheet.
+    const sheetUp = !!s.panel && !inBar;
+    const kept = sheet.dataset.page === s.panel ? (sheet.querySelector('.in')?.scrollTop ?? 0) : 0;
+    const tabsAt = sheet.querySelector('.tabs')?.scrollLeft ?? 0;
+    sheet.dataset.page = s.panel ?? '';
+    sheet.style.display = sheetUp ? 'flex' : 'none';
+    sheet.className = s.panel === 'jobs' ? 'crt' : s.panel === 'ecu' ? 'ecu' : s.panel === 'note' ? 'note' : '';
+    this.middle();
+    if (!sheetUp) return;
+    const [title, body, foot] = this.panel(save, s);
+    sheet.innerHTML = `<header><h2>${title}</h2>${s.panel === 'note' || s.panel === 'fit' ? '' : '<button class="shut" data-act="back" aria-label="Close"></button>'}</header><div class="in">${body}</div>${foot ? `<div class="foot ${s.panel === 'note' ? 'two' : ''}">${foot}</div>` : ''}`;
+    sheet.querySelector('.in')!.scrollTop = kept;
+    if (tabsAt) sheet.querySelector('.tabs')!.scrollLeft = tabsAt;
     this.turned = sheet.querySelector('#g-hold svg');
     if (s.fit) this.turn(s.fit);
+    this.middle();
+  }
+
+  /** Words that pass stand over the middle of the picture, and not over a sheet beside it. */
+  private middle(): void {
+    const { left, right } = this.free();
+    this.toast.style.left = `${(left + right) / 2}px`;
+    this.toast.style.maxWidth = `${(right - left) * 0.94}px`;
+  }
+
+  /** What the bar says: its class, and what is in it. */
+  private barOf(save: Save, s: Showing): [string, string] {
+    const { lines, sum } = basket(save, s.wears, s.picks);
+    const pay = lines.length ? `<button class="main num" data-act="pay">Checkout<small><span class="n">${lines.length} thing${lines.length > 1 ? 's' : ''}, </span>${yen(sum)}</small></button>` : '';
+    if (!s.panel) {
+      const job = JOBS.find((j) => j.name === save.job);
+      const to = (act: string, words: string, icon: string, wide = '') => `<button class="far-to" data-act="open" data-with="${act}"><span>${this.icon(icon).replace('<img', `<img class="${wide}"`)}</span>${words}</button>`;
+      return ['far', `<div class="head">${to('jobs', 'Jobs', 'jobs')}${to('car', 'Car', 'car', 'wide')}${to('room', 'Garage', 'room')}<button class="main" data-act="out">Drive<small>${lines.length ? `${lines.length} not paid for` : job ? job.load || job.title : 'No load'}</small></button></div>`];
+    }
+    const back = '<button class="back" data-act="back" aria-label="Back"></button>';
+    const tabs = (list: Array<[string, string, string]>, on: string, cls = '') => (list.length > 1 ? `<div class="tabs ${cls}">${list.map(([act, name, title]) => `<button class="${name === on ? 'on' : ''}" data-act="${act}" data-with="${name}" aria-pressed="${name === on}">${title}</button>`).join('')}</div>` : '');
+    const deep = (title: string, says: string, among: string, row: string) => ['deep', `<div class="head ${among ? 'many' : ''}">${back}<div class="what"><h2>${title}</h2>${says ? `<p>${says}</p>` : ''}</div>${among}${pay}</div>${row}`] as [string, string];
+
+    if (s.panel === 'room') {
+      const place = PLACES.find((p) => p.name === s.place);
+      if (!place) return ['', `<div class="head">${back}<div class="what"><h2>Garage</h2><p>${innerWidth < innerHeight ? 'Slide along, and tap a place' : 'Tap a place'}</p></div>${pay}</div>`];
+      const spot = SPOTS[s.spot];
+      const here = s.picks.hung[s.spot] ?? save.hung[s.spot] ?? null;
+      // (What has no picture yet is not for sale; and a gift that is not his yet stands at the end of the row, faint.)
+      const fits = DECOR.filter((d) => this.art.decor.has(d.name) && d.kind === spot.kind);
+      const mine = (name: DecorName) => save.decor.includes(name);
+      fits.sort((a, b) => Number(!!a.from && !mine(a.name)) - Number(!!b.from && !mine(b.name)) || Number(mine(b.name)) - Number(mine(a.name)));
+      const chosen = DECOR.find((d) => d.name === here);
+      const elsewhere = (name: DecorName) => SPOT_NAMES.some((n) => n !== s.spot && (s.picks.hung[n] ?? save.hung[n]) === name);
+      const row = `<div class="row"><button class="one ${here ? '' : 'on'}" data-act="decor" data-with=""><span class="none"></span>Nothing<em>&nbsp;</em></button>${fits
+        .map((d) => `<button class="one ${here === d.name ? (mine(d.name) ? 'on' : 'pick') : ''}" data-act="decor" data-with="${d.name}" ${d.from && !mine(d.name) ? 'disabled' : ''}><img src="${this.image('decor', d.name)}" alt="">${d.title}<em class="price">${mine(d.name) ? (elsewhere(d.name) ? 'Yours, elsewhere' : 'Yours') : d.from ? `Gift: ${JOBS.find((j) => j.name === d.from)!.tag.toLowerCase()} job` : yen(d.price!)}</em></button>`)
+        .join('')}</div>`;
+      return deep(place.title, chosen ? `<b>${chosen.title}</b>` : 'Nothing here yet', tabs(place.spots.map((n) => ['spot', n, SPOTS[n].tab ?? SPOTS[n].says]), s.spot), row);
+    }
+
+    // The car: its three sides, each with pins; then one thing.
+    const car = save.cars[save.car]!;
+    const kind = s.side === 'parts' ? kindNamed(s.kind) : undefined;
+    const group = s.side === 'looks' ? GROUPS.find((g) => g.name === s.group) : undefined;
+    const sides = `<div class="tabs sides">${([['looks', 'Looks'], ['parts', 'Parts'], ['feel', 'ECU']] as const).map(([n, t]) => `<button class="${s.side === n ? 'on' : ''}" data-act="side" data-with="${n}" aria-pressed="${s.side === n}">${t}</button>`).join('')}</div>`;
+    if (kind) {
+      const on = s.picks.parts[kind.name] ?? car.fitted[kind.name] ?? 0;
+      const best = car.bought[kind.name] ?? 0;
+      const now = bars(setUp(fittedFrom(car.fitted), car.dials));
+      const gains = (stage: number) => {
+        const then = bars(setUp(fittedFrom({ ...car.fitted, [kind.name]: stage }), car.dials));
+        const by = then.map(([name, v], i) => [name, Math.round((v / now[i][1] - 1) * 100)] as const).filter(([, d]) => Math.abs(d) > 1).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 2);
+        return by.length ? `<em class="${by[0][1] > 0 ? 'gain' : ''}">${by.map(([name, d]) => `${name} ${d > 0 ? '+' : '&minus;'}${Math.abs(d)}%`).join('<br>')}</em>` : '';
+      };
+      const says = (stage: number) => ((car.fitted[kind.name] ?? 0) === stage ? 'On the car' : stage <= best ? (stage ? 'Yours' : 'Free') : yen(kind.stages[stage - 1].price));
+      return deep(kind.title, on ? kind.stages[on - 1].says : kind.stock, '', `<div class="row">${[0, 1, 2, 3].map((n) => `<button class="one word ${n === on ? (n <= best ? 'on' : 'pick') : ''}" data-act="stage" data-with="${n}">${n ? kind.stages[n - 1].title : 'As it came'}${gains(n)}<em class="price">${says(n)}</em></button>`).join('')}</div>`);
+    }
+    if (s.side === 'feel') {
+      const preset = PRESETS.find((p) => same(p.dials, car.dials));
+      const own = car.setups.flatMap((d, i) => (d ? [`<button class="one word ${same(d, car.dials) && !preset ? 'on' : ''}" data-act="recall" data-with="${i}">Setup ${i + 1}<em>Your own</em></button>`] : []));
+      return ['deep', `<div class="head">${back}${sides}${pay}</div><div class="row">${PRESETS.map((p) => `<button class="one word ${p === preset ? 'on' : ''}" data-act="preset" data-with="${p.name}">${p.title}<em>${p.says}</em></button>`).join('')}${own.join('')}<button class="one word" data-act="open" data-with="ecu">Every dial &rsaquo;<em>Easy or drift handling, and 13 dials to turn yourself.</em></button></div>`];
+    }
+    if (group) return this.looksRow(save, s, group, deep, tabs);
+    return ['', `<div class="head">${back}${sides}${pay}</div>`];
+  }
+
+  private looksRow(save: Save, s: Showing, group: (typeof GROUPS)[number], deep: (title: string, says: string, among: string, row: string) => [string, string], tabs: (list: Array<[string, string, string]>, on: string) => string): [string, string] {
+    const mine = save.cars[save.car]!;
+    const shelves = shelvesOf(group.name, s.wears);
+    const shelf = shelves.includes(s.shelf) ? s.shelf : shelves[0];
+    const among = tabs(shelves.map((x) => ['shelf', x, SHELVES[x].title]), shelf);
+    const photo = (option: string) => `<img class="shot" data-photo="${shelf}/${option}" src="${this.photo(shelf, option) || NOTHING}" alt="">`;
+    if (shelf === 'stand') {
+      const on = STANDS.findIndex((x) => STANCE_NAMES.every((n) => x.stance[n] === mine.stance[n]));
+      return deep(group.title, on >= 0 ? `<b>${STANDS[on].title}</b>, free` : 'Set by hand', '', `<div class="row">${STANDS.map((x, i) => `<button class="one ${i === on ? 'on' : ''}" data-act="stand" data-with="${i}">${photo(String(i))}${x.title}<em>Free</em></button>`).join('')}<button class="one word" data-act="open" data-with="stance">By hand &rsaquo;<em>Front, rear, how far out and how much they lean.</em></button></div>`);
+    }
+    if (shelf === 'kit') {
+      const worn = kitWorn(s.wears);
+      const at = KIT_CHOICES.find((k) => k.name === worn);
+      return deep(group.title, at ? `<b>${at.title}</b>` : 'A mixture', among, `<div class="row">${KIT_CHOICES.map((k) => {
+        const more = wornLines(save, { ...mine.wears, ...kitOf(k.name) }).filter((l) => ['front', 'sides', 'rear', 'arches'].includes(l.look)).reduce((sum, l) => sum + l.price, 0);
+        return `<button class="one ${k.name === worn ? (more ? 'pick' : 'on') : ''}" data-act="kit" data-with="${k.name}">${photo(k.name)}${k.title}<em class="price">${more ? yen(more) : k.name === 'own' ? 'Free' : 'Yours'}</em></button>`;
+      }).join('')}</div>`);
+    }
+    const look = shelf as LookName;
+    const now = s.wears[look];
+    const says = (name: string, price: number) => (isFree(look, name) ? 'Free' : owns(save, look, name) ? 'Yours' : yen(price));
+    const options = optionsOf(look);
+    const chosen = options.find((o) => o.name === now)!;
+    const cls = (name: string) => (name === now ? (owns(save, look, name) ? 'on' : 'pick') : '');
+    const words = `<b>${chosen.title}</b>, ${says(chosen.name, chosen.price).replace(/^[FY]/, (c) => c.toLowerCase())}`;
+    if (SHELVES[shelf].as === 'dab')
+      return deep(group.title, words, among, `<div class="row"><div class="dabs">${options.map((o) => `<button class="${cls(o.name)}" data-act="wear" data-with="${look}:${o.name}" aria-label="${o.title}, ${says(o.name, o.price)}"><i style="background:${dabOf(look, o.name)}"></i></button>`).join('')}</div></div>`);
+    const as = SHELVES[shelf].as;
+    return deep(group.title, words, among, `<div class="row">${options.map((o) => `<button class="one ${as === 'word' ? 'word' : ''} ${cls(o.name)}" data-act="wear" data-with="${look}:${o.name}">${as === 'photo' ? photo(o.name) : as === 'rim' ? (o.name === 'own' ? '<span class="asis"></span>' : `<img src="${this.image('wheels', o.name)}" alt="">`) : ''}${o.title}<em class="price">${says(o.name, o.price)}</em></button>`).join('')}</div>`);
   }
 
   /** A photograph asked for earlier is ready. */
   developed(shelf: Shelf, option: string, url: string): void {
-    this.sheet.querySelectorAll<HTMLImageElement>(`img[data-photo="${shelf}/${option}"]`).forEach((img) => (img.src = url));
+    this.root.querySelectorAll<HTMLImageElement>(`img[data-photo="${shelf}/${option}"]`).forEach((img) => (img.src = url));
   }
 
-  private bars(now: Array<[string, number]>, then: Array<[string, number]> = now, two = false): string {
+  private bars(now: Array<[string, number]>): string {
     // (The mark at two fifths is the car as it was found; the end is two and a half times that.)
-    const at = (v: number) => Math.min(100, Math.max(2, v * 40)).toFixed(1);
-    return `<div class="bars ${two ? 'two' : ''}">${now.map(([name, v], i) => {
-      const next = then[i][1];
-      return `<span>${name}</span><i class="${next < v ? 'less' : ''}"><u style="width:${at(Math.max(v, next))}%"></u><b style="width:${at(Math.min(v, next))}%"></b></i>`;
-    }).join('')}</div>`;
+    return `<div class="bars">${now.map(([name, v]) => `<span>${name}</span><i><b style="width:${Math.min(100, Math.max(2, v * 40)).toFixed(1)}%"></b></i>`).join('')}</div>`;
   }
   /** One slider. `o` is where its nought is. */
   private dial(kind: 'dial' | 'stance', name: string, title: string, at: number, from: number, to: number, low: string, high: string, unit = '', idle = false): string {
@@ -446,7 +560,7 @@ export class Ui {
     const { dials } = mine;
     const preset = PRESETS.find((p) => same(p.dials, dials));
     const ownAt = mine.setups.findIndex((d) => d && same(d, dials));
-    return `<div class="chips">${PRESETS.map((p) => `<button class="${p === preset ? 'on' : ''}" data-act="preset" data-with="${p.name}" aria-pressed="${p === preset}">${p.title}</button>`).join('')}</div><p class="says">${preset?.says ?? (ownAt >= 0 ? `Your own setup ${ownAt + 1}.` : 'Your own hand. Keep it below if you like it.')}</p>${this.bars(bars(setUp(fittedFrom(mine.fitted), dials)), undefined, true)}`;
+    return `<div class="tabs">${PRESETS.map((p) => `<button class="${p === preset ? 'on' : ''}" data-act="preset" data-with="${p.name}" aria-pressed="${p === preset}">${p.title}</button>`).join('')}</div><p class="says">${preset?.says ?? (ownAt >= 0 ? `Your own setup ${ownAt + 1}.` : 'Your own hand. Keep it below if you like it.')}</p>${this.bars(bars(setUp(fittedFrom(mine.fitted), dials)))}`;
   }
   private ownSetups(save: Save): string {
     const mine = save.cars[save.car]!;
@@ -457,9 +571,9 @@ export class Ui {
     const { sheet } = this;
     const head = sheet.querySelector('#g-setups');
     if (head) {
-      const at = head.querySelector('.chips')?.scrollLeft ?? 0;
+      const at = head.querySelector('.tabs')?.scrollLeft ?? 0;
       head.innerHTML = this.setupsHead(save);
-      head.querySelector('.chips')!.scrollLeft = at;
+      head.querySelector('.tabs')!.scrollLeft = at;
       sheet.querySelector('#g-own')!.innerHTML = this.ownSetups(save);
     }
     const mine = save.cars[save.car]!;
@@ -470,46 +584,31 @@ export class Ui {
     });
   }
 
-  private pay(save: Save, act: string, with_: string, words: string, price: number): string {
-    const short = price - save.money;
-    return `<button class="main" data-act="${act}" data-with="${with_}" ${short > 0 ? 'disabled' : ''}>${short > 0 ? `${yen(price)}: you are ${yen(short)} short` : price ? `${words}, ${yen(price)}` : words}</button>`;
-  }
-
-  private panel(save: Save, s: Showing): [string, string] {
+  /** What is on a sheet: its title, what it says, and what stands under the part that scrolls. */
+  private panel(save: Save, s: Showing): [string, string, string?] {
     if (s.panel === 'jobs')
       return [
         'JOB BOARD',
         `${JOBS.map((j: Job) => {
           const on = save.job === j.name;
-          const times = save.done[j.name as JobName] ?? 0;
           const best = save.best[j.name as JobName] ?? 0;
-          return `<button class="job ${on ? 'on' : ''}" data-act="job" data-with="${j.name}" aria-pressed="${on}"><span class="tag">${j.tag}</span><b>${j.title}</b><p>${j.asks}</p><span class="pays">${paysFor(j).map((line) => `<span>${line}</span>`).join('')}</span><span class="pay" style="margin-top:6px"><span>${times ? `done ${times} time${times > 1 ? 's' : ''}${best ? `, best ${yen(best)}` : ''}` : `to ${j.to.split(',')[0]}`}</span><span>${on ? 'LOADED &#9632;' : 'TAKE IT &gt;'}</span></span></button>`;
-        }).join('')}<p class="foot">Each job is paid for one thing done well. Only hot food is paid for speed. More work is found in the town, from whoever waves.</p>`,
+          return `<button class="job ${on ? 'on' : ''}" data-act="job" data-with="${j.name}" aria-pressed="${on}"><span class="t"><span>${on ? '&#9632; ' : ''}${j.title}</span><span>${yen(j.kind === 'sideways' ? j.slide * (j.most ?? 4) + j.pays : j.pays)}</span></span><p>${j.asks}</p><span class="pays">${on ? `${paysFor(j).map((line) => `<span>${line}</span>`).join('')}<span>LOADED. TAP TO PUT IT BACK</span>` : best ? `<span>best ${yen(best)}</span>` : ''}</span></button>`;
+        }).join('')}<p class="foot">More work is found in the town, from whoever waves.</p>`,
       ];
-    if (s.panel === 'parts') {
-      const mine = save.cars[save.car]!;
-      const kind = kindNamed(s.kind);
-      const pips = (name: KindName) => `<span class="pips">${[1, 2, 3].map((n) => `<i class="${n <= (mine.fitted[name] ?? 0) ? 'on' : n <= (mine.bought[name] ?? 0) ? 'mine' : ''}"></i>`).join('')}</span>`;
-      if (!kind)
-        return [
-          'The rack',
-          `<div class="rack four">${KINDS.map((k) => {
-            const next = k.stages[mine.bought[k.name] ?? 0];
-            return `<button class="thing" data-act="kind" data-with="${k.name}"><img src="${this.image('parts', k.name)}" alt="">${k.title}${pips(k.name)}<em>${next ? yen(next.price) : 'The best'}</em></button>`;
-          }).join('')}</div><p style="color:var(--soft);margin:12px 0 0;font-size:13.5px">Every part makes her better. How she feels is set with the ECU, for nothing.</p>`,
-        ];
-      const on = mine.fitted[kind.name] ?? 0;
-      const best = mine.bought[kind.name] ?? 0;
-      const at = Math.min(3, Math.max(1, s.stage));
-      const stage = kind.stages[at - 1];
-      const now = bars(setUp(fittedFrom(mine.fitted), mine.dials));
-      const then = bars(setUp(fittedFrom({ ...mine.fitted, [kind.name]: at }), mine.dials));
+    if (s.panel === 'pay') {
+      const { lines, sum } = basket(save, s.wears, s.picks);
+      const short = sum - save.money;
       return [
-        kind.title,
-        `<div class="part"><img src="${this.image('parts', kind.name)}" alt="">${this.bars(now, then)}</div>
-        ${kind.stages.map((st, i) => `<button class="stage ${i + 1 === at ? 'on' : ''}" data-act="stage" data-with="${i + 1}" aria-pressed="${i + 1 === at}"><b>${st.title}</b><em>${i + 1 === on ? 'On the car' : i + 1 <= best ? 'Yours' : yen(st.price)}</em><span>${st.says}</span></button>`).join('')}
-        <div class="buy">${on === at ? `<button class="main" data-act="fit" data-with="0">Take it off</button>` : at <= best ? `<button class="main" data-act="fit" data-with="${at}">Put it on</button>` : this.pay(save, 'buy', String(at), 'Buy and fit', stage.price)}<button class="plain" data-act="kind" data-with="">The rack</button></div>`,
+        'Checkout',
+        `<ul class="lines">${lines.map((l) => `<li>${this.lineShot(l)}<div><b>${l.title}</b><span>${l.says}</span></div><span class="num">${yen(l.price)}</span><button class="off" data-act="unpick" data-with="${l.id}" aria-label="Leave out ${l.title}"></button></li>`).join('')}</ul>`,
+        `<div class="sum num"><span class="all">Total</span><span class="all">${yen(sum)}</span>${short > 0 ? `<span class="short">You have ${yen(save.money)}</span><span class="short">${yen(short)} short</span>` : `<span>Left in the tin</span><span>${yen(-short)}</span>`}</div>
+        <button class="main" data-act="buy" ${short > 0 ? 'disabled' : ''}>${short > 0 ? 'Leave something out' : 'Pay'}</button>
+        ${s.trial && short > 0 ? '<button class="plain" data-act="lend">Put in ¥100,000, to try things</button>' : ''}<button class="plain" data-act="${s.leaving ? 'out' : 'empty'}" ${s.leaving ? 'data-with="without"' : ''}>${s.leaving ? 'Drive without them' : 'Put it all back'}</button>`,
       ];
+    }
+    if (s.panel === 'stance') {
+      const st = save.cars[save.car]!.stance;
+      return ['Stance, by hand', STANCE_NAMES.map((n) => this.dial('stance', n, STANCE[n].title, st[n], STANCE[n].from, STANCE[n].to, STANCE[n].low, STANCE[n].high, STANCE[n].unit)).join('')];
     }
     if (s.panel === 'ecu') {
       const mine = save.cars[save.car]!;
@@ -517,14 +616,14 @@ export class Ui {
       return [
         'ECU',
         `<div id="g-setups">${this.setupsHead(save)}</div>
-        <div class="seg" style="margin:0 0 6px"><button class="${s.easy ? 'on' : ''}" data-act="handling" data-with="easy">Easy handling</button><button class="${s.easy ? '' : 'on'}" data-act="handling" data-with="drift">Drift handling</button></div>
-        <p class="says" style="margin:0">${s.easy ? 'She helps: she holds her line, and slides while the handbrake is held.' : 'No help: firm steering with the throttle down is enough to slide.'}</p>
+        <div class="tabs"><button class="${s.easy ? 'on' : ''}" data-act="handling" data-with="easy" aria-pressed="${s.easy}">Easy handling</button><button class="${s.easy ? '' : 'on'}" data-act="handling" data-with="drift" aria-pressed="${!s.easy}">Drift handling</button></div>
+        <p class="says">${s.easy ? 'She helps: she holds her line, and slides while the handbrake is held.' : 'No help: firm steering with the throttle down is enough to slide.'}</p>
         ${DIALS.map((d) => {
           const head = d.group === group ? '' : `<h3>${(group = d.group)}</h3>`;
           const idle = !!d.needs && !mine.fitted[d.needs];
           return head + this.dial('dial', d.name, idle ? `${d.title} (none fitted)` : d.title, mine.dials[d.name] ?? 0, d.from, d.to, d.low, d.high, '', idle);
         }).join('')}
-        <h3>Your own setups</h3><div id="g-own" style="margin-top:8px">${this.ownSetups(save)}</div>`,
+        <h3>Your own setups</h3><div id="g-own">${this.ownSetups(save)}</div>`,
       ];
     }
     if (s.panel === 'fit' && s.fit) {
@@ -535,78 +634,24 @@ export class Ui {
         return `<g transform="translate(${100 + Math.sin(a) * 52} ${100 - Math.cos(a) * 52})"><circle r="21" fill="none" stroke="#231a16" stroke-opacity=".2" stroke-width="5"/><circle class="arc" r="21" fill="none" stroke="#c8412f" stroke-width="5" stroke-dasharray="0 132" transform="rotate(-90)"/><g class="nut"><path d="M0 -14 L12.1 -7 V7 L0 14 L-12.1 7 V-7 Z" fill="#c9ccc6" stroke="#231a16" stroke-width="2.6"/><circle r="5.4" fill="#6b716f" stroke="#231a16" stroke-width="2"/><path class="mark" d="M0 -13 V-6" stroke="#c8412f" stroke-width="3.4"/></g></g>`;
       }).join('');
       return [
-        s.fit.stage ? kind.stages[s.fit.stage - 1].title : kind.stock,
-        `<div class="bolts"><button id="g-hold" aria-label="Hold to tighten"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="94" fill="#8f9a9a" stroke="#231a16" stroke-width="4"/><circle cx="100" cy="100" r="84" fill="#aab2b0" stroke="#231a16" stroke-opacity=".35" stroke-width="2"/><circle cx="100" cy="100" r="17" fill="#6b7473" stroke="#231a16" stroke-width="3"/>${nuts}</svg></button><div><p id="g-turns"></p><p style="margin:0;color:var(--soft)">Press and hold until it bites, then let go for the next.</p></div></div>`,
-      ];
-    }
-    if (s.panel === 'car') return ['The car', this.carPanel(save, s)];
-    if (s.panel === 'room') {
-      const spot = SPOTS[s.spot];
-      const here = save.hung[s.spot];
-      // (What has no picture yet is not for sale, and a kind of place with nothing for it is not spoken of.)
-      const drawn = DECOR.filter((d) => this.art.decor.has(d.name));
-      const fits = drawn.filter((d) => d.kind === spot.kind);
-      const kinds = SPOT_KINDS.filter(([kind]) => drawn.some((d) => d.kind === kind));
-      const places = SPOT_NAMES.filter((n) => SPOTS[n].kind === spot.kind);
-      const tried = decorNamed(s.tries);
-      return [
-        'The room',
-        `<div class="chips">${kinds.map(([kind, title]) => `<button class="${kind === spot.kind ? 'on' : ''}" data-act="spot" data-with="${SPOT_NAMES.find((n) => SPOTS[n].kind === kind)}">${title}</button>`).join('')}</div>
-        ${places.length > 1 ? `<div class="chips where">${places.map((n) => `<button class="${n === s.spot ? 'on' : ''}" data-act="spot" data-with="${n}">${SPOTS[n].says}${save.hung[n] ? ' •' : ''}</button>`).join('')}</div>` : ''}
-        <div class="rack">${fits.map((d) => {
-          const mine = save.decor.includes(d.name);
-          const job = JOBS.find((j) => j.name === d.from);
-          const elsewhere = SPOT_NAMES.some((n) => n !== s.spot && save.hung[n] === d.name);
-          return `<button class="thing ${(s.tries ?? here) === d.name ? 'on' : ''} ${mine || !d.from ? '' : 'far'}" data-act="decor" data-with="${d.name}" ${!mine && d.from ? 'disabled' : ''}><img src="${this.image('decor', d.name)}" alt="">${d.title}<em>${here === d.name ? 'Take it down' : mine ? (elsewhere ? 'Move it here' : 'Put it here') : d.from ? `A gift: ${job!.tag.toLowerCase()} job` : yen(d.price!)}</em></button>`;
-        }).join('')}</div>${tried ? `<div class="buy">${this.pay(save, 'keep_decor', '', 'Buy it', tried.price!)}<button class="plain" data-act="untry">Undo</button></div>` : ''}`,
+        kind.stages[s.fit.stage - 1].title,
+        `<div class="bolts"><button id="g-hold" aria-label="Hold to tighten"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="94" fill="#8f9a9a" stroke="#231a16" stroke-width="4"/><circle cx="100" cy="100" r="84" fill="#aab2b0" stroke="#231a16" stroke-opacity=".35" stroke-width="2"/><circle cx="100" cy="100" r="17" fill="#6b7473" stroke="#231a16" stroke-width="3"/>${nuts}</svg></button><div><p id="g-turns"></p>Hold until it bites, let go, and hold for the next.</div></div>`,
+        `<button class="plain" data-act="skip">${s.fit.more ? `Have all ${s.fit.more + 1} fitted for you` : 'Have it fitted for you'}</button>`,
       ];
     }
     const note = s.note!;
-    // On a page with little height (a small phone, or a phone on its side) a card's buttons are a foot row under the
-    // part that scrolls, so that both stay in sight and off its words. On a tall upright page they stay in the card
-    // as they were: there the foot row left a black band across the top of the picture while a card was up (seen in
-    // every picture of a card on 25 December 2026, and not yet understood), and the card fits as it is.
-    const short = innerHeight < 700 || innerWidth >= innerHeight;
-    return [note.title, `${note.face ? `<div class="face"><img src="${note.face.picture}" alt=""><div><b>${note.face.called}</b><span>${note.face.at}</span></div></div>` : ''}${note.words ? `<p class="said">${note.words}</p>` : ''}${note.rows.length ? `<table>${note.rows.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</table>` : ''}${short ? '<div class="buy">' : ''}${note.buttons.map(([act, words], i) => `<button class="${i ? 'plain' : 'main'}" data-act="${act}">${words}</button>`).join('')}${short ? '</div>' : ''}`];
+    return [note.title, `${note.face ? `<div class="face"><img src="${note.face.picture}" alt=""><div><b>${note.face.called}</b><span>${note.face.at}</span></div></div>` : ''}${note.words ? `<p class="said">${note.words}</p>` : ''}${note.rows.length ? `<table>${note.rows.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</table>` : ''}`, note.buttons.map(([act, words], i) => `<button class="${i ? 'plain' : 'main'}" data-act="${act}">${words}</button>`).join('')];
   }
 
-  private carPanel(save: Save, s: Showing): string {
-    const mine = save.cars[save.car]!;
-    const { things, sum } = basket(save, s.wears);
-    const buys = things.length ? `<div class="buy">${this.pay(save, 'keep', '', things.length === 1 ? `Buy ${things[0].title.toLowerCase()}` : `Buy all ${things.length}`, sum)}<button class="plain" data-act="undo">Undo</button></div>` : '';
-    if (s.tab === 'stance') {
-      const st = mine.stance;
-      return `<div class="chips">${STANDS.map((x, i) => `<button class="${STANCE_NAMES.every((n) => x.stance[n] === st[n]) ? 'on' : ''}" data-act="stand" data-with="${i}">${x.title}</button>`).join('')}</div>
-        ${STANCE_NAMES.map((n) => this.dial('stance', n, STANCE[n].title, st[n], STANCE[n].from, STANCE[n].to, STANCE[n].low, STANCE[n].high, STANCE[n].unit)).join('')}
-        <p style="color:var(--soft);margin:8px 0 0;font-size:13.5px">Free: it is a spanner and ten minutes. Only looks, and changes nothing about how she drives.</p>${buys}`;
-    }
-    const tab = TABS.find((t) => t.name === s.tab)!;
-    const shelves = tab.shelves.filter((shelf) => shelf === 'kit' || counts(s.wears, shelf));
-    const shelf = shelves.includes(s.shelf) ? s.shelf : shelves[0];
-    const chips = shelves.length > 1 ? `<div class="chips">${shelves.map((x) => `<button class="${x === shelf ? 'on' : ''}" data-act="shelf" data-with="${x}">${SHELVES[x].title}</button>`).join('')}</div>` : '';
-    const photo = (option: string) => `<img data-photo="${shelf}/${option}" src="${this.photo(shelf, option) || NOTHING}" alt="">`;
-    if (shelf === 'kit') {
-      const worn = kitWorn(s.wears);
-      return `${chips}<div class="shots">${KIT_CHOICES.map((k) => {
-        const more = basket(save, { ...mine.wears, ...kitOf(k.name) }).sum;
-        return `<button class="thing ${k.name === worn ? 'on' : ''}" data-act="kit" data-with="${k.name}">${photo(k.name)}${k.title}<em>${k.name === worn && !more ? 'On the car' : more ? yen(more) : 'Yours'}</em></button>`;
-      }).join('')}</div>${buys}`;
-    }
-    const look = shelf as LookName;
-    const now = s.wears[look];
-    const as = SHELVES[shelf].as;
-    const says = (name: string, price: number) => (owns(save, look, name) ? (mine.wears[look] === name ? 'On the car' : isFree(look, name) ? 'Free' : 'Yours') : yen(price));
-    const options = optionsOf(look);
-    if (as === 'dab') {
-      const chosen = options.find((o) => o.name === now)!;
-      return `${chips}<div class="paints">${options.map((o) => {
-        const c = `#${(o.hex ?? 0x2b2623).toString(16).padStart(6, '0')}`;
-        const paint = o.hex === undefined ? 'linear-gradient(135deg,#cbb98f 46%,#231a16 47% 53%,#cbb98f 54%)' : look === 'metal' && o.name === 'silver' ? '#b9bec2' : look === 'neon' ? (o.name === 'gate' ? 'radial-gradient(circle at 30% 30%,#ff4a2a,#2f8cff)' : `radial-gradient(circle,#fff 0 12%,${c} 42%,${c}66 100%),#231a16`) : c;
-        return `<button class="${o.name === now ? 'on' : ''} ${owns(save, look, o.name) ? '' : 'new'}" style="background:${paint}" data-act="wear" data-with="${look}:${o.name}" aria-label="${o.title}"></button>`;
-      }).join('')}</div><div class="line"><b>${chosen.title}</b><span>${says(chosen.name, chosen.price)}</span></div>${buys}`;
-    }
-    const cls = as === 'photo' ? 'shots' : 'rack';
-    return `${chips}<div class="${cls}">${options.map((o) => `<button class="thing ${o.name === now ? 'on' : ''}" ${as === 'word' ? 'style="min-height:64px;justify-content:center"' : ''} data-act="wear" data-with="${look}:${o.name}">${as === 'photo' ? photo(o.name) : as === 'rim' ? (o.name === 'own' ? '<span class="asis"></span>' : `<img src="${this.image('wheels', o.name)}" alt="">`) : ''}${o.title}<em>${says(o.name, o.price)}</em></button>`).join('')}</div>${buys}`;
+  /** The small picture of a thing on the receipt. */
+  private lineShot({ shows }: Line): string {
+    if (shows.kind === 'part') return `<img src="${this.image('parts', shows.part)}" alt="">`;
+    if (shows.kind === 'decor') return `<img src="${this.image('decor', shows.decor)}" alt="">`;
+    const { look, option } = shows;
+    if (look === 'wheel') return `<img src="${this.image('wheels', option)}" alt="">`;
+    if (SHELVES[look].as === 'dab') return `<span class="dab" style="background:${dabOf(look, option)}"></span>`;
+    if (SHELVES[look].as === 'word') return '<span></span>';
+    return `<img data-photo="${look}/${option}" src="${this.photo(look, option) || NOTHING}" alt="">`;
   }
 
   /** The nuts as they are now: called while one is being turned, without drawing the paper again. */
@@ -654,4 +699,3 @@ export class Ui {
   }
 }
 
-export const decorTitle = (name: DecorName): string => decorNamed(name)!.title;

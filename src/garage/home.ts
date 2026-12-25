@@ -9,7 +9,8 @@ import { byDay, PaintedScene } from '../labs/house/paintedScene';
 import { pictureTexture } from '../labs/house/pictures';
 import { holdToDoor } from '../labs/house/rooms';
 import type { Art } from './art';
-import { DECOR, KINDS, type DecorName, type Hung, type KindName, type Stages } from './goods';
+import { Dressing } from './dressing';
+import { DECOR, decorNamed, KINDS, type DecorName, type Hung, type Stages } from './goods';
 import { DESK, DOOR, GARAGE_FIT, garageCamera, RACK, rackPlace, SCREEN, SPOT_NAMES, SPOTS, TABLE, type SpotName } from './place';
 
 /**
@@ -19,8 +20,7 @@ import { DESK, DOOR, GARAGE_FIT, garageCamera, RACK, rackPlace, SCREEN, SPOT_NAM
  *   the picture      never moves; the eye never moves. On a phone a window slides over it, as over a large print
  *   the outside      what is seen through the door when it is up: the real pass, drawn once from where the eye would be
  *   the roller door  the door as it is painted, lifted out of the picture and rolled up behind the wall over it
- *   the cut-outs     parts on the rack, decorations in their places: flat drawings standing at a real depth, so the car
- *                    passes in front of them
+ *   the dressing     parts on the rack, decorations in their places: painted into the picture itself (dressing.ts)
  *   the car          stands on the turntable, and is turned on it
  *
  * The car leaves by being driven, through the same door code as the painted house (rooms.ts, holdToDoor).
@@ -31,6 +31,8 @@ export interface Free { left: number; top: number; right: number; bottom: number
 interface Box { u0: number; v0: number; u1: number; v1: number }
 
 const ROLLS_UP = 1.5;
+/** Shares of the picture's width to a pixel of the page, at the closest: the painting is kept 3456 dots wide. (The car may be looked at closer.) */
+const CLOSEST = 1 / 3300;
 /**
  * How the car stands on the turntable: its nose toward the eye, turned aside to be looked at, less so on a narrow page
  * (which would cut it off), and straight when something behind it is being looked at.
@@ -65,8 +67,8 @@ export class Home {
   private leaf: THREE.Mesh;
   private outside: THREE.Mesh;
   private sun: THREE.DirectionalLight;
-  private racked = new Map<KindName, THREE.Mesh>();
-  private kept = new Map<DecorName, THREE.Mesh>();
+  private dressing: Dressing;
+  private moving = new Map<DecorName, THREE.Mesh>();
   /** The painted top on the turntable, which turns with the car; and the picture on the roller door. */
   private tops: THREE.Object3D[] = [];
   private murals: THREE.Object3D[] = [];
@@ -85,7 +87,7 @@ export class Home {
   private shape: number;
 
   constructor(
-    art: Art,
+    private art: Art,
     room: HTMLCanvasElement,
     private car: Car,
     private looks: Looks,
@@ -137,44 +139,24 @@ export class Home {
       light.intensity = 1.4;
     }
 
-    // ---- The cut-outs.
-    const cut = (canvas: HTMLCanvasElement, tall: number, most: number, dim: number): THREE.Mesh => {
-      const aspect = canvas.width / canvas.height;
-      const high = Math.min(tall, most / aspect);
-      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(high * aspect, high), new THREE.MeshBasicMaterial({ map: pictureTexture(canvas), color: day.clone().multiplyScalar(dim), alphaTest: 0.4, transparent: true, side: THREE.DoubleSide }));
-      mesh.userData.high = high;
-      mesh.visible = false;
-      scene.add(mesh);
-      return mesh;
-    };
-    KINDS.forEach((kind, i) => {
-      const mesh = cut(art.parts.get(kind.name)!, 0.5, 0.52, 0.86);
-      mesh.position.copy(rackPlace(i));
-      mesh.position.y += mesh.userData.high / 2 + 0.03;
-      this.racked.set(kind.name, mesh);
-    });
-    const shine: THREE.Material[] = [];
+    // ---- What is put into the picture: see dressing.ts. Only what moves is still a sheet of its own: the picture on the
+    // roller door, which goes up with it, and the painted top on the turntable, which turns with the car.
+    this.dressing = new Dressing(room, this.eye, this.painted.camera);
     for (const decor of DECOR) {
       const drawn = art.decor.get(decor.name);
       // (Its sheet is not drawn yet.)
-      if (!drawn) continue;
-      let mesh: THREE.Mesh;
-      if (decor.kind === 'door' || decor.kind === 'table') {
-        const flat = decor.kind === 'table';
-        const shape = flat ? new THREE.CircleGeometry(TABLE.radius * 0.93, 72).rotateX(-Math.PI / 2) : new THREE.PlaneGeometry(DOOR.right - DOOR.left, DOOR.top);
-        // (A little of the painted steel is left to show through the paint on the turntable: its scratches and shine.)
-        mesh = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ map: pictureTexture(drawn), color: day.clone().multiplyScalar(0.86), transparent: true, opacity: flat ? 0.88 : 1, depthWrite: false, fog: false }));
-        // Before the unseen floor, which lays the car's shadow over it.
-        mesh.renderOrder = -2;
-        mesh.frustumCulled = false;
-        mesh.visible = false;
-        scene.add(mesh);
-        (flat ? this.tops : this.murals).push(mesh);
-      } else {
-        mesh = cut(drawn, decor.tall, decor.wide ?? 0.95, decor.lit ? 1.12 : 0.92);
-        if (decor.lit) shine.push(mesh.material as THREE.Material);
-      }
-      this.kept.set(decor.name, mesh);
+      if (!drawn || (decor.kind !== 'door' && decor.kind !== 'table')) continue;
+      const flat = decor.kind === 'table';
+      const shape = flat ? new THREE.CircleGeometry(TABLE.radius * 0.93, 72).rotateX(-Math.PI / 2) : new THREE.PlaneGeometry(DOOR.right - DOOR.left, DOOR.top);
+      // (A little of the painted steel is left to show through the paint on the turntable: its scratches and shine.)
+      const mesh = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ map: pictureTexture(drawn), color: day.clone().multiplyScalar(0.86), transparent: true, opacity: flat ? 0.88 : 1, depthWrite: false, fog: false }));
+      // Before the unseen floor, which lays the car's shadow over it.
+      mesh.renderOrder = -2;
+      mesh.frustumCulled = false;
+      mesh.visible = false;
+      scene.add(mesh);
+      (flat ? this.tops : this.murals).push(mesh);
+      this.moving.set(decor.name, mesh);
     }
 
     // ---- The computer's screen: a lit sheet over the painted glass, with words on it.
@@ -189,7 +171,7 @@ export class Home {
     this.drive = new LabDrive([], { minX: -2.6, maxX: 2.6, minZ: DOOR.z - 30, maxZ: TABLE.z + 0.6 });
     this.stand();
     const back = this.painted.scene.children.flatMap((c) => ((c as THREE.Mesh).isMesh ? [(c as THREE.Mesh).material as THREE.MeshBasicMaterial] : []));
-    for (const paint of back) if (paint.isMeshBasicMaterial && paint.map && paint.map !== tex && !shine.includes(paint)) this.pictures.push({ paint, full: paint.color.clone() });
+    for (const paint of back) if (paint.isMeshBasicMaterial && paint.map && paint.map !== tex) this.pictures.push({ paint, full: paint.color.clone() });
     this.painted.camera.traverse((c) => {
       const paint = (c as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined;
       if (paint?.isMeshBasicMaterial && paint.map) this.pictures.push({ paint, full: paint.color.clone() });
@@ -236,27 +218,24 @@ export class Home {
 
   /** Which parts stand on the rack (a kind whose best is on the car has nothing left there), and what hangs where. */
   furnish(onCar: Stages, hung: Hung): void {
-    for (const [name, mesh] of this.racked) mesh.visible = (onCar[name] ?? 0) < 3;
-    for (const mesh of this.kept.values()) mesh.visible = false;
+    const things: Parameters<Dressing['show']>[0] = new Map();
+    KINDS.forEach((kind, i) => {
+      if ((onCar[kind.name] ?? 0) < 3) things.set(`rack/${kind.name}`, { thing: { drawn: this.art.parts.get(kind.name)!, tall: 0.5, wide: 0.5 }, place: { at: rackPlace(i), kind: 'shelf', turn: 0 } });
+    });
+    for (const mesh of this.moving.values()) mesh.visible = false;
     for (const spot of SPOT_NAMES) {
-      const name = hung[spot];
-      if (!name) continue;
-      const { at, kind, turn, size = 1 } = SPOTS[spot];
-      const mesh = this.kept.get(name);
-      if (!mesh) continue;
-      mesh.visible = true;
-      mesh.position.copy(at);
-      if (kind === 'door') continue;
-      if (kind === 'table') {
-        mesh.position.y = 0.004;
-        continue;
+      const decor = decorNamed(hung[spot]);
+      const drawn = decor && this.art.decor.get(decor.name);
+      if (!decor || !drawn) continue;
+      const mesh = this.moving.get(decor.name);
+      if (!mesh) things.set(`${spot}/${decor.name}`, { thing: { drawn, tall: decor.tall, wide: decor.wide ?? 0.95, lit: decor.lit }, place: SPOTS[spot] });
+      else {
+        mesh.visible = true;
+        mesh.position.copy(SPOTS[spot].at);
+        if (decor.kind === 'table') mesh.position.y = 0.004;
       }
-      const high = (mesh.userData.high as number) * size;
-      mesh.scale.setScalar(size);
-      mesh.rotation.y = turn;
-      mesh.position.y += kind === 'hook' || kind === 'beam' ? -high / 2 + 0.03 : kind === 'poster' ? 0 : high / 2;
-      mesh.castShadow = kind === 'floor';
     }
+    this.dressing.show(things);
   }
 
   // ---- The window on the picture.
@@ -300,7 +279,7 @@ export class Home {
     if (spot.kind === 'table') return this.round([v(-TABLE.radius, 0, TABLE.z), v(TABLE.radius, 0, TABLE.z), v(0, 0, TABLE.z - TABLE.radius), v(0, 0, TABLE.z + TABLE.radius)], 0.01);
     if (spot.kind === 'beam') return this.round([middle.clone().add(v(-2.1 * (spot.size ?? 1), -1.1, 0)), middle.clone().add(v(2.1 * (spot.size ?? 1), 0.3, 0))], 0);
     if (spot.kind === 'floor') return this.round([middle.clone().add(v(-1, -0.15, 0)), middle.clone().add(v(1, 1.95, 0))], 0);
-    middle.y += spot.kind === 'hook' ? -0.3 : spot.kind === 'poster' ? 0 : 0.4;
+    middle.y += spot.kind === 'hook' ? -0.3 : spot.kind === 'poster' ? 0 : 0.2;
     // (On a side wall the room for it runs away from the eye.)
     if (spot.kind === 'poster' && spot.turn) return this.round([middle.clone().add(v(0, -0.62, -0.9)), middle.clone().add(v(0, 0.62, 0.9))], 0.02);
     return this.round([middle.clone().add(v(-0.6, -0.62, 0)), middle.clone().add(v(0.6, 0.62, 0))], 0);
@@ -311,13 +290,15 @@ export class Home {
     const wide = Math.max(1, free.right - free.left);
     const high = Math.max(1, free.bottom - free.top);
     // Pictures per pixel: enough to hold the box, and never so much that the free part of the page runs off the picture.
-    const per = Math.min(Math.max((box.u1 - box.u0) / wide, (box.v1 - box.v0) / shape / high), 1 / wide, 1 / shape / high);
+    // Nor any closer than the painting can bear: looked at closer than this it is a blur, whatever stands in it.
+    const least = this.view === 'desk' || this.view === 'rack' || (typeof this.view === 'object' && 'spot' in this.view) ? CLOSEST : CLOSEST / 2;
+    const per = Math.min(Math.max((box.u1 - box.u0) / wide, (box.v1 - box.v0) / shape / high, least), 1 / wide, 1 / shape / high);
     const [fw, fh] = [wide * per, high * per * shape];
     const slide = this.view === 'all' ? this.slid : 0;
     const u = Math.min(1 - fw, Math.max(0, (box.u0 + box.u1) / 2 - fw / 2 + slide));
     if (this.view === 'all') this.slid = u - ((box.u0 + box.u1) / 2 - fw / 2);
     const v = Math.min(1 - fh, Math.max(0, (box.v0 + box.v1) / 2 - fh / 2));
-    const want = { u: u - free.left * per, v: v - free.top * per * shape, w: innerWidth * per, h: innerHeight * per * shape };
+    const want = { u: u - free.left * per, v: Math.max(0, v - free.top * per * shape), w: innerWidth * per, h: innerHeight * per * shape };
     if (!this.window) this.window = want;
     else {
       const by = 1 - Math.exp(-dt * 5.5);
@@ -432,6 +413,7 @@ export class Home {
     this.dimmed += (this.dark - this.dimmed) * (1 - Math.exp(-dt * 3.5));
     const bright = 1 - this.dimmed;
     for (const { paint, full } of this.pictures) paint.color.copy(full).multiplyScalar(bright);
+    this.dressing.dim(bright);
     for (const { light, full } of this.lamps) light.intensity = full * (1 - this.dimmed * 0.8);
     this.looks.glow(dt, 0.55 + this.dimmed * 0.75);
     this.sun.target.position.set(drive.x, 0, drive.z);
@@ -446,6 +428,12 @@ export class Home {
     const ray = new THREE.Raycaster();
     ray.setFromCamera(new THREE.Vector2((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2), this.painted.camera);
     return this.looks.panels?.hit(ray) ?? null;
+  }
+
+  /** A place on the car, in its own metres (nose -z, its left -x), as it now stands in the room. */
+  onCar([x, y, z]: readonly [number, number, number]): THREE.Vector3 {
+    const { heading, x: cx, z: cz } = this.drive;
+    return new THREE.Vector3(cx + x * Math.cos(heading) + z * Math.sin(heading), y + this.jacked, cz - x * Math.sin(heading) + z * Math.cos(heading));
   }
 
   /** What a tap on the page fell on. */
