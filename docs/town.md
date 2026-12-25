@@ -205,6 +205,16 @@ The same evening. The owner: "can we remove the force holding of the drift direc
 
 The numbers are in [bench.md](bench.md#a-free-tail).
 
+**A try-out: no limit.** The owner then asked to try it without what leans on the tail past 45 degrees. It is a choice of its own, "Street, no limit", in the garage's ECU, a button on `?flat`, or `&handling=free` (`LabDrive.spins`); street handling itself is untouched. Held right in, the tail goes on out and past 65 degrees it is lost (`LOST_FROM`): the car goes round once and is caught. Letting go or steering the other way before that saves it.
+
+| Steering held right in from the tap, no limit | From 45 km/h | From 65 km/h | From 90 km/h |
+|---|---|---|---|
+| The car as found spins after | 2.3 s | 2.0 s | 1.9 s |
+| With every part | does not | 4.5 s | 2.9 s |
+| With every part and the Sideways preset | 2.3 s | 1.9 s | 1.7 s |
+
+It takes 1.2 to 1.4 s to go round, and leaves 27 to 47% of the speed. Let go at 60 degrees, no car goes past 63.
+
 The pattern is the one [other games were seen to use](research/real-places-and-games.md#1-drifting-on-a-mountain-road): one clear trigger, then a state of its own in which the steering places the car and does not spin it.
 
 The clumsy driver of the table above, down the real pass, with the handling before and now (the same run on both; since the pass and the handling have changed, he now hits 4, 5, 4 and 11 things, where just before this change he hit 3, 5, 4 and 16, and reaches the foot each time):

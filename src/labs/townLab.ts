@@ -95,7 +95,7 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
   button('names', () => ((names = !names), (labelLayer.style.display = names ? 'block' : 'none')), () => names);
   button('grade', () => (grade.on = !grade.on), () => grade.on);
   button('glow', () => (grade.glowing = !grade.glowing), () => grade.glowing);
-  button('drift handling', () => setHandling(drive, !drive.easy), () => !drive.easy);
+  button('drift handling', () => setHandling(drive, drive.easy ? 'drift' : 'easy'), () => !drive.easy);
 
   const labelLayer = document.createElement('div');
   labelLayer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2;display:none';
