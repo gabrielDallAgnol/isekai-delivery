@@ -230,7 +230,7 @@ export function makeCarLamps(ground: (x: number, z: number) => number = () => 0)
 
       // ---- The beam: from the nose, down the road. Half on at dusk, full at night.
       if (on) {
-        nose.set(0, 0.62, -1.9).applyMatrix4(car.matrixWorld);
+        nose.set(0, 0.62, (car.userData.beamFrom as number | undefined) ?? -1.9).applyMatrix4(car.matrixWorld);
         ahead.set(0, -0.15, -24).applyMatrix4(car.matrixWorld);
         beam.position.copy(nose);
         beam.target.position.copy(ahead);

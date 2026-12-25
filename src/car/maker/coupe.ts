@@ -1,0 +1,448 @@
+import * as THREE from 'three';
+import { curve, ease, facing, together, within, type Skin, type V3 } from './skin';
+import { back, beside, chain, from, joint, round, seen, Sheet, STUFF, VIEWS, type Path, type Side, type Stuff } from './sheet';
+
+/**
+ * The coupe, traced from the owner's model sheet (art/reference/car/sheet.jpg). Everything here is read off that
+ * drawing: a side view gives (z, y), the front and back views (x, y). The sheet has no view from above, so how far the
+ * nose and the roof draw in is an estimate between the other three.
+ */
+
+// ---- Its shape.
+/** Half its width by height, amidships: the sill, the tuck above it, the widest of the door, the shoulder. */
+const SIDE = curve([[0.1, 0.853], [0.2, 0.855], [0.3, 0.857], [0.42, 0.866], [0.55, 0.877], [0.66, 0.879], [0.75, 0.866], [0.83, 0.828], [0.92, 0.766], [1.02, 0.68], [1.15, 0.55]]);
+/** How much lower that shoulder sits, along the car: it falls with the bonnet and climbs a little to the tail. */
+const SHOULDER = curve([[-2.2, -0.01], [-1.3, -0.03], [-0.5, -0.02], [0.2, 0], [0.8, 0.02], [1.277, 0.05], [1.8, 0.1], [2.2, 0.15]]);
+const TAPER = curve([[-2.2, 0.018], [-1.3, 0.002], [-0.3, 0], [0.6, 0.001], [1.277, 0.004], [2.2, 0.02]]);
+const sideX = (z: number, y: number): number => SIDE(y + SHOULDER(z) * ease(y, 0.6, 0.86)) - TAPER(z);
+/** How far the nose and the tail reach beyond their axles, by height. */
+const NOSE = curve([[0.12, 0.872], [0.2, 0.876], [0.28, 0.872], [0.38, 0.884], [0.47, 0.897], [0.55, 0.893], [0.62, 0.862], [0.68, 0.822], [0.76, 0.76], [0.9, 0.64]]);
+const TAIL = curve([[0.15, 0.79], [0.25, 0.835], [0.35, 0.885], [0.45, 0.925], [0.54, 0.941], [0.605, 0.932], [0.65, 0.878], [0.7, 0.858], [0.8, 0.848], [0.9, 0.836], [1.0, 0.818], [1.1, 0.79]]);
+const AXLE = 1.277;
+/** Along its middle: the bonnet and the tail's deck (between them it runs on out of sight, under the cabin), and the glass and roof. */
+const DECK = curve([[-2.4, 0.9], [-2.1, 0.974], [-1.75, 1.018], [-1.2, 1.045], [-0.4, 1.05], [0.3, 1.01], [0.8, 0.976], [1.05, 0.95], [1.3, 0.915], [1.55, 0.866], [1.8, 0.796], [2, 0.713], [2.2, 0.6]]);
+const DECK_ROUND = curve([[-2.2, 0.07], [-1.6, 0.06], [-0.5, 0.06], [0.3, 0.1], [0.7, 0.098], [1, 0.08], [1.3, 0.057], [1.8, 0.03], [2.2, 0.03]]);
+const ROOF = curve([[-2.12, 0.62], [-2.02, 0.82], [-1.9, 0.965], [-1.76, 1.04], [-1.44, 1.18], [-1.1, 1.3], [-0.75, 1.376], [-0.38, 1.395], [-0.08, 1.38], [0.15, 1.322], [0.4, 1.198], [0.65, 1.054], [0.83, 0.945], [1, 0.84]]);
+const ROOF_ROUND = curve([[-1.9, 0.19], [-1.5, 0.19], [-1.1, 0.155], [-0.5, 0.115], [0, 0.14], [0.2, 0.21], [0.45, 0.28], [0.7, 0.3], [0.9, 0.3]]);
+/** How far the cabin's sides stand out, leaning in as they go up; and how they draw in to the front and the tail. */
+const CABIN = curve([[0.2, 0.66], [0.55, 0.76], [0.85, 0.792], [0.95, 0.75], [1.05, 0.702], [1.15, 0.65], [1.25, 0.594], [1.4, 0.5]]);
+const CABIN_IN = curve([[-2.0, 0.17], [-1.7, 0.1], [-1.3, 0.035], [-0.9, 0.006], [-0.4, 0], [0.1, 0], [0.5, 0.012], [0.9, 0.05]]);
+const HAUNCH = curve([[-2, 0.05], [-1.6, 0.05], [-1.2, 0.07], [-0.8, 0.045], [-0.3, 0.03], [0.3, 0.03], [0.9, 0.02]]);
+
+/** What a kit may do to the skin: move its side, its nose or its tail out, at a place. */
+export interface Moved {
+  side?: (z: number, y: number) => number;
+  nose?: (x: number, y: number) => number;
+  tail?: (x: number, y: number) => number;
+}
+export function skinOf(moved: Moved = {}): Skin {
+  return (x0, y, z) => {
+    const x = Math.abs(x0);
+    const end = z > 0 ? 1 : -1;
+    const dz = Math.max(0, z * end - AXLE);
+    // (Under the lamps the corners of the tail draw in as they go down.)
+    let wide = sideX(z, y) - (z < 0 ? 0.06 * ease(-z, 1.5, 2.2) * (1 - ease(y, 0.15, 0.55)) : 0);
+    if (moved.side) wide += moved.side(z, y);
+    let low = x / wide;
+    if (dz > 0) {
+      let long = end > 0 ? NOSE(y) : TAIL(y);
+      if (end > 0 && moved.nose) long += moved.nose(x, y);
+      if (end < 0 && moved.tail) long += moved.tail(x, y);
+      const n = end > 0 ? 3.5 : 5.4;
+      low = (low ** n + (dz / long) ** n) ** (1 / n);
+    }
+    const tub = within((low - 1) * 0.86, (y - DECK(z) + DECK_ROUND(z) * x * x) * 0.97, 0.05);
+    const cabin = within(within((x - CABIN(y) + CABIN_IN(z)) * 0.88, (y - ROOF(z) + ROOF_ROUND(z) * x * x) * 0.92, 0.055), 0.75 - y, 0.02);
+    return together(tub, cabin, HAUNCH(z));
+  };
+}
+export const SKIN = skinOf();
+
+// ---- Its joints: every line of the drawing, as one curve on that shape.
+const { side: S, front: F, back: B, top: T } = seen(SKIN);
+const on = (...through: V3[]): Path => joint(SKIN, through);
+/** Where a path crosses from one side of something to the other, it is cut in two. */
+function part(path: Path, where: (p: V3) => number): [Path, Path] {
+  for (let i = 1; i < path.length; i++) {
+    const [a, b] = [where(path[i - 1]), where(path[i])];
+    if (a === 0 || a * b < 0) {
+      const t = a / (a - b);
+      const [p, q] = [path[i - 1], path[i]];
+      const at: V3 = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t];
+      return [chain(path.slice(0, i), [at]), chain([at], path.slice(i))];
+    }
+  }
+  throw new Error('That path never crosses there');
+}
+const last = (p: Path): V3 => p[p.length - 1];
+/** An arch, seen from the side: from one height to another, over the wheel. `way` 1 begins at the side of the nose. */
+export const ARCH = { y: 0.362, r: 0.402 };
+function arch(axle: number, y0: number, way0: number, y1: number, way1: number, r = ARCH.r): Path {
+  const a0 = Math.atan2(y0 - ARCH.y, way0 * Math.sqrt(r * r - (y0 - ARCH.y) ** 2));
+  let a1 = Math.atan2(y1 - ARCH.y, way1 * Math.sqrt(r * r - (y1 - ARCH.y) ** 2));
+  if (way1 < 0 && a1 < 0) a1 += Math.PI * 2;
+  const many = Math.max(3, Math.ceil((Math.abs(a1 - a0) * r) / 0.022));
+  return Array.from({ length: many + 1 }, (_, i) => { const a = a0 + ((a1 - a0) * i) / many; return S(axle + Math.cos(a) * r, ARCH.y + Math.sin(a) * r); });
+}
+const along = (axle: number, y: number, way: number): number => axle + way * Math.sqrt(ARCH.r ** 2 - (y - ARCH.y) ** 2);
+
+const LEVEL = { nose: 0.66, wing: 0.569, crease: 0.438, tail: 0.642, boot: 0.759, sill: 0.16, chin: 0.163, hem: 0.25, quarter: 0.235 };
+// The front.
+const lidTop = on(F(0.422, LEVEL.nose), F(0.4215, 0.7), F(0.4225, 0.735), F(0.428, 0.753), F(0.446, 0.764), F(0.5, 0.765), F(0.6, 0.761), F(0.717, 0.752));
+const lidOut = on(F(0.717, 0.752), F(0.704, 0.7), F(0.69, LEVEL.nose));
+const lidFoot = on(F(0.69, LEVEL.nose), F(0.684, 0.638), F(0.67, 0.622), F(0.645, 0.6155), F(0.56, 0.614), F(0.47, 0.6145), F(0.443, 0.617), F(0.428, 0.629), F(0.4225, 0.645), F(0.422, LEVEL.nose));
+const noseLine = on(F(0, LEVEL.nose), F(0.14, LEVEL.nose), F(0.28, LEVEL.nose), F(0.422, LEVEL.nose));
+const bonnetSide = on(F(0.717, 0.752), T(0.7215, 1.5), T(0.72, 1.25), T(0.713, 0.98), T(0.694, 0.72));
+const bonnetBack = on(T(0, 0.862), T(0.3, 0.846), T(0.55, 0.79), T(0.694, 0.72));
+const wingDrop = on(F(0.69, LEVEL.nose), F(0.735, 0.651), F(0.77, 0.625), F(0.79, 0.598), F(0.8, LEVEL.wing));
+const wingFoot = on(last(wingDrop), S(1.74, LEVEL.wing), S(along(AXLE, LEVEL.wing, 1), LEVEL.wing));
+const chin = on(F(0, LEVEL.chin), F(0.3, LEVEL.chin), F(0.55, LEVEL.chin), F(0.72, LEVEL.chin), F(0.8, LEVEL.chin), S(along(AXLE, LEVEL.chin, 1), LEVEL.chin));
+// The glass.
+const screenFoot = on(T(0, 0.822), T(0.3, 0.805), T(0.55, 0.735), T(0.682, 0.65));
+const screenSide = on(last(screenFoot), F(0.645, 1.06), F(0.6, 1.166), F(0.556, 1.25));
+const screenTop = on(F(0.556, 1.25), F(0.538, 1.281), F(0.512, 1.303), F(0.47, 1.315), F(0.3, 1.327), F(0, 1.333));
+const rearTop = on(B(0, 1.327), B(0.3, 1.322), B(0.47, 1.31), B(0.515, 1.296), B(0.545, 1.272), B(0.566, 1.24));
+const rearSide = on(B(0.566, 1.24), B(0.605, 1.166), B(0.64, 1.088), B(0.657, 1.036));
+const rearFoot = on(last(rearSide), T(0.55, -1.703), T(0.32, -1.744), T(0, -1.757));
+/** Round the side windows: from the foot of the windscreen's pillar over the top, round the back, and along the belt again. */
+const frame = on(
+  S(0.53, 0.912), S(0.341, 1.05), S(0.153, 1.198), S(0.06, 1.252), S(-0.04, 1.285), S(-0.22, 1.309), S(-0.47, 1.31), S(-0.72, 1.288), S(-0.91, 1.236), S(-1.055, 1.163), S(-1.125, 1.102), S(-1.142, 1.058), S(-1.118, 1.012), S(-1.05, 0.983),
+  S(-0.9, 0.969), S(-0.6, 0.954), S(-0.04, 0.931), S(0.53, 0.912)
+);
+const [frameOver, frameBack] = part(frame, (p) => (p[2] < 0 && p[1] < 1.03 ? -1 : 1) * 1);
+/** (No line is drawn where this one runs: the roof goes over into the side.) */
+const spine = on(T(0, -0.985), T(0, -0.5), T(0, 0.092));
+spine[0] = rearTop[0];
+spine[spine.length - 1] = last(screenTop);
+const seamQuarter = on(last(frameOver), S(-1.35, 1.022), last(rearSide));
+const belt = frameBack;
+const [framePillar, frameTop] = part(frameOver, (p) => p[1] - 1.252);
+const seamPillar = on(F(0.556, 1.25), last(framePillar));
+/** The same, a finger's breadth further in: where the glass begins. */
+const glassRing: Path = (() => {
+  const inner = beside(SKIN, frame, -0.02);
+  // (At the front, where the two edges meet in a point, they cross; the ring is cut off there.)
+  for (let i = 0; i < 40; i++) {
+    for (let j = inner.length - 2; j > inner.length - 40; j--) {
+      const [a, b, c, d] = [inner[i], inner[i + 1], inner[j], inner[j + 1]];
+      const by = (b[2] - a[2]) * (d[1] - c[1]) - (b[1] - a[1]) * (d[2] - c[2]);
+      const s = ((c[2] - a[2]) * (d[1] - c[1]) - (c[1] - a[1]) * (d[2] - c[2])) / by;
+      const t = ((c[2] - a[2]) * (b[1] - a[1]) - (c[1] - a[1]) * (b[2] - a[2])) / by;
+      if (s >= 0 && s <= 1 && t >= 0 && t <= 1) {
+        const at: V3 = [a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s, a[2] + (b[2] - a[2]) * s];
+        return chain([at], inner.slice(i + 1, j + 1), [at]);
+      }
+    }
+  }
+  return inner;
+})();
+/** The pillar between the two side windows leans back a little: its front and its back edge. */
+const pillarAt = (z: number) => (p: V3) => p[2] - z + (p[1] - 0.95) * 0.12;
+const cutRing = (z: number): { front: Path; behind: Path; up: Path } => {
+  const [over, rest] = part(glassRing, pillarAt(z));
+  const [round_, under] = part(rest.slice(1), (p) => -pillarAt(z)(p));
+  const up = on(last(round_), [(last(round_)[0] + last(over)[0]) / 2, (last(round_)[1] + last(over)[1]) / 2, (last(round_)[2] + last(over)[2]) / 2], last(over));
+  return { front: chain(under, over), behind: chain([last(over)], round_), up };
+};
+const postFront = cutRing(-0.602);
+const postBack = cutRing(-0.655);
+// The door.
+const doorFront = on(S(0.572, 0.909), S(0.622, 0.86), S(0.655, 0.785), S(0.668, 0.69), S(0.668, 0.56), S(0.661, 0.45), S(0.645, 0.375), S(0.605, 0.32), S(0.535, 0.302));
+const doorFoot = on(last(doorFront), S(0.2, 0.302), S(-0.41, 0.302));
+const doorBack = on(last(doorFoot), S(-0.487, 0.316), S(-0.54, 0.358), S(-0.588, 0.44), S(-0.634, 0.59), S(-0.659, 0.73), S(-0.665, 0.83), S(-0.65, 0.91), S(-0.632, 0.9555));
+const doorTop = on(S(0.53, 0.912), S(0.572, 0.909));
+const beltDoor = part(belt, (p) => p[2] + 0.632);
+beltDoor[0][beltDoor[0].length - 1] = beltDoor[1][0] = last(doorBack);
+const [doorFrontUp, doorFrontLow] = part(doorFront, (p) => p[1] - LEVEL.crease);
+const [doorBackLow, doorBackUp] = part(doorBack, (p) => p[1] - LEVEL.crease);
+const creaseFront = on(S(along(AXLE, LEVEL.crease, -1), LEVEL.crease), last(doorFrontUp));
+const creaseBack = on(last(doorBackLow), S(along(-AXLE, LEVEL.crease, 1), LEVEL.crease));
+const sill = on(S(along(AXLE, LEVEL.sill, -1), LEVEL.sill), S(0.55, LEVEL.sill + 0.01), S(-0.5, LEVEL.sill + 0.01), S(along(-AXLE, LEVEL.sill, 1), LEVEL.sill));
+// The tail.
+const lampUp = on(B(0.363, LEVEL.boot), B(0.369, 0.797), B(0.387, 0.828), B(0.418, 0.851), B(0.46, 0.861), B(0.55, 0.863), B(0.632, 0.8625));
+const lampOut = on(B(0.632, 0.8625), B(0.7, 0.86), B(0.745, 0.85), B(0.776, 0.825), B(0.791, 0.775), B(0.799, 0.715), B(0.8, 0.668));
+const lampLow = on(B(0.8, 0.668), B(0.7, 0.665), B(0.55, 0.664), B(0.46, 0.665), B(0.416, 0.678), B(0.385, 0.703), B(0.368, 0.732), B(0.363, LEVEL.boot));
+const bootSide = on(last(rearSide), T(0.655, -1.78), B(0.643, 0.925), B(0.632, 0.8625));
+const bootLine = on(B(0, LEVEL.boot), B(0.2, LEVEL.boot), B(0.363, LEVEL.boot));
+const tailTop = on(B(0, LEVEL.tail), B(0.3, LEVEL.tail), B(0.6, LEVEL.tail), B(0.75, LEVEL.tail), S(-1.985, LEVEL.tail));
+const tailCut = on(last(tailTop), S(-1.985, 0.5), S(-1.982, 0.38), S(-1.972, 0.252));
+const hem = on(B(0, LEVEL.hem), B(0.3, LEVEL.hem), B(0.58, LEVEL.hem), S(-1.972, 0.252));
+const quarterHem = on(last(tailCut), S(-1.8, 0.242), S(along(-AXLE, LEVEL.quarter, -1), LEVEL.quarter));
+const lampDrop = on(last(lampOut), last(tailTop));
+/** Not joints: where two panels that look like one meet, with no line. */
+const seamWing = chain([last(bonnetBack)], on(last(screenFoot), T(0.715, 0.59), S(0.53, 0.912)));
+
+// ---- Its parts.
+/** The pieces that move by themselves, and the rest. */
+export const PIECES = ['shell', 'left', 'right', 'leftGlass', 'rightGlass', 'bonnet', 'boot', 'roof'] as const;
+export type Piece = (typeof PIECES)[number];
+export type Pieces = Record<Piece, Sheet>;
+/** Lines of ink: round glass and openings, along a joint, and where the drawing has only a crease. */
+const INK = { bold: 0.011, joint: 0.0068, fine: 0.0042 };
+
+const LOOK = { front: from([0.62, 0.55, 0.42]), rear: from([0.6, 0.45, -0.5]), over: from([0.25, 1, 0.12]), boot: from([0, 0.75, -0.7]), screen: from([0, 0.8, 0.6]), window: from([0, 0.9, -0.44]), nose: round(0.95, 1), tail: round(-1.1, -1) };
+const paint = { skin: SKIN, as: STUFF.paint };
+/** The same where the car turns fast, at its nose and its tail: cut finer, or the edge of a shadow is ragged there. */
+const turning = { ...paint, cell: [0.035, 0.022] as [number, number] };
+const closed = (path: Path): Path => [...path, path[0]];
+const ring = (view: (x: number, y: number) => V3, x: number, y: number, r: number, many = 28): Path => Array.from({ length: many }, (_, i) => { const a = (i / many) * Math.PI * 2; return view(x + Math.cos(a) * r, y + Math.sin(a) * r); });
+
+/** An edge turned in, so that it has thickness: a strip going `by` from it, which looks `way`. */
+function turnIn(sheet: Sheet, path: Path, by: V3, way: V3, as: Stuff = STUFF.dark, sides?: Side[]): void {
+  sheet.strip(path, path.map((p): V3 => [Math.max(0, p[0] + by[0]), p[1] + by[1], p[2] + by[2]]), { skin: SKIN, as, sides }, () => way, 1, true);
+}
+/** The same, all along a wheel's arch. */
+function lip(sheet: Sheet, path: Path, axle: number, deep = 0.12): void {
+  const middle = (path.length - 1) / 2;
+  sheet.strip(path, path.map((p): V3 => [p[0] - deep, p[1], p[2]]), { skin: SKIN, as: STUFF.dark }, (t) => { const p = path[Math.round(t * middle * 2)]; const [dy, dz] = [ARCH.y - p[1], axle - p[2]]; const far = Math.hypot(dy, dz); return [0, dy / far, dz / far]; });
+}
+
+/** The round tail lamps: how far out their middles are, how high, how big. */
+export const LAMP = { inner: 0.463, outer: 0.68, high: 0.76, radius: 0.07 };
+
+/** What never changes, whatever is bolted to the car. */
+export function fixed({ shell, left, right, leftGlass, rightGlass, boot, roof }: Pieces): void {
+  const glass = { skin: SKIN, as: STUFF.glass, cell: [0.09, 0.07] as [number, number] };
+  // The windscreen, its pillars, and the dark strip at its foot.
+  shell.panel(chain(screenFoot, screenSide, screenTop), LOOK.screen, glass);
+  shell.panel(chain(screenFoot, back(bonnetBack)), VIEWS.top, { skin: SKIN, as: STUFF.frame });
+  shell.panel(chain(screenSide, seamPillar, back(framePillar), back(seamWing).slice(0, -1)), LOOK.front, paint);
+  shell.line(chain(screenFoot, screenSide), SKIN, INK.bold);
+  // The roof, with everything behind the windscreen and over the belt.
+  const [one, two] = [chain(postFront.front, back(postFront.up)), chain(postBack.behind, postBack.up)];
+  roof.panel(chain(rearTop, rearSide, rearFoot), LOOK.window, glass);
+  roof.panel(chain(back(screenTop), seamPillar, frameTop, seamQuarter, back(rearSide), back(rearTop), spine), LOOK.over, paint);
+  roof.panel(frame, VIEWS.side, { skin: SKIN, as: STUFF.frame }, [one, two]);
+  roof.panel(two, VIEWS.side, glass);
+  for (const line of [chain(rearTop, rearSide, rearFoot), screenTop, frame]) roof.line(line, SKIN, INK.bold);
+  roof.line(closed(two), SKIN, INK.fine);
+  // The doors.
+  const crease = on(S(0.63, 0.462), S(0, 0.462), S(-0.565, 0.462));
+  const handle = on(S(-0.405, 0.8), S(-0.408, 0.825), S(-0.43, 0.839), S(-0.48, 0.845), S(-0.54, 0.846), S(-0.568, 0.838), S(-0.577, 0.81), S(-0.572, 0.782), S(-0.55, 0.769), S(-0.48, 0.767), S(-0.43, 0.77), S(-0.41, 0.78), S(-0.405, 0.8));
+  const grip = on(S(-0.417, 0.797), S(-0.45, 0.8), S(-0.515, 0.801), S(-0.543, 0.797), S(-0.54, 0.785), S(-0.515, 0.778), S(-0.45, 0.779), S(-0.425, 0.785), S(-0.417, 0.797));
+  for (const [s, door, pane] of [[1, left, leftGlass], [-1, right, rightGlass]] as Array<[Side, Sheet, Sheet]>) {
+    pane.panel(one, VIEWS.side, { ...glass, sides: [s] });
+    pane.line(closed(one), SKIN, INK.fine, [s]);
+    door.panel(chain(doorTop, doorFront, doorFoot, doorBack, beltDoor[1]), VIEWS.side, { ...paint, sides: [s] });
+    door.panel(grip, VIEWS.side, { skin: SKIN, as: STUFF.shade, sides: [s], deep: -0.001 });
+    door.line(chain(doorFront, doorFoot, doorBack), SKIN, INK.joint, [s]);
+    door.line(crease, SKIN, INK.fine, [s]);
+    door.line(handle, SKIN, INK.joint, [s]);
+  }
+  // The boot's lid, the panel under it, and the lamps.
+  boot.panel(chain(back(rearFoot), bootSide, back(lampUp), back(bootLine)), LOOK.boot, paint);
+  boot.line(bootSide, SKIN, INK.joint);
+  boot.line(bootLine, SKIN, INK.joint);
+  shell.panel(chain(bootLine, back(lampLow), lampDrop, back(tailTop)), VIEWS.back, paint);
+  shell.panel(chain(lampUp, lampOut, lampLow), VIEWS.back, { skin: SKIN, as: STUFF.lamp });
+  shell.line(chain(lampUp, lampOut, lampLow), SKIN, INK.bold);
+  for (const x of [LAMP.inner, LAMP.outer]) {
+    for (const [r, as, deep] of [[LAMP.radius, STUFF.red, -0.001], [LAMP.radius * 0.48, STUFF.redCore, -0.002]] as const) {
+      const disc = ring(B, x, LAMP.high, r);
+      shell.panel(disc, VIEWS.back, { skin: SKIN, as, deep });
+      shell.line(closed(disc), SKIN, r === LAMP.radius ? INK.bold : INK.fine, undefined, deep);
+    }
+  }
+  const mark = on(B(0.594, 0.72), B(0.594, 0.796), B(0.589, 0.801), B(0.557, 0.801), B(0.552, 0.796), B(0.552, 0.72), B(0.557, 0.715), B(0.589, 0.715), B(0.594, 0.72));
+  shell.panel(mark, VIEWS.back, { skin: SKIN, as: STUFF.amber, deep: -0.001 });
+  shell.line(mark, SKIN, INK.joint);
+  // What is under it, and the dark inside the arches.
+  const half: Array<[number, number]> = [[0.4, 2.02], [0.72, 1.72], [0.5, 1.7], [0.5, 0.86], [0.76, 0.8], [0.76, -0.8], [0.5, -0.86], [0.5, -1.7], [0.7, -1.74], [0.6, -1.98]];
+  const floor = new THREE.Shape([...half, ...[...half].reverse().map(([x, z]): [number, number] => [-x, z])].map(([x, z]) => new THREE.Vector2(x, -z)));
+  shell.solid(new THREE.ExtrudeGeometry(floor, { depth: 0.05, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, 0.236, 0), STUFF.dark);
+  for (const s of [1, -1]) {
+    for (const z of [AXLE, -AXLE]) {
+      const r = ARCH.r + 0.012;
+      const over = Array.from({ length: 27 }, (_, i): V3 => { const a = ((i / 26) * 1.24 - 0.12) * Math.PI; return [0.775, ARCH.y + Math.sin(a) * r, z + Math.cos(a) * r]; });
+      if (s > 0) shell.strip(over, over.map((p): V3 => [0.48, p[1], p[2]]), { skin: SKIN, as: STUFF.dark }, (t) => { const a = (t * 1.24 - 0.12) * Math.PI; return [0, -Math.sin(a), -Math.cos(a)]; });
+      // (Its end, flat at the foot: a whole round would hang out under the car.)
+      const end = new THREE.Shape(over.map(([, y, along]) => new THREE.Vector2((z - along) * s, y - ARCH.y)));
+      shell.solid(new THREE.ShapeGeometry(end).rotateY((s * Math.PI) / 2).translate(s * 0.485, ARCH.y, z), STUFF.dark);
+    }
+  }
+}
+
+/** The parts that can be changed, as the car came with them. Each takes its place between the same joints. */
+export type Slot = 'bonnet' | 'arches' | 'sides' | 'front' | 'rear' | 'wing' | 'exhaust' | 'mirrors';
+export const OWN: Record<Slot, (into: Pieces) => void> = {
+  bonnet({ bonnet }) {
+    const lid = chain(lidTop, lidOut, lidFoot);
+    bonnet.panel(chain(noseLine, lidTop, bonnetSide, back(bonnetBack)), VIEWS.top, paint);
+    bonnet.panel(lid, VIEWS.front, { ...paint, inlaid: true });
+    bonnet.line(noseLine, SKIN, INK.joint);
+    bonnet.line(lid, SKIN, INK.bold);
+    bonnet.line(bonnetSide, SKIN, INK.joint);
+    bonnet.line(bonnetBack, SKIN, INK.bold);
+  },
+  /** The front wings, and the panels behind the doors that go round the rear wheels and the corners. */
+  arches({ shell }) {
+    const over = arch(AXLE, LEVEL.wing, 1, LEVEL.crease, -1);
+    shell.panel(chain(bonnetSide, seamWing, doorTop, doorFrontUp, back(creaseFront), back(over), back(wingFoot), back(wingDrop), back(lidOut)), LOOK.front, paint);
+    shell.line(chain(wingDrop, wingFoot), SKIN, INK.joint);
+    const rear = arch(-AXLE, LEVEL.crease, 1, LEVEL.quarter, -1);
+    shell.panel(chain(doorBackUp, back(beltDoor[0]), seamQuarter, bootSide, lampOut, lampDrop, tailCut, quarterHem, back(rear), back(creaseBack)), LOOK.rear, turning);
+    for (const [path, axle] of [[over, AXLE], [rear, -AXLE]] as Array<[Path, number]>) {
+      shell.line(path, SKIN, INK.joint);
+      lip(shell, path, axle);
+    }
+    shell.line(quarterHem, SKIN, INK.joint);
+    turnIn(shell, quarterHem, [-0.08, 0.01, 0], [0, -1, 0]);
+  },
+  sides({ shell }) {
+    const [fore, aft] = [arch(AXLE, LEVEL.crease, -1, LEVEL.sill, -1), arch(-AXLE, LEVEL.crease, 1, LEVEL.sill, 1)];
+    shell.panel(chain(creaseFront, doorFrontLow, doorFoot, doorBackLow, creaseBack, aft, back(sill), back(fore)), VIEWS.side, paint);
+    for (const line of [creaseFront, creaseBack, fore, aft, sill]) shell.line(line, SKIN, INK.joint);
+    shell.line(on(S(0.583, 0.303), S(0.583, 0.24), S(0.583, LEVEL.sill + 0.012)), SKIN, INK.fine);
+    lip(shell, fore, AXLE);
+    lip(shell, aft, -AXLE);
+    turnIn(shell, sill, [-0.12, 0.03, 0], [0, -1, 0]);
+  },
+  front({ shell }) {
+    const side = arch(AXLE, LEVEL.wing, 1, LEVEL.chin, 1);
+    // The mouth is open: its edge, and a smaller one that much further in.
+    const mouth = on(F(0, 0.412), F(0.2, 0.411), F(0.36, 0.408), F(0.392, 0.4), F(0.404, 0.375), F(0.396, 0.32), F(0.376, 0.262), F(0.346, 0.234), F(0.3, 0.226), F(0.15, 0.223), F(0, 0.222));
+    const throat = on(F(0, 0.4), F(0.2, 0.399), F(0.345, 0.397), F(0.374, 0.389), F(0.384, 0.366), F(0.376, 0.322), F(0.356, 0.28), F(0.326, 0.262), F(0.285, 0.256), F(0.15, 0.253), F(0, 0.252));
+    const pocket = on(F(0.44, 0.384), F(0.56, 0.392), F(0.68, 0.396), F(0.712, 0.39), F(0.722, 0.366), F(0.708, 0.316), F(0.675, 0.275), F(0.62, 0.257), F(0.54, 0.252), F(0.44, 0.246), F(0.437, 0.315), F(0.44, 0.384));
+    const slot = on(F(0.575, 0.38), F(0.65, 0.384), F(0.69, 0.38), F(0.702, 0.36), F(0.69, 0.32), F(0.662, 0.288), F(0.62, 0.274), F(0.575, 0.272), F(0.572, 0.326), F(0.575, 0.38));
+    shell.panel(chain(noseLine, back(lidFoot), wingDrop, wingFoot, side, back(chin), back(mouth)), LOOK.nose, turning, [pocket]);
+    const sunk = { skin: SKIN, deep: 0.03 };
+    const drop = (path: Path, deep: number): Path => path.map((p) => { const n = facing(SKIN, p); return [p[0] - n[0] * deep, p[1] - n[1] * deep, p[2] - n[2] * deep]; });
+    for (const [edge, inner] of [[mouth, throat], [pocket, pocket]] as Array<[Path, Path]>) {
+      const to = edge === inner ? drop(inner, sunk.deep) : drop(resample(inner, edge.length), sunk.deep);
+      const middle: V3 = edge === mouth ? [0, 0.32, 2.1] : [0.57, 0.32, 2.0];
+      shell.strip(edge, to, { skin: SKIN, as: STUFF.shade }, (t) => { const p = edge[Math.round(t * (edge.length - 1))]; const [x, y] = [middle[0] - p[0], middle[1] - p[1]]; const far = Math.hypot(x * 0.3, y) || 1; return [(x * 0.24) / far, (y * 0.8) / far, 0.6]; });
+      shell.line(edge, SKIN, edge === mouth ? INK.joint : INK.bold);
+    }
+    shell.panel(throat, VIEWS.front, { ...sunk, as: STUFF.dark });
+    shell.line(throat, SKIN, INK.bold, undefined, sunk.deep);
+    shell.panel(pocket, VIEWS.front, { ...sunk, as: STUFF.shade });
+    shell.panel(slot, VIEWS.front, { skin: SKIN, as: STUFF.dark, deep: sunk.deep - 0.002 });
+    shell.line(slot, SKIN, INK.joint, undefined, sunk.deep - 0.002);
+    for (const [r, as, deep] of [[0.047, STUFF.lens, 0.012], [0.024, STUFF.lensCore, 0.01]] as const) {
+      const lamp = ring(F, 0.508, 0.322, r);
+      shell.panel(lamp, VIEWS.front, { skin: SKIN, as, deep });
+      if (r > 0.04) shell.line(closed(lamp), SKIN, INK.bold, undefined, deep);
+    }
+    // The lip along its foot, and the crease in its side.
+    shell.line(on(F(0, 0.205), F(0.3, 0.208), F(0.52, 0.219), F(0.7, 0.236), S(1.76, 0.256), S(1.69, 0.262)), SKIN, INK.fine);
+    shell.line(on(S(1.93, 0.42), S(1.8, 0.417), S(1.69, 0.417)), SKIN, INK.fine);
+    shell.line(side, SKIN, INK.joint);
+    shell.line(chin, SKIN, INK.joint);
+    lip(shell, side, AXLE);
+    turnIn(shell, chin, [-0.02, 0.012, -0.1], [0, -1, 0]);
+    plate(shell, 0.413, F(0, 0.413)[2] + 0.006, 1, -0.1);
+  },
+  rear({ shell }) {
+    // On the right its foot is cut away round the exhaust.
+    const notch = on(B(0.395, LEVEL.hem), B(0.408, 0.285), B(0.43, 0.312), B(0.47, 0.322), B(0.565, 0.322), B(0.605, 0.312), B(0.628, 0.285), B(0.64, LEVEL.hem));
+    const [near] = part(hem, (p) => p[0] - 0.395);
+    const [, far] = part(hem, (p) => p[0] - 0.64);
+    const foot = chain(near, notch, far);
+    for (const [s, edge] of [[1, hem], [-1, foot]] as Array<[Side, Path]>) {
+      shell.panel(chain(tailTop, tailCut, back(edge)), LOOK.tail, { ...turning, sides: [s] });
+      shell.line(edge, SKIN, INK.joint, [s]);
+      turnIn(shell, edge, [0, 0.008, 0.1], [0, -1, 0], STUFF.dark, [s]);
+    }
+    shell.line(tailTop, SKIN, INK.joint);
+    shell.line(tailCut, SKIN, INK.joint);
+    // The hollow the number plate sits in, and the crease in each side.
+    const hollow = on(B(0, 0.514), B(0.17, 0.514), B(0.2, 0.509), B(0.215, 0.49), B(0.217, 0.44), B(0.208, 0.39), B(0.198, 0.362));
+    shell.line(hollow, SKIN, INK.joint);
+    shell.line(on(S(-1.69, 0.47), S(-1.85, 0.474), S(-1.975, 0.482)), SKIN, INK.fine);
+    shell.line(on(S(-1.99, 0.483), S(-2.07, 0.487), S(-2.13, 0.49)), SKIN, INK.fine);
+    plate(shell, 0.41, B(0, 0.41)[2] - 0.012, -1, 0.2);
+  },
+  mirrors(into) {
+    mirror(into);
+  },
+  wing({ boot }) {
+    wing(boot);
+  },
+  exhaust({ shell }) {
+    for (const x of [-0.469, -0.566]) {
+      const [y, z] = [0.268, -2.08];
+      shell.solid(new THREE.CylinderGeometry(0.041, 0.041, 0.24, 24, 1, true).rotateX(Math.PI / 2).translate(x, y, z), STUFF.steel);
+      shell.solid(new THREE.RingGeometry(0.032, 0.041, 24).rotateY(Math.PI).translate(x, y, z - 0.12), STUFF.steel);
+      shell.solid(new THREE.CircleGeometry(0.033, 24).rotateY(Math.PI).translate(x, y, z - 0.112), STUFF.dark);
+    }
+    shell.solid(new THREE.CapsuleGeometry(0.085, 0.16, 6, 16).rotateZ(Math.PI / 2).scale(1, 0.8, 1.9).translate(-0.5, 0.25, -1.86), STUFF.under);
+  },
+};
+
+/** A path of as many places as another, evenly laid. */
+function resample(path: Path, many: number): Path {
+  const far = [0];
+  for (let i = 1; i < path.length; i++) far.push(far[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1], path[i][2] - path[i - 1][2]));
+  return Array.from({ length: many }, (_, k) => {
+    const at = (far[far.length - 1] * k) / (many - 1);
+    let i = 1;
+    while (i < far.length - 1 && far[i] < at) i++;
+    const t = (at - far[i - 1]) / (far[i] - far[i - 1] || 1);
+    return [0, 1, 2].map((n) => path[i - 1][n] + (path[i][n] - path[i - 1][n]) * t) as V3;
+  });
+}
+/** A number plate, flat, leaning by `lean`. */
+function plate(sheet: Sheet, y: number, z: number, end: 1 | -1, lean: number): void {
+  const flat = new THREE.Shape();
+  const [w, h, r] = [0.176, 0.091, 0.012];
+  flat.moveTo(-w + r, -h).lineTo(w - r, -h).quadraticCurveTo(w, -h, w, -h + r).lineTo(w, h - r).quadraticCurveTo(w, h, w - r, h).lineTo(-w + r, h).quadraticCurveTo(-w, h, -w, h - r).lineTo(-w, -h + r).quadraticCurveTo(-w, -h, -w + r, -h);
+  const place = (g: THREE.BufferGeometry, deep: number) => g.translate(0, 0, deep).rotateX(-lean * end).rotateY(end > 0 ? 0 : Math.PI).translate(0, y, z);
+  sheet.solid(place(new THREE.ExtrudeGeometry(flat, { depth: 0.012, bevelEnabled: false, curveSegments: 4 }).scale(1.03, 1.05, 1), 0), STUFF.dark);
+  sheet.solid(place(new THREE.ShapeGeometry(flat, 4), 0.0135), STUFF.plate);
+}
+/** A door mirror: a rounded box on a short foot, with its glass behind. */
+function mirror({ left, right }: Pieces): void {
+  const [cx, cy, cz] = [0.83, 1.007, 0.3];
+  const [rx, ry, rz] = [0.08, 0.066, 0.085];
+  const ball = new THREE.SphereGeometry(1, 28, 20);
+  const at = ball.getAttribute('position');
+  const n = ball.getAttribute('normal');
+  for (let i = 0; i < at.count; i++) {
+    const [x, y, z] = [at.getX(i), at.getY(i), at.getZ(i)];
+    const k = (Math.abs(x) ** 3.4 + Math.abs(y) ** 3 + Math.abs(z) ** 2.6) ** (-1 / 3);
+    // (Flat behind, where the glass is, and a little smaller toward the car.)
+    const flat = Math.max(z * k, -0.62);
+    const slim = 1 - 0.14 * (0.5 - 0.5 * x * k);
+    at.setXYZ(i, cx + x * k * rx, cy + y * k * ry * slim + (x * k) * 0.006, cz + flat * rz - x * k * 0.02);
+    n.setXYZ(i, x, y, z);
+  }
+  ball.computeVertexNormals();
+  const pane = new THREE.Shape(Array.from({ length: 32 }, (_, i) => { const a = (i / 32) * Math.PI * 2; const [c, s] = [Math.cos(a), Math.sin(a)]; const k = (Math.abs(c) ** 3.4 + Math.abs(s) ** 3) ** (-1 / 3); return new THREE.Vector2(c * k * 0.066, s * k * 0.053); }));
+  const paneAt = new THREE.ShapeGeometry(pane).rotateY(Math.PI).rotateY(0.245).translate(cx, cy, cz - 0.62 * rz - 0.004);
+  const foot = new THREE.CylinderGeometry(0.018, 0.034, 0.13, 14).scale(1, 1, 1.5).rotateZ(-1.05).translate(0.765, 0.955, 0.33);
+  for (const [s, door] of [[1, left], [-1, right]] as Array<[number, Sheet]>) {
+    for (const [g, as] of [[ball, STUFF.paint], [paneAt, STUFF.mirror], [foot, STUFF.paint]] as Array<[THREE.BufferGeometry, Stuff]>) door.solid(g, as, s < 0);
+  }
+}
+/** The wing the car came with: a blade across the boot on two feet, its ends bent down to the lid. */
+function wing(boot: Sheet): void {
+  const HALF = 0.695;
+  const across = 48;
+  // One slice of the blade, from its front edge over the top to the back and under it again: along, up.
+  const slice: Array<[number, number]> = [[0, 0], [0.02, 0.014], [0.07, 0.02], [0.15, 0.022], [0.23, 0.023], [0.275, 0.026], [0.28, 0.021], [0.27, 0.008], [0.2, -0.002], [0.12, -0.008], [0.05, -0.011], [0.012, -0.008]];
+  const grid: V3[][] = [];
+  for (let i = 0; i <= across; i++) {
+    const u = (i / across) * 2 - 1;
+    const x = u * HALF;
+    const down = ease(Math.abs(u), 0.72, 1.04);
+    const y = 1.042 - 0.012 * u * u - 0.07 * down;
+    const z = -1.842 + 0.045 * down - 0.02 * u * u;
+    const thin = 1 - 0.75 * ease(Math.abs(u), 0.9, 1);
+    grid.push(slice.map(([a, h]): V3 => [x, y + h * thin + a * 0.085 * (1 - down * 0.5), z - a * (1 - 0.1 * down)]));
+  }
+  const at: number[] = [];
+  const index: number[] = [];
+  const m = slice.length;
+  for (const row of grid) for (const p of row) at.push(...p);
+  for (let i = 0; i < across; i++) for (let j = 0; j < m; j++) {
+    const [a, b, c, d] = [i * m + j, i * m + ((j + 1) % m), (i + 1) * m + j, (i + 1) * m + ((j + 1) % m)];
+    index.push(a, c, b, b, c, d);
+  }
+  for (const [row, turn] of [[0, 1], [across, -1]]) for (let j = 1; j + 1 < m; j++) { const o = row * m; if (turn > 0) index.push(o, o + j, o + j + 1); else index.push(o, o + j + 1, o + j); }
+  const blade = new THREE.BufferGeometry();
+  blade.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+  blade.setIndex(index);
+  blade.computeVertexNormals();
+  boot.solid(blade, STUFF.paint);
+  for (const s of [1, -1]) boot.solid(new THREE.CylinderGeometry(0.5, 0.56, 0.09, 18).scale(0.036, 1, 0.13).translate(s * 0.345, 1.0, -1.95), STUFF.paint);
+}

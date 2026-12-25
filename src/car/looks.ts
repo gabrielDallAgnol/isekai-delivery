@@ -108,7 +108,9 @@ export function dress(car: Car, name: CarName = 'coupe', opens = false): Looks {
   const fits = tougeAsked() && car.which === 'generated';
   // (On the car drawn to the model sheet the lids of the lamps are where the sheet has them, and the bonnet opens on its line.)
   const plainSpec = carNamed(name);
-  const spec: CarSpec = fits ? { ...plainSpec, popups: plainSpec.popups && { x: 0.565, z: 1.9, wide: 0.27, long: 0.18 }, cuts: plainSpec.cuts && { ...plainSpec.cuts, bonnet: BONNET } } : plainSpec;
+  const { made } = car;
+  const clean = tougeAsked() || !!made;
+  const spec: CarSpec = made ? { ...plainSpec, wing: null, lid: null, popups: plainSpec.popups && { x: 0.565, z: 1.88, wide: 0.27, long: 0.18 }, cuts: plainSpec.cuts && { ...plainSpec.cuts, bonnet: BONNET, boot: { ...plainSpec.cuts.boot, plan: [[-0.65, -1.73], [0.65, -1.73], [0.64, -2.2], [-0.64, -2.2]] } } } : fits ? { ...plainSpec, popups: plainSpec.popups && { x: 0.565, z: 1.9, wide: 0.27, long: 0.18 }, cuts: plainSpec.cuts && { ...plainSpec.cuts, bonnet: BONNET } } : plainSpec;
   const body = car.group.getObjectByName('body') ?? car.group;
   const root = body.parent ?? car.group;
   const wheels = root.children.filter((c) => c.name.startsWith('Wheel_'));
@@ -116,7 +118,10 @@ export function dress(car: Car, name: CarName = 'coupe', opens = false): Looks {
   const RADIUS = 0.366;
   const HALF = 0.108;
   const ownWing = (x: number, y: number, z: number): boolean => !!spec.wing && y > spec.wing.y - (Math.abs(x) > 0.62 ? 0.045 : 0) + Math.max(0, z - spec.wing.z) * 9 && z < spec.wing.z + 0.02 && Math.abs(x) < 2;
+  // (It is measured without what can be taken off it.)
+  made?.wear({ wing: 'none', exhaust: 'none', mirrors: 'none' });
   const shape = measure(body, spots, RADIUS, HALF, ownWing);
+  made?.wear({});
 
   // ---- The body stands on its springs by a frame of its own, so how it is set and how it leans do not meet.
   const stand = new THREE.Group();
@@ -171,7 +176,7 @@ export function dress(car: Car, name: CarName = 'coupe', opens = false): Looks {
     material.needsUpdate = true;
   });
   /** The same two colours, for what is bolted on: it has no drawing under it. */
-  const coat = tougeAsked() ? tougePart() : toonMaterial({ bare: true, color: 0xffffff, glint: 0.35, rimStrength: 0.2, side: THREE.DoubleSide });
+  const coat = clean ? tougePart() : toonMaterial({ bare: true, color: 0xffffff, glint: 0.35, rimStrength: 0.2, side: THREE.DoubleSide });
   glossy.push(coat);
   const inner = coat.onBeforeCompile;
   coat.onBeforeCompile = (shader, renderer) => {
@@ -180,7 +185,7 @@ export function dress(car: Car, name: CarName = 'coupe', opens = false): Looks {
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBodyAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBodyAt = position;');
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBodyAt;').replace('void main() {', `${SPRAY}\nvoid main() {`).replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = sprayed(vBodyAt, mix(uPaint, uPaint2, secondHere(vBodyAt)));');
   };
-  coat.customProgramCacheKey = () => (tougeAsked() ? 'coat-touge' : 'coat');
+  coat.customProgramCacheKey = () => (clean ? 'coat-touge' : 'coat');
 
   // ---- Cut so that it opens. (After the paint, which the pieces share; only the shell the lines were measured on.)
   const shell = body.children.find((c) => (c as THREE.Mesh).isMesh && !c.userData.ink) as THREE.Mesh | undefined;
@@ -192,7 +197,7 @@ export function dress(car: Car, name: CarName = 'coupe', opens = false): Looks {
     atRest(shell.geometry);
     darkArches(shape, attributes.position.array, attributes.aFaces.array as Float32Array);
   }
-  const panels = opens && spec.cuts && car.which === 'generated' && shell?.geometry.index ? cutPanels(body, shell, shape, spec.cuts, ownWing) : null;
+  const panels = opens && spec.cuts && (made || car.which === 'generated') && shell?.geometry.index ? cutPanels(body, shell, shape, spec.cuts, ownWing, made) : null;
 
   // ---- The wing that is part of the body: which of the body's faces it is, so it can be left out.
   const wings: Array<{ mesh: THREE.Mesh; all: THREE.BufferAttribute; without: THREE.BufferAttribute }> = [];
@@ -247,6 +252,8 @@ export function dress(car: Car, name: CarName = 'coupe', opens = false): Looks {
   const shapes = new Map<string, THREE.Group | null>();
   const worn = new Map<LookName, THREE.Group>();
   const put = (look: LookName, option: string): void => {
+    // (A car made of panels has these cut to fit it, or goes without: none of the old ones is hung on it.)
+    if (made && ['front', 'sides', 'rear', 'arches'].includes(look)) return;
     const id = `${look}/${option}${fits ? fitsBeside(look, cut) : ''}`;
     if (!shapes.has(id)) {
       const bits = (fits && fit(look, option, shape, cut)) || bolt(look, option, shape, spec);
@@ -256,7 +263,7 @@ export function dress(car: Car, name: CarName = 'coupe', opens = false): Looks {
           const mesh = new THREE.Mesh(geometry, stuffs[stuff]);
           mesh.userData.bolted = true;
           mesh.castShadow = true;
-          if (!['lens', 'amber', 'mesh', 'pale'].includes(stuff)) addInk(mesh, 0.011, fits ? TOUGE_LINE.colour : undefined).userData.bolted = true;
+          if (!['lens', 'amber', 'mesh', 'pale'].includes(stuff)) addInk(mesh, 0.011, clean ? TOUGE_LINE.colour : undefined).userData.bolted = true;
           if (fits) canMove(geometry, false);
           group.add(mesh);
         }
@@ -491,6 +498,7 @@ export function dress(car: Car, name: CarName = 'coupe', opens = false): Looks {
         for (const geometry of shells) move(geometry);
         drawLines(cut);
       }
+      made?.wear({ wing: wears.wing === 'own' ? 'own' : 'none', exhaust: wears.exhaust === 'own' ? 'own' : 'none' });
       for (const look of SHAPED) put(look, wears[look]);
       for (const { mesh, all, without } of wings) mesh.geometry.setIndex(wears.wing === 'own' ? all : without);
       if (panels) panels.topless = (open = wears.top === 'off' && wears.roof === 'none') && !carries;

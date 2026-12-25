@@ -1,3 +1,4 @@
+import { madeAsked } from '../car/touge';
 import { KITS, LOOK_NAMES, optionNamed, type LookName, type Wears } from '../car/wardrobe';
 import { decorNamed, KINDS, type DecorName, type Hung, type KindName } from './goods';
 import { SPOT_NAMES, SPOTS } from './place';
@@ -68,7 +69,10 @@ export const kitWorn = (wears: Wears): string | null => KIT_CHOICES.find((k) => 
 /** Is this one seen at all? A second colour with no pattern, or the metal of the wheels it came with, is not. */
 export const counts = (wears: Wears, look: LookName): boolean => (look === 'paint2' ? wears.split !== 'none' : look === 'metal' || look === 'size' || look === 'tyre' ? wears.wheel !== 'own' : look === 'pulse' ? wears.neon !== 'none' : true);
 /** The rows of a group that have something to show on this car now. */
-export const shelvesOf = (group: GroupName, wears: Wears): Shelf[] => GROUPS.find((g) => g.name === group)!.shelves.filter((s) => s === 'kit' || s === 'stand' || counts(wears, s));
+/** (The car made of panels has no kits yet: car/maker. They are cut for it from nothing, one at a time.) */
+const UNMADE: Shelf[] = ['kit', 'front', 'sides', 'rear', 'arches'];
+export const lacks = (s: Shelf): boolean => UNMADE.includes(s) && madeAsked();
+export const shelvesOf = (group: GroupName, wears: Wears): Shelf[] => GROUPS.find((g) => g.name === group)!.shelves.filter((s) => !lacks(s)).filter((s) => s === 'kit' || s === 'stand' || counts(wears, s));
 
 // ---- The basket ------------------------------------------------------------------------------------------------------
 /** What is being tried and is not yet paid for, besides what the car wears: a stage of each kind of part, and things in their places. */

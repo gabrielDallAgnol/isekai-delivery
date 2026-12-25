@@ -121,11 +121,32 @@ To move a joint, change `JOINT`; how far a panel stands out, how low it hangs an
 
 What it cannot mend, because it is the generated body: the roof is wider than the sheet's and the mirrors are bigger and further out, the shade above the tail lamps and round the wing's feet is ragged, and the boot's edge is torn when it is open. The trial costs more to draw than the usual look: 59,000 triangles against 43,000 for the bare car, 87,000 against 48,000 with the Pass kit, outline included. It has not been timed on a phone.
 
-**What is next**, in order:
+**What was next**, before the car made of panels (below) took its place:
 
 1. The owner says whether this is the way. If so it becomes the usual look, and the old paint and its picture go.
 2. The owner draws the new sheet below: clean line art, with the view from above the first one lacked.
 3. The body is rebuilt from it in code, with clean surfaces, and glass, lamps, mirrors, wing, doors, bonnet and boot as parts of their own. The kits are made to the body's measurements and to its joints: `JOINT` is then read off the new sheet. It also leaves behind the question of the generated shape's licence (above).
+
+### The car made of panels
+
+The owner's word: change the parts, so make the car without them; build it so that it scales; and make the kits from nothing for it, with nothing carried over from the old ones. Add `&carlook=made` to any page's address (`?garage&carlook=made`). Without it nothing changes.
+
+It is read from no file. The body is one smooth surface made of a few curves traced off the model sheet; every joint is a curve on that surface; a panel is what lies inside a ring of joints. Two panels that meet share the very same joint, so there is no gap, no overlap, and the black line on it is clean from every side.
+
+| What | Where |
+|---|---|
+| The surface: curves melted together, with no corner anywhere | `src/car/maker/skin.ts` |
+| Joints, panels, lines and the ink round them | `src/car/maker/sheet.ts` |
+| This car: its curves, its joints, its fixed body (`fixed`) and the parts it came with (`OWN`) | `src/car/maker/coupe.ts` |
+| Putting it together, the pieces that open, and its wheels | `src/car/maker/made.ts` |
+
+**Slots.** Bonnet, arches, sides, front, rear, wing, exhaust, mirrors. What the car came with is only the first choice in each. A part takes the place of what was there, so nothing is hidden under anything. A part's edges are the car's named joints; a wide arch is a whole panel cut from a surface that swells between them (`skinOf`), and only a true cut gets lines of its own.
+
+**Another car** is another file like `coupe.ts`: its curves and joints from its own drawing, and the same slots.
+
+**What is there and what is not.** Doors, bonnet and boot open, the roof comes off, and paint, patterns, wheels, stance and lamps work. There are no kits for it yet: the garage leaves those rows out (`UNMADE` in `src/garage/shop.ts`). Wings, exhausts, bonnets and raised lamps are still the old ones, set on it by measure, until they are made anew. The sheet has no view from above, so how the bonnet and roof curve across is an estimate. It is about 79,000 triangles to draw with its ink (43,000 for the usual car, 59,000 for the first trial), and has not been timed on a phone.
+
+**What is next**: the owner says whether the shape is right. Then two very different kits, Street and Broad, to prove the slots; then Pass, Trail and Smith's; then a second car. It becomes the usual car when the owner prefers it.
 
 ### The new sheet's prompts
 

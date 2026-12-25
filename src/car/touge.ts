@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { breathe } from '../look/air';
 import { toonMaterial } from '../look/toon';
 import { LINEWORK_GLSL, lineworkSheet } from './linework';
 
@@ -15,6 +16,9 @@ import { LINEWORK_GLSL, lineworkSheet } from './linework';
  */
 // (A build can be made to wear it by itself, for a host that keeps no switches: scripts/portable.mjs.)
 export const tougeAsked = (): boolean => typeof location !== 'undefined' && (new URLSearchParams(location.search).get('carlook') ?? import.meta.env.VITE_CARLOOK) === 'touge';
+
+/** The car that is made of panels (car/maker), in place of the one read from a file. */
+export const madeAsked = (): boolean => typeof location !== 'undefined' && (new URLSearchParams(location.search).get('carlook') ?? import.meta.env.VITE_CARLOOK) === 'made';
 
 export const TOUGE_LINE = { thick: 0.012, colour: 0x16090b };
 
@@ -109,9 +113,15 @@ const SHINE = /* glsl */ `{
   vec3 tgLow = mix(mix(vec3(0.80, 0.88, 0.95), vec3(1.0, 0.66, 0.34), uGolden), vec3(0.20, 0.30, 0.55), uNight);
   vec3 tgTop = mix(mix(vec3(0.26, 0.42, 0.66), vec3(0.34, 0.30, 0.48), uGolden), vec3(0.03, 0.05, 0.13), uNight);
   vec3 tgSky = mix(tgLow, tgTop, tgHigh);
+  #ifdef MADE
+    // (On paint the sky is a lighter tone of that paint by day, as a painter lays it: not a grey over it.)
+    vec3 tgOnPaint = mix(mix(outgoingLight * 1.55 + 0.03, tgSky, 0.3), tgSky, uNight);
+  #else
+    vec3 tgOnPaint = tgSky;
+  #endif
   float tgGloss = min(uShine * 3.0, 1.0) * tgPaint;
   outgoingLight *= 1.0 - 0.26 * (1.0 - tgOver) * tgGloss;
-  outgoingLight = mix(outgoingLight, tgSky, tgOver * (0.04 + 0.5 * tgEdge) * tgGloss);
+  outgoingLight = mix(outgoingLight, tgOnPaint, tgOver * (0.04 + 0.5 * tgEdge) * tgGloss);
   // By night an edge of moonlight, or the car is lost against the dark from behind.
   outgoingLight += vec3(0.30, 0.42, 0.75) * uNight * 0.2 * smoothstep(0.66, 0.70, 1.0 - max(dot(tgN, tgV), 0.0)) * tgOver * tgGloss;
   // Glass: the same sky, with one broad streak and one thin one aslant.
@@ -157,8 +167,13 @@ export function atRest(geometry: THREE.BufferGeometry): void {
   if (!geometry.getAttribute('aFaces')) geometry.setAttribute('aFaces', copy(n));
 }
 
-/** Give a material the trial's paint. `body`: it is the car's own shell, and wears the line work. */
-function touge(mat: THREE.MeshToonMaterial, body: boolean): THREE.MeshToonMaterial {
+/** For a car made of panels: each place says by itself how much of it is paint, what colour the rest is, and whether it is glass. */
+const TINTED = /* glsl */ `
+        tgPaint = vTint.a;
+        tgGlass = vGlass;
+        diffuseColor.rgb = mix(vTint.rgb, diffuseColor.rgb, vTint.a);`;
+/** Give a material the trial's paint. `body`: it is the car's own shell, and wears the line work; `tinted`: it is a car made of panels. */
+function touge(mat: THREE.MeshToonMaterial, body: boolean, tinted = false): THREE.MeshToonMaterial {
   const inner = mat.onBeforeCompile;
   const key = mat.customProgramCacheKey();
   mat.onBeforeCompile = (shader, renderer) => {
@@ -170,6 +185,10 @@ function touge(mat: THREE.MeshToonMaterial, body: boolean): THREE.MeshToonMateri
     if (body) {
       shader.uniforms.uLines = { value: lineworkSheet() };
       shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aFaces;\nvarying vec3 vBodyFaces;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBodyFaces = aFaces;');
+    }
+    if (tinted) {
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aTint;\nattribute float aGlass;\nvarying vec4 vTint;\nvarying float vGlass;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTint = aTint;\nvGlass = aGlass;');
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vTint;\nvarying float vGlass;');
     }
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\nuniform float uShine;${body ? `\nvarying vec3 vBodyFaces;${LINEWORK_GLSL}` : ''}`)
@@ -196,7 +215,7 @@ function touge(mat: THREE.MeshToonMaterial, body: boolean): THREE.MeshToonMateri
         tgGlass = tgDrawn.a * smoothstep(1.3, 1.45, tgColour.b / max(tgColour.r, 0.01));
         tgPaint = 1.0 - tgDrawn.a;
         diffuseColor.rgb = mix(diffuseColor.rgb, pow(tgColour, vec3(2.2)), tgDrawn.a);`
-            : ''
+            : tinted ? TINTED : ''
         }
         ${SEAM}
         tgPaint *= 1.0 - tgSeam;
@@ -204,18 +223,47 @@ function touge(mat: THREE.MeshToonMaterial, body: boolean): THREE.MeshToonMateri
       )
       .replace('#include <opaque_fragment>', SHINE);
   };
-  mat.customProgramCacheKey = () => `touge-${body ? 'body' : 'part'}:${key}`;
+  mat.customProgramCacheKey = () => `touge-${body ? 'body' : tinted ? 'made' : 'part'}:${key}`;
   return mat;
 }
 
 /** The body's material: the car's red all over, which the garage's spray finds and changes as it does the drawing's. Give it its tail lamps after this, which also tell it where on the body a place is. */
 export function tougeBody(): THREE.MeshToonMaterial {
+  return touge(plainRed(), true);
+}
+/** The same for a car made of panels, which carry their own colours. */
+export function tougeMade(): THREE.MeshToonMaterial {
+  const mat = plainRed();
+  mat.defines = { ...mat.defines, MADE: '' };
+  return touge(mat, false, true);
+}
+function plainRed(): THREE.MeshToonMaterial {
   const red = new THREE.DataTexture(new Uint8Array([0xc9, 0x45, 0x39, 255]), 1, 1);
   red.colorSpace = THREE.SRGBColorSpace;
   red.needsUpdate = true;
   const mat = toonMaterial({ bare: true, map: red, glint: 0.35, rimStrength: 0 });
   mat.defines = { ...mat.defines, TOUGE: '' };
-  return touge(mat, true);
+  return mat;
+}
+/** The ink of a joint: a ribbon lying on the car (car/maker/sheet.ts), as wide as it says, but never thinner on the screen than a pen's stroke. */
+export function lineMaterial(color: number): THREE.MeshBasicMaterial {
+  const mat = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+  mat.onBeforeCompile = (shader) => {
+    breathe(shader);
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aOut;').replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+      {
+        float wide = length(aOut);
+        float far = -(modelViewMatrix * vec4(transformed, 1.0)).z;
+        // (Far off it is let go thin again, or a small car would be all lines.)
+        float least = min(0.0013 * far / projectionMatrix[1][1], 0.011) * mix(0.75, 1.2, smoothstep(0.0024, 0.005, wide));
+        transformed += aOut / wide * max(wide, least);
+      }`
+    );
+  };
+  mat.customProgramCacheKey = () => 'joint-ink';
+  return mat;
 }
 /** The wheels the car came with: their drawing is cut a hair too wide, and the white round it shows as slivers at the tyre's edge. */
 export function trimRim(mat: THREE.MeshToonMaterial): void {

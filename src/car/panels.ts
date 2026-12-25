@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { addInk, toonMaterial } from '../look/toon';
 import { TOUGE_LINE, tougeAsked } from './touge';
 import type { CutSpec } from './cars';
+import type { Made } from './maker/made';
 import type { Shape } from './measure';
 
 /**
@@ -129,7 +130,7 @@ function rim(geometry: THREE.BufferGeometry, deep: number, skip: (x: number, y: 
   return strip;
 }
 
-export function cutPanels(body: THREE.Object3D, whole: THREE.Mesh, shape: Shape, cuts: CutSpec, isWing: (x: number, y: number, z: number) => boolean): Panels {
+export function cutPanels(body: THREE.Object3D, whole: THREE.Mesh, shape: Shape, cuts: CutSpec, isWing: (x: number, y: number, z: number) => boolean, made?: Made): Panels {
   const src = whole.geometry;
   const [at, facing, uv] = ['position', 'normal', 'uv'].map((n) => src.getAttribute(n));
   const index = src.index!;
@@ -154,7 +155,8 @@ export function cutPanels(body: THREE.Object3D, whole: THREE.Mesh, shape: Shape,
   const bootFrom = Math.max(...cuts.boot.plan.map((p) => p[1]));
   const cut = new Map<Part | 'rest', Corner[][]>();
   const put = (part: Part | 'rest', piece: Corner[]) => (cut.get(part) ?? cut.set(part, []).get(part)!).push(piece);
-  for (let i = 0; i < index.count; i += 3) {
+  // (A car made of panels was never whole: there is nothing to cut.)
+  for (let i = 0; !made && i < index.count; i += 3) {
     const face: Corner[] = [0, 1, 2].map((k) => {
       const n = index.getX(i + k);
       return [at.getX(n), at.getY(n), at.getZ(n), facing.getX(n), facing.getY(n), facing.getZ(n), uv.getX(n), uv.getY(n)];
@@ -206,6 +208,19 @@ export function cutPanels(body: THREE.Object3D, whole: THREE.Mesh, shape: Shape,
   body.add(open);
   const piece = (part: Part | 'rest', deep: number, into: THREE.Object3D): THREE.Group => {
     const group = new THREE.Group();
+    if (made && part !== 'well') {
+      const inside = new THREE.Mesh(new THREE.BufferGeometry(), lining);
+      const strip = new THREE.Mesh(new THREE.BufferGeometry(), edge);
+      const mesh = made.piece(part === 'rest' ? 'shell' : part, (geometry, edges) => {
+        inside.geometry = geometry;
+        strip.geometry.dispose();
+        strip.geometry = edges;
+      });
+      for (const each of [mesh, inside, strip]) each.userData.bolted = true;
+      group.add(mesh, inside, strip);
+      into.add(group);
+      return group;
+    }
     group.userData.cut = part;
     const geometry = toGeometry(cut.get(part) ?? []);
     const mesh = new THREE.Mesh(geometry, whole.material);
