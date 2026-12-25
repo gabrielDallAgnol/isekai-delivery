@@ -494,6 +494,8 @@ export class Road {
     }
     // (By night the dark comes nearer than the day's haze does.)
     if (this.night) (world.scene.fog as THREE.Fog).near = 24;
+    // (The kite, the signs and the page's pointer all ask where the eye is now, not where it was when a picture was last drawn.)
+    chase.camera.updateMatrixWorld();
     this.kite.update(dt, chase.camera);
     world.see(dt, chase.camera);
   }

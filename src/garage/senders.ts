@@ -412,7 +412,7 @@ export class Senders implements Part {
 
   state() {
     return {
-      sending: this.standers.filter((s) => s.hails && s.doing !== 'gone').map((s) => ({ errand: s.errand!.name, who: s.errand!.from.called, x: +s.x.toFixed(1), z: +s.z.toFixed(1), doing: s.doing, shown: s.figure.shown, pose: s.figure.pose })),
+      sending: this.standers.filter((s) => s.hails && s.doing !== 'gone').map((s) => ({ errand: s.errand!.name, who: s.errand!.from.called, x: +s.x.toFixed(1), z: +s.z.toFixed(1), stop: { x: +s.place!.x.toFixed(1), z: +s.place!.z.toFixed(1) }, doing: s.doing, shown: s.figure.shown, pose: s.figure.pose })),
       waiting: this.waiting && this.waiting.doing !== 'gone' ? { x: +this.waiting.x.toFixed(1), z: +this.waiting.z.toFixed(1), doing: this.waiting.doing, shown: this.waiting.figure.shown, pose: this.waiting.figure.pose } : null,
       offer: this.offer?.name ?? null,
       busy: this.busy,

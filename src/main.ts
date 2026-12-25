@@ -1,10 +1,13 @@
 /**
- * The one page. There is no game yet: it shows one lab or another.
+ * The one page. With no switch in its address it is THE GAME: the garage, which is home, and through its roller
+ * door the whole valley (docs/garage.md, "One world"). The garage's page simply is the game, so `?garage` and no
+ * switch at all open the same thing. The other switches are labs, for trying one thing at a time.
  *
- *   ?town             the town made from the painted house's parts (the page with no switch shows this)
+ *   (no switch)       the game: the garage, and through its door the world
+ *   ?garage           the same
+ *   ?town             the town and the valley on their own, with a lab's buttons (docs/town.md)
  *   ?pass             a real mountain pass: the real road and the real land (docs/real-pass.md)
  *   ?house            the house look test (docs/house-look-test.md); ?house=scene starts in the painted scene
- *   ?garage           the garage: jobs, a delivery, parts, looks, decoration (docs/garage.md)
  *   ?people           the people's sheets, drawn or stand-in, as the town will show them (docs/people.md)
  *
  * A lab can also be named after a # (the page's address may keep nothing else where it is hosted), and the buttons
@@ -25,7 +28,7 @@ function remembered(): string | null {
 function chosen(): Lab {
   const named = LABS.find((lab) => asks.has(lab)) ?? LABS.find((lab) => location.hash === `#${lab}`) ?? LABS.find((lab) => remembered() === lab);
   // (A build can be made to open another lab by itself, for a host that keeps no switches: scripts/portable.mjs.)
-  return named ?? LABS.find((lab) => lab === import.meta.env.VITE_LAB) ?? 'town';
+  return named ?? LABS.find((lab) => lab === import.meta.env.VITE_LAB) ?? 'garage';
 }
 
 /** Change lab: the page is started again, which is the one sure way to let go of everything the last lab made. */
