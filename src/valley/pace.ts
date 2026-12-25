@@ -23,8 +23,16 @@ export class Pace {
   private began = 0;
   /** The longest pieces of work there were, milliseconds, by who did them. */
   readonly longest: Record<string, number> = {};
+  /** When each of them began, by the page's clock, ms. */
+  readonly when: Record<string, number> = {};
   /** Who is at work: whoever begins to make something says so. */
-  who = '';
+  private working = '';
+  get who(): string {
+    return this.working;
+  }
+  set who(who: string) {
+    this.when[(this.working = who)] ??= Math.round(performance.now());
+  }
 
   constructor(limited = false) {
     this.limited = limited;

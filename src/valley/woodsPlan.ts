@@ -99,6 +99,14 @@ const BLIND = 60;
 /** A coarse grid over the whole valley, asked between its points. */
 const GRID = 12.5;
 
+/** What is known of every point of a coarse grid: how far a road and a house are, how high the water stands, whether it is within the walls. */
+export interface WoodsTables {
+  roadFar: Float32Array;
+  houseFar: Float32Array;
+  water: Float32Array;
+  walled: Uint8Array;
+}
+
 export class WoodsPlan {
   private n: number;
   /** How far it is to the edge of the nearest road, and to where houses stand along a street or by themselves. */
@@ -132,18 +140,26 @@ export class WoodsPlan {
   ) {
     this.n = Math.ceil((land.x1 - land.x0) / GRID) + 1;
   }
-  /** The plan of a valley, with all that is worked out once already done. */
-  static *made(land: ValleyLand, thick: number, taken?: (x: number, z: number, room: number) => boolean): Steps<WoodsPlan> {
+  /** The plan of a valley, with all that is worked out once already done. `tables`: the long part of that, if a helper has done it. */
+  static *made(land: ValleyLand, thick: number, taken?: (x: number, z: number, room: number) => boolean, tables?: WoodsTables | null): Steps<WoodsPlan> {
     const plan = new WoodsPlan(land, thick, taken);
+    if (tables) Object.assign(plan, tables);
+    else yield* plan.measureAll();
     yield* plan.survey();
     return plan;
   }
-  private *survey(): Steps {
-    const { land } = this;
+  get tables(): WoodsTables {
+    const { roadFar, houseFar, water, walled } = this;
+    return { roadFar, houseFar, water, walled };
+  }
+  private *measureAll(): Steps {
     this.roadFar = yield* this.far(() => true);
     this.houseFar = yield* this.far((road, r, i) => (road.city && !this.isCountry(road, i)) || road.name === 'Steam Street' || (road.name === 'The springs ring' && Math.hypot(road.x[i] + 950, road.z[i] + 1150) < 175) || this.farmed(road, i));
     this.water = yield* this.wetness();
     this.walled = yield* this.wall();
+  }
+  private *survey(): Steps {
+    const { land } = this;
     for (const [r, road] of land.roads.entries()) {
       this.measure(road, r);
       yield;

@@ -1,6 +1,7 @@
 import type { LabDrive } from '../car/labDrive';
 import { DISTRICTS, QUARTERS, SIGHTS, VALLEY, VIEWS, WILDS, type PlaceName } from '../map/valley';
 import { drawnSights } from '../map/sights';
+import { helped } from './helper';
 import { desk } from './jobsDesk';
 import type { Pace } from './pace';
 import { atOnce, paced, type Work } from './paceWork';
@@ -158,14 +159,22 @@ const CSS = `
 }
 `;
 
-function* painting(land: ValleyLand): Work<MapPainted> {
+export function* paintingMap(land: ValleyLand): Work<MapPainted> {
   const ink = yield* makeInk(land);
   return { ink, sheet: yield* makeSheet(land, ink, SHEET, 0.27 / SHEET) };
 }
 /** The painting of the maps, which is nearly all there is to do for them, a little at a time: for `painted`. */
-export const paintValleyMap = (land: ValleyLand, pace: Pace): Promise<MapPainted> => paced(pace, painting(land));
+export async function paintValleyMap(land: ValleyLand, pace: Pace): Promise<MapPainted> {
+  const sent = await helped('map', pace);
+  if (!sent) return paced(pace, paintingMap(land));
+  const { width, height } = sent.sheet;
+  const sheet = Object.assign(document.createElement('canvas'), { width, height });
+  // (A picture handed over as it is, and not drawn a second time.)
+  sheet.getContext('bitmaprenderer')!.transferFromImageBitmap(sent.sheet);
+  return { ink: await paced(pace, makeInk(land, sent.ground)), sheet };
+}
 
-export function makeValleyMap({ land, drive, go, painted = atOnce(painting(land)) }: ValleyMapAsks): ValleyMap {
+export function makeValleyMap({ land, drive, go, painted = atOnce(paintingMap(land)) }: ValleyMapAsks): ValleyMap {
   const style = document.createElement('style');
   style.textContent = CSS;
   document.head.appendChild(style);

@@ -28,6 +28,54 @@ const ALONE = 31;
 /** How large it is drawn, in the page's points: it only has to be drawn at all. */
 const SMALL = 48;
 
+type Asks = Pick<ReadyAsks, 'renderer' | 'scene' | 'pace' | 'other'> & { camera: THREE.Camera };
+const isDrawn = (o: THREE.Object3D) => (o as THREE.Mesh).isMesh || (o as THREE.Line).isLine || (o as THREE.Points).isPoints;
+
+/**
+ * The pictures and the shaders of some things of a world, asked for and not waited for: they are made beside the page. Done
+ * for each part of a world as soon as there is one, the chip has begun long before the last part is made. What was asked
+ * for once costs next to nothing the second time.
+ */
+export async function askFor(things: Iterable<THREE.Mesh>, { renderer, scene, camera, pace, other }: Asks, lend = (then: () => void) => then(), lent = (_: THREE.Object3D) => false): Promise<Array<Promise<unknown>>> {
+  const rest = async (who: string) => {
+    if (pace.due) await pace.rest();
+    pace.who = who;
+  };
+  const pictures = new Set<THREE.Texture>();
+  const paints = new Map<string, THREE.Mesh>();
+  for (const mesh of things)
+    for (const paint of [mesh.material].flat() as THREE.Material[]) {
+      const { uniforms } = paint as THREE.ShaderMaterial;
+      for (const value of [...Object.values(paint), ...Object.values(uniforms ?? {}).map((u) => u.value)]) {
+        const picture = value as THREE.Texture & { isRenderTargetTexture?: boolean; isFramebufferTexture?: boolean };
+        if (picture?.isTexture && picture.image && !picture.isRenderTargetTexture && !picture.isFramebufferTexture) pictures.add(picture);
+      }
+      paints.set([paint.uuid, (mesh as THREE.InstancedMesh).isInstancedMesh, mesh.receiveShadow, Object.keys(mesh.geometry.attributes)].join(), mesh);
+    }
+  for (const picture of pictures) {
+    await rest('a picture handed over');
+    renderer.initTexture(picture);
+  }
+  const coming: Array<Promise<unknown>> = [];
+  for (const mesh of paints.values()) {
+    await rest('a shader asked for');
+    lend(() => coming.push(renderer.compileAsync(mesh, camera, scene)));
+    if (!other || lent(mesh)) continue;
+    await rest('a shader asked for');
+    renderer.setRenderTarget(other);
+    coming.push(renderer.compileAsync(mesh, camera, scene));
+    renderer.setRenderTarget(null);
+  }
+  return coming;
+}
+/** The same for a part of a world. (Whether its shaders are there yet is asked in the end, by makeReady.) */
+export const askAhead = async (part: THREE.Object3D, asks: Asks): Promise<void> => {
+  const things: THREE.Mesh[] = [];
+  part.traverse((o) => void (isDrawn(o) && things.push(o as THREE.Mesh)));
+  // (One that fails is met again when it is drawn.)
+  for (const each of await askFor(things, asks)) each.catch(() => {});
+};
+
 export async function makeReady({ renderer, scene, camera, car, pace, evening, finish, between, other }: ReadyAsks): Promise<void> {
   const rest = async (who: string) => {
     if (pace.due) await pace.rest();
@@ -44,36 +92,10 @@ export async function makeReady({ renderer, scene, camera, car, pace, evening, f
     if (stood && stood !== scene) stood.add(car);
     else if (!stood) scene.remove(car);
   };
-  lend(() => scene.traverse((o) => void (((o as THREE.Mesh).isMesh || (o as THREE.Line).isLine || (o as THREE.Points).isPoints) && meshes.push(o as THREE.Mesh))));
+  lend(() => scene.traverse((o) => void (isDrawn(o) && meshes.push(o as THREE.Mesh))));
 
-  // ---- The pictures.
-  const pictures = new Set<THREE.Texture>();
-  const paints = new Map<string, THREE.Mesh>();
-  for (const mesh of meshes)
-    for (const paint of [mesh.material].flat() as THREE.Material[]) {
-      const { uniforms } = paint as THREE.ShaderMaterial;
-      for (const value of [...Object.values(paint), ...Object.values(uniforms ?? {}).map((u) => u.value)]) {
-        const picture = value as THREE.Texture & { isRenderTargetTexture?: boolean; isFramebufferTexture?: boolean };
-        if (picture?.isTexture && picture.image && !picture.isRenderTargetTexture && !picture.isFramebufferTexture) pictures.add(picture);
-      }
-      paints.set([paint.uuid, (mesh as THREE.InstancedMesh).isInstancedMesh, mesh.receiveShadow, Object.keys(mesh.geometry.attributes)].join(), mesh);
-    }
-  for (const picture of pictures) {
-    await rest('a picture handed over');
-    renderer.initTexture(picture);
-  }
-
-  // ---- The shaders: asked for one by one, and made all together, by the browser, beside the page.
-  const coming: Array<Promise<unknown>> = [];
-  for (const mesh of paints.values()) {
-    await rest('a shader asked for');
-    lend(() => coming.push(renderer.compileAsync(mesh, camera, scene)));
-    if (!other || mesh.parent === car || car.getObjectById(mesh.id)) continue;
-    await rest('a shader asked for');
-    renderer.setRenderTarget(other);
-    coming.push(renderer.compileAsync(mesh, camera, scene));
-    renderer.setRenderTarget(null);
-  }
+  // ---- The pictures and the shaders. Most have been asked for already, part by part.
+  const coming = await askFor(meshes, { renderer, scene, camera, pace, other }, lend, (mesh) => mesh.parent === car || !!car.getObjectById(mesh.id));
   await Promise.all(coming);
   pace.fresh();
 

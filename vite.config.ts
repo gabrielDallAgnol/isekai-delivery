@@ -104,5 +104,9 @@ function art(): Plugin {
 
 export default defineConfig({
   plugins: [art()],
+  // (Which of the garage's pictures there are: src/garage/art.ts.)
+  define: { 'import.meta.env.VITE_GARAGE_ART': JSON.stringify(fs.readdirSync(path.resolve(__dirname, 'public/art/garage')).join(' ')) },
   build: { target: 'es2022', chunkSizeWarningLimit: 1200 },
+  // The valley's helpers (src/valley/helperWork.ts) are one plain file each host can serve and each phone can start.
+  worker: { format: 'iife', rollupOptions: { output: { inlineDynamicImports: true } } },
 });

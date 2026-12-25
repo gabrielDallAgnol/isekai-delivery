@@ -42,6 +42,9 @@ export function wantsTouch(): boolean {
   return typeof window !== 'undefined' && (navigator.maxTouchPoints > 0 || 'ontouchstart' in window) && matchMedia('(pointer: coarse)').matches;
 }
 
+/** Whether the page is drawn with a phone's settings: said by `&quality=low|high`, or else by whether it is worked with fingers. */
+export const isLight = (asks: URLSearchParams): boolean => asks.get('quality') === 'low' || (asks.get('quality') !== 'high' && wantsTouch());
+
 export class Input {
   private keys = new Set<string>();
   private steerTouch: { id: number; from: number; now: number } | null = null;

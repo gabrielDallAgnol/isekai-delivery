@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { pictureTexture } from '../labs/house/pictures';
 import { baysOf, type Bay, type BayKind, type WallKit } from '../town/bays';
+import { paintedPixels } from '../look/pixels';
+import { helped } from './helper';
 import type { Cover, Face } from './housesPlan';
 import type { Pace } from './pace';
 import { atOnce, inPieces, type Steps } from '../steps';
@@ -129,12 +131,29 @@ export interface Atlas {
   bytes: number;
 }
 
+/** Both pictures as a helper beside the page sends them (helper.ts): their pixels, and of the lamps only how bright each is. */
+export interface AtlasSent {
+  map: Uint8ClampedArray;
+  lamps: Uint8Array;
+}
 export async function makeAtlas(base: string, light: boolean, pace: Pace): Promise<Atlas> {
+  const scale = light ? 1 : 2;
+  const sent = await helped('atlas', pace);
+  if (sent) return asAtlas(paintedPixels(sent.map, WIDE * scale, HIGH * scale), paintedPixels(sent.lamps, WIDE / 2, HIGH / 2), light);
   const { walls, straw } = await valleyKit(base, pace);
-  return inPieces(atlasOf(walls, straw, light), pace);
+  const { canvas, lamps } = await inPieces(atlasDrawn(walls, straw, light), pace);
+  const glow = new THREE.CanvasTexture(lamps);
+  glow.format = THREE.RedFormat;
+  return asAtlas(pictureTexture(canvas), glow, light);
+}
+function asAtlas(map: THREE.Texture, lamps: THREE.Texture, light: boolean): Atlas {
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = light ? 4 : 8;
+  map.wrapS = lamps.wrapS = THREE.RepeatWrapping;
+  return { map, lamps, bytes: Math.round((map.width * map.height * 4 + lamps.width * lamps.height) * 1.334) };
 }
 
-function* atlasOf(kit: WallKit, straw: HTMLCanvasElement, light: boolean): Steps<Atlas> {
+export function* atlasDrawn(kit: WallKit, straw: HTMLCanvasElement, light: boolean): Steps<{ canvas: HTMLCanvasElement; lamps: HTMLCanvasElement }> {
   yield;
   const scale = light ? 1 : 2;
   const canvas = document.createElement('canvas');
@@ -148,13 +167,7 @@ function* atlasOf(kit: WallKit, straw: HTMLCanvasElement, light: boolean): Steps
   const lamps = yield* lampsOf(canvas, lit, scale);
   yield* painted(g, shade(g));
   yield* painted(g, edges(g, canvas, scale));
-  const map = pictureTexture(canvas);
-  map.anisotropy = light ? 4 : 8;
-  map.wrapS = THREE.RepeatWrapping;
-  const glow = new THREE.CanvasTexture(lamps);
-  glow.format = THREE.RedFormat;
-  glow.wrapS = THREE.RepeatWrapping;
-  return { map, lamps: glow, bytes: Math.round((canvas.width * canvas.height * 4 + lamps.width * lamps.height) * 1.334) };
+  return { canvas, lamps };
 }
 
 /**

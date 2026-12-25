@@ -17,6 +17,9 @@
  * A lab can also be named after a # (the page's address may keep nothing else where it is hosted), and the buttons
  * that change lab remember the choice for the visit.
  */
+import { isLight } from './input';
+import { startHelpers } from './valley/helperStart';
+
 const asks = new URLSearchParams(location.search);
 const LABS = ['town', 'pass', 'house', 'garage', 'people', 'valley', 'bench', 'flat'] as const;
 type Lab = (typeof LABS)[number];
@@ -51,6 +54,8 @@ function change(lab: string): void {
 
 async function start(): Promise<void> {
   const lab = chosen();
+  // (Before anything else: what the valley needs is worked out beside the page while the page itself is still arriving. `&alone`: without helpers.)
+  if ((lab === 'valley' || (lab === 'garage' && asks.get('world') !== 'town')) && !asks.has('alone')) startHelpers(isLight(asks), lab === 'garage');
   if (lab === 'house') {
     const { startHouseLab } = await import('./labs/houseLab');
     await startHouseLab(asks, change);

@@ -18,6 +18,7 @@ import { swayTrees } from '../look/trees';
 import { SIGHTS, VIEWS } from '../map/valley';
 import { Chase } from '../world/chase';
 import type { DressPart } from './dressing';
+import { helperTook, isComing } from './helper';
 import { lotsOf } from './housesPlan';
 import { makeJobs } from './jobs';
 import { desk } from './jobsDesk';
@@ -25,7 +26,7 @@ import type { ValleyJob } from './jobsList';
 import { PIECE, type Pace } from './pace';
 import { Obstacles, type MakePart, type ValleyEye, type ValleyPart } from './part';
 import { makeReadout } from './readout';
-import { makeReady } from './ready';
+import { askAhead, makeReady } from './ready';
 import { makeSteady } from './steady';
 import { loadValleyLand } from './valleyLand';
 import { paintValleyMap, makeValleyMap } from './valleyMap';
@@ -127,9 +128,15 @@ function ringAt({ x, y, z }: { x: number; y: number; z: number }): THREE.Mesh {
   return ring;
 }
 
+/** The code of every part asked for, before anybody has a moment to make one. */
+export const askForParts = (): void => {
+  for (const [, , code] of PARTS) code().catch(() => {});
+};
+
 export async function openValley(asks: ValleyWants) {
   const { renderer, input, base, light, car, pace } = asks;
   const say = asks.say ?? (() => Promise.resolve());
+  pace.fresh();
   if (pace.limited) await pace.rest();
   const grade = new Grade();
   const scene = new THREE.Scene();
@@ -150,7 +157,8 @@ export async function openValley(asks: ValleyWants) {
   const coming = PARTS.filter(([name]) => (only ? only.includes(name) : !without.includes(name))).map(([name, title, code]) => ({ name, title, code: code() }));
   // (One that fails is told of where it is wanted.)
   for (const { code } of coming) code.catch(() => {});
-  if (coming.some(({ name }) => name === 'houses'))
+  // (With a helper it is the helper that wants them.)
+  if (coming.some(({ name }) => name === 'houses') && !isComing('kit'))
     for (const url of EARLY) document.head.append(Object.assign(document.createElement('link'), { rel: 'preload', as: 'fetch', crossOrigin: 'anonymous', href: base + url }));
   await say('the valley');
   pace.who = 'land';
@@ -159,9 +167,12 @@ export async function openValley(asks: ValleyWants) {
   const obstacles = new Obstacles();
   const parts: ValleyPart[] = [];
   const madeIn: Record<string, number> = {};
+  /** (To ask for a shader any eye will do.) */
+  const any = new THREE.PerspectiveCamera();
   for (const { name, title, code } of coming) {
     await say(title);
     const make = await code;
+    pace.fresh();
     if (pace.limited) await pace.rest();
     const from = performance.now();
     pace.who = name;
@@ -171,6 +182,7 @@ export async function openValley(asks: ValleyWants) {
     madeIn[name] = Math.round(performance.now() - from);
     parts.push(part);
     scene.add(part.object);
+    await askAhead(part.object, { renderer, scene, camera: any, pace, other: asks.door });
   }
   // (Turned to stand round the three sides that are not the sea, well outside the map; no higher than they were, so that
   // the white mountain stays the greatest thing there is.)
@@ -565,6 +577,8 @@ export async function openValley(asks: ValleyWants) {
     jobs,
     dress,
     madeIn,
+    /** How long the helpers beside the page took over each of theirs, ms. */
+    beside: helperTook,
     pieces: pace.longest,
     work,
     gate,

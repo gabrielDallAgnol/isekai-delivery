@@ -1,6 +1,7 @@
 import { preparing } from '../labs/house/pictures';
 import { inPieces, type Steps } from '../steps';
-import { plasterColour, takingApart, type WallKit } from '../town/bays';
+import { plasterColour, takingApart, type Bay, type WallKit } from '../town/bays';
+import { helped } from './helper';
 import type { Pace } from './pace';
 
 /** The owner's wall sheet taken apart, and his thatch: what the houses' one picture, the things at their doors and the pieces of what breaks are all made from. Made once. */
@@ -32,9 +33,27 @@ function* onCanvas(from: ImageBitmap, by: number): Steps<HTMLCanvasElement> {
   return canvas;
 }
 
+/** The same as a helper beside the page sends it (helper.ts): each canvas as a picture. */
+export interface KitSent {
+  walls: Omit<WallKit, 'bays' | 'post'> & { bays: Array<Omit<Bay, 'canvas'> & { canvas: ImageBitmap }>; post: ImageBitmap };
+  straw: ImageBitmap;
+  plaster: number;
+}
+export async function kitToSend({ walls, straw, plaster }: ValleyKit): Promise<KitSent> {
+  const bays = await Promise.all(walls.bays.map(async (bay) => ({ ...bay, canvas: await createImageBitmap(bay.canvas) })));
+  return { walls: { ...walls, bays, post: await createImageBitmap(walls.post) }, straw: await createImageBitmap(straw), plaster };
+}
+function* kitSent({ walls, straw, plaster }: KitSent): Steps<ValleyKit> {
+  const bays: Bay[] = [];
+  for (const bay of walls.bays) bays.push({ ...bay, canvas: yield* onCanvas(bay.canvas, 1) });
+  return { walls: { ...walls, bays, post: yield* onCanvas(walls.post, 1) }, straw: yield* onCanvas(straw, 1), plaster };
+}
+
 let made: Promise<ValleyKit> | null = null;
 export function valleyKit(base: string, pace: Pace): Promise<ValleyKit> {
   return (made ??= (async () => {
+    const sent = await helped('kit', pace);
+    if (sent) return inPieces(kitSent(sent), pace);
     const [sheet, roof] = await Promise.all([picture(`${base}art/house/walls.jpg`), picture(`${base}art/house/roof.jpg`)]);
     pace.fresh();
     // (Half the sheet's size is still twice what a wall here is drawn at, and is taken apart in a quarter of the time.)

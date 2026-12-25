@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { helped } from './helper';
 import { paced, type Work } from './paceWork';
 import type { ValleyAsks, ValleyEye, ValleyPart } from './part';
 import { makeTerrainMaps } from './terrainMaps';
@@ -59,12 +60,12 @@ function sheet(most: number): { geometry: THREE.InstancedBufferGeometry; tiles: 
   return { geometry, tiles };
 }
 
-interface Reach {
+export interface Reach {
   low: Float32Array;
   high: Float32Array;
 }
 /** The lowest and highest ground in every tile of every size, for telling which are in sight. */
-function* reaches(land: ValleyLand): Work<Reach[]> {
+export function* reaches(land: ValleyLand): Work<Reach[]> {
   const { count, heights, step } = land;
   const out: Reach[] = [];
   for (let level = 0; level <= ROOT; level++) {
@@ -98,7 +99,7 @@ function* reaches(land: ValleyLand): Work<Reach[]> {
 }
 
 /** The top of the white mountain: the highest place that is not on the rim of the map. (The rim is higher in one corner.) */
-function* top(land: ValleyLand): Work<{ x: number; z: number }> {
+export function* top(land: ValleyLand): Work<{ x: number; z: number }> {
   const { count: n, heights, step } = land;
   const rim = Math.round(300 / step);
   // (Its crater is a bowl: the middle of all that is nearly as high is the middle of the mountain.)
@@ -175,11 +176,12 @@ class Tiles {
 
 /** The ground. */
 export async function makeTerrain({ land, light, pace }: ValleyAsks): Promise<ValleyPart> {
-  const maps = await makeTerrainMaps(land, light, pace);
+  const made = await helped('ground', pace);
+  const maps = await makeTerrainMaps(land, light, pace, made);
   const slides = SLIDES[light ? 'light' : 'full'];
   const { geometry, tiles } = sheet(640);
-  const skin = terrainSkin(land, maps, slides, await paced(pace, top(land)));
-  const chosen = new Tiles(land, slides, await paced(pace, reaches(land)), tiles.array as Int16Array);
+  const skin = terrainSkin(land, maps, slides, made?.top ?? (await paced(pace, top(land))));
+  const chosen = new Tiles(land, slides, made?.reaches ?? (await paced(pace, reaches(land))), tiles.array as Int16Array);
 
   const mesh = new THREE.Mesh(geometry, skin.material);
   mesh.name = 'Terrain';

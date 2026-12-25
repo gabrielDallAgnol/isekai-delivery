@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { breathe } from './air';
 import { SEASON_GROUND } from './season';
+import { paintedPixels } from './pixels';
 import { NOISE_PARS } from './sky';
 import { atOnce, drawn, type Work } from '../valley/paceWork';
 
@@ -25,6 +26,14 @@ export interface GroundTiles {
   earth: THREE.Texture;
   mould: THREE.Texture;
 }
+const asTile = <T extends THREE.Texture>(map: T): T => {
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 8;
+  return map;
+};
+/** A tile that has been painted elsewhere, from its pixels. */
+export const tileOf = (pixels: Uint8ClampedArray, side: number): THREE.Texture => asTile(paintedPixels(pixels, side, side));
 /** The same, for whoever has only a moment at a time for it. */
 export function* paintTiles(side = PX): Work<GroundTiles> {
   let seed = 5521;
@@ -88,11 +97,7 @@ export function* paintTiles(side = PX): Work<GroundTiles> {
       yield;
     }
     g.putImageData(image, 0, 0);
-    const map = new THREE.CanvasTexture(canvas);
-    map.wrapS = map.wrapT = THREE.RepeatWrapping;
-    map.colorSpace = THREE.SRGBColorSpace;
-    map.anisotropy = 8;
-    return map;
+    return asTile(new THREE.CanvasTexture(canvas));
   };
   const pick = (list: string[]) => list[Math.floor(rand() * list.length)];
   const blob = (g: CanvasRenderingContext2D, r: number, squash: number, fill: string) => {

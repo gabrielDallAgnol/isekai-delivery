@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { STAND } from './woodsCards';
 import { Hidden } from './housesHidden';
 import type { ValleyEye } from './part';
+import type { ValleyLand } from './valleyLand';
 import { BAMBOO, BROAD, CEDAR, chance, CHERRY, MAPLE, PINE } from './woodsKinds';
 import { BELT, type WoodsPlan } from './woodsPlan';
 import type { Steps } from './woodsSteps';
@@ -44,14 +45,18 @@ export function manyCards(card: THREE.BufferGeometry, at: Float32Array, how: Flo
   return geo;
 }
 
-export function* makeFar(plan: WoodsPlan, card: THREE.BufferGeometry, look: THREE.Material): Steps<{ group: THREE.Group; stands: number; bytes: number; update(eye: ValleyEye): void }> {
-  const group = new THREE.Group();
-  group.name = 'Far woods';
+/** The stands of one large square: where each is and how large, which picture it wears, and the highest of each part of the square. */
+export interface StandsSent {
+  at: Float32Array;
+  how: Float32Array;
+  tops: number[];
+  /** The ball round all of them: its middle, and how far it reaches. */
+  round: [number, number, number, number];
+}
+export function* standsOf(plan: WoodsPlan): Steps<StandsSent[]> {
   const { land } = plan;
   const side = Math.round((land.x1 - land.x0) / STEP);
-  // (A square behind a hill is not drawn.)
-  const hidden = new Hidden(land);
-  const counts = { group, stands: 0, bytes: 0, update: (eye: ValleyEye) => hidden.update(eye) };
+  const all: StandsSent[] = [];
   for (let bz = 0; bz < side; bz += MANY)
     for (let bx = 0; bx < side; bx += MANY) {
       const [at, how]: number[][] = [[], []];
@@ -94,16 +99,29 @@ export function* makeFar(plan: WoodsPlan, card: THREE.BufferGeometry, look: THRE
         yield;
       }
       if (!at.length) continue;
-      const tops = [...tallest.values()].flat();
-      const geo = manyCards(card, new Float32Array(at), new Float32Array(how));
-      geo.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
-      const mesh = new THREE.Mesh(geo, look);
-      mesh.renderOrder = 2;
-      mesh.matrixAutoUpdate = false;
-      group.add(mesh);
-      hidden.watch(tops, (is) => (mesh.visible = !is));
-      counts.stands += at.length / 4;
-      counts.bytes += at.length * 4 + how.length * 4;
+      const { center, radius } = box.getBoundingSphere(new THREE.Sphere());
+      all.push({ at: new Float32Array(at), how: new Float32Array(how), tops: [...tallest.values()].flat(), round: [center.x, center.y, center.z, radius] });
     }
+  return all;
+}
+
+export function* makeFar(land: ValleyLand, all: StandsSent[], card: THREE.BufferGeometry, look: THREE.Material): Steps<{ group: THREE.Group; stands: number; bytes: number; update(eye: ValleyEye): void }> {
+  const group = new THREE.Group();
+  group.name = 'Far woods';
+  // (A square behind a hill is not drawn.)
+  const hidden = new Hidden(land);
+  const counts = { group, stands: 0, bytes: 0, update: (eye: ValleyEye) => hidden.update(eye) };
+  for (const { at, how, tops, round: [x, y, z, r] } of all) {
+    const geo = manyCards(card, at, how);
+    geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(x, y, z), r);
+    const mesh = new THREE.Mesh(geo, look);
+    mesh.renderOrder = 2;
+    mesh.matrixAutoUpdate = false;
+    group.add(mesh);
+    hidden.watch(tops, (is) => (mesh.visible = !is));
+    counts.stands += at.length / 4;
+    counts.bytes += at.length * 4 + how.length * 4;
+    yield;
+  }
   return counts;
 }
