@@ -1,6 +1,9 @@
 import { C, chance, Kit, type Paint, type Point } from './landmarksKit';
+import { mast } from './landmarksBridges';
+import { boat } from './landmarksRiver';
 import { offRoad, type Lookout, type Mouth, type Site } from './landmarksSites';
-import { BARK, hollow, parasol, teaHouse, THATCH, TILED } from './landmarksSights';
+import { hollow, parasol, teaHouse } from './landmarksSights';
+import { BARK, THATCH, TILED } from './landmarksWalls';
 import type { ValleyLand } from './valleyLand';
 
 /**
@@ -220,14 +223,36 @@ function openBarn(k: Kit, o: { half: number; high: number; long: number; wall: P
   k.within(0, 0, 0, QUARTER, () => k.gable({ w: long / 2 + 1, d: w + 1.2, y: high, rise: o.rise, cols: 6, sag: 0.15, thick: 0.36, inset: 1.1 }, o.roof, o.wall));
 }
 
-const HIDE_MAKERS: Record<string, (k: Kit) => void> = {
+const HIDE_MAKERS: Record<string, (k: Kit, site: Site, land: ValleyLand) => void> = {
   hide_barn: (k) => {
     openBarn(k, { half: 3.5, high: 4.7, long: 16, wall: C.timber, roof: THATCH, rise: 6 });
     for (const [x, z] of [[5.6, 5], [6.2, 2.6], [-5.8, -4]]) k.pad(C.rope, C.thatch, x, k.floor(x, z) + 0.35, z, 1.4, 1.9, 7, x);
   },
   hide_boat_shed: (k) => {
-    openBarn(k, { half: 3.9, high: 4.8, long: 12, wall: C.timberPale, roof: { ...BARK, top: C.timberPale }, rise: 2.4, walls: false });
-    for (const s of [1, -1]) k.rail(C.timberPale, [s * 4.3, 1.4, -6], [s * 4.3, 1.4, 6], 0.12, 3.2, 0.9);
+    // A roof of loose boards on posts, that the light falls through in stripes, over where the boats are drawn up.
+    const [w, high, long] = [4.25, 4.5, 13];
+    for (const s of [1, -1]) {
+      for (let i = 0; i <= 3; i++) {
+        const z = (i / 3 - 0.5) * (long - 1);
+        const y = k.floor(s * w, z) - 0.5;
+        k.box(C.timber, 0.32, high - y, 0.32, s * w, y, z);
+        k.stopPost(s * w, z, 0.28);
+        k.beam(C.timber, [s * w, high - 1.1, z], [s * (w - 1.2), high + 0.1, z], 0.18, 0.18, false);
+      }
+      k.box(C.timber, 0.3, 0.34, long + 0.6, s * w, high, 0, 0, true);
+      for (let i = 0; i < 15; i++) {
+        // (One is gone here and there.)
+        if (chance(i, s, 8) < 0.12) continue;
+        const z = ((i + 0.5) / 15 - 0.5) * (long + 0.8);
+        k.beam(i % 3 ? C.timberPale : C.plankOld, [s * (w + 0.9), high + 0.12 - 0.1 * chance(i, s), z], [-s * 0.06, high + 1.86, z], 0.62, 0.07, true, 0.88 + 0.24 * chance(i, s, 3));
+      }
+      // Half a wall of boards against the wind, with a net and floats on it.
+      k.rail(C.timberPale, [s * (w + 0.2), 1.3, -long / 2 + 0.6], [s * (w + 0.2), 1.3, -0.6], 0.1, 1.9, 0.92);
+      for (let i = 0; i < 5; i++) k.rod(C.goldDim, 0.14, 0.14, 0.3, s * (w + 0.02), 1.15 - 0.12 * (i % 2), -long / 2 + 1.4 + i * 0.9, 6, true);
+    }
+    for (const z of [-long / 2 + 0.5, 0, long / 2 - 0.5]) k.box(C.timber, w * 2 + 0.7, 0.28, 0.26, 0, high + 0.32, z, 0, true), k.box(C.timber, 0.22, 1.4, 0.22, 0, high + 0.5, z);
+    k.box(C.timber, 0.24, 0.24, long + 1.4, 0, high + 1.82, 0, 0, true);
+    for (const z of [-3.4, 3.4]) k.paperLantern(0, high - 1, z, 0.36, 1.05, 9);
   },
   hide_garden: (k) => {
     // A trellis over the path, with a vine that hangs from it.
@@ -241,12 +266,29 @@ const HIDE_MAKERS: Record<string, (k: Kit) => void> = {
     }
     for (const s of [1, -1]) for (const z of [-5, -1.6, 1.8, 5.2]) k.rock(C.leafDark, s * 4.7, k.floor(s * 4.7, z) - 0.3, z, 1.2, 1.9, 1.7, z + s, 6, 2, 0.2, C.leaf);
   },
-  hide_canal: (k) => {
+  hide_canal: (k, site, land) => {
     openBarn(k, { half: 3.25, high: 4.5, long: 15, wall: C.ivory, roof: TILED, rise: 2.2, walls: false, foot: -0.3 });
     for (const s of [1, -1]) {
       k.rail(C.timberDark, [s * 3.6, 0.2, -7.5], [s * 3.6, 0.2, 7.5], 0.16, 1.1);
       k.stopBox(s * 3.6, 0, 0.2, 7.5);
-      for (const z of [-5.6, 0, 5.6]) k.rod(C.lamp, 0.24, 0.24, 0.66, s * 2.9, 3.2, z, 7, true);
+      for (const z of [-5.6, 0, 5.6]) k.paperLantern(s * 2.7, 3, z, 0.3, 0.9, 8);
+    }
+    // Where the canal's boats are unloaded: two of them tied up below, steps down to them, and lanterns along the edge.
+    k.stand(0, 0, 0);
+    const canal = land.rivers[2];
+    let at = 0;
+    for (let i = 1; i < canal.x.length; i++) if (Math.hypot(canal.x[i] - site.x, canal.z[i] - site.z) < Math.hypot(canal.x[at] - site.x, canal.z[at] - site.z)) at = i;
+    const [cx, level] = [canal.x[at], canal.level[at]];
+    boat(k, cx + 4.6, level - 0.16, site.z - 3, 0.06, 7.6, true);
+    boat(k, cx + 4.4, level - 0.16, site.z + 6.5, -0.05, 6.6);
+    for (let i = 0; i < 9; i++) {
+      const x = cx + 11.6 - i * 0.62;
+      k.box(i % 2 ? C.stone : C.stonePale, 0.72, 1, 2.6, x, level + 3.4 - i * 0.44, site.z + 1.8);
+    }
+    for (const z of [-17, -9, 11, 19]) {
+      const x = cx + 12.2;
+      mast(k, x, land.height(x, site.z + z) - 0.3, site.z + z, 3.6);
+      k.stopPost(x, site.z + z, 0.25);
     }
   },
   hide_grove: (k) => {
@@ -297,6 +339,6 @@ const HIDE_MAKERS: Record<string, (k: Kit) => void> = {
 };
 const WISTERIA: Paint = [0.33, 0.24, 0.5, 1];
 
-export function hide(k: Kit, site: Site): void {
-  HIDE_MAKERS[site.name]?.(k);
+export function hide(k: Kit, site: Site, land: ValleyLand): void {
+  HIDE_MAKERS[site.name]?.(k, site, land);
 }

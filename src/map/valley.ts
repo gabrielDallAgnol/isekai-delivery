@@ -256,7 +256,7 @@ export const HIDES: Array<Spot & { name: HideName; title: string }> = [
   { name: 'barn', title: 'In a boat house', x: 770, z: 600 },
   { name: 'barn', title: 'In a harbour storehouse', x: 965, z: -830 },
   { name: 'grove', title: 'In the castle garden', x: -175, z: -1255 },
-  { name: 'bridge', title: 'Under the canal bridge', x: 456, z: -900 },
+  { name: 'bridge', title: 'Under the canal bridge', x: 474, z: -960 },
   { name: 'grove', title: 'In the lava caves', x: -2590, z: -1790 },
 ];
 

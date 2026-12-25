@@ -2,7 +2,7 @@ import type { LabDrive } from '../car/labDrive';
 import { DISTRICTS, QUARTERS, SIGHTS, VALLEY, VIEWS, WILDS, type PlaceName } from '../map/valley';
 import { drawnSights } from '../map/sights';
 import type { ValleyLand } from './valleyLand';
-import { drawDot, drawLand, INK, LOOKOUT_PAINT, makeInk, makeSheet, nearestRoad, PAPER } from './valleyMapPaint';
+import { drawDot, drawGoal, drawLand, GOAL_PAINT, GOAL_SVG, INK, LOOKOUT_PAINT, makeInk, makeSheet, nearestRoad, PAPER } from './valleyMapPaint';
 
 export interface ValleyMapAsks {
   land: ValleyLand;
@@ -106,6 +106,7 @@ const CSS = `
 #v-mini svg { position:absolute; pointer-events:none; }
 #v-mini i { position:absolute; inset:0; border-radius:50%; box-shadow:inset 0 0 0 ${RIM}px ${INK}, inset 0 0 0 ${RIM + 1.5}px #d9b566; }
 #v-mini b { position:absolute; left:50%; top:50%; width:16px; height:16px; margin:-8px; border-radius:50%; background:${INK}; color:#fff1d6; font:800 10px/16px ui-sans-serif,system-ui,sans-serif; text-align:center; will-change:transform; }
+#v-mini span { position:absolute; left:0; top:0; width:24px; height:24px; will-change:transform; }
 #v-map { position:fixed; inset:0; z-index:30; display:none; grid-template:100% / minmax(0,1fr) 206px; background:${PAPER}; color:${INK}; font:14px/1.25 ui-sans-serif,system-ui,sans-serif; }
 #v-map.open { display:grid; }
 #v-map .field { position:relative; overflow:hidden; }
@@ -144,7 +145,10 @@ export function makeValleyMap({ land, drive, go }: ValleyMapAsks): ValleyMap {
   const sheet = makeSheet(land, ink, SHEET, 0.27 / SHEET);
   const north = document.createElement('b');
   north.textContent = 'N';
-  el.append(sheet, document.createElement('i'), north);
+  const goal = document.createElement('span');
+  goal.innerHTML = GOAL_SVG;
+  goal.hidden = true;
+  el.append(sheet, document.createElement('i'), north, goal);
   el.insertAdjacentHTML('beforeend', `<svg viewBox="-10 -10 20 20" width="20" height="20"><path d="M0-8 6 7 0 3.6-6 7Z" fill="#e0402c" stroke="#fffaf0" stroke-width="2.4" stroke-linejoin="round" paint-order="stroke"/></svg>`);
   const arrow = el.lastElementChild as SVGElement;
   let size = 0;
@@ -161,6 +165,9 @@ export function makeValleyMap({ land, drive, go }: ValleyMapAsks): ValleyMap {
     arrow.style.top = `${size / 2 + (size / 2) * LOW - 10}px`;
     last.x = Infinity;
   };
+  /** The place that is shown, if one is. */
+  let marked: { x: number; z: number; title: string } | null = null;
+  let anew = false;
   const last = { x: Infinity, z: 0, turn: 0, reach: 0 };
   let turn = drive.heading;
   let reach = REACH.still;
@@ -172,12 +179,24 @@ export function makeValleyMap({ land, drive, go }: ValleyMapAsks): ValleyMap {
     // (By where the car is going, and a little late: a slide would else swing the whole map.)
     const off = drive.heading + drive.slip * 0.8 - turn;
     turn += Math.atan2(Math.sin(off), Math.cos(off)) * Math.min(1, dt * 7);
-    if (Math.hypot(drive.x - last.x, drive.z - last.z) < 0.3 && Math.abs(turn - last.turn) < 0.004 && Math.abs(reach - last.reach) < 0.3) return;
+    if (!anew && Math.hypot(drive.x - last.x, drive.z - last.z) < 0.3 && Math.abs(turn - last.turn) < 0.004 && Math.abs(reach - last.reach) < 0.3) return;
+    anew = false;
     Object.assign(last, { x: drive.x, z: drive.z, turn, reach });
     const mid = size / 2;
     const scale = (mid - RIM) / reach / SHEET;
     sheet.style.transform = `translate(${mid}px,${mid + mid * LOW}px) rotate(${turn.toFixed(4)}rad) scale(${scale.toFixed(4)}) translate(${((land.x0 - drive.x) * SHEET).toFixed(2)}px,${((land.z0 - drive.z) * SHEET).toFixed(2)}px)`;
     north.style.transform = `translate(${(Math.sin(turn) * (mid - 9)).toFixed(1)}px,${(-Math.cos(turn) * (mid - 9)).toFixed(1)}px)`;
+    if (!marked) return;
+    // (Where it is on the page, from the round map's own middle; if that is past the rim, on the rim, straight on from the car.)
+    const [dx, dz, metre] = [marked.x - drive.x, marked.z - drive.z, (mid - RIM) / reach];
+    const [cos, sin, rim] = [Math.cos(turn), Math.sin(turn), mid - 13];
+    const [ax, ay, low] = [(dx * cos - dz * sin) * metre, (dx * sin + dz * cos) * metre, mid * LOW];
+    let share = 1;
+    if (Math.hypot(ax, low + ay) > rim) {
+      const [a, b] = [ax * ax + ay * ay, ay * low];
+      share = (-b + Math.sqrt(Math.max(0, b * b - a * (low * low - rim * rim)))) / a;
+    }
+    goal.style.transform = `translate(${(mid - 12 + ax * share).toFixed(1)}px,${(mid + low - 12 + ay * share).toFixed(1)}px)`;
   };
 
   // ==== The large map ================================================================================================
@@ -425,6 +444,13 @@ export function makeValleyMap({ land, drive, go }: ValleyMapAsks): ValleyMap {
         theirs.push([x - r, y - r, x + r, y + r]);
       }
     }
+    // (Where the load in hand goes comes before every other name.)
+    if (marked) {
+      const [x, y] = at(marked.x, marked.z);
+      taken.push([x - 12, y - 14, x + 12, y + 14]);
+      drawGoal(g, x, y, 12);
+      name(x, y, 13, marked.title, 15, GOAL_PAINT, BESIDE);
+    }
     const before = taken.length;
     for (const d of DISTRICTS) {
       const [x, y] = at(d.label.x, d.label.z);
@@ -478,6 +504,8 @@ export function makeValleyMap({ land, drive, go }: ValleyMapAsks): ValleyMap {
         if (seen(x, y, 0)) name(x, y, 0, wild.title, 13, '#4c5a34', ABOUT);
       }
     }
+    // (Over whatever sight was drawn there since.)
+    if (marked) drawGoal(g, ...at(marked.x, marked.z), 12);
     if (going) {
       const [x, y] = at(going.x, going.z);
       g.beginPath();
@@ -506,7 +534,11 @@ export function makeValleyMap({ land, drive, go }: ValleyMapAsks): ValleyMap {
       return open;
     },
     show,
-    mark() {},
+    mark(at) {
+      marked = at;
+      goal.hidden = !at;
+      anew = stale = true;
+    },
     update(dt) {
       if (!open) return slide(dt);
       measure();

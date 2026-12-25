@@ -54,6 +54,14 @@ const STANDING: Array<[string, number, number, number, number, number, string?]>
   // The end of the cliff shrine road: a hall at the foot of the rock that the court goes round, and a small one on the top of it.
   ['cliff_shrine', -2326, 1608, 90, 7, 5],
   ['cliff_top', -2350, 1610, 90, 6, 6],
+  // The city's own wall, on from the towers of its gate to the first houses of the streets on either side.
+  ['city_wall', -64, -545, 0, 24, 1.5],
+  ['city_wall', 64, -545, 0, 24, 1.5],
+  // Between Outer moat street and the water, at the end of the avenue, nothing is built: there the castle is seen.
+  ['moat_front', 5, -765, 0, 52, 5.5],
+  ['wall_tower', -76, -834.5, -17, 7, 6.5],
+  ['wall_tower', 50, -828, 11, 7, 6.5],
+  ['fishers', 80, -393, 0, 9, 7],
   // Hiding places that are beside a road, or far from any.
   ['hide_grove', -601, -205, 25, 6, 6],
   ['hide_cave', 1400, 960, -118, 10, 10],
@@ -67,7 +75,13 @@ const STANDING: Array<[string, number, number, number, number, number, string?]>
 /** Gates and roofs that stand over a road, with the car going through: [name, road, near this place, half across, half deep]. */
 const OVER: Array<[string, string, number, number, number, number]> = [
   ['red_gate', 'The old main street', 12, 289, 11, 2],
-  ['checkpoint', 'The great avenue', 0, -545, 30, 5],
+  // (With the open ground before it: its walls and towers are seen from the ring road, and no house stands against them.)
+  ['checkpoint', 'The great avenue', 0, -545, 39, 14],
+  ['town_gate', 'The old main street', 0, 110, 4.5, 1],
+  ['castle_gate', 'The south gate', -22, -819, 11, 4.5],
+  ['castle_gate', 'The west gate', -261, -1102, 11, 4.5],
+  ['castle_gate', 'The north gate', 22, -1341, 11, 4.5],
+  ['castle_gate', 'The east gate', 261, -1058, 11, 4.5],
   ['shrine_gate_south', 'The gate road', -1470, 556, 7, 1.5],
   ['shrine_gate_north', 'The gate road', -1460, 1138, 7, 1.5],
   ['cliff_gate', 'The cliff shrine road', -2292, 1600, 7, 1.5],

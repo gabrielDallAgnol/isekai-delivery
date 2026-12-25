@@ -1,5 +1,6 @@
 import type { Block, Post } from '../car/labDrive';
 import { C, chance, Kit, type Paint, type Point } from './landmarksKit';
+import { archLamps, archWorks, farArches, underArch } from './landmarksRiver';
 import { alongRoad } from './landmarksSites';
 import { foamRound } from './waterFoam';
 import { ON_BRIDGE, ValleyLand, type ValleyRoad } from './valleyLand';
@@ -47,8 +48,6 @@ export interface Deck {
 const LENGTH = 16;
 /** No pier goes further down than this: the floor of the sea is flat from there. */
 const DEEPEST = -27;
-/** The five arches: from here to there along z, as shape.ts has them. */
-const ARCHES = { z0: -466, z1: -377, count: 5 };
 
 function styleOf(road: ValleyRoad, x: number, z: number, points: number): BridgeStyle {
   if (road.name === 'The great avenue') return 'arches';
@@ -193,14 +192,14 @@ export function* buildBridge(k: Kit, land: ValleyLand, b: Bridge, decks: Deck[] 
       const planks = Math.max(1, Math.round(long / (b.style === 'vine' ? 0.6 : 0.85)));
       for (let j = 0; j < planks; j++) {
         const [t0, t1] = [j / planks, (j + 1) / planks];
-        // (Between the vine bridge's boards one sees down.)
-        const gap = b.style === 'vine' ? 0.16 : 0;
+        // (Between the vine bridge's boards one sees down, and under the five arches light falls through.)
+        const gap = b.style === 'vine' ? 0.16 : b.style === 'arches' ? 0.09 : 0;
         k.quad(at(i, t0, half, lift), at(i, t1 - gap * (t1 - t0), half, lift), at(i, t1 - gap * (t1 - t0), -half, lift), at(i, t0, -half, lift), look.planks, 0.9 + 0.17 * (((i * 5 + j * 3) % 7) / 6));
       }
     }
     const deep = b.style === 'causeway' ? 0.95 : b.style === 'vine' ? 0.35 : 0.62;
     if (clear > 0.7) {
-      k.quad(at(i, 0, -half, -deep), at(i, 1, -half, -deep), at(i, 1, half, -deep), at(i, 0, half, -deep), C.timberDark, 0.8);
+      if (b.style !== 'arches') k.quad(at(i, 0, -half, -deep), at(i, 1, -half, -deep), at(i, 1, half, -deep), at(i, 0, half, -deep), C.timberDark, 0.8);
       k.quad(at(i, 0, half, -deep), at(i, 1, half, -deep), at(i, 1, half, lift), at(i, 0, half, lift), look.side, 0.92);
       k.quad(at(i, 1, -half, -deep), at(i, 0, -half, -deep), at(i, 0, -half, lift), at(i, 1, -half, lift), look.side, 0.92);
     }
@@ -294,7 +293,7 @@ export function* buildBridge(k: Kit, land: ValleyLand, b: Bridge, decks: Deck[] 
     if (thing && deck) deck.below.push({ thing, x: thing.x });
     k.undo.push(foamRound(...k.world(x, z), r));
   };
-  if (b.style === 'arches') arches(k, land, half, leg);
+  if (b.style === 'arches') yield* archWorks(k, land, half, leg);
   else if (clear > 1.2 && look.spans < 1e6) {
     const count = Math.max(1, Math.round(along / look.spans));
     for (let j = b.before ? 1 : 0; j <= count; j++) {
@@ -359,6 +358,7 @@ export function* buildBridge(k: Kit, land: ValleyLand, b: Bridge, decks: Deck[] 
       yield;
     }
   }
+  if (b.style === 'arches') archLamps(k, land, half), underArch(k, land, half);
   if (b.style === 'arches' || b.style === 'red') {
     // Lamps at the four corners of the grand ones.
     for (const p of [first, last]) for (const s of [1, -1]) k.stoneLantern(p.x + p.sx * s * (half + 1.6), Math.max(p.y, land.height(p.x + p.sx * s * (half + 1.6), p.z + p.sz * s * (half + 1.6))) - 0.1, p.z + p.sz * s * (half + 1.6), 3.4, decks !== null);
@@ -371,53 +371,14 @@ export function mast(k: Kit, x: number, y: number, z: number, high: number): voi
   k.box(C.timberDark, 0.2, high, 0.2, x, y, z);
   k.box(C.timberDark, 1.1, 0.12, 0.12, x, y + high - 0.3, z, 0, true);
   k.taper(C.timberDark, 0.5, 0.5, 0.1, 0.1, 0.2, x, y + high, z);
-  for (const s of [1, -1]) k.rod(C.lamp, 0.2, 0.2, 0.55, x + s * 0.42, y + high - 0.92, z, 6, true);
-}
-
-/** The five arches under the great avenue: stone piers with a sharp side to the stream, and bowed timbers from each to the next. */
-function arches(k: Kit, land: ValleyLand, half: number, leg: (x: number, z: number, r: number) => void): void {
-  const span = (ARCHES.z1 - ARCHES.z0) / ARCHES.count;
-  const deckAt = (z: number) => land.roadAt(0, z, 4, (road) => road.name === 'The great avenue')?.y ?? 0.4;
-  for (let i = 0; i <= ARCHES.count; i++) {
-    const z = ARCHES.z0 + i * span;
-    const top = deckAt(z) - 0.6;
-    const bed = Math.max(DEEPEST, Math.min(land.height(-half, z), land.height(0, z), land.height(half, z)) - 0.6);
-    if (top - bed > 1.4) {
-      k.taper(C.stone, half * 2 + 2.4, 4, half * 2 + 1, 2.6, top - bed, 0, bed, z);
-      for (const s of [1, -1]) {
-        const x = s * (half + 1.2);
-        k.within(x, 0, z, 0, () => {
-          const [w0, w1] = [2, 1.3];
-          const tip = s * 2.2;
-          for (const e of s > 0 ? [1, -1] : [-1, 1]) {
-            const [a, b, c, d]: Point[] = [[0, bed, e * w0], [tip, bed, 0], [tip * 0.7, top - 0.5, 0], [-s * 0.7, top - 0.5, e * w1]];
-            if (e * s > 0) k.quad(a, b, c, d, C.stonePale);
-            else k.quad(b, a, d, c, C.stonePale, 0.9);
-          }
-          const [p, q, r]: Point[] = [[tip * 0.7, top - 0.5, 0], [-s * 0.7, top - 0.5, -1.3], [-s * 0.7, top - 0.5, 1.3]];
-          if (s > 0) k.tri(p, q, r, C.stone);
-          else k.tri(p, r, q, C.stone);
-        });
-      }
-      for (const x of [-half, -half / 2, 0, half / 2, half]) leg(x, z, 1.7);
-    }
-    if (i === ARCHES.count) continue;
-    // The bowed timbers: from low on one pier up to the deck and down to the next.
-    const n = 6;
-    const y = (t: number) => deckAt(z + span * t) - 0.75 - 2.5 * (1 - Math.sin(Math.PI * t)) ** 1.3;
-    for (const x of [-half + 0.2, 0, half - 0.2])
-      for (let j = 0; j < n; j++) {
-        const [t0, t1] = [j / n, (j + 1) / n];
-        const p: Point = [x, y(t0), z + span * t0];
-        const q: Point = [x, y(t1), z + span * t1];
-        if (land.height(x, p[2]) < p[1] || land.height(x, q[2]) < q[1]) k.beam(x ? C.timberPale : C.timber, p, q, 0.42, 0.6, false);
-      }
-  }
+  for (const s of [1, -1]) k.paperLantern(x + s * 0.42, y + high - 1.05, z, 0.24, 0.72, 7);
 }
 
 /** All the bridges as they are from far off: a plain deck on plain piers. */
 export function farBridges(k: Kit, land: ValleyLand, bridges: Bridge[]): void {
   k.stand(0, 0, 0);
+  const five = bridges.find((b) => b.style === 'arches');
+  if (five) farArches(k, land, five.road.width / 2 + ValleyLand.RAIL);
   for (const b of bridges) {
     if (b.road.width < 7 && b.style !== 'vine') continue;
     const look = LOOKS[b.style];

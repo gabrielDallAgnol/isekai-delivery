@@ -64,6 +64,8 @@ export interface DressPart extends ValleyPart {
   meet(drive: LabDrive, dust: Dust | null): void;
   /** Once a frame, after the car has moved and before the picture is drawn. */
   after(dt: number): void;
+  /** Everything that was broken stands again, and every piece is tidied away. */
+  mend(): void;
   /** Whoever wants to know what breaks. */
   onBroke: Array<(what: Broke) => void>;
 }

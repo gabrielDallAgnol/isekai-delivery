@@ -29,9 +29,11 @@ export const FORD_FAST = 7;
 /** Where the stream crosses the road down from the pass on the job that asks for it, how wide it is either way, and how hard its water drags: strongly at speed, hardly at all at a crawl. (The test bench reads it too: src/bench/.) */
 export const FORD = { z: 137, half: 3.6, drag: 0.09 };
 
+/** As much of a job as a delivery has to know: whoever has jobs of their own (valley/jobs.ts) needs no more than this. */
+export type Paid = Pick<Job, 'kind' | 'load' | 'pays' | 'slide' | 'most' | 'tender' | 'marks'>;
 export type News = { kind: 'knock' | 'rough' | 'splash' | 'slide' | 'spoilt'; by: number };
 
-export class Delivery {
+export class DeliveryOf<J extends Paid> {
   whole = 1;
   slides = 0;
   /** The slide going on now: how long it has been held. */
@@ -53,7 +55,7 @@ export class Delivery {
   private roughFor = 0;
 
   constructor(
-    readonly job: Job | null,
+    readonly job: J | null,
     /** How much of a knock reaches the load (the springs). */
     public springs: number
   ) {
@@ -65,6 +67,11 @@ export class Delivery {
     // (A job with nothing on the roof has nothing to hurt.)
     if (this.job && !this.job.load) return;
     this.whole = Math.max(0, this.whole - by * (this.job?.tender ?? 1) * this.springs);
+  }
+
+  /** Something else than a knock got at the load: a drop from the crest of a bridge, river water. */
+  shaken(by: number): void {
+    this.hurt(by);
   }
 
   /** The car has been put somewhere: what it was doing a moment ago says nothing. */
@@ -160,3 +167,5 @@ export class Delivery {
     return { load, slides, sum: load + slides };
   }
 }
+/** One of the garage's own. */
+export class Delivery extends DeliveryOf<Job> {}

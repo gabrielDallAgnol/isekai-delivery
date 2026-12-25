@@ -65,6 +65,28 @@ interface Spot {
 const LANTERN = new THREE.Color(1.0, 0.5, 0.17);
 const SCREEN = new THREE.Color(1.0, 0.6, 0.24);
 
+/** How a pool is painted, across (-1 to 1) and out: round under a lantern, a fan before a screen. */
+const POOL_LIGHT = /* glsl */ `
+  uniform vec3 uLantern, uScreen;
+  varying vec2 vAt;
+  varying vec2 vLight;
+  void main() {
+    float a;
+    if (vLight.y < 0.5) {
+      // Under a lantern: round, a brighter middle with an edge to it, and the rest falling away.
+      float far = length(vAt);
+      a = 0.7 * pow(max(1.0 - far, 0.0), 1.5) + 0.3 * (1.0 - smoothstep(0.3, 0.38, far));
+    } else {
+      // Before a screen: a fan that widens as it goes out, brightest at the wall's foot.
+      float side = abs(vAt.x);
+      float fan = 1.0 - smoothstep(0.52, 0.98, side);
+      a = fan * (0.72 * pow(max(1.0 - vAt.y, 0.0), 1.4) + 0.28 * (1.0 - smoothstep(0.36, 0.44, max(vAt.y, side * 0.62))));
+      // (Less right at the wall's foot, where the sill is in the way.)
+      a *= 0.45 + 0.55 * smoothstep(0.0, 0.16, vAt.y);
+    }
+    gl_FragColor = vec4(mix(uLantern, uScreen, vLight.y) * a * vLight.x, 1.0);
+  }`;
+
 export function makeTownLights(asks: { lamps: Lamp[]; footprints: Footprint[]; ground: (x: number, z: number) => number; land: (x: number, z: number) => number }): TownLights {
   const { ground, land } = asks;
   const spots: Spot[] = [];
@@ -172,26 +194,7 @@ export function makeTownLights(asks: { lamps: Lamp[]; footprints: Footprint[]; g
           vLight = vec2(light.x * lit * uPools * mix(flame, 1.0, light.z) * (1.0 - smoothstep(170.0, 400.0, -seen.z)), light.z);
           gl_Position = projectionMatrix * seen;
         }`,
-      fragmentShader: /* glsl */ `
-        uniform vec3 uLantern, uScreen;
-        varying vec2 vAt;
-        varying vec2 vLight;
-        void main() {
-          float a;
-          if (vLight.y < 0.5) {
-            // Under a lantern: round, a brighter middle with an edge to it, and the rest falling away.
-            float far = length(vAt);
-            a = 0.7 * pow(max(1.0 - far, 0.0), 1.5) + 0.3 * (1.0 - smoothstep(0.3, 0.38, far));
-          } else {
-            // Before a screen: a fan that widens as it goes out, brightest at the wall's foot.
-            float side = abs(vAt.x);
-            float fan = 1.0 - smoothstep(0.52, 0.98, side);
-            a = fan * (0.72 * pow(max(1.0 - vAt.y, 0.0), 1.4) + 0.28 * (1.0 - smoothstep(0.36, 0.44, max(vAt.y, side * 0.62))));
-            // (Less right at the wall's foot, where the sill is in the way.)
-            a *= 0.45 + 0.55 * smoothstep(0.0, 0.16, vAt.y);
-          }
-          gl_FragColor = vec4(mix(uLantern, uScreen, vLight.y) * a * vLight.x, 1.0);
-        }`,
+      fragmentShader: POOL_LIGHT,
     })
   );
   pools.name = 'Light_Pools';
@@ -323,6 +326,129 @@ export function makeTownLights(asks: { lamps: Lamp[]; footprints: Footprint[]; g
         looked = 0;
         lookAtLanterns();
       }
+    },
+  };
+}
+
+/** A pool of light by itself, for a place whose lamps come and go (valley/dress.ts). */
+export interface Pool {
+  /** Under the light, on the ground. */
+  x: number;
+  z: number;
+  /** The way its light goes out, one unit long, or nothing if it goes all ways. */
+  out: { x: number; z: number } | null;
+  /** Half its width; and how far out a fan before a screen reaches (0: a round pool under a lantern). */
+  half: number;
+  reach: number;
+  bright: number;
+  /** The ground's height at its four corners: near and far on the one side, near and far on the other. */
+  heights: [number, number, number, number];
+  thing: Thing | null;
+}
+
+/** The pool a lantern throws. One that hangs at a wall throws it out into the street: `out` is the way that wall looks. */
+export function poolOf(lamp: Lamp, out: Pool['out'], ground: (x: number, z: number) => number): Pool {
+  const big = Math.min(1.6, Math.max(0.7, lamp.size / 0.44));
+  return laidOn({ x: lamp.x + (out?.x ?? 0) * 0.7, z: lamp.z + (out?.z ?? 0) * 0.7, out, half: 3.3 * big, reach: 0, bright: 0.8 * big, thing: lamp.thing }, ground);
+}
+
+/** Lay a pool on the ground: its corners take the ground's height, and all of it is lifted by as much as the ground stands up between them. */
+export function laidOn(pool: Omit<Pool, 'heights'>, ground: (x: number, z: number) => number): Pool {
+  const out = pool.out ?? { x: 0, z: 1 };
+  const [from, to] = pool.reach ? [-0.15, pool.reach] : [-pool.half, pool.half];
+  const at = (side: number, far: number) => ground(pool.x + out.z * side * pool.half + out.x * far, pool.z - out.x * side * pool.half + out.z * far);
+  const corners = [at(-1, from), at(-1, to), at(1, from), at(1, to)];
+  let lift = 0;
+  for (const [u, v] of [[0.5, 0.5], [0.25, 0.5], [0.75, 0.5], [0.5, 0.25], [0.5, 0.75]]) {
+    const flat = (corners[0] * (1 - v) + corners[1] * v) * (1 - u) + (corners[2] * (1 - v) + corners[3] * v) * u;
+    lift = Math.max(lift, at(u * 2 - 1, from + (to - from) * v) - flat);
+  }
+  return { ...pool, heights: corners.map((y) => y + lift + 0.04) as Pool['heights'] };
+}
+
+export interface LoosePools {
+  mesh: THREE.Mesh;
+  /** These are the pools there are now (as many as there is room for: the first ones). */
+  set(pools: Pool[]): void;
+  /** Once a frame. */
+  update(dt: number, strength: number): void;
+}
+
+/** Room for so many pools at once, all of them one thing to draw: one small sheet of squares, laid down once for each. `seen` is how far off they are lit. */
+export function makeLoosePools(most: number, seen: number): LoosePools {
+  const sheet = new THREE.PlaneGeometry(1, 1, 3, 4);
+  const shape = new THREE.InstancedBufferGeometry();
+  shape.index = sheet.index;
+  shape.setAttribute('position', sheet.getAttribute('position'));
+  const parts = (['stands', 'corners', 'light'] as const).map((name) => {
+    const each = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4).setUsage(THREE.DynamicDrawUsage);
+    shape.setAttribute(name, each);
+    return each;
+  });
+  shape.instanceCount = 0;
+  const uniforms = { uPools: { value: 0 }, uLightTime: { value: 0 }, uSeen: { value: seen }, uLantern: { value: LANTERN }, uScreen: { value: SCREEN } };
+  const mesh = new THREE.Mesh(
+    shape,
+    new THREE.ShaderMaterial({
+      name: 'Light_Pools_loose',
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+      polygonOffsetUnits: -3,
+      uniforms,
+      vertexShader: /* glsl */ `
+        attribute vec4 stands;
+        attribute vec4 corners;
+        attribute vec4 light;
+        uniform float uPools, uLightTime, uSeen;
+        varying vec2 vAt;
+        varying vec2 vLight;
+        void main() {
+          float u = position.x * 2.0;
+          float v = position.y + 0.5;
+          float under = step(light.w, 0.01);
+          vec2 way = light.xy;
+          float side = u * stands.z * mix(1.0 + 0.35 * v, 1.0, under);
+          float far = mix(-0.15 + v * light.w, (v * 2.0 - 1.0) * stands.z, under);
+          vec3 at = vec3(stands.x + way.y * side + way.x * far, mix(mix(corners.x, corners.y, v), mix(corners.z, corners.w, v), position.x + 0.5), stands.y - way.x * side + way.y * far);
+          vAt = vec2(u, mix(v, v * 2.0 - 1.0, under));
+          vec4 seen = viewMatrix * vec4(at, 1.0);
+          float flame = 0.93 + 0.07 * sin(uLightTime * (5.0 + 4.0 * light.z) + light.z * 50.0) * sin(uLightTime * 2.3 + light.z * 21.0);
+          float bright = stands.w * uPools * mix(1.0, flame, under) * (1.0 - smoothstep(uSeen * 0.6, uSeen, -seen.z));
+          vLight = vec2(bright, 1.0 - under);
+          // (One too far off to be seen is folded away.)
+          gl_Position = bright < 0.004 ? vec4(0.0, 0.0, 2.0, 1.0) : projectionMatrix * seen;
+        }`,
+      fragmentShader: POOL_LIGHT,
+    })
+  );
+  mesh.name = 'Light_Pools_loose';
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 1;
+  mesh.visible = false;
+  return {
+    mesh,
+    set(pools) {
+      const [stands, corners, light] = parts;
+      let count = 0;
+      for (const pool of pools) {
+        if (count === most) break;
+        if (pool.thing?.broken) continue;
+        stands.setXYZW(count, pool.x, pool.z, pool.half, pool.bright);
+        corners.setXYZW(count, ...pool.heights);
+        light.setXYZW(count, pool.out?.x ?? 0, pool.out?.z ?? 1, Math.abs((Math.sin(pool.x * 12.9898 + pool.z * 7.233) * 43758.5453) % 1), pool.reach);
+        count++;
+      }
+      shape.instanceCount = count;
+      for (const each of parts) each.needsUpdate = true;
+    },
+    update(dt, strength) {
+      uniforms.uPools.value = strength;
+      uniforms.uLightTime.value += dt;
+      mesh.visible = shape.instanceCount > 0 && strength > 0.002;
     },
   };
 }

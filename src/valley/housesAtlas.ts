@@ -23,11 +23,14 @@ import { valleyKit } from './wallKit';
  *                        bays 6 and 7: a samurai's gate; bays 8 to 11: a temple's gate, red
  *   lattice      2.2 m   an upper floor: thick plaster with slots, and fine lattices
  *   paper        2.2 m   an upper floor of an inn: paper screens behind a rail
- *   boards       2.8 m   weathered boards: the cove, gable ends, back walls, fences
+ *   boards       2.8 m   bays 0 to 8: weathered boards: the cove, back walls, fences, and the gable ends of whoever works in wood;
+ *                        bays 9 to 11: half a gable of beams and plaster, from the eave (its left) to the ridge (its
+ *                        right), drawn under the slope from the lower left corner to the upper right one: a gable is
+ *                        this and the same looked at in a mirror
  *   plasterWall  2.0 m   the long wall of a samurai street
  *   templeWall   2.2 m   the long wall of a temple, ochre with pale lines
  *   tile, shingle, thatch   roofs, from the lower edge (the row's foot) to the ridge (its top), whatever the slope's length
- *   trim         metres 0 to 8 a dark beam, 8 to 16 the round ends of tiles, 16 to 20 the cut edge of straw, 20 to 24 cloth
+ *   trim         metres 0 to 4 a dark beam, 4 to 8 rafters as seen from under an eave (the wall at the foot), 8 to 16 the round ends of tiles, 16 to 20 the cut edge of straw, 20 to 24 cloth
  *
  * Roofs, straw and cloth are drawn pale and nearly without colour: each house gives them its own (houses.ts).
  * A second, smaller picture, laid the same way, says where there is a lamp behind the paper in the evening.
@@ -60,7 +63,7 @@ const placed = (row: RowName, from: number, to: number): Place => ({ u0: from / 
 /** The row each face is in, its first bay there and how many it has. */
 const FACES: Record<Face, [RowName, number, number]> = {
   shop: ['shop', 0, 12], plain: ['plain', 0, 12], store: ['store', 0, 12], nagaya: ['nagaya', 0, 6], gate: ['nagaya', 6, 2], templeGate: ['nagaya', 8, 4],
-  lattice: ['lattice', 0, 12], paper: ['paper', 0, 12], boards: ['boards', 0, 12], plasterWall: ['plasterWall', 0, 12], templeWall: ['templeWall', 0, 12],
+  lattice: ['lattice', 0, 12], paper: ['paper', 0, 12], boards: ['boards', 0, 9], plasterWall: ['plasterWall', 0, 12], templeWall: ['templeWall', 0, 12],
 };
 /** So many metres of a face, begun at the bay this throw (0 to 1) falls on. */
 export function facePlace(face: Face, wide: number, throwOf: number): Place {
@@ -69,12 +72,32 @@ export function facePlace(face: Face, wide: number, throwOf: number): Place {
   const from = first + Math.min(count - bays, Math.floor(throwOf * (count - bays + 1)));
   return placed(row, from * 2, (from + bays) * 2);
 }
+/** The bays of the shop fronts and of the owner's wall, one letter each: `o` an open shop, `l` slats, `s` paper screens, `d` doors, `w` plaster. */
+const SHOPS = 'ollosdollosd';
+const PLAIN = 'dswldwsldswl';
+/** On an upper floor every third bay is slats and the rest slots; at an inn all are screens but every fifth. */
+const slats = (i: number) => i % 3 === 1;
+const blind = (i: number) => i % 5 === 3;
+/** What is drawn on each two metres of a wall that wears `facePlace` of the same three things, from its left: for real timber and real goods to be stood by. */
+export function baysOn(face: Face, wide: number, throwOf: number): string {
+  const { u0, u1 } = facePlace(face, wide, throwOf);
+  let bays = '';
+  for (let i = Math.round((u0 * ACROSS) / 2); i < Math.round((u1 * ACROSS) / 2); i++) bays += face === 'shop' ? SHOPS[i] : face === 'plain' ? PLAIN[i] : face === 'lattice' ? (slats(i) ? 'l' : 'w') : face === 'paper' ? (blind(i) ? 'w' : 's') : 'w';
+  return bays;
+}
 export function roofPlace(cover: Cover, wide: number, throwOf: number): Place {
   const long = Math.min(ACROSS, wide);
   const from = Math.floor(((ACROSS - long) * throwOf) / 0.375) * 0.375;
   return placed(cover, from, from + long);
 }
-export const TRIM = { beam: placed('trim', 0.1, 7.9), tile: placed('trim', 8, 16), thatch: placed('trim', 16.1, 19.9), cloth: placed('trim', 20.05, 23.95) } as const;
+export const TRIM = { beam: placed('trim', 0.1, 3.9), rafters: placed('trim', 4, 8), tile: placed('trim', 8, 16), thatch: placed('trim', 16.1, 19.9), cloth: placed('trim', 20.05, 23.95) } as const;
+/** The ends of roofs: half a gable of plaster, a whole one of boards with a window in it, and boards with nothing in them. */
+export const GABLE = { plaster: placed('boards', 18.02, 23.98), boards: placed('boards', 4, 10), bare: placed('boards', 0.2, 1.8) } as const;
+/** The ridge of each kind of roof, as it is drawn along the top of its row. */
+export const RIDGE: Record<Cover, Place> = Object.fromEntries((['tile', 'shingle', 'thatch'] as const).map((cover) => {
+  const all = placed(cover, 0, ACROSS);
+  return [cover, { ...all, low: all.high - (all.high - all.low) * { tile: 0.085, shingle: 0.07, thatch: 0.13 }[cover] }];
+})) as Record<Cover, Place>;
 /** Bare plaster, for a store's gable. */
 export const BLANK: Place = (() => {
   const all = placed('store', 0.3, 1.7);
@@ -141,7 +164,8 @@ function shade(g: G): void {
     dark.addColorStop(0.45, 'rgba(34,28,50,0.3)');
     dark.addColorStop(1, 'rgba(34,28,50,0)');
     g.fillStyle = dark;
-    g.fillRect(0, y, WIDE, h * deep);
+    // (A gable's shade is drawn in it.)
+    g.fillRect(0, y, name === 'boards' ? 18 * PX : WIDE, h * deep);
   }
 }
 
@@ -236,9 +260,12 @@ function draw(g: G, kit: WallKit, straw: HTMLCanvasElement): Lit[] {
   // ---- The owner's wall.
   {
     const { y, h } = ROWS.plain;
-    const kinds: Array<[BayKind, number, number]> = [['door', 0, 1], ['shoji', 0, 0.67], ['plaster', 1, 1], ['lattice', 0, 1], ['door', 0, 1], ['plaster', 0, 1], ['shoji', 0, 0.67], ['lattice', 0, 1], ['door', 0, 1], ['shoji', 0, 0.67], ['plaster', 2, 1], ['lattice', 0, 1]];
-    kinds.forEach(([kind, which, share], i) => {
-      bay(kind, which, i, y, h, share);
+    const kinds: Record<string, BayKind> = { d: 'door', s: 'shoji', w: 'plaster', l: 'lattice' };
+    // (The three plastered bays are three different ones.)
+    const which: Record<number, number> = { 2: 1, 10: 2 };
+    [...PLAIN].forEach((letter, i) => {
+      const kind = kinds[letter];
+      bay(kind, which[i] ?? 0, i, y, h, kind === 'shoji' ? 0.67 : 1);
       if (kind === 'shoji') lit.push({ x: i * BAY + post / 2, y: y + h * 0.28, w: BAY - post, h: h * 0.5, strong: 1 });
       if (kind === 'lattice' && i % 4 === 3) {
         // (Warm paper behind the slats of some.)
@@ -306,7 +333,7 @@ function draw(g: G, kit: WallKit, straw: HTMLCanvasElement): Lit[] {
     };
     for (let i = 0; i < 12; i++) {
       bay('plaster', 0, i, y, h * 0.2, 1, 0, 0.27);
-      const kind = 'ollosdollosd'[i];
+      const kind = SHOPS[i];
       if (kind === 'l') lattice(i);
       else if (kind === 'o') open(i, dyes[(i * 3 + 1) % 5]);
       else {
@@ -422,7 +449,7 @@ function draw(g: G, kit: WallKit, straw: HTMLCanvasElement): Lit[] {
     wash(0, y, WIDE, h, '#d9c8a4', ['rgba(196,176,136,.45)', 'rgba(240,230,205,.45)'], 150);
     for (let i = 0; i < 12; i++) {
       const x0 = i * BAY;
-      if (i % 3 === 1) {
+      if (slats(i)) {
         box(x0 + BAY * 0.12, y + h * 0.2, BAY * 0.76, h * 0.56, '#b99864', 1.1);
         lit.push({ x: x0 + BAY * 0.12, y: y + h * 0.2, w: BAY * 0.76, h: h * 0.56, strong: 0.85 });
         for (let k = 0; k < 13; k++) box(x0 + BAY * 0.13 + k * BAY * 0.0605, y + h * 0.2, 2.4, h * 0.56, '#5a4031', 0);
@@ -447,7 +474,7 @@ function draw(g: G, kit: WallKit, straw: HTMLCanvasElement): Lit[] {
   {
     const { y, h } = ROWS.paper;
     for (let i = 0; i < 12; i++) {
-      if (i % 5 === 3) bay('plaster', 0, i, y, h, 1, 0, 0.72);
+      if (blind(i)) bay('plaster', 0, i, y, h, 1, 0, 0.72);
       else {
         bay('shoji', 0, i, y, h * 0.86, 0.67, 0.02, 0.76);
         lit.push({ x: i * BAY + post / 2, y: y + h * 0.24, w: BAY - post, h: h * 0.62, strong: 1 });
@@ -489,6 +516,33 @@ function draw(g: G, kit: WallKit, straw: HTMLCanvasElement): Lit[] {
       }
     }
     posts(y, h, 0, 12, 'rgba(140,132,122,.4)');
+
+    // Half a gable: plaster between beams, under the slope that is the diagonal of this piece.
+    const [x0, w] = [BAY * 9, BAY * 3];
+    wash(x0, y, w, h, '#e3d3b0', ['rgba(200,180,140,.4)', 'rgba(244,234,210,.45)', 'rgba(170,146,112,.18)'], 60);
+    // (The slots that let the smoke out, close up under the ridge.)
+    box(x0 + w * 0.8, y + h * 0.34, w * 0.2, h * 0.2, '#3a2d26', 1.2);
+    for (let k = 0; k < 5; k++) box(x0 + w * (0.815 + k * 0.038), y + h * 0.34, 4, h * 0.2, '#8a6a4c', 0.6);
+    const wood = ['rgba(50,36,28,.35)', 'rgba(140,112,88,.3)'];
+    const beam = (bx: number, by: number, bw: number, bh: number) => {
+      wash(bx, by, bw, bh, '#5c4433', wood, 6);
+      g.strokeStyle = INK;
+      g.lineWidth = 1.1;
+      g.strokeRect(bx, by, bw, bh);
+    };
+    for (const t of [0.2, 0.4, 0.6, 0.8]) beam(x0 + w * t - 3.5, y, 7, h);
+    beam(x0, y + h * 0.56, w, 8);
+    beam(x0, y + h * 0.26, w, 6);
+    beam(x0 + w - 6, y, 6, h);
+    beam(x0, y + h - 10, w, 10);
+    // The shade of the roof's edge, and past the edge nothing that could show.
+    g.beginPath();
+    g.moveTo(x0, y + h);
+    g.lineTo(x0 + w, y);
+    g.lineTo(x0, y);
+    g.fillStyle = '#4a382c';
+    g.fill();
+    for (const [wide, ink] of [[26, 'rgba(34,28,50,.22)'], [13, 'rgba(34,28,50,.3)'], [3, INK]] as Array<[number, string]>) line(x0, y + h, x0 + w, y, wide, ink);
   }
 
   // ---- Long walls.
@@ -594,10 +648,23 @@ function draw(g: G, kit: WallKit, straw: HTMLCanvasElement): Lit[] {
   {
     const { y, h } = ROWS.trim;
     const m = PX;
-    wash(0, y, 8 * m, h, '#6d5442', ['rgba(50,36,28,.4)', 'rgba(130,104,82,.35)'], 30);
-    for (const t of [0.3, 0.62]) line(0, y + h * t, 8 * m, y + h * t, 0.8, 'rgba(40,28,24,.6)');
-    line(0, y + 1, 8 * m, y + 1, 2);
-    line(0, y + h - 1, 8 * m, y + h - 1, 2.4);
+    wash(0, y, 4 * m, h, '#6d5442', ['rgba(50,36,28,.4)', 'rgba(130,104,82,.35)'], 16);
+    for (const t of [0.3, 0.62]) line(0, y + h * t, 4 * m, y + h * t, 0.8, 'rgba(40,28,24,.6)');
+    line(0, y + 1, 4 * m, y + 1, 2);
+    line(0, y + h - 1, 4 * m, y + h - 1, 2.4);
+    // Rafters, dark boards between them, darkest at the wall.
+    wash(4 * m, y, 4 * m, h, '#6a4f3d', ['rgba(40,28,24,.4)', 'rgba(110,84,64,.35)'], 16);
+    for (let k = 0; k < 16; k++) {
+      const x = (4 + (k + 0.32) / 4) * m;
+      g.fillStyle = 'rgba(24,16,18,.5)';
+      g.fillRect(x + 4, y, 3, h);
+      box(x, y, 4.4, h, '#a98463', 0.8);
+    }
+    const under = g.createLinearGradient(0, y, 0, y + h);
+    under.addColorStop(0, 'rgba(30,20,26,0)');
+    under.addColorStop(1, 'rgba(30,20,26,.6)');
+    g.fillStyle = under;
+    g.fillRect(4 * m, y, 4 * m, h);
     g.fillStyle = '#7f848d';
     g.fillRect(8 * m, y, 8 * m, h);
     for (let x = 8 * m + 8; x < 16 * m; x += 16) {

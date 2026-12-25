@@ -10,7 +10,12 @@ import type { Obstacles } from './part';
  *
  * Nothing has a picture on it: colour is by the corner. Its fourth number says what kind of surface it is: 1 is plain, 0 is
  * a lamp (paper that glows in the evening), a half is falling water, three quarters is leaves that turn in autumn, and nine
- * tenths is beaten earth with its patches and pebbles (a little more: where wheels go, which shows in the snow too).
+ * tenths is beaten earth with its patches and pebbles (a little more: where wheels go, which shows in the snow too). A
+ * hair under 1 are the three that are drawn on when they are near: STONEWORK, TIMBER and TILES.
+ *
+ * The ink lines are drawn by the shader along the edges of each face, a pen's width wherever it stands, and cost no
+ * triangles: every corner says how far across its face it is, and each face which of its edges are drawn. An edge that
+ * only cuts a round thing or a long roof into pieces is not one of them.
  *
  * The underside of a box is left out unless it is asked for: nobody lies on their back under a stone.
  */
@@ -18,6 +23,15 @@ import type { Obstacles } from './part';
 export type Point = readonly [number, number, number];
 /** Red, green, blue as light is counted (not as a screen is told), and the kind of surface. */
 export type Paint = readonly [number, number, number, number];
+
+/** Kinds of surface (see above): fitted stone, sawn wood and roof tiles. */
+const STONEWORK = 249 / 255;
+const TIMBER = 251 / 255;
+const TILES = 253 / 255;
+
+/** Which edges of a face are inked: where across it is 0 and 1, and where up it is 0 and 1. ROUND is for what has no edge there, but turns away from the eye. */
+const [LEFT, RIGHT, FOOT, HEAD, ROUND] = [1, 2, 4, 8, 16];
+const ALL = LEFT | RIGHT | FOOT | HEAD;
 
 const paints = new Map<number, Paint>();
 const mixing = new THREE.Color();
@@ -33,22 +47,24 @@ export function paint(hex: number, kind = 1): Paint {
 export const C = {
   red: paint(0xc4553a),
   redDeep: paint(0x8f3d2b),
-  black: paint(0x2f2826),
+  /** Forged iron: hinges, bands and studs. */
+  iron: paint(0x37373d),
+  black: paint(0x2f2826, TIMBER),
   ivory: paint(0xf1e8d6),
   ivoryDim: paint(0xd9cfbb),
-  timber: paint(0x5a4231),
-  timberDark: paint(0x4a372b),
-  timberPale: paint(0x8d7354),
-  plank: paint(0x8d7860),
-  plankOld: paint(0x7f7363),
+  timber: paint(0x5a4231, TIMBER),
+  timberDark: paint(0x4a372b, TIMBER),
+  timberPale: paint(0x8d7354, TIMBER),
+  plank: paint(0x8d7860, TIMBER),
+  plankOld: paint(0x7f7363, TIMBER),
   earth: paint(0xb29a74, 0.88),
   /** Where wheels have gone over it. */
   rut: paint(0x9c8562, 0.94),
-  stone: paint(0x8d8a83),
-  stonePale: paint(0xa7a399),
-  stoneDark: paint(0x5f5d5a),
+  stone: paint(0x8f8a80, STONEWORK),
+  stonePale: paint(0xaaa392, STONEWORK),
+  stoneDark: paint(0x5f5d5a, STONEWORK),
   basalt: paint(0x55504e),
-  tile: paint(0x5e6672),
+  tile: paint(0x5e6672, TILES),
   tileDark: paint(0x474d58),
   ridge: paint(0xc9c7bf),
   bark: paint(0x6d5442),
@@ -120,7 +136,11 @@ export class Kit {
   private at = new Float32Array(3 * 2048);
   private way = new Int8Array(4 * 2048);
   private tint = new Uint8Array(4 * 2048);
+  /** How far across and up its face a corner is (0 or 255), and how wide and high that face is (tenths of a metre). */
+  private face = new Uint8Array(4 * 2048);
   private index = new Uint32Array(3 * 2048);
+  /** Which edges of the faces being made are inked. */
+  private inked = ALL;
   corners = 0;
   private marks = 0;
   /** Where the thing being made stands and how it is turned: its front is +z before that. */
@@ -130,6 +150,8 @@ export class Kit {
   private cos = 1;
   private sin = 0;
   private turn = 0;
+  /** How much larger than it is written the thing being made is: places, heights and all. */
+  size = 1;
   constructor(
     /** Who is told what the car runs into; nobody, once it has been said. */
     private obstacles: Obstacles | null,
@@ -153,13 +175,13 @@ export class Kit {
   within(x: number, y: number, z: number, turn: number, make: () => void): void {
     const was = [this.ox, this.oy, this.oz, this.turn] as const;
     const at = this.world(x, z);
-    this.stand(at[0], was[1] + y, at[1], was[3] + turn);
+    this.stand(at[0], was[1] + y * this.size, at[1], was[3] + turn);
     make();
     this.stand(...was);
   }
   /** A place in the thing's own space, in the world's. */
   world(x: number, z: number): [number, number] {
-    return [this.ox + x * this.cos + z * this.sin, this.oz - x * this.sin + z * this.cos];
+    return [this.ox + (x * this.cos + z * this.sin) * this.size, this.oz + (z * this.cos - x * this.sin) * this.size];
   }
   /** How it is turned: radians, anticlockwise from above. */
   get facing(): number {
@@ -167,21 +189,22 @@ export class Kit {
   }
   /** The ground at a place in the thing's own space, as a height in that space. */
   floor(x: number, z: number): number {
-    return this.ground(...this.world(x, z)) - this.oy;
+    return (this.ground(...this.world(x, z)) - this.oy) / this.size;
   }
 
   // ---- What the car runs into.
   stopPost(x: number, z: number, radius: number): Post | null {
     if (!this.obstacles) return null;
     const [wx, wz] = this.world(x, z);
-    const post = { x: wx, z: wz, radius };
+    const post = { x: wx, z: wz, radius: radius * this.size };
     this.obstacles.post(post);
     return post;
   }
-  stopBox(x: number, z: number, halfW: number, halfD: number, turn = 0): Block | null {
+  /** `tall`: higher than the camera, which is then kept out of it. */
+  stopBox(x: number, z: number, halfW: number, halfD: number, turn = 0, tall = false): Block | null {
     if (!this.obstacles) return null;
     const [wx, wz] = this.world(x, z);
-    const block = { x: wx, z: wz, halfW, halfD, angle: this.turn + turn };
+    const block = { x: wx, z: wz, halfW: halfW * this.size, halfD: halfD * this.size, angle: this.turn + turn, tall };
     this.obstacles.block(block);
     return block;
   }
@@ -190,11 +213,12 @@ export class Kit {
   private room(corners: number, marks: number): void {
     if ((this.corners + corners) * 3 > this.at.length) {
       const n = Math.max(this.at.length / 3 * 2, this.corners + corners);
-      const [at, way, tint] = [new Float32Array(n * 3), new Int8Array(n * 4), new Uint8Array(n * 4)];
+      const [at, way, tint, face] = [new Float32Array(n * 3), new Int8Array(n * 4), new Uint8Array(n * 4), new Uint8Array(n * 4)];
       at.set(this.at);
       way.set(this.way);
       tint.set(this.tint);
-      [this.at, this.way, this.tint] = [at, way, tint];
+      face.set(this.face);
+      [this.at, this.way, this.tint, this.face] = [at, way, tint, face];
     }
     if (this.marks + marks > this.index.length) {
       const index = new Uint32Array(Math.max(this.index.length * 2, this.marks + marks));
@@ -202,15 +226,20 @@ export class Kit {
       this.index = index;
     }
   }
-  private corner(p: Point, nx: number, ny: number, nz: number, c: Paint, shade: number): number {
+  private corner(p: Point, nx: number, ny: number, nz: number, c: Paint, shade: number, u = 0.5, v = 0.5, wide = 0, high = 0): number {
     const k = this.corners++;
-    const { cos, sin } = this;
-    this.at[k * 3] = this.ox + p[0] * cos + p[2] * sin;
-    this.at[k * 3 + 1] = this.oy + p[1];
-    this.at[k * 3 + 2] = this.oz - p[0] * sin + p[2] * cos;
+    const { cos, sin, size } = this;
+    this.at[k * 3] = this.ox + (p[0] * cos + p[2] * sin) * size;
+    this.at[k * 3 + 1] = this.oy + p[1] * size;
+    this.at[k * 3 + 2] = this.oz + (p[2] * cos - p[0] * sin) * size;
     this.way[k * 4] = (nx * cos + nz * sin) * 127;
     this.way[k * 4 + 1] = ny * 127;
     this.way[k * 4 + 2] = (-nx * sin + nz * cos) * 127;
+    this.way[k * 4 + 3] = this.inked;
+    this.face[k * 4] = u * 255;
+    this.face[k * 4 + 1] = v * 255;
+    this.face[k * 4 + 2] = Math.min(255, wide * 10);
+    this.face[k * 4 + 3] = Math.min(255, high * 10);
     for (let i = 0; i < 3; i++) this.tint[k * 4 + i] = Math.min(255, Math.round(c[i] * shade * 255));
     this.tint[k * 4 + 3] = c[3] * 255;
     return k;
@@ -220,7 +249,18 @@ export class Kit {
     this.index[this.marks++] = b;
     this.index[this.marks++] = c;
   }
-  /** A flat face of four corners, anticlockwise as seen. */
+  /** Do something with only these edges of its faces inked. */
+  private inkOnly(edges: number, make: () => void): void {
+    const was = this.inked;
+    this.inked = edges;
+    make();
+    this.inked = was;
+  }
+  /** Do something without ink: leaves, and what is only a piece of a smooth thing. */
+  plain(make: () => void): void {
+    this.inkOnly(0, make);
+  }
+  /** A flat face of four corners, anticlockwise as seen, the first two its foot. */
   quad(a: Point, b: Point, c: Point, d: Point, tone: Paint, shade = 1): void {
     const [ux, uy, uz] = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
     const [vx, vy, vz] = [d[0] - b[0], d[1] - b[1], d[2] - b[2]];
@@ -230,10 +270,12 @@ export class Kit {
     ny /= long;
     nz /= long;
     this.room(4, 6);
-    const k = this.corner(a, nx, ny, nz, tone, shade);
-    this.corner(b, nx, ny, nz, tone, shade);
-    this.corner(c, nx, ny, nz, tone, shade);
-    this.corner(d, nx, ny, nz, tone, shade);
+    const wide = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    const high = Math.hypot(d[0] - a[0], d[1] - a[1], d[2] - a[2]);
+    const k = this.corner(a, nx, ny, nz, tone, shade, 0, 0, wide, high);
+    this.corner(b, nx, ny, nz, tone, shade, 1, 0, wide, high);
+    this.corner(c, nx, ny, nz, tone, shade, 1, 1, wide, high);
+    this.corner(d, nx, ny, nz, tone, shade, 0, 1, wide, high);
     this.mark(k, k + 1, k + 2);
     this.mark(k, k + 2, k + 3);
   }
@@ -310,18 +352,21 @@ export class Kit {
     this.room(n * 2 + 2 + n, n * 9);
     const slope = (r0 - r1) / (h || 1);
     const first = this.corners;
+    const was = this.inked;
+    if (was) this.inked = FOOT | HEAD | ROUND;
     for (let i = 0; i <= n; i++) {
       const a = (i / n) * Math.PI * 2;
       const [s, k] = [Math.sin(a), Math.cos(a)];
       const long = Math.hypot(1, slope);
-      this.corner([x + s * r0, y, z + k * r0], s / long, slope / long, k / long, c, shade);
-      this.corner([x + leanX + s * r1, y + h, z + leanZ + k * r1], s / long, slope / long, k / long, c, shade);
+      this.corner([x + s * r0, y, z + k * r0], s / long, slope / long, k / long, c, shade, i / n, 0, r0 * 6, h);
+      this.corner([x + leanX + s * r1, y + h, z + leanZ + k * r1], s / long, slope / long, k / long, c, shade, i / n, 1, r0 * 6, h);
     }
     for (let i = 0; i < n; i++) {
       const k = first + i * 2;
       this.mark(k, k + 2, k + 3);
       this.mark(k, k + 3, k + 1);
     }
+    this.inked = was;
     if (!cap) return;
     const top = this.corners;
     for (let i = 0; i < n; i++) {
@@ -332,6 +377,8 @@ export class Kit {
   }
   /** A cushion of leaves: domed above and nearly flat below. */
   pad(c: Paint, low: Paint, x: number, y: number, z: number, r: number, h: number, n = 7, seed = 0): void {
+    const was = this.inked;
+    this.inked = 0;
     const ring = (share: number, up: number): Point[] =>
       Array.from({ length: n }, (_, i) => {
         const a = ((i + 0.5 * share) / n) * Math.PI * 2;
@@ -345,6 +392,7 @@ export class Kit {
       this.tri(brow[i], brow[j], [x, y + h, z], c, 1.08);
       this.tri(rim[j], rim[i], [x, y - h * 0.22, z], low);
     }
+    this.inked = was;
   }
   /** A lump of rock, or a clipped bush: `n` round and `rows` high, each face a little lighter or darker. */
   rock(c: Paint, x: number, y: number, z: number, rx: number, ry: number, rz: number, seed = 1, n = 7, rows = 3, rough = 0.32, top?: Paint): void {
@@ -361,6 +409,8 @@ export class Kit {
         })
       );
     }
+    const was = this.inked;
+    this.inked = 0;
     for (let j = 0; j < rows; j++)
       for (let i = 0; i < n; i++) {
         const k = (i + 1) % n;
@@ -369,6 +419,7 @@ export class Kit {
         if (j === rows - 1) this.tri(rings[j][i], rings[j][k], [x, y + ry, z], tone, shade);
         else this.quad(rings[j][i], rings[j][k], rings[j + 1][k], rings[j + 1][i], tone, shade);
       }
+    this.inked = was;
   }
 
   // ---- Roofs.
@@ -394,12 +445,12 @@ export class Kit {
           const [a, b] = [at(side, u0, j / rows), at(side, u1, j / rows)];
           const [e, f] = [at(side, u1, (j + 1) / rows), at(side, u0, (j + 1) / rows)];
           if (j === rows - 1 && (side % 2 ? d1 : w1) < 0.01) this.tri(a, b, e, c.top, shade);
-          else this.quad(a, b, e, f, c.top, shade);
+          else this.inkOnly(j ? 0 : FOOT, () => this.quad(a, b, e, f, c.top, shade));
         }
-        this.quad(at(side, u0, 0, thick), at(side, u1, 0, thick), at(side, u1, 0), at(side, u0, 0), c.edge);
+        this.inkOnly(FOOT | HEAD, () => this.quad(at(side, u0, 0, thick), at(side, u1, 0, thick), at(side, u1, 0), at(side, u0, 0), c.edge));
         // The underside, in from the eave to the wall.
         const wall = (u: number): Point => (side === 0 ? [u * ww, y - thick, wd] : side === 1 ? [ww, y - thick, -u * wd] : side === 2 ? [-u * ww, y - thick, -wd] : [-ww, y - thick, u * wd]);
-        this.quad(wall(u0), wall(u1), at(side, u1, 0, thick), at(side, u0, 0, thick), c.under);
+        this.inkOnly(FOOT, () => this.quad(wall(u0), wall(u1), at(side, u1, 0, thick), at(side, u0, 0, thick), c.under));
       }
     }
     // Heavier tiles down the four corners, where a far roof is read.
@@ -415,9 +466,10 @@ export class Kit {
         const [v0, v1] = [j / rows, (j + 1) / rows];
         for (let i = 0; i < cols; i++) {
           const [u0, u1] = [(i / cols) * 2 - 1, ((i + 1) / cols) * 2 - 1];
-          this.quad(at(s, u0, v0), at(s, u1, v0), at(s, u1, v1), at(s, u0, v1), c.top, i % 2 ? 0.93 : 1.05);
-          if (j === 0) this.quad(at(s, u0, 0, thick), at(s, u1, 0, thick), at(s, u1, 0), at(s, u0, 0), c.edge);
-          if (o.under !== false) this.quad(at(s, u0, v1, thick), at(s, u1, v1, thick), at(s, u1, v0, thick), at(s, u0, v0, thick), c.under);
+          const ends = (i ? 0 : LEFT) | (i < cols - 1 ? 0 : RIGHT);
+          this.inkOnly(ends | (j ? 0 : FOOT), () => this.quad(at(s, u0, v0), at(s, u1, v0), at(s, u1, v1), at(s, u0, v1), c.top, i % 2 ? 0.93 : 1.05));
+          if (j === 0) this.inkOnly(ends | FOOT | HEAD, () => this.quad(at(s, u0, 0, thick), at(s, u1, 0, thick), at(s, u1, 0), at(s, u0, 0), c.edge));
+          if (o.under !== false) this.plain(() => this.quad(at(s, u0, v1, thick), at(s, u1, v1, thick), at(s, u1, v0, thick), at(s, u0, v0, thick), c.under));
         }
         // The boards up its two ends.
         this.quad(at(s, 1, v0, thick * 1.7), at(s, 1, v1, thick * 1.7), at(s, 1, v1), at(s, 1, v0), c.edge);
@@ -460,6 +512,14 @@ export class Kit {
         this.sheet([x + ux * (off - w / 2), top - h, z + uz * (off - w / 2)], [x + ux * (off + w / 2), top - h, z + uz * (off + w / 2)], [x + ux * (off + w / 2), top, z + uz * (off + w / 2)], [x + ux * (off - w / 2), top, z + uz * (off - w / 2)], C.paper);
       }
     }
+  }
+  /** A paper lantern that hangs: `r` its widest and `h` its height, its foot at y; `n` how round. Its ribs are the ink between its rings. */
+  paperLantern(x: number, y: number, z: number, r: number, h: number, n = 10): void {
+    const rings = n > 9 ? 6 : 4;
+    const wide = (t: number) => r * (0.5 + 0.5 * Math.sin(Math.PI * (0.06 + 0.88 * t)) ** 0.7);
+    for (let i = 0; i < rings; i++) this.rod(C.lamp, wide(i / rings), wide((i + 1) / rings), (h * 0.84) / rings, x, y + h * (0.08 + (0.84 * i) / rings), z, n, false);
+    this.rod(C.black, r * 0.42, r * 0.5, h * 0.09, x, y, z, n, false);
+    this.rod(C.black, r * 0.5, r * 0.4, h * 0.1, x, y + h * 0.91, z, n, true);
   }
   /** A stone lantern as tall as this, its light a lamp in the evening. */
   stoneLantern(x: number, y: number, z: number, high = 2.2, stops = true): void {
@@ -537,12 +597,16 @@ export class Kit {
       const up = y + h * v;
       return side === 0 ? [x + u * hw, up, z + hd] : side === 1 ? [x + hw, up, z - u * hd] : side === 2 ? [x - u * hw, up, z - hd] : [x - hw, up, z + u * hd];
     };
+    // (Laid as stones are: no row as high as the next, and each stone over the joint of two.)
+    const level = (row: number) => (row === 0 || row === rows ? row / rows : (row + 0.5 * (chance(row, w0, 2) - 0.5)) / rows);
     for (let side = 0; side < 4; side++)
-      for (let j = 0; j < rows; j++)
+      for (let j = 0; j < rows; j++) {
+        const joint = (i: number) => (i <= 0 ? -1 : i >= cols ? 1 : ((i + (j % 2 ? 0.22 : -0.22) + 0.42 * (chance(i + side * 31, j * 3 + w0, 6) - 0.5)) / cols) * 2 - 1);
         for (let i = 0; i < cols; i++) {
-          const [u0, u1] = [(i / cols) * 2 - 1, ((i + 1) / cols) * 2 - 1];
-          this.quad(at(side, u0, j / rows), at(side, u1, j / rows), at(side, u1, (j + 1) / rows), at(side, u0, (j + 1) / rows), c, 0.86 + 0.26 * chance(i + side * 31, j * 3 + w0, 3));
+          const [u0, u1, v0, v1] = [joint(i), joint(i + 1), level(j), level(j + 1)];
+          this.quad(at(side, u0, v0), at(side, u1, v0), at(side, u1, v1), at(side, u0, v1), c, 0.8 + 0.32 * chance(i + side * 31, j * 3 + w0, 3));
         }
+      }
     this.quad([x - w1, y + h, z + d1], [x + w1, y + h, z + d1], [x + w1, y + h, z - d1], [x - w1, y + h, z - d1], c, 1.05);
   }
 
@@ -551,7 +615,11 @@ export class Kit {
     if (!this.marks) return null;
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(this.at.slice(0, this.corners * 3), 3));
-    geo.setAttribute('normal', new THREE.BufferAttribute(this.way.slice(0, this.corners * 4), 4, true));
+    // (One list under two names: the fourth number, which edges are inked, is lost to whoever asks for a normal of three.)
+    const way = new THREE.BufferAttribute(this.way.slice(0, this.corners * 4), 4, true);
+    geo.setAttribute('normal', way);
+    geo.setAttribute('aWay', way);
+    geo.setAttribute('aFace', new THREE.BufferAttribute(this.face.slice(0, this.corners * 4), 4, true));
     geo.setAttribute('color', new THREE.BufferAttribute(this.tint.slice(0, this.corners * 4), 4, true));
     const marks = this.index.subarray(0, this.marks);
     geo.setIndex(new THREE.BufferAttribute(this.corners < 65536 ? Uint16Array.from(marks) : marks.slice(), 1));
@@ -561,7 +629,7 @@ export class Kit {
 }
 
 /** Bytes a shape takes. */
-export const bytesOf = (geo: THREE.BufferGeometry): number => Object.values(geo.attributes).reduce((sum, a) => sum + (a as THREE.BufferAttribute).array.byteLength, geo.index?.array.byteLength ?? 0);
+export const bytesOf = (geo: THREE.BufferGeometry): number => [...new Set(Object.values(geo.attributes))].reduce((sum, a) => sum + (a as THREE.BufferAttribute).array.byteLength, geo.index?.array.byteLength ?? 0);
 
 /** Seconds that falling water has fallen. */
 export const flow = { value: 0 };
@@ -583,6 +651,66 @@ const EARTH = /* glsl */ `
       float earthStone = smoothstep(0.74, 0.8, skyNoise(earthAt.xz * 6.3));
       diffuseColor.rgb *= 1.0 - earthNear * (0.13 * earthDark - 0.16 * earthStone);
     }
+  }
+#endif`;
+/**
+ * What is drawn on a face: the grain and the boards of wood, the rolls of a roof's tiles, the joints of fitted stone, and the
+ * ink along its edges. All of it goes out before it would be finer than the picture's own dots, so that nothing shimmers far off.
+ */
+const DRAWN = /* glsl */ `
+#ifdef USE_FOG
+  if (drawnFar < 150.0 && (vColor.a > 0.97 || vColor.a < 0.25)) {
+    // Dots of the picture from one side of the face to the other, and metres to each dot.
+    vec2 drawnDots = 1.0 / drawnStep;
+    vec2 drawnSize = vFace.zw * 25.5;
+    if (vColor.a > 0.988 && vColor.a < 0.996) {
+      vec2 drawnCount = max(vec2(1.0), floor(drawnSize / vec2(0.46, 0.44) + 0.5));
+      vec2 drawnAt = fract(vFace.xy * drawnCount);
+      vec2 drawnSee = smoothstep(vec2(2.0, 4.0), vec2(5.0, 10.0), drawnDots / drawnCount);
+      float drawnRoll = smoothstep(0.5, 0.6, drawnAt.x) - smoothstep(0.9, 1.0, drawnAt.x);
+      float drawnGap = smoothstep(0.36, 0.46, drawnAt.x) - smoothstep(0.5, 0.6, drawnAt.x);
+      diffuseColor.rgb *= 1.0 + drawnSee.x * (0.2 * drawnRoll - 0.42 * drawnGap) - drawnSee.y * 0.24 * (1.0 - smoothstep(0.1, 0.2, drawnAt.y));
+    } else if (vColor.a > 0.98 && vColor.a < 0.988) {
+      // (Along the longer side.)
+      bool drawnTurned = drawnSize.y > drawnSize.x;
+      vec2 drawnAt = drawnTurned ? vFace.yx * drawnSize.yx : vFace.xy * drawnSize;
+      float drawnWide = min(drawnSize.x, drawnSize.y);
+      float drawnDot = drawnWide * (drawnTurned ? drawnStep.x : drawnStep.y);
+      float drawnSeed = 7.0 * vColor.r + drawnWide;
+      if (drawnWide > 0.9) {
+        float drawnCount = floor(drawnWide / 0.42 + 0.5);
+        float drawnBoard = drawnAt.y / drawnWide * drawnCount;
+        drawnSeed += floor(drawnBoard) * 3.7;
+        float drawnEdge = min(fract(drawnBoard), 1.0 - fract(drawnBoard)) * drawnWide / drawnCount;
+        float drawnSee = 1.0 - smoothstep(0.03, 0.09, drawnDot);
+        diffuseColor.rgb *= 1.0 + drawnSee * (0.1 * (fract(sin(drawnSeed) * 43.7) - 0.5) - 0.42 * (1.0 - smoothstep(0.012, 0.02 + drawnDot, drawnEdge)));
+      }
+      float drawnGrain = skyNoise(vec2(drawnAt.x * 0.55 + drawnSeed * 5.0, drawnAt.y * 11.0 + drawnSeed));
+      diffuseColor.rgb *= 1.0 - (1.0 - smoothstep(0.02, 0.06, drawnDot)) * 0.2 * smoothstep(0.52, 0.64, drawnGrain);
+    } else if (vColor.a > 0.97 && vColor.a < 0.98 && max(drawnSize.x, drawnSize.y) > 4.5 && min(drawnSize.x, drawnSize.y) > 0.9) {
+      vec2 drawnCount = max(vec2(1.0), floor(drawnSize / vec2(1.15, 0.62) + 0.5));
+      float drawnRow = floor(vFace.y * drawnCount.y);
+      float drawnLong = vFace.x * drawnCount.x + 0.5 * mod(drawnRow, 2.0) + 0.23 * sin(drawnRow * 5.1 + floor(vFace.x * drawnCount.x) * 2.3);
+      vec2 drawnAt = vec2(fract(drawnLong), fract(vFace.y * drawnCount.y));
+      vec2 drawnEdge = min(drawnAt, 1.0 - drawnAt) * drawnDots / drawnCount;
+      float drawnSee = smoothstep(4.0, 10.0, min(drawnDots.x / drawnCount.x, drawnDots.y / drawnCount.y));
+      float drawnTone = fract(sin(floor(drawnLong) * 12.9 + drawnRow * 78.2) * 437.5);
+      diffuseColor.rgb *= 1.0 + drawnSee * (0.2 * (drawnTone - 0.5) - 0.5 * (1.0 - smoothstep(0.5, 1.6, min(drawnEdge.x, drawnEdge.y))));
+    }
+    // The ink: half the pen's width on this side of the edge, the other half on the face beyond it.
+    vec4 drawnTo = vec4(vFace.xy, 1.0 - vFace.xy) * drawnDots.xyxy;
+    int drawnOn = int(vInked + 0.5);
+    vec4 drawnIs = vec4((drawnOn & 1) != 0, (drawnOn & 4) != 0, (drawnOn & 2) != 0, (drawnOn & 8) != 0);
+    drawnTo += (1.0 - drawnIs) * 1e4;
+    float drawnNear = min(min(drawnTo.x, drawnTo.y), min(drawnTo.z, drawnTo.w));
+    float drawnPen = clamp(20.0 / drawnFar, 0.55, 1.7);
+    drawnInk = (1.0 - smoothstep(drawnPen - 0.5, drawnPen + 0.6, drawnNear)) * smoothstep(3.0, 10.0, min(drawnDots.x, drawnDots.y));
+    if ((drawnOn & 16) != 0) {
+      float drawnTurn = abs(dot(normalize(vNormal), normalize(vViewPosition)));
+      drawnInk = max(drawnInk, 1.0 - smoothstep(0.16, 0.26, drawnTurn));
+    }
+    drawnInk *= 0.82 * (1.0 - smoothstep(70.0, 150.0, drawnFar));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012, 0.009, 0.009), drawnInk);
   }
 #endif`;
 const LIFT = 0.17;
@@ -608,9 +736,13 @@ export function kitMaterial(beyond = 0): THREE.MeshToonMaterial {
   mat.onBeforeCompile = (shader, renderer) => {
     toon.call(mat, shader, renderer);
     shader.uniforms.uFlow = flow;
+    shader.vertexShader = shader.vertexShader
+      .replace('void main() {', 'attribute vec4 aWay;\nattribute vec4 aFace;\nvarying vec4 vFace;\nvarying float vInked;\nvoid main() {\n  vFace = aFace;\n  vInked = aWay.w * 127.0;');
+    // (How fast a face goes by from dot to dot is asked for every dot, or a phone may answer nonsense.)
+    const step = '\n#ifdef USE_FOG\n  float drawnFar = length(vAirWay);\n  vec2 drawnStep = max(fwidth(vFace.xy), vec2(1e-5));\n  float drawnInk = 0.0;\n#endif';
     shader.fragmentShader = shader.fragmentShader
-      .replace('void main() {', `uniform float uFlow;\nvoid main() {${beyond ? `\n#ifdef USE_FOG\n  if (length(vAirWay) < ${beyond.toFixed(1)}) discard;\n#endif` : ''}`)
-      .replace('#include <color_fragment>', '#include <color_fragment>\nif (vColor.a > 0.65 && vColor.a < 0.85) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.33, 0.056, 0.018) * (0.55 + 3.0 * vColor.g), uSeason.z);' + EARTH)
+      .replace('void main() {', `uniform float uFlow;\nvarying vec4 vFace;\nvarying float vInked;\nvoid main() {${step}${beyond ? `\n#ifdef USE_FOG\n  if (length(vAirWay) < ${beyond.toFixed(1)}) discard;\n#endif` : ''}`)
+      .replace('#include <color_fragment>', '#include <color_fragment>\nif (vColor.a > 0.65 && vColor.a < 0.85) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.33, 0.056, 0.018) * (0.55 + 3.0 * vColor.g), uSeason.z);' + EARTH + DRAWN)
       // Lifted a little by its own colour, as the houses are: dark timber in the shade is still timber.
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif (vColor.a > 0.91 && vColor.a < 0.97) diffuseColor.rgb *= mix(vec3(1.0), vec3(0.70, 0.74, 0.80), uSeason.w);\ntotalEmissiveRadiance += diffuseColor.rgb * LIFT * (1.0 - 0.7 * uNight);'.replace('LIFT', LIFT.toFixed(2)))
       .replace('#include <lights_fragment_begin>', GRAZED)
@@ -620,7 +752,7 @@ export function kitMaterial(beyond = 0): THREE.MeshToonMaterial {
         '#include <opaque_fragment>',
         /* glsl */ `
 #if defined( USE_COLOR_ALPHA ) && defined( USE_FOG )
-  if (vColor.a < 0.25) outgoingLight = mix(outgoingLight, vColor.rgb * vec3(2.4, 0.74, 0.1), uLamp);
+  if (vColor.a < 0.25) outgoingLight = mix(outgoingLight, vColor.rgb * vec3(2.4, 0.74, 0.1) * (1.0 - 0.6 * drawnInk), uLamp);
   else if (vColor.a < 0.65) {
     vec3 fallAt = cameraPosition + vAirWay;
     float fallN = 0.6 * skyNoise(vec2((fallAt.x + fallAt.z * 0.6) * 0.9, fallAt.y * 0.09 + uFlow * 1.5)) + 0.4 * skyNoise(vec2((fallAt.x - fallAt.z * 0.4) * 2.7, fallAt.y * 0.22 + uFlow * 2.6));

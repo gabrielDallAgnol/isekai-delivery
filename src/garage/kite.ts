@@ -30,9 +30,9 @@ const TRUE_TO = 55;
 const MOST = 6;
 const POINTS = 12;
 
-/** The paper's one colour for each kind of job, and the mark painted on it. */
+/** The paper's one colour for each kind of job, and the mark painted on it. (Never a red disc on pale paper: that is a nation's flag, and not a kite.) */
 const PAPERS: Record<JobKind, { disc: string; ground: string }> = {
-  careful: { disc: '#d8402c', ground: '#f4ead2' },
+  careful: { disc: '#4f7a45', ground: '#f4ead2' },
   sideways: { disc: '#2f4f8f', ground: '#f4ead2' },
   clock: { disc: '#f0a030', ground: '#b5301f' },
   trouble: { disc: '#f4ead2', ground: '#231a16' },

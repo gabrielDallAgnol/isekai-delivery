@@ -25,6 +25,8 @@ let pool: Pieces;
 let chance: () => number = Math.random;
 let blowX = 0;
 let blowZ = 0;
+/** How high the ground is where the thing stood. */
+let foot = 0;
 let at = new THREE.Matrix4();
 const partTurn = new THREE.Quaternion();
 const partPlace = new THREE.Vector3();
@@ -84,7 +86,7 @@ function fling(shape: number, paint: number, trim: number, x: number, y: number,
   const vx = ox * out + blowX * carry - blowZ * aside;
   const vz = oz * out + blowZ * carry + blowX * aside;
   const vy = upward * (0.55 + chance() * 0.8) * (0.75 + Math.min(1, hard / 16) * 0.6);
-  pool.toss(shape, paint, trim, spot.x, Math.max(spot.y, 0.02), spot.z, sx, sy, sz, turned, vx, vy, vz, tumbling * (0.5 + chance()), lying, lightness);
+  pool.toss(shape, paint, trim, spot.x, Math.max(spot.y, foot + 0.02), spot.z, sx, sy, sz, turned, vx, vy, vz, tumbling * (0.5 + chance()), lying, lightness);
 }
 
 /** A piece lying as it will lie, turned about the upright. */
@@ -119,9 +121,10 @@ function wisps(count: number, radius: number, y: number, high: number): void {
   }
 }
 
-/** Throw the pieces of one part of a broken thing. `dice` is a run of chance from 0 to 1. */
-export function wreck(pieces: Pieces, part: Part, blow: Blow | null, dice: () => number): void {
+/** Throw the pieces of one part of a broken thing. `dice` is a run of chance from 0 to 1, and `ground` how high the ground is there. */
+export function wreck(pieces: Pieces, part: Part, blow: Blow | null, dice: () => number, ground = 0): void {
   pool = pieces;
+  foot = ground;
   chance = dice;
   blowX = blow?.vx ?? 0;
   blowZ = blow?.vz ?? 0;

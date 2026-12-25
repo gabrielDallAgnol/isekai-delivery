@@ -270,7 +270,7 @@ export async function startValleyLab(asks: URLSearchParams): Promise<void> {
   const steady = makeSteady(renderer, light);
   const map = makeValleyMap({ land, drive, base, go });
   document.body.appendChild(map.el);
-  const jobs = makeJobs({ land, lots: lotsOf(land), drive, scene, camera: chase.camera, base, light, car: car.group, mark: (at) => map.mark(at), evening: (on) => (evening = on), go });
+  const jobs = makeJobs({ land, lots: lotsOf(land), drive, scene, camera: chase.camera, base, light, car: car.group, mark: (at) => map.mark(at), evening: (on) => (evening = on), go, mend: () => dress?.mend() });
   dress?.onBroke.push((what) => jobs.broke(what));
 
   // ---- The page's few buttons.
@@ -386,7 +386,7 @@ export async function startValleyLab(asks: URLSearchParams): Promise<void> {
       hours.set(hour * hour * (3 - 2 * hour));
     }
     if (dt > 0 && turnTo(season, dt / 4)) hours.set(hour * hour * (3 - 2 * hour));
-    chase.glance = Math.abs(drive.speed) < 1.5 ? worthALook() : null;
+    chase.glance = jobs.look ?? (Math.abs(drive.speed) < 1.5 ? worthALook() : null);
     chase.update(dt);
     fog.near = AIR_FROM;
     look();

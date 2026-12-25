@@ -28,6 +28,10 @@ import { wreck, type Blow } from './wreckage';
  * A house's wall always stops the car. But the car's nose goes a little way into a wall before the car's circle is
  * stopped by the building's box, and where that is a paper screen in the building's front, the paper is torn there:
  * a ragged hole is stuck on the wall, and stays.
+ *
+ * A town is there from beginning to end. A valley is not: what stands along its streets is made ahead of the car and let
+ * go behind it (valley/dress.ts). So things can be taken in and dropped again by LOADS, a piece of ground at a time, and
+ * only the loads near the car are looked at. The town is one load, always near.
  */
 
 /**
@@ -83,6 +87,18 @@ const TEARS_APART = 0.75;
 /** What a torn screen is worth in trouble. */
 const A_TEAR = 1;
 
+/** Paper screens in the front of a building: where the front wall stands, and which stretches of it are paper the car's nose can tear. */
+export interface Screen {
+  /** The middle of the front wall, on the ground, and how high the ground is there. */
+  x: number;
+  z: number;
+  y: number;
+  /** The way the wall looks, radians, as a building is turned: 0 looks toward +z. */
+  angle: number;
+  /** The stretches of paper: the middle of each along the wall, from the wall's own middle, and how wide it is. */
+  paper: Array<{ x: number; width: number }>;
+}
+
 /** A thing as it is kept while the car is driven. */
 interface Live {
   thing: Thing;
@@ -103,6 +119,32 @@ interface Live {
   were: Float32Array[];
 }
 
+/** A paper screen as it is kept while the car is driven. */
+interface LiveScreen extends Screen {
+  cos: number;
+  sin: number;
+  turned: THREE.Quaternion;
+  torn: number[];
+}
+
+/** The things of one piece of ground, taken in and dropped together. */
+export interface Load {
+  things: Thing[];
+  /** (A screen that is dropped and taken in again, as the same object, is still torn where it was.) */
+  screens?: Screen[];
+  /** The middle of the ground, and how far from it any of them is. Left out, it is always near. */
+  x?: number;
+  z?: number;
+  reach?: number;
+}
+interface LiveLoad {
+  load: Load;
+  lives: Live[];
+  screens: LiveScreen[];
+  /** Its circles are on `posts`, and are kept there and taken off by what is done here: the town's. */
+  listed: boolean;
+}
+
 export interface Breaking {
   /** The boxes the car is kept out of, in place of the buildings' own: give these to the drive. */
   blocks: Block[];
@@ -115,6 +157,14 @@ export interface Breaking {
   /** How many things are broken, and how many tears there are in paper screens. */
   broken(): number;
   torn(): number;
+  /**
+   * More things that can break, for as long as they are there. Whoever hands them over has made them, and sees to it that
+   * the car is kept out of their circles, and out of a broken one's no longer (`onBroken`). A thing marked `broken` is
+   * taken in as broken: it stands no more, holds nothing up and cannot break again.
+   */
+  take(load: Load): void;
+  /** Those things are not there any more. */
+  drop(load: Load): void;
   /** Put everything back as it was made, and tidy every piece away. (The trouble is left as it is.) */
   mend(): void;
 }
@@ -127,15 +177,19 @@ export interface BreakingNeeds {
   drive: LabDrive;
   pieces: Pieces;
   dust?: Dust | null;
-  trouble?: Trouble;
+  trouble?: Pick<Trouble, 'add'>;
+  /** How high the ground is, where it is not all at 0. */
+  ground?: (x: number, z: number) => number;
+  /** Told of every thing as it breaks. */
+  onBroken?: (thing: Thing) => void;
 }
 
-export function makeBreaking({ things, posts, footprints, drive, pieces, dust = null, trouble = theTrouble }: BreakingNeeds): Breaking {
-  const lives: Live[] = [];
+export function makeBreaking({ things, posts, footprints, drive, pieces, dust = null, trouble = theTrouble, ground = () => 0, onBroken }: BreakingNeeds): Breaking {
+  const loads: LiveLoad[] = [];
   const byThing = new Map<Thing, Live>();
   /** Whose each circle and each box is: asked only when the car touches one. */
   const owner = new Map<Post | Block, Live>();
-  for (const thing of things.all) {
+  const lively = (thing: Thing): Live => {
     let needs = 0;
     let weighs = 0;
     let worth = 0;
@@ -155,24 +209,72 @@ export function makeBreaking({ things, posts, footprints, drive, pieces, dust = 
       }
     }
     const live: Live = { thing, needs, weighs, worth, what, held: 0, gone: 0, with: [], block: null, found: thing.rings, were: [] };
-    lives.push(live);
     byThing.set(thing, live);
-  }
-  const listed = new Set<Ring>(posts);
-  for (const live of lives) {
-    const thing = live.thing;
-    const over = thing.of ? byThing.get(thing.of) : undefined;
-    if (over) {
-      over.with.push(live);
-      if (thing.holds) over.held++;
+    return live;
+  };
+  /** Out of sight: every corner of it, in every mesh it has corners in, goes to where its first corner is. */
+  const hide = ({ thing, were }: Live) => {
+    for (const span of thing.spans) {
+      const corners = span.mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+      const array = corners.array as Float32Array;
+      const from = span.start * 3;
+      const to = from + span.count * 3;
+      were.push(array.slice(from, to));
+      for (let i = from + 3; i < to; i += 3) {
+        array[i] = array[from];
+        array[i + 1] = array[from + 1];
+        array[i + 2] = array[from + 2];
+      }
+      corners.addUpdateRange(from, to - from);
+      corners.needsUpdate = true;
     }
-    if (thing.slight) continue;
-    for (const ring of thing.rings) {
-      ring.soft = true;
-      owner.set(ring, live);
-      // (What stood under a lean-to had no circle of the plan's: the building's box was round it. It has its own now.)
-      if (!listed.has(ring)) posts.push(ring);
+  };
+  const taken = (load: Load, listed: boolean): LiveLoad => {
+    const lives = load.things.map(lively);
+    for (const live of lives) {
+      const thing = live.thing;
+      const over = thing.of ? byThing.get(thing.of) : undefined;
+      if (over) {
+        over.with.push(live);
+        if (thing.holds) {
+          over.held++;
+          if (thing.broken) over.gone++;
+        }
+      }
+      if (thing.broken) hide(live);
+      if (thing.slight) continue;
+      for (const ring of thing.rings) {
+        ring.soft = true;
+        owner.set(ring, live);
+      }
     }
+    const all = { load, lives, screens: (load.screens ?? []).map(liveScreen), listed };
+    loads.push(all);
+    return all;
+  };
+  /** Screens that have been torn: remembered for as long as whoever made them keeps them. */
+  const tornAt = new WeakMap<Screen, number[]>();
+  const liveScreen = (screen: Screen): LiveScreen => {
+    const cos = Math.cos(screen.angle);
+    const sin = Math.sin(screen.angle);
+    // (A tear lies on the wall as a piece lies on the ground: its own up is the way the wall looks.)
+    const turned = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(cos, 0, -sin), new THREE.Vector3(sin, 0, cos), new THREE.Vector3(0, -1, 0)));
+    const torn = tornAt.get(screen) ?? [];
+    tornAt.set(screen, torn);
+    return { ...screen, cos, sin, turned, torn };
+  };
+  // The town, taken in once and for good. Its paper screens are in the fronts of its buildings.
+  const screens: Screen[] = footprints
+    .filter((f) => f.front?.bays.some((bay) => bay.kind === 'shoji'))
+    .map((f) => {
+      const front = f.front!;
+      const out = front.d / 2 - front.forward;
+      return { x: f.x + Math.sin(f.angle) * out, z: f.z + Math.cos(f.angle) * out, y: 0, angle: f.angle, paper: front.bays.filter((bay) => bay.kind === 'shoji') };
+    });
+  if (things.all.length || screens.length) {
+    const listed = new Set<Ring>(posts);
+    // (What stood under a lean-to had no circle of the plan's: the building's box was round it. It has its own now.)
+    for (const { thing } of taken({ things: things.all, screens }, true).lives) if (!thing.slight) for (const ring of thing.rings) if (!listed.has(ring)) posts.push(ring);
   }
   // The boxes. A shed's can give way. A building with a lean-to is kept out of by its walls alone, where its box
   // took in the lean-to: the posts and the goods under it have circles of their own now, and can be driven through.
@@ -189,17 +291,14 @@ export function makeBreaking({ things, posts, footprints, drive, pieces, dust = 
     return { x: f.x - Math.sin(f.angle) * forward, z: f.z - Math.cos(f.angle) * forward, halfW: f.halfW, halfD: f.halfD - forward, angle: f.angle };
   });
 
-  // The paper screens in the fronts of buildings: where each front is, which stretches of it are paper, and where it is torn.
-  const screens = footprints
-    .filter((f) => f.front?.bays.some((bay) => bay.kind === 'shoji'))
-    .map((f) => {
-      const front = f.front!;
-      const cos = Math.cos(f.angle);
-      const sin = Math.sin(f.angle);
-      // (A tear lies on the wall as a piece lies on the ground: its own up is the way the wall looks.)
-      const turned = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(cos, 0, -sin), new THREE.Vector3(sin, 0, cos), new THREE.Vector3(0, -1, 0)));
-      return { x: f.x - sin * front.forward, z: f.z - cos * front.forward, cos, sin, wall: front.d / 2, paper: front.bays.filter((bay) => bay.kind === 'shoji'), turned, torn: [] as number[] };
-    });
+  /** The things, or the screens, of every load that is near enough to the car for anything in it to be touched. */
+  function* near<K extends 'lives' | 'screens'>(which: K): Generator<LiveLoad[K][number]> {
+    for (const all of loads) {
+      const { x = 0, z = 0, reach = Infinity } = all.load;
+      if (Math.hypot(x - drive.x, z - drive.z) < reach + 14) yield* all[which];
+    }
+  }
+
   let tears = 0;
   const turned = new THREE.Quaternion();
   const roll = new THREE.Quaternion();
@@ -221,33 +320,21 @@ export function makeBreaking({ things, posts, footprints, drive, pieces, dust = 
     thing.broken = true;
     count++;
     stale = true;
-    // Out of sight: every corner of it, in every mesh it has corners in, goes to where its first corner is.
-    for (const span of thing.spans) {
-      const corners = span.mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
-      const array = corners.array as Float32Array;
-      const from = span.start * 3;
-      const to = from + span.count * 3;
-      live.were.push(array.slice(from, to));
-      for (let i = from + 3; i < to; i += 3) {
-        array[i] = array[from];
-        array[i + 1] = array[from + 1];
-        array[i + 2] = array[from + 2];
-      }
-      corners.addUpdateRange(from, to - from);
-      corners.needsUpdate = true;
-    }
-    for (const part of thing.parts) wreck(pieces, part, by, chance);
+    hide(live);
+    const foot = ground(thing.x, thing.z);
+    for (const part of thing.parts) wreck(pieces, part, by, chance, foot);
     if (dust) {
       // (A puff or two where it stood; more for what is big.)
       const puffs = Math.min(5, 1 + Math.round(live.weighs / 40));
       for (let i = 0; i < puffs; i++) {
         const ring = thing.rings.length ? thing.rings[i % thing.rings.length] : null;
         const wide = ring ? ring.radius : 1.5;
-        dust.puff((ring?.x ?? thing.x) + (chance() - 0.5) * wide * 1.6, 0.25 + chance() * 0.3, (ring?.z ?? thing.z) + (chance() - 0.5) * wide * 1.6, 1.2 + Math.min(1.6, live.weighs / 60) * chance());
+        dust.puff((ring?.x ?? thing.x) + (chance() - 0.5) * wide * 1.6, foot + 0.25 + chance() * 0.3, (ring?.z ?? thing.z) + (chance() - 0.5) * wide * 1.6, 1.2 + Math.min(1.6, live.weighs / 60) * chance());
       }
     }
     // (What only came down with something else is not counted again.)
     if (counted) trouble.add(live.worth, thing.x, thing.z, live.what);
+    onBroken?.(thing);
     // What it held up loses a prop, and comes down when half of them are gone. What stood on it or under it comes
     // down with it, quietly: it was not hit.
     const over = thing.of ? byThing.get(thing.of) : undefined;
@@ -301,7 +388,7 @@ export function makeBreaking({ things, posts, footprints, drive, pieces, dust = 
       if (speed > 1.4 || (speed > 0 && Math.abs(turn) > 0.6)) {
         const sin = Math.sin(drive.heading);
         const cos = Math.cos(drive.heading);
-        for (const live of lives) {
+        for (const live of near('lives')) {
           const thing = live.thing;
           if (thing.broken || thing.low > REACHES || Math.abs(thing.x - drive.x) + Math.abs(thing.z - drive.z) > 9) continue;
           for (const ring of live.found) {
@@ -334,14 +421,14 @@ export function makeBreaking({ things, posts, footprints, drive, pieces, dust = 
         const way = drive.speed < 0 ? -1 : 1;
         const noseX = drive.x - Math.sin(drive.heading) * HALF_LONG * way;
         const noseZ = drive.z - Math.cos(drive.heading) * HALF_LONG * way;
-        for (const screen of screens) {
+        for (const screen of near('screens')) {
           const dx = noseX - screen.x;
           const dz = noseZ - screen.z;
           if (Math.abs(dx) + Math.abs(dz) > 14) continue;
           // (The nose in the building's own place: across its front, and out from its middle.)
           const across = dx * screen.cos - dz * screen.sin;
           const out = dx * screen.sin + dz * screen.cos;
-          if (out > screen.wall - 0.05 || out < screen.wall - 1.2) continue;
+          if (out > -0.05 || out < -1.2) continue;
           for (const bay of screen.paper) {
             const room = bay.width / 2 - TEAR_WIDE * 0.4;
             if (Math.abs(across - bay.x) > bay.width / 2 || room <= 0) continue;
@@ -349,13 +436,14 @@ export function makeBreaking({ things, posts, footprints, drive, pieces, dust = 
             if (screen.torn.some((other) => Math.abs(other - at) < TEARS_APART)) continue;
             screen.torn.push(at);
             tears++;
-            const x = screen.x + at * screen.cos + (screen.wall + 0.015) * screen.sin;
-            const z = screen.z - at * screen.sin + (screen.wall + 0.015) * screen.cos;
+            const x = screen.x + at * screen.cos + 0.015 * screen.sin;
+            const z = screen.z - at * screen.sin + 0.015 * screen.cos;
             // (No two tears alike: each is turned in the wall's own plane, and a little bigger or smaller.)
             const big = 0.85 + chance() * 0.3;
-            pieces.stick(DARK, PAPER, x, TEAR_UP, z, TEAR_WIDE * big, 0.5, TEAR_HIGH * big, turned.copy(screen.turned).multiply(roll.setFromAxisAngle(UP, (chance() - 0.5) * 1.2 + (chance() < 0.5 ? Math.PI : 0))));
+            const y = screen.y + TEAR_UP;
+            pieces.stick(DARK, PAPER, x, y, z, TEAR_WIDE * big, 0.5, TEAR_HIGH * big, turned.copy(screen.turned).multiply(roll.setFromAxisAngle(UP, (chance() - 0.5) * 1.2 + (chance() < 0.5 ? Math.PI : 0))));
             // (A few scraps of it come back out into the street.)
-            for (let i = 0; i < 4; i++) pieces.toss(SHARD, PAPER, PAPER, x + screen.sin * 0.2, TEAR_UP + (chance() - 0.5) * 0.5, z + screen.cos * 0.2, 0.16 + chance() * 0.14, 0.012, 0.14 + chance() * 0.1, screen.turned, screen.sin * (1 + chance() * 2) + (chance() - 0.5) * 2, 1 + chance() * 2, screen.cos * (1 + chance() * 2) + (chance() - 0.5) * 2, 6, 20, 0.9);
+            for (let i = 0; i < 4; i++) pieces.toss(SHARD, PAPER, PAPER, x + screen.sin * 0.2, y + (chance() - 0.5) * 0.5, z + screen.cos * 0.2, 0.16 + chance() * 0.14, 0.012, 0.14 + chance() * 0.1, screen.turned, screen.sin * (1 + chance() * 2) + (chance() - 0.5) * 2, 1 + chance() * 2, screen.cos * (1 + chance() * 2) + (chance() - 0.5) * 2, 6, 20, 0.9);
             trouble.add(A_TEAR, x, z, 'paper screen');
           }
         }
@@ -381,25 +469,37 @@ export function makeBreaking({ things, posts, footprints, drive, pieces, dust = 
 
   const mend = () => {
     update(0);
-    for (const live of lives) {
-      const thing = live.thing;
-      live.gone = 0;
-      if (!thing.broken) continue;
-      thing.broken = false;
-      thing.spans.forEach((span, i) => {
-        const corners = span.mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
-        (corners.array as Float32Array).set(live.were[i], span.start * 3);
-        corners.addUpdateRange(span.start * 3, span.count * 3);
-        corners.needsUpdate = true;
-      });
-      live.were = [];
-      if (!thing.slight) for (const ring of thing.rings) posts.push(ring);
-      if (live.block) blocks.push(live.block);
+    for (const { lives, screens, listed } of loads) {
+      for (const live of lives) {
+        const thing = live.thing;
+        live.gone = 0;
+        if (!thing.broken) continue;
+        thing.broken = false;
+        thing.spans.forEach((span, i) => {
+          const corners = span.mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+          (corners.array as Float32Array).set(live.were[i], span.start * 3);
+          corners.addUpdateRange(span.start * 3, span.count * 3);
+          corners.needsUpdate = true;
+        });
+        live.were = [];
+        if (listed && !thing.slight) for (const ring of thing.rings) posts.push(ring);
+        if (live.block) blocks.push(live.block);
+      }
+      for (const screen of screens) screen.torn.length = 0;
     }
     count = 0;
-    for (const screen of screens) screen.torn.length = 0;
     tears = 0;
     pieces.clear();
+  };
+
+  const drop = (load: Load) => {
+    const at = loads.findIndex((all) => all.load === load);
+    if (at < 0) return;
+    for (const { thing } of loads[at].lives) {
+      byThing.delete(thing);
+      for (const ring of thing.rings) owner.delete(ring);
+    }
+    loads.splice(at, 1);
   };
 
   return {
@@ -412,6 +512,8 @@ export function makeBreaking({ things, posts, footprints, drive, pieces, dust = 
     },
     broken: () => count,
     torn: () => tears,
+    take: (load) => void taken(load, false),
+    drop,
     mend,
   };
 }

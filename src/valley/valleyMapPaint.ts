@@ -201,6 +201,26 @@ export function drawDot(g: G, x: number, z: number, r: number, lookout: boolean)
   g.fill();
 }
 
+export const GOAL_PAINT = '#e9573c';
+/** Where a load goes: a kite, as the one that flies there, with its middle on the place. For the small map as a drawing of the page's own, and for the large one. */
+export const GOAL_SVG = `<svg viewBox="-12 -12 24 24" width="24" height="24"><path d="M0-8 6.4 0 0 8-6.4 0Z" fill="${GOAL_PAINT}" stroke="${INK}" stroke-width="5.4" stroke-linejoin="round" paint-order="stroke"/><path d="M0-8 6.4 0 0 8-6.4 0Z" fill="${GOAL_PAINT}" stroke="#fffaf0" stroke-width="2.6" stroke-linejoin="round" paint-order="stroke"/></svg>`;
+export function drawGoal(g: G, x: number, y: number, r: number): void {
+  g.beginPath();
+  g.moveTo(x, y - r);
+  g.lineTo(x + r * 0.8, y);
+  g.lineTo(x, y + r);
+  g.lineTo(x - r * 0.8, y);
+  g.closePath();
+  g.lineJoin = 'round';
+  for (const [wide, paint] of [[r * 0.75, INK], [r * 0.4, '#fffaf0']] as const) {
+    g.lineWidth = wide;
+    g.strokeStyle = paint;
+    g.stroke();
+  }
+  g.fillStyle = GOAL_PAINT;
+  g.fill();
+}
+
 /** The sheet the small map is a hole over: everything on it at once, at one size. `shown`: how many times smaller it is shown, for how large its marks must be. */
 export function makeSheet(land: ValleyLand, ink: MapInk, perMetre: number, shown: number): HTMLCanvasElement {
   const canvas = Object.assign(document.createElement('canvas'), { width: Math.round((land.x1 - land.x0) * perMetre), height: Math.round((land.z1 - land.z0) * perMetre) });

@@ -2,14 +2,16 @@ import * as THREE from 'three';
 import { Hidden } from './housesHidden';
 import { buildBridge, farBridges, findBridges, type Deck } from './landmarksBridges';
 import { bytesOf, flow, Kit, kitMaterial, shade } from './landmarksKit';
-import { smallGate, SIGHT_KINDS, whiteWall, wallGate } from './landmarksSights';
+import { smallGate, SIGHT_KINDS } from './landmarksSights';
 import { gateSites, landmarkSites, offRoad, type Lookout, type Mouth, type Site } from './landmarksSites';
 import { hide, lookout, mouth } from './landmarksSmall';
+import { bankWall, wallGate, whiteWall } from './landmarksWalls';
 import type { ValleyAsks, ValleyEye, ValleyPart } from './part';
 import type { ValleyLand } from './valleyLand';
 
 /**
- * Every bridge of the valley, and a stand-in for each of its sights: what the player finds the way by.
+ * Every bridge of the valley and each of its sights: what the player finds the way by. On the way from the post town to
+ * the castle they are finished (landmarksGates.ts, landmarksRiver.ts); elsewhere a sight is still a stand-in.
  *
  *   - Things that stand near each other are one group and one thing to draw. A group is made when the eye comes within
  *     reach of it, a little in each frame, and let go of again when it is far behind.
@@ -84,7 +86,7 @@ export async function makeLandmarks({ land, light, obstacles }: ValleyAsks): Pro
     const at = (make: (k: Kit) => Generator<void> | void): Work => (k) => (k.stand(site.x, site.y, site.z, site.turn), make(k));
     const r = Math.hypot(site.halfW, site.halfD);
     if (!kind) {
-      const work = site.name.startsWith('lookout') ? at((k) => lookout(k, site as Lookout, land)) : site.name.startsWith('mouth') ? at((k) => mouth(k, site as Mouth, land)) : at((k) => hide(k, site));
+      const work = site.name.startsWith('lookout') ? at((k) => lookout(k, site as Lookout, land)) : site.name.startsWith('mouth') ? at((k) => mouth(k, site as Mouth, land)) : at((k) => hide(k, site, land));
       small.push({ x: site.x, y: site.y, z: site.z, r: r + (site.name.startsWith('lookout') ? 9 : 12), work });
       continue;
     }
@@ -219,11 +221,11 @@ export async function makeLandmarks({ land, light, obstacles }: ValleyAsks): Pro
 /** Where a thing goes that is not there for now: nobody drives this far. */
 const AWAY = 1e7;
 
-/** The white wall on the inner bank of the outer moat, in lengths, with a gate wherever a street comes through it. */
+/** The white wall on the inner bank of the outer moat, in lengths, on its foot of fitted stone, and open wherever a street comes through it. */
 function castleWalls(land: ValleyLand): Array<{ x: number; y: number; z: number; r: number; work: Work }> {
   const [KX, KZ, R, N] = [0, -1080, 261, 128];
   const out: Array<{ x: number; y: number; z: number; r: number; work: Work }> = [];
-  const at = (i: number): [number, number] => [KX + Math.sin((i / N) * Math.PI * 2) * R, KZ + Math.cos((i / N) * Math.PI * 2) * R];
+  const at = (i: number, r = R): [number, number] => [KX + Math.sin((i / N) * Math.PI * 2) * r, KZ + Math.cos((i / N) * Math.PI * 2) * r];
   const PARTS = 16;
   for (let part = 0; part < PARTS; part++) {
     const [from, to] = [(part * N) / PARTS, ((part + 1) * N) / PARTS];
@@ -254,9 +256,12 @@ function castleWalls(land: ValleyLand): Array<{ x: number; y: number; z: number;
           }
           if (i % 4 === 3) yield;
         }
-        // Its gates: where one of the streets into the castle crosses it.
+        yield;
+        // The fitted stone under it, down into the water.
+        for (let i = from; i < to; i++) bankWall(k, land, at, i);
+        // A small gate where the short cut through the castle's garden crosses it. (The four great ones are sights of their own.)
         for (const road of land.roads) {
-          if (road.name !== 'Through the castle garden' && !/^The (south|west|north|east) gate$/.test(road.name)) continue;
+          if (road.name !== 'Through the castle garden') continue;
           for (let i = 0; i + 1 < road.x.length; i++) {
             const [a, b] = [Math.hypot(road.x[i] - KX, road.z[i] - KZ), Math.hypot(road.x[i + 1] - KX, road.z[i + 1] - KZ)];
             if (a > R === b > R) continue;

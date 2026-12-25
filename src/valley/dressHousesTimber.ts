@@ -1,0 +1,244 @@
+import * as THREE from 'three';
+import type { TownBuilder } from '../town/builder';
+import { baysOn } from './housesAtlas';
+import type { Lot } from './housesPlan';
+import { alike, endWalls, FOOT, frontWalls, openEnd, PENT, PENT_OUT, pastEnd, roofOf, thick, type Drawn } from './housesShape';
+
+/**
+ * The timber that stands out from a wall when the car is near: posts, sills, slats, the boards of the eaves. Each piece
+ * lies exactly over where it is drawn in the houses' picture, and has only the faces that can be seen from the street.
+ *
+ * Its ink is not a second shape but part of the piece: the narrow sides of a post are ink themselves, and an eave has a
+ * dark strip along its lower edge. Seen along a street, which is how a driver sees a house, that is the drawn line.
+ */
+type Tone = 'frame' | 'slat' | 'ink' | 'stone' | 'board';
+type P = [number, number, number];
+
+/** Flat faces in one wall's own place: x along the wall from its left, y the height in the world, z out from it. Without a list to fill it only counts. */
+class Faces {
+  triangles = 0;
+  private sets = new Map<Tone, { position: number[]; normal: number[]; index: number[] }>();
+  constructor(private real: boolean) {}
+  quad(tone: Tone, a: P, b: P, c: P, d: P): void {
+    this.triangles += 2;
+    if (!this.real) return;
+    let set = this.sets.get(tone);
+    if (!set) this.sets.set(tone, (set = { position: [], normal: [], index: [] }));
+    const [ex, ey, ez, fx, fy, fz] = [c[0] - a[0], c[1] - a[1], c[2] - a[2], d[0] - b[0], d[1] - b[1], d[2] - b[2]];
+    const [nx, ny, nz] = [ey * fz - ez * fy, ez * fx - ex * fz, ex * fy - ey * fx];
+    const long = Math.hypot(nx, ny, nz) || 1;
+    const i = set.position.length / 3;
+    set.position.push(...a, ...b, ...c, ...d);
+    for (let k = 0; k < 4; k++) set.normal.push(nx / long, ny / long, nz / long);
+    set.index.push(i, i + 1, i + 2, i, i + 2, i + 3);
+  }
+  /**
+   * A piece from x0 to x1 and y0 to y1 that stands `out` from the wall (or from `from`): its front, and those of its
+   * sides that are asked for: l, r, t, b in its own tone, and L, R, B in ink.
+   */
+  piece(tone: Tone, x0: number, x1: number, y0: number, y1: number, out: number, sides = '', from = 0): void {
+    if (!this.real) return void (this.triangles += 2 + 2 * sides.length);
+    this.quad(tone, [x0, y0, out], [x1, y0, out], [x1, y1, out], [x0, y1, out]);
+    for (const side of sides) {
+      const of: Tone = side < 'a' ? 'ink' : tone;
+      if (side === 'l' || side === 'L') this.quad(of, [x0, y0, from], [x0, y0, out], [x0, y1, out], [x0, y1, from]);
+      else if (side === 'r' || side === 'R') this.quad(of, [x1, y0, out], [x1, y0, from], [x1, y1, from], [x1, y1, out]);
+      else if (side === 't') this.quad(of, [x0, y1, out], [x1, y1, out], [x1, y1, from], [x0, y1, from]);
+      else this.quad(of, [x0, y0, from], [x1, y0, from], [x1, y0, out], [x0, y0, out]);
+    }
+  }
+  give(b: TownBuilder, at: THREE.Matrix4): void {
+    for (const [tone, { position, normal, index }] of this.sets) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+      geo.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((position.length / 3) * 2), 2));
+      geo.setIndex(index);
+      // (The wall's own colours, and lifted as the wall is, so that a post is no darker in the shade than the drawing of it.)
+      const paint = tone === 'frame' ? b.flat(0x66513f, 0.03, 0.18) : tone === 'slat' ? b.flat(0x86654a, 0.02, 0.2) : tone === 'board' ? b.flat(0x8f7156, 0.04, 0.2) : tone === 'stone' ? b.flat(0x8b8680, 0.05, 0.1) : b.flat(0x2a2321, 0);
+      b.add(geo, paint, at, 0, false, tone !== 'ink');
+    }
+  }
+}
+
+/** A wall's own place in the world: x along it, z the way it looks, heights as they are. */
+export function placeOf({ a, b }: Pick<Drawn, 'a' | 'b'>): THREE.Matrix4 {
+  const long = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+  const [ux, uz] = [(b[0] - a[0]) / long, (b[1] - a[1]) / long];
+  return new THREE.Matrix4().set(ux, 0, -uz, a[0], 0, 1, 0, 0, uz, 0, ux, a[1], 0, 0, 0, 1);
+}
+
+/** How far a post stands out from the paint. */
+const PROUD = 0.07;
+/** Half of a post, and the place of the top of the lintel and its foot on a wall, as they are drawn. */
+const HALF = 0.1;
+
+/** How a wall ends: at an open corner, at another wall like it, or at something else. */
+type End = 'corner' | 'goes on' | 'stops';
+
+function wallTimber(to: Faces, wall: Drawn, left: End, right: End): void {
+  const { face, long, footA, footB, top, floor } = wall;
+  const bays = baysOn(face, long, wall.toss);
+  const n = bays.length;
+  const each = long / n;
+  const foot = (x: number) => footA + ((footB - footA) * x) / long;
+  /** The height of a line that is drawn so far up the wall. */
+  const up = (x: number, v: number) => foot(x) + (top - foot(x)) * v;
+  const boards = face === 'boards';
+
+  // Posts, each half on either side of a line between two bays. (At an open corner the two walls' posts make one.)
+  for (let i = 0; i <= n; i++) {
+    if (i === n && right === 'goes on') break;
+    const x = i * each;
+    const x0 = i === 0 && left === 'corner' ? -PROUD : i === 0 && left === 'stops' ? 0 : x - HALF;
+    const x1 = i === n ? (right === 'corner' ? long + PROUD : long) : x + HALF;
+    to.piece('frame', x0, x1, foot(x), top, PROUD, `${i === 0 && left === 'corner' ? '' : 'L'}${i === n && right === 'corner' ? '' : 'R'}`);
+  }
+
+  if (floor > 0) {
+    if (face === 'paper') {
+      // The gallery of an inn: a floor that stands out over the little roof, and a rail on it.
+      const y = foot(0) + (floor > 1 ? 0.02 : 0.42);
+      to.piece('frame', 0, long, y, y + 0.1, 0.36, 't');
+      to.piece('frame', 0, long, y + 0.62, y + 0.7, 0.36, 'tB', 0.29);
+      to.piece('frame', 0, long, y + 0.34, y + 0.38, 0.34);
+      const posts = Math.max(3, Math.round(long / 1.1));
+      for (let i = 0; i <= posts; i++) {
+        const x = Math.min(long - 0.07, (i * long) / posts);
+        to.piece('frame', x, x + 0.07, y + 0.1, y + 0.8, 0.375, 'LR', 0.3);
+      }
+      return;
+    }
+    // The beam at its foot, and a sill and a hood at each window with slats.
+    to.piece('frame', 0, long, up(0, 0), up(0, 0.12), 0.05, 't');
+    if (!boards) for (let i = 0; i < n; i++) if (bays[i] === 'l') {
+      const [x0, x1] = [(i + 0.1) * each, (i + 0.9) * each];
+      to.piece('slat', x0, x1, up(x0, 0.2), up(x0, 0.245), 0.12, 'tB');
+      to.piece('slat', x0, x1, up(x0, 0.8), up(x0, 0.84), 0.12, 'B');
+      for (const x of [x0, x1 - 0.05]) to.piece('slat', x, x + 0.05, up(x0, 0.245), up(x0, 0.8), 0.1, 'LR');
+      for (let k = 2; k < 12; k += 2) to.piece('slat', (i + 0.13 + k * 0.0605) * each, (i + 0.13 + k * 0.0605) * each + 0.05, up(x0, 0.245), up(x0, 0.8), 0.05);
+    }
+    return;
+  }
+
+  // The stones the house stands on, the beam over the doors, and what each bay has.
+  const [ga, gb] = [footA + FOOT, footB + FOOT];
+  to.quad('stone', [0, ga - 0.2, 0.13], [long, gb - 0.2, 0.13], [long, gb + 0.09, 0.13], [0, ga + 0.09, 0.13]);
+  to.quad('stone', [0, ga + 0.09, 0.13], [long, gb + 0.09, 0.13], [long, gb + 0.09, 0], [0, ga + 0.09, 0]);
+  if (boards) return;
+  const shop = face === 'shop';
+  const [low, high] = shop ? [0.795, 0.84] : [0.722, 0.782];
+  to.quad('frame', [0, up(0, low), 0.05], [long, up(long, low), 0.05], [long, up(long, high), 0.05], [0, up(0, high), 0.05]);
+  to.quad('ink', [0, up(0, low), 0], [long, up(long, low), 0], [long, up(long, low), 0.05], [0, up(0, low), 0.05]);
+  for (let i = 0; i < n; i++) {
+    const [x0, x1] = [i * each + HALF, (i + 1) * each - HALF];
+    const mid = (x0 + x1) / 2;
+    if (bays[i] === 'd') {
+      const y = foot(mid) + FOOT;
+      to.piece('stone', mid - 0.62, mid + 0.62, y - 0.15, y + 0.17, 0.5, 'Lrt');
+    } else if (bays[i] === 'l' && shop) {
+      // Slats before the shop's window: every third of those that are drawn, on a sill of their own.
+      const [y0, y1] = [up(mid, 0.18), up(mid, 0.795)];
+      to.piece('frame', x0, x1, y0 - 0.05, y0 + 0.03, 0.13, 'tB');
+      const w = x1 - x0;
+      for (let k = 0; k <= 15; k += 3) {
+        const x = x0 + (k * (w - 0.056)) / 15;
+        to.piece('slat', x, x + 0.056, y0 + 0.03, y1, 0.1, 'LR');
+      }
+      to.piece('slat', x0, x1, up(mid, 0.4), up(mid, 0.42), 0.085);
+      to.piece('slat', x0, x1, up(mid, 0.6), up(mid, 0.62), 0.085);
+    } else if (bays[i] === 'l') {
+      to.piece('frame', x0, x1, up(mid, 0.43), up(mid, 0.457), 0.13, 'tB');
+      for (const t of [0.158, 0.3, 0.44, 0.577, 0.706, 0.84]) to.piece('board', x0 + (x1 - x0) * (t - 0.015) * 1.02, x0 + (x1 - x0) * (t - 0.015) * 1.02 + 0.06, up(mid, 0.457), up(mid, 0.715), 0.06, 'L');
+    } else if (bays[i] === 'w') to.piece('frame', x0, x1, up(mid, 0.3), up(mid, 0.345), 0.05, 't');
+    else if (bays[i] === 'o') to.piece('board', x0, x1, up(mid, 0.08), up(mid, 0.175), 0.2, 't');
+  }
+}
+
+/** The boards along the edges of the roofs, and the dark line of the ridge against the sky. */
+function roofTimber(to: Faces, lot: Lot): void {
+  const { level, over, wide, deep, cover } = lot;
+  const eave = level + lot.eave;
+  const [l, r] = [pastEnd(lot, 0), pastEnd(lot, 1)];
+  const edge = (x0: number, x1: number, y: number, z: number) => {
+    to.piece('frame', x0, x1, y - 0.07, y + 0.02, z + 0.02);
+    to.quad('ink', [x0, y - 0.07, z - 0.05], [x1, y - 0.07, z - 0.05], [x1, y - 0.07, z + 0.02], [x0, y - 0.07, z + 0.02]);
+  };
+  edge(-l, wide + r, eave, over);
+  if (lot.floors > 1) edge(openEnd(lot, 0) ? -PENT_OUT : -l * 0.4, wide + (openEnd(lot, 1) ? PENT_OUT : r * 0.4), level + PENT, PENT_OUT);
+  const { ridge } = roofOf(lot);
+  const top = ridge + (cover === 'thatch' ? 0.34 : cover === 'tile' ? 0.36 : 0.2);
+  const z = -deep / 2;
+  to.quad('ink', [-l * 0.65, top - 0.04, z + 0.03], [wide + r * 0.65, top - 0.04, z + 0.03], [wide + r * 0.65, top + 0.03, z + 0.03], [-l * 0.65, top + 0.03, z + 0.03]);
+}
+
+/** The edges of a gable that stands open: seen in the place of that end's own wall. */
+function gableTimber(to: Faces, lot: Lot, side: 0 | 1): void {
+  const { edge, ridge } = roofOf(lot);
+  const t = thick(lot) + 0.06;
+  const past = pastEnd(lot, side) + 0.015;
+  const mid = lot.deep / 2;
+  const back = lot.deep + 0.5;
+  // (The front of the house is at the left of its right end and at the right of its left one.)
+  const x = (d: number) => (side ? d : lot.deep - d);
+  const strip = (d0: number, h0: number, d1: number, h1: number) => {
+    const [a, b] = x(d0) < x(d1) ? [[x(d0), h0], [x(d1), h1]] : [[x(d1), h1], [x(d0), h0]];
+    to.quad('ink', [a[0], a[1] - t - 0.05, past], [b[0], b[1] - t - 0.05, past], [b[0], b[1] - t + 0.02, past], [a[0], a[1] - t + 0.02, past]);
+  };
+  strip(-lot.over, edge, mid, ridge);
+  strip(mid, ridge, back, edge + lot.pitch * (lot.over - 0.5));
+  if (lot.cover !== 'tile') return;
+  // The tile that closes the ridge.
+  to.piece('ink', mid - 0.24, mid + 0.24, ridge - 0.2, ridge + 0.5, past - 0.02, 'lrt', past - 0.3);
+}
+
+/** All the timber of one house: built if there is a builder, and in any case counted. */
+export function houseTimber(lot: Lot, b: TownBuilder | null): number {
+  let triangles = 0;
+  const make = (wall: Drawn, fill: (to: Faces) => void) => {
+    const to = new Faces(b !== null);
+    fill(to);
+    triangles += to.triangles;
+    if (b) to.give(b, placeOf(wall));
+  };
+  const end = (side: 0 | 1): End => {
+    const by = side ? lot.right : lot.left;
+    if (!by) return openEnd(lot, side) ? 'corner' : 'stops';
+    return by.kind === 'row' && by.side !== 'store' && Math.abs(by.level - lot.level) < 0.5 ? 'goes on' : 'stops';
+  };
+  const fronts = frontWalls(lot);
+  make(fronts[0], (to) => {
+    for (const wall of fronts) {
+      // (Where the neighbour has fewer floors this wall ends by itself.)
+      const at = (side: 0 | 1): End => (wall.floor && end(side) === 'goes on' && !alike(lot, side ? lot.right : lot.left) ? 'stops' : wall.floor && end(side) === 'goes on' && (side ? lot.right! : lot.left!).floors <= wall.floor ? 'stops' : end(side));
+      wallTimber(to, wall, at(0), at(1));
+    }
+    roofTimber(to, lot);
+  });
+  for (const side of [0, 1] as const) {
+    if (!openEnd(lot, side)) continue;
+    const walls = endWalls(lot, side);
+    make(walls[0], (to) => {
+      for (const wall of walls) wallTimber(to, wall, side ? 'corner' : 'stops', side ? 'stops' : 'corner');
+      gableTimber(to, lot, side);
+    });
+  }
+  return triangles;
+}
+
+/** A storehouse has no timber to show: the step in its foot, the hood over it, and stones to stand on. */
+export function storeTimber(lot: Lot, b: TownBuilder | null): number {
+  const to = new Faces(b !== null);
+  const wall = frontWalls(lot)[0];
+  const { long, footA, footB, top } = wall;
+  const up = (x: number, v: number) => {
+    const foot = footA + ((footB - footA) * x) / long;
+    return foot + (top - foot) * v;
+  };
+  to.quad('stone', [0, footA, 0.1], [long, footB, 0.1], [long, footB + FOOT + 0.12, 0.1], [0, footA + FOOT + 0.12, 0.1]);
+  to.quad('stone', [0, footA + FOOT + 0.12, 0.1], [long, footB + FOOT + 0.12, 0.1], [long, footB + FOOT + 0.12, 0], [0, footA + FOOT + 0.12, 0]);
+  to.quad('ink', [0, up(0, 0.27), 0.03], [long, up(long, 0.27), 0.03], [long, up(long, 0.283), 0.03], [0, up(0, 0.283), 0.03]);
+  roofTimber(to, lot);
+  if (b) to.give(b, placeOf(wall));
+  return to.triangles;
+}
