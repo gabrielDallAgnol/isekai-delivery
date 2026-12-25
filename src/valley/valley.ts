@@ -51,6 +51,7 @@ const PARTS: Array<[string, string, () => Promise<MakePart>]> = [
   ['houses', 'the houses', async () => (await import('./houses')).makeHouses],
   ['dress', 'what stands at the doors', async () => (await import('./dress')).makeDress],
   ['landmarks', 'the bridges and sights', async () => (await import('./landmarks')).makeLandmarks],
+  ['steam', 'the hot springs', async () => (await import('./steam')).makeSteam],
 ];
 /** Pictures the houses will ask for. */
 const EARLY = ['art/house/walls.jpg', 'art/house/roof.jpg'];
