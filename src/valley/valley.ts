@@ -14,11 +14,13 @@ import { mountains } from '../look/horizon';
 import { Hours } from '../look/hour';
 import { seasonNow, SEASONS, turnTo, type Season } from '../look/season';
 import { addSky, AIR } from '../look/sky';
+import { yen } from '../garage/goods';
 import { swayTrees } from '../look/trees';
 import { inPieces } from '../steps';
 import { SIGHTS, VIEWS } from '../map/valley';
 import { Chase } from '../world/chase';
 import type { DressPart } from './dressing';
+import { makeFound, type Find } from './found';
 import { helperTook, isComing } from './helper';
 import { lotsOf } from './housesPlan';
 import { makeJobs } from './jobs';
@@ -117,6 +119,8 @@ export interface ValleyWants {
   /** Which job is in hand now, if any; and what one was paid, and by which mark (0 the best, 3 none). */
   hand?(job: ValleyJob | null): void;
   paid?(sum: number, job: ValleyJob, mark: number): void;
+  /** A few coins lay where he has just been for the first time. */
+  coins?(sum: number): void;
 }
 export type Valley = Awaited<ReturnType<typeof openValley>>;
 
@@ -332,7 +336,14 @@ export async function openValley(asks: ValleyWants) {
   const relabel = () => labels.forEach((write) => write());
   // (No key means anything to the map or the jobs until all is made.)
   desk.away = true;
-  const map = makeValleyMap({ land, drive, base, go, painted: await paintValleyMap(land, pace) });
+  /** What a place is, when it has just been found; and what lay there. */
+  const FOUND: Record<Find['kind'], string> = { lookout: 'A lookout', secret: 'A hidden place', cut: 'A short cut' };
+  const found = makeFound(land, drive, ({ title, kind }, coins) => {
+    // (There is a tin only where there is a garage.)
+    if (coins && asks.coins) asks.coins(coins), relabel();
+    jobs.place(title, `${FOUND[kind]}${coins && asks.coins ? `, and ${yen(coins)} under a stone` : ''}. It is on the map now.`);
+  });
+  const map = makeValleyMap({ land, drive, base, go, painted: await paintValleyMap(land, pace), found, there: (title) => jobs.say(`Here it is: ${title.replace(/^The /, 'the ')}`) });
   page.appendChild(map.el);
   if (pace.limited) await pace.rest();
   const jobs = makeJobs({ land, lots: lotsOf(land), drive, scene, camera: chase.camera, base, light, car: car.group, page, cargo: asks.cargo, hand: asks.hand, paid: (sum, job, mark) => (asks.paid?.(sum, job, mark), relabel()), mark: (at) => map.mark(at), evening: (on) => ((evening = on), relabel()), go, mend: () => dress?.mend() });
@@ -510,6 +521,7 @@ export async function openValley(asks: ValleyWants) {
     dress?.after(dt);
     mindWhere(dt);
     jobs.update(dt);
+    found.update(dt);
     poseCar(car.group, drive);
     car.setWheels(drive.steer, drive.speed * dt * car.rollPerMetre);
     car.setLean(drive.lean.side, drive.lean.fore);
@@ -580,6 +592,7 @@ export async function openValley(asks: ValleyWants) {
     steady,
     map,
     jobs,
+    found,
     dress,
     madeIn,
     /** How long the helpers beside the page took over each of theirs, ms. */

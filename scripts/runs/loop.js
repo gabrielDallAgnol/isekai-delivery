@@ -2,7 +2,7 @@
 // fetched where it waits, handed in, home under the red gate, paid. Then the same way out a second time. On a phone held
 // upright, or on its side with size=844x390:
 //   npm run play -- "?fresh&quality=low" size=390x844 run=scripts/runs/loop.js
-// `&job=eel` in the switches (or bowls, umbrellas, market, ice) takes that one. The car is set down near each place and not
+// `&job=eel` in the switches (or any other name in src/valley/jobsList.ts) takes that one. The car is set down near each place and not
 // driven there: this checks the loop. The driving between the places is scripts/runs/valley_jobs.js.
 // It gives back `wrong`: what was not as it should be. Nothing there means that all is well.
 const NAME = new URLSearchParams(location.search).get('job') ?? 'eel';
@@ -67,7 +67,7 @@ run(1.2, false);
 // To where it goes, and stopped there.
 asks(0, 1);
 // (What is broken counts in the city only.)
-if (NAME === 'market') v.jobs.broke({ x: 0, z: -9999, worth: 999, kind: 'pot' });
+if (NAME === 'market' || NAME === 'storm') v.jobs.broke({ x: 700, z: -1000, worth: 999, kind: 'pot' });
 v.go(place().to.x, place().to.z, 0);
 run(2.5);
 await shot('loop_3_paper');

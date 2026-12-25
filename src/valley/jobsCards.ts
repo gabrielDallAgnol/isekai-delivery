@@ -130,6 +130,8 @@ const CSS = `
 #vj-line .held { position:absolute; left:0; bottom:0; width:100%; height:5px; background:#ffb547; transform:scaleX(0); transform-origin:0 0; } #vj-line .held.enough { background:#8fe07a; height:7px; }
 .vj #vj-again { display:none; min-height:44px; padding:2px 20px 5px; border-radius:10px; background:var(--red); color:#fff6e2; font:400 15px/1 var(--sign); pointer-events:auto; } .vj #vj-again.on { display:block; }
 #vj-news { padding:5px 13px 6px; border-radius:8px; background:rgba(26,18,14,.8); color:#fbeed3; font-weight:900; font-size:14px; line-height:1.25; opacity:0; transition:opacity .18s; max-width:min(330px,100%); width:max-content; text-align:center; box-sizing:border-box; } #vj-news.on { opacity:1; } #vj-news.good { background:#b5301f; color:#fff1d6; }
+/* (A place's name is no news: ink on the air, with no box round it.) */
+#vj-place { display:flex; flex-direction:column; align-items:center; gap:1px; padding:3px 12px 5px; color:#fff6e2; text-align:center; text-shadow:0 0 3px #231a16,0 1px 2px #231a16,0 0 9px rgba(35,26,22,.75); opacity:0; transition:opacity .5s; } #vj-place.on { opacity:1; } #vj-place b { font:400 20px/1.15 var(--sign); } #vj-place span { font-weight:900; font-size:13px; } #vj-place:not(.on) { height:0; padding:0; }
 @media (min-width:1101px) and (min-height:561px) { #vj-hang { right:192px; left:192px; } }
 /* (Where the page is narrow the way to it is left to the small map, so that there is room for its name.) */
 @media (max-width:760px) { #vj-line:not(.waits) .far { display:none; } }
@@ -144,6 +146,7 @@ type Said = 'to' | 'far' | 'count' | 'left';
 /** Seconds the news stands, and the offer to begin again. */
 const NEWS = 2.6;
 const OFFER = 8;
+const NAMED = 4.5;
 
 export interface Cards {
   readonly open: boolean;
@@ -164,6 +167,8 @@ export interface Cards {
   again(): void;
   /** A few words for a moment, or for so many seconds. */
   news(text: string, good?: boolean, seconds?: number): void;
+  /** A place's name, quietly, for a while: under everything else that is said, and never in place of it. */
+  place(title: string, under: string): void;
   /** Once a frame, for the news and the offer to go away again. */
   update(dt: number): void;
 }
@@ -196,7 +201,10 @@ export function makeCards(asks: CardsAsks): Cards {
   again.id = 'vj-again';
   again.textContent = 'Begin again';
   again.addEventListener('click', () => under && asks.take(under.name));
-  hang.append(line, again, news);
+  const place = document.createElement('div');
+  place.id = 'vj-place';
+  place.setAttribute('role', 'status');
+  hang.append(line, again, news, place);
   asks.page.append(sheet, hang);
 
   let open = false;
@@ -288,6 +296,7 @@ export function makeCards(asks: CardsAsks): Cards {
   let marked = -1;
   let share = 0;
   let since = 0;
+  let named = 0;
   return {
     get open() {
       return open;
@@ -361,7 +370,15 @@ export function makeCards(asks: CardsAsks): Cards {
       news.classList.add('on');
       since = seconds;
     },
+    place(title, under) {
+      place.innerHTML = '<b></b><span></span>';
+      place.firstElementChild!.textContent = title;
+      place.lastElementChild!.textContent = under;
+      place.classList.add('on');
+      named = NAMED;
+    },
     update(dt) {
+      if (named > 0 && (named -= dt) <= 0) place.classList.remove('on');
       if (since > 0 && (since -= dt) <= 0) news.classList.remove('on');
       if (offered > 0 && (offered -= dt) <= 0) seen();
       desk.waits = !!showing;

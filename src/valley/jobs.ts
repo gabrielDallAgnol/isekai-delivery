@@ -73,6 +73,8 @@ export interface Jobs {
   fetch(name: string | null): void;
   /** A few words for a moment. */
   say(text: string): void;
+  /** The name of a place that has just been found, and what lay there. */
+  place(title: string, under: string): void;
   /** The car goes home: whatever was on its roof is where it came from again. */
   leave(): void;
   state(): Record<string, unknown>;
@@ -206,7 +208,7 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
     things.hang(to.bare ? null : to);
     things.mark(to);
     fly(job.kind, to);
-    mark({ x: to.x, z: to.z, title: to.called });
+    mark({ x: to.x, z: to.z, title: to.called, way: true });
     evening(job.hour !== 'day');
     cards.line(job);
     cards.say('to', job.goal);
@@ -451,7 +453,7 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
         const { from } = places.get(near.name)!;
         things.mark(from, 0xf0b04a);
         fly(near.kind, from);
-        mark({ x: from.x, z: from.z, title: wanted ? near.load || near.title : 'A load waits', waits: true });
+        mark({ x: from.x, z: from.z, title: wanted ? near.load || near.title : 'A load waits', waits: true, way: !!wanted });
       } else {
         things.mark(null);
         kite.land();
@@ -493,6 +495,7 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
       cards.news(`${wanted.load ? 'It waits' : 'It begins'} at ${wanted.from.called}: follow the kite.`, false, 5);
     },
     say: (text) => cards.news(text, false, 4),
+    place: (title, under) => cards.place(title, under),
     leave() {
       cards.shut();
       looked = refused = null;

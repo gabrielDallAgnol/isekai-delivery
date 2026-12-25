@@ -293,6 +293,10 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
           if (sum) save.trips++, pocket(sum, inShort(name), gift);
           writeSave(save);
         },
+        coins(sum) {
+          pocket(sum, 'under a stone');
+          writeSave(save);
+        },
       });
   /** Whether it is evening where the job in hand is done. */
   const late = () => (job()?.hour ?? 'day') !== 'day';
