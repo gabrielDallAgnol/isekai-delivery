@@ -7,7 +7,7 @@ import { bar, block, BOLD, DARK, disc, dyed, heap, lend, lid, LINE, lit, PALE, R
 /**
  * What stands in the streets and squares, made in the manner of town/props.ts: each is a function that takes the
  * builder and a place (it stands on that place's ground, front toward +z), hands over its pieces, and says with
- * `b.things.part` what it is thrown by when it breaks. Whoever stands it says that it is one thing (dressStreetPlaces.ts).
+ * `b.things.part` what it is thrown by when it breaks. Whoever stands it says that it is one thing (districts/stretch.ts).
  *
  * Built for a car that comes at them at a hundred an hour: big plain shapes in a few strong colours that are read in
  * half a second, high enough to be seen over the car in front of the camera, and few triangles. What is written at

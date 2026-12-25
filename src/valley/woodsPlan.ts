@@ -89,7 +89,7 @@ const ACROSS = 14;
 /** Trees along a road stand in a lookout's view from here on, metres from it. */
 const ROW_FROM = 300;
 /**
- * The dyers' cloths on the north bank hang one behind the other to be burst through flat out (dressStreetPlaces.ts), and
+ * The dyers' cloths on the north bank hang one behind the other to be burst through flat out (districts/stretch.ts), and
  * cloth hides what is behind it: from here to there, to this far on either side, nothing grows. The same on the west side.
  */
 const CLOTHS = { x0: 24, z0: -479, x1: 76, z1: -506, half: 4 } as const;
@@ -98,6 +98,9 @@ const BLIND = 60;
 
 /** A coarse grid over the whole valley, asked between its points. */
 const GRID = 12.5;
+/** Clearings are kept by squares this wide; and the widest thing that is asked about, a row of high grass. */
+const CLEARED = 32;
+const WIDEST = 9;
 
 export class WoodsPlan {
   private n: number;
@@ -120,6 +123,8 @@ export class WoodsPlan {
   /** The corners where a road leaves a fast one, by the square of ground they lie in: x, z, x, z, ... */
   private corners = new Map<number, number[]>();
   private rounds: Array<{ x: number; z: number; r: number }> = [];
+  /** The places the districts keep free for their own things, by the squares of ground they reach into. */
+  private cleared = new Map<number, Array<readonly [x: number, z: number, radius: number]>>();
   private looks: Array<{ x: number; y: number; z: number; dx: number; dz: number; down: number; rises: boolean; far: number }> = [];
   private lists: number[][] = KINDS.map(() => []);
 
@@ -128,13 +133,19 @@ export class WoodsPlan {
     /** How thick the small growth is: 1 for a phone. */
     private thick: number,
     /** Whether something is built within so many metres of a place. */
-    private taken: (x: number, z: number, room: number) => boolean = () => false
+    private taken: (x: number, z: number, room: number) => boolean = () => false,
+    clearings: ReadonlyArray<readonly [x: number, z: number, radius: number]> = []
   ) {
     this.n = Math.ceil((land.x1 - land.x0) / GRID) + 1;
+    for (const clearing of clearings) {
+      const [x, z, radius] = clearing;
+      const [a, b, c, d] = [x - radius - WIDEST, x + radius + WIDEST, z - radius - WIDEST, z + radius + WIDEST].map((at) => Math.floor(at / CLEARED));
+      for (let i = a; i <= b; i++) for (let j = c; j <= d; j++) (this.cleared.get(i * 8192 + j) ?? this.cleared.set(i * 8192 + j, []).get(i * 8192 + j)!).push(clearing);
+    }
   }
   /** The plan of a valley, with all that is worked out once already done. */
-  static *made(land: ValleyLand, thick: number, taken?: (x: number, z: number, room: number) => boolean): Steps<WoodsPlan> {
-    const plan = new WoodsPlan(land, thick, taken);
+  static *made(land: ValleyLand, thick: number, taken?: (x: number, z: number, room: number) => boolean, clearings?: ReadonlyArray<readonly [x: number, z: number, radius: number]>): Steps<WoodsPlan> {
+    const plan = new WoodsPlan(land, thick, taken, clearings);
     yield* plan.survey();
     return plan;
   }
@@ -373,6 +384,7 @@ export class WoodsPlan {
   /** Whether a sight, a lookout or a hiding place wants this ground, or something this high here would stand in a lookout's view. (Trees in a `row` along a road may stand in it where they are far off: `under` keeps them low.) */
   open(x: number, z: number, y: number, high: number, wide = 1, row = false): boolean {
     for (const round of this.rounds) if ((round.x - x) ** 2 + (round.z - z) ** 2 < (round.r + wide) ** 2) return false;
+    if (this.cleared.size) for (const [cx, cz, radius] of this.cleared.get(Math.floor(x / CLEARED) * 8192 + Math.floor(z / CLEARED)) ?? []) if ((cx - x) ** 2 + (cz - z) ** 2 < (radius + wide) ** 2) return false;
     if (Math.abs(x) < 84 && z < -470 && z > -515) {
       const [bx, bz] = [CLOTHS.x1 - CLOTHS.x0, CLOTHS.z1 - CLOTHS.z0];
       const t = clamp(((Math.abs(x) - CLOTHS.x0) * bx + (z - CLOTHS.z0) * bz) / (bx * bx + bz * bz));

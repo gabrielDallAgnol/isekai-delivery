@@ -37,6 +37,8 @@ export interface Boxed {
 }
 
 export class RowsHide {
+  /** The houses by the square their middle is in, and the walls they are taken for, worked out when the eye first comes near. */
+  private lots = new Map<number, Lot[]>();
   private squares = new Map<number, Wall[]>();
   /** Along each way: how far off each row is and how steeply one looks up at its top, one after the other. */
   private along: number[][] = Array.from({ length: WAYS }, () => []);
@@ -46,30 +48,38 @@ export class RowsHide {
 
   /** `reach`: nothing is asked about that is further off than this. */
   constructor(private reach: number) {}
-  /** Take in all the houses there are. */
+  /** Take in all the houses there are: only where they stand. */
   *take(lots: readonly Lot[]): Steps<void> {
     for (const lot of lots) {
       if (lot.kind === 'wall') continue;
       yield;
+      const key = this.key((lot.x[0] + lot.x[2]) / 2, (lot.z[0] + lot.z[2]) / 2);
+      (this.lots.get(key) ?? this.lots.set(key, []).get(key)!).push(lot);
+    }
+  }
+  /** The walls of a square's houses. */
+  private wallsOf(key: number): Wall[] {
+    let walls = this.squares.get(key);
+    if (walls) return walls;
+    this.squares.set(key, (walls = []));
+    const stand = (a: { x: number; z: number }, b: { x: number; z: number }, top: number) => walls!.push({ ax: a.x, az: a.z, bx: b.x, bz: b.z, top: top - SURE });
+    for (const lot of this.lots.get(key) ?? []) {
       const { x, z } = lot;
       const { wall, ridge } = roofOf(lot);
       const [a, b] = [{ x: (x[0] + x[3]) / 2, z: (z[0] + z[3]) / 2 }, { x: (x[1] + x[2]) / 2, z: (z[1] + z[2]) / 2 }];
       const on = (t: number) => ({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t });
       if (lot.kind !== 'row') {
-        this.stand(a, b, wall);
+        stand(a, b, wall);
         continue;
       }
       // (Where a roof slopes down at an end as well, its ridge begins further in.)
       const slope = lot.deep / 2 / lot.wide;
       const [from, to] = [hipped(lot, 0) ? slope : 0, hipped(lot, 1) ? 1 - slope : 1];
-      if (from > 0) this.stand(a, on(from), wall);
-      if (to < 1) this.stand(on(to), b, wall);
-      this.stand(on(from), on(to), ridge);
+      if (from > 0) stand(a, on(from), wall);
+      if (to < 1) stand(on(to), b, wall);
+      stand(on(from), on(to), ridge);
     }
-  }
-  private stand(a: { x: number; z: number }, b: { x: number; z: number }, top: number): void {
-    const key = this.key((a.x + b.x) / 2, (a.z + b.z) / 2);
-    (this.squares.get(key) ?? this.squares.set(key, []).get(key)!).push({ ax: a.x, az: a.z, bx: b.x, bz: b.z, top: top - SURE });
+    return walls;
   }
   private key(x: number, z: number): number {
     return Math.floor(x / SQUARE) * 8192 + Math.floor(z / SQUARE);
@@ -82,7 +92,7 @@ export class RowsHide {
     for (const way of this.along) way.length = 0;
     const many = Math.ceil(this.reach / SQUARE);
     const here = this.key(x, z);
-    for (let a = -many; a <= many; a++) for (let b = -many; b <= many; b++) for (const wall of this.squares.get(here + a * 8192 + b) ?? []) this.across(wall);
+    for (let a = -many; a <= many; a++) for (let b = -many; b <= many; b++) for (const wall of this.wallsOf(here + a * 8192 + b)) this.across(wall);
     return true;
   }
 

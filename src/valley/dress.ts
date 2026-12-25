@@ -3,16 +3,18 @@ import type { Block } from '../car/labDrive';
 import { airUniforms } from '../look/air';
 import { makeBreaking, type Breaking, type Load, type Screen } from '../town/breaking';
 import type { TownBuilder } from '../town/builder';
-import { inPieces } from '../steps';
+import { atOnce, inPieces, type Steps } from '../steps';
 import { laidOn, makeLoosePools, poolsOf, type Lamp, type Pool } from '../town/lights';
 import { makePieces, type Pieces } from '../town/pieces';
 import type { Circle } from '../town/props';
 import { Things, type Thing } from '../town/things';
+import { DISTRICTS, districtsOf } from './districts';
+import { farFrom, GRID, into, type District } from './districts/district';
+import { itemsOf, middleOf } from './districts/items';
 import { RowsHide } from './dressHidden';
-import { houseItems, screenOf } from './dressHouses';
+import { screenOf } from './dressHouses';
 import type { Broke, DressItem, DressPart } from './dressing';
 import { DressKit, sheetsOf, type Joined } from './dressKit';
-import { streetItems } from './dressStreet';
 import { lotsSoon, type Lot } from './housesPlan';
 import type { ValleyAsks, ValleyEye } from './part';
 import { valleyKit } from './wallKit';
@@ -21,7 +23,11 @@ import { valleyKit } from './wallKit';
  * What stands at the doors and in the streets, there only when the car is near: dressing.ts says what it is and what the
  * rules are, dressKit.ts how it is made into shapes. This file says WHEN.
  *
- * The ground is cut into CELLS of 40 m. The items of a cell are built one after another, as many in a frame as there is
+ * The land is shared out among DISTRICTS (districts/). What there is in one, thousands of places and no shapes, is worked
+ * out when the car comes toward its ground, a little in each frame like all else, and forgotten when it is far away again:
+ * so the game begins no later for how much there is in the whole land.
+ *
+ * The ground is cut into CELLS of 40 m, each in one district. The items of a cell are built one after another, as many in a frame as there is
  * time for, and when the last is done they are joined into one mesh and its ink. Cells are begun nearest first, those
  * ahead before those to the side, and further ahead the faster the car goes, so that one is always finished before the
  * eye comes near enough to see it. Behind the car they are let go.
@@ -36,10 +42,11 @@ import { valleyKit } from './wallKit';
  *
  * WHAT WAS BROKEN STAYS BROKEN. A place is always built the same, so a broken thing is known by its item and by which of
  * the item's things it was. When the cell is built again it is built with it, and then folded away as it was the first time.
+ * A district that is forgotten leaves behind the numbers of its items that something was broken of.
  */
 
-/** A cell's side, metres. */
-const CELL = 40;
+/** A cell's side, metres: the grid the districts' corners lie on. */
+const CELL = GRID;
 /** How far most items reach out of the cell their middle is in. (A rope of lanterns reaches further, and is let come a little later.) */
 const SPILLS = 4;
 /** From how far things are there in full, and from how far they begin to come. */
@@ -49,6 +56,14 @@ const KEEPS = 28;
 /** How long ahead of the car a cell is begun, seconds, and how much sooner in any case, metres. */
 const AHEAD = 1.6;
 const SOONER = 12;
+/** A district is begun this much further off than its first cell would be, metres, and so many seconds further ahead. */
+const LAID_SOONER = 60;
+const LAID_AHEAD = 4;
+/** What is spent on it in every frame, whatever there is to spare, and at most while there is time enough, milliseconds: a district takes some fifty, and has three hundred frames at full speed. */
+const LAID_LEAST = 0.4;
+const LAID_MOST = 1;
+/** And it is forgotten when its ground is further away than this, metres. */
+const FORGET = 900;
 /** How much later it is the turn of a cell that houses hide, as metres further off. */
 const LATER = 60;
 /** How far things reach out from where they stand, at most, metres: before they are built nobody knows. */
@@ -70,6 +85,10 @@ interface Cell {
   /** Its corner on the ground. */
   x: number;
   z: number;
+  /** The ground its things' middles are on: its square, and a little more at the edge of a district. */
+  over: [x0: number, z0: number, x1: number, z1: number];
+  /** The streets it holds, each with its square, as they are looked up. */
+  names: string[];
   items: DressItem[];
   lots: Lot[];
   /** About the room its things take up, before they are built: worked out when somebody first asks. */
@@ -82,6 +101,20 @@ interface Cell {
   gone: Map<DressItem, Set<number>>;
   /** What stands there now, if it is built. */
   up: Standing | null;
+}
+/** A district, and what is known of it by now. */
+interface Laid {
+  district: District;
+  /** The houses on its ground. */
+  own: Lot[];
+  /** The work on it, while it is being laid. */
+  laying: Steps<void> | null;
+  there: boolean;
+  items: DressItem[];
+  /** Its cells, by the square they are in: `cells` has the same ones. */
+  squares: Map<number, Cell[]>;
+  /** What was broken in it when it was forgotten: the number of the item, and which of its things. */
+  broken: Array<[item: number, which: Set<number>]>;
 }
 interface Standing {
   solid: THREE.Mesh;
@@ -121,39 +154,86 @@ export async function makeDress({ land, base, light, obstacles, pace }: ValleyAs
   // ---- Everything there is, by the square its middle is in and the street it stands at.
   const cells = new Map<number, Cell[]>();
   const keyOf = (gx: number, gz: number) => gx * 8192 + gz;
-  const byStreet = new Map<string, Cell>();
-  const cellAt = (x: number, z: number): Cell => {
-    const [gx, gz] = [Math.floor(x / CELL), Math.floor(z / CELL)];
-    const name = `${gx} ${gz} ${land.roadAt(x, z)?.index}`;
-    let cell = byStreet.get(name);
-    if (!cell) {
-      cell = { x: gx * CELL, z: gz * CELL, items: [], lots: [], room: null, hidden: false, screens: null, gone: new Map(), up: null };
-      byStreet.set(name, cell);
-      const key = keyOf(gx, gz);
-      (cells.get(key) ?? cells.set(key, []).get(key)!).push(cell);
-    }
-    return cell;
-  };
-  const items: DressItem[] = [];
-  for (const make of [houseItems, streetItems])
-    for (const item of await inPieces(make({ land, lots, light }), pace)) {
-      items.push(item);
-      cellAt(item.x, item.z).items.push(item);
-      if (pace.due) await pace.rest();
-    }
-  // (Three things or fewer are not worth a cell, and so a call, of their own: they go with the most there is in the square.)
-  for (const inSquare of cells.values()) {
-    inSquare.sort((a, b) => b.items.length - a.items.length);
-    while (inSquare.length > 1 && inSquare.at(-1)!.items.length < FEW) inSquare[0].items.push(...inSquare.pop()!.items);
-    for (const [name, cell] of byStreet) if (cell.x === inSquare[0].x && cell.z === inSquare[0].z && !inSquare.includes(cell)) byStreet.set(name, inSquare[0]);
-    if (pace.due) await pace.rest();
-  }
+  const whose = districtsOf(land);
+  const districts = DISTRICTS.map((district): Laid => ({ district, own: [], laying: null, there: false, items: [], squares: new Map(), broken: [] }));
   for (const lot of lots) {
-    const [x, z] = [(lot.x[0] + lot.x[1]) / 2, (lot.z[0] + lot.z[1]) / 2];
-    // (Not where nothing is dressed: a cell with no things in it is no cell.)
-    if (cells.has(keyOf(Math.floor(x / CELL), Math.floor(z / CELL)))) cellAt(x, z).lots.push(lot);
+    districts[whose(...middleOf(lot))].own.push(lot);
     if (pace.due) await pace.rest();
   }
+  /** Work out what there is in a district, and in which cell. Nothing of it is there before all of it is. */
+  function* lay(laid: Laid): Steps<void> {
+    const items = yield* itemsOf(laid.district, { land, lots, own: laid.own, light });
+    const byStreet = new Map<string, Cell>();
+    const squares = new Map<number, Cell[]>();
+    const nameOf = (gx: number, gz: number, x: number, z: number) => `${gx} ${gz} ${land.roadAt(x, z)?.index}`;
+    for (const item of items) {
+      // (What stands over the edge goes with the nearest of the district's own squares: the one it is in has its neighbour's cells.)
+      const [ix, iz] = into(laid.district.ground, item.x, item.z);
+      const [gx, gz] = [Math.floor(ix / CELL), Math.floor(iz / CELL)];
+      const name = nameOf(gx, gz, item.x, item.z);
+      let cell = byStreet.get(name);
+      if (!cell) {
+        cell = { x: gx * CELL, z: gz * CELL, over: [gx * CELL, gz * CELL, (gx + 1) * CELL, (gz + 1) * CELL], names: [name], items: [], lots: [], room: null, hidden: false, screens: null, gone: new Map(), up: null };
+        byStreet.set(name, cell);
+        const key = keyOf(gx, gz);
+        (squares.get(key) ?? squares.set(key, []).get(key)!).push(cell);
+      }
+      cell.items.push(item);
+      const { over } = cell;
+      (over[0] = Math.min(over[0], item.x)), (over[1] = Math.min(over[1], item.z)), (over[2] = Math.max(over[2], item.x)), (over[3] = Math.max(over[3], item.z));
+      yield;
+    }
+    // (Three things or fewer are not worth a cell, and so a call, of their own: they go with the most there is in the square.)
+    for (const inSquare of squares.values()) {
+      inSquare.sort((a, b) => b.items.length - a.items.length);
+      while (inSquare.length > 1 && inSquare.at(-1)!.items.length < FEW) {
+        const { items: few, names, over } = inSquare.pop()!;
+        const mine = inSquare[0].over;
+        inSquare[0].over = [Math.min(mine[0], over[0]), Math.min(mine[1], over[1]), Math.max(mine[2], over[2]), Math.max(mine[3], over[3])];
+        inSquare[0].items.push(...few);
+        for (const name of names) byStreet.set(name, inSquare[0]);
+      }
+      yield;
+    }
+    for (const lot of laid.own) {
+      const [x, z] = middleOf(lot);
+      const [gx, gz] = [Math.floor(x / CELL), Math.floor(z / CELL)];
+      // (Not where nothing is dressed: a cell with no things in it is no cell.)
+      if (squares.has(keyOf(gx, gz))) byStreet.get(nameOf(gx, gz, x, z))?.lots.push(lot);
+      yield;
+    }
+    if (laid.broken.length) {
+      const was = new Map(laid.broken.map(([item, which]) => [items[item], which]));
+      for (const inSquare of squares.values()) for (const cell of inSquare) for (const item of cell.items) if (was.has(item)) cell.gone.set(item, was.get(item)!);
+    }
+    for (const [key, inSquare] of squares) (cells.get(key) ?? cells.set(key, []).get(key)!).push(...inSquare);
+    Object.assign(laid, { laying: null, there: true, items, squares, broken: [] });
+  }
+  const forget = (laid: Laid) => {
+    const numbers = new Map(laid.items.map((item, i) => [item, i]));
+    const broken: Laid['broken'] = [];
+    for (const [key, inSquare] of laid.squares) {
+      for (const cell of inSquare) {
+        if (cell.up) letGo(cell);
+        if (making?.cell === cell) {
+          maker.clear();
+          making = null;
+        }
+        for (const [item, which] of cell.gone) broken.push([numbers.get(item)!, which]);
+      }
+      const others = cells.get(key)!.filter((cell) => !inSquare.includes(cell));
+      if (others.length) cells.set(key, others);
+      else cells.delete(key);
+    }
+    Object.assign(laid, { there: false, items: [], squares: new Map(), broken });
+  };
+  /** Paper that has been torn stays torn: the screens of a house are the same ones each time it is come back to. */
+  const screens = new Map<Lot, Screen | null>();
+  const screenAt = (lot: Lot): Screen | null => {
+    let screen = screens.get(lot);
+    if (screen === undefined) screens.set(lot, (screen = screenOf(lot)));
+    return screen;
+  };
   const up = new Set<Cell>();
   const rows = new RowsHide(seen.to);
   await inPieces(rows.take(lots), pace);
@@ -258,7 +338,7 @@ export async function makeDress({ land, base, light, obstacles, pace }: ValleyAs
       if (thing.slight || thing.broken) for (const ring of thing.rings) rings.delete(ring);
       else for (const ring of thing.rings) rings.add(ring);
     }
-    cell.screens ??= cell.lots.flatMap((lot) => screenOf(lot) ?? []);
+    cell.screens ??= cell.lots.flatMap((lot) => screenAt(lot) ?? []);
     const [x, z] = [cell.x + CELL / 2, cell.z + CELL / 2];
     const load: Load = { things, screens: cell.screens, x, z, reach: Math.max(0, ...[...things, ...cell.screens].map((each) => Math.hypot(each.x - x, each.z - z))) };
     breaking?.take(load);
@@ -298,6 +378,26 @@ export async function makeDress({ land, base, light, obstacles, pace }: ValleyAs
     cell.up = null;
     up.delete(cell);
     poolsStale = true;
+  };
+
+  // ---- Which district next.
+  /** The nearest one that is not laid: how far off it is, and whether one of its cells could be wanted by now. */
+  const unlaid = (eye: ValleyEye): { laid: Laid; far: number; due: boolean } | null => {
+    let best: Laid | null = null;
+    let least = seen.to + SOONER + SPILLS + LAID_SOONER + (AHEAD + LAID_AHEAD) * eye.speed;
+    for (const laid of districts) {
+      if (laid.there) continue;
+      const far = farFrom(laid.district.ground, eye.x, eye.z);
+      if (far < least) (least = far), (best = laid);
+    }
+    return best && { laid: best, far: least, due: least <= seen.to + SOONER + SPILLS + AHEAD * eye.speed };
+  };
+  /** Go on with a district, for so many milliseconds. True when it is there. */
+  const layOn = (laid: Laid, most: number): boolean => {
+    laid.laying ??= lay(laid);
+    if (most === Infinity) atOnce(laid.laying);
+    else for (const until = performance.now() + most; !laid.there && performance.now() < until; ) laid.laying!.next();
+    return laid.there;
   };
 
   // ---- Which cell next.
@@ -372,6 +472,10 @@ export async function makeDress({ land, base, light, obstacles, pace }: ValleyAs
       const left = () => spare - (performance.now() - began);
       const moved = rows.look(eye.x, eye.y, eye.z);
       for (const cell of up) if (farTo(cell, eye) > reachTo(cell, eye) + KEEPS) letGo(cell);
+      for (const laid of districts) if (laid.there && farFrom(laid.district.ground, eye.x, eye.z) > FORGET) forget(laid);
+      // (Its cells are begun nearest first, so all that could be begun by now have to be known.)
+      let soon = unlaid(eye);
+      while (soon?.due && layOn(soon.laid, Math.max(LAID_LEAST, left()))) soon = unlaid(eye);
       let next = wanted(eye, spare);
       // (Whatever a frame has to spare, one step is done in it: a slow phone gets there too.)
       for (let steps = 0; making || next.cell; steps++) {
@@ -386,6 +490,9 @@ export async function makeDress({ land, base, light, obstacles, pace }: ValleyAs
           cell.up!.late = late;
         }
       }
+      // What is not wanted yet is laid with what is left of the time.
+      if (soon && !soon.due) layOn(soon.laid, Math.min(LAID_MOST, Math.max(LAID_LEAST, left())));
+      if (soon && soon.far < seen.to && !soon.laid.there) (next.waiting += 1), (next.nearest = Math.min(next.nearest, soon.far));
       last = next;
       show(eye, dt, moved);
       if (poolsStale && airUniforms.uLamp.value > 0) {
@@ -394,7 +501,7 @@ export async function makeDress({ land, base, light, obstacles, pace }: ValleyAs
       }
       // (While the sun is still on the street its light is laid over by the lamps' only a little.)
       pools.update(dt, airUniforms.uLamp.value * (0.32 + 0.68 * airUniforms.uNight.value), eye);
-      return next.waiting > 0;
+      return next.waiting > 0 || soon?.due === true;
     },
     counts: () => {
       let [triangles, bytes, things] = [0, 0, 0];
@@ -414,7 +521,9 @@ export async function makeDress({ land, base, light, obstacles, pace }: ValleyAs
         waiting: last.waiting,
         /** How far off the nearest cell ahead is that should be there and is not (-1: none). */
         nearest: Number.isFinite(last.nearest) ? Math.round(last.nearest) : -1,
-        items: items.length,
+        /** How many districts are laid, and what there is in them. */
+        districts: districts.filter((laid) => laid.there).length,
+        items: districts.reduce((sum, laid) => sum + laid.items.length, 0),
         triangles: Math.round(triangles),
         /** What the items said they would come to: it should be near the last. */
         weighs: Math.round(weighs),
@@ -469,7 +578,10 @@ export async function makeDress({ land, base, light, obstacles, pace }: ValleyAs
         }
       }
       breaking?.mend();
-      for (const cell of byStreet.values()) cell.gone.clear();
+      for (const laid of districts) {
+        laid.broken = [];
+        for (const inSquare of laid.squares.values()) for (const cell of inSquare) cell.gone.clear();
+      }
       // (A cell that is half built has been told already what was broken in it: it is begun again.)
       if (making) {
         maker.clear();
@@ -500,8 +612,8 @@ function scaffoldIn(thing: Thing, things: Thing[]): { thing: Thing; block: Block
 }
 
 /** How far it is from the eye to the nearest side of a cell, metres. */
-function farTo({ x, z }: Cell, eye: ValleyEye): number {
-  return Math.hypot(Math.max(x - SPILLS - eye.x, 0, eye.x - x - CELL - SPILLS), Math.max(z - SPILLS - eye.z, 0, eye.z - z - CELL - SPILLS));
+function farTo({ over: [x0, z0, x1, z1] }: Cell, eye: ValleyEye): number {
+  return Math.hypot(Math.max(x0 - SPILLS - eye.x, 0, eye.x - x1 - SPILLS), Math.max(z0 - SPILLS - eye.z, 0, eye.z - z1 - SPILLS));
 }
 
 /** Where a cell is as the eye looks: 1 straight ahead, -1 behind. */
