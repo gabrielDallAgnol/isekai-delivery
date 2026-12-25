@@ -559,6 +559,11 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
       if (told.home) goHome();
       // Somebody the car has stopped beside has something to send: their card comes up.
       if (senders.offer && !s.panel && !fade) offer(senders.offer);
+      // And an offer that has been withdrawn (the watch took the car from beside them) takes its card with it.
+      else if (!senders.offer && s.panel === 'note' && s.note?.buttons[0]?.[0] === 'take') {
+        s.panel = s.note = null;
+        paint();
+      }
       const job = delivery.job;
       view.money = save.money;
       view.carried = save.owed?.pay ?? 0;
