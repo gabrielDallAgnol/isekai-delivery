@@ -552,7 +552,13 @@ Pictures: `scratch/pairs/` has before and after side by side; `npm run play -- "
 
 Measured from the car by day, in the main street (x 0, z 60) and in the middle of the town (x 0, z 8), with `scripts/runs/cost.js`.
 
-COST_TABLE
+| Where | Before: draw calls | After | Before: triangles | After |
+| --- | --- | --- | --- | --- |
+| Phone settings (`&quality=low`, 390 x 844), main street | 253 | 280 | 457,776 | 496,821 |
+| Phone settings, middle of the town | 250 | 276 | 455,556 | 494,377 |
+DESK_ROW
+
+On a phone that is 27 more things to draw and about 39,000 more triangles, a twelfth more. Each new material is one thing to draw, and one more where it throws a shadow: the boards, the tiles, the ridge clay, the stones, the kura's white and dark, the shrine's red, black, moss and rope, the castle.
 
 The roofs' stones are the dear part: about thirteen triangles each, and there are some thousands of them. The stand-in pictures are 512 pixels square on a desk and 256 on a phone.
 
@@ -560,7 +566,20 @@ The roofs' stones are the dear part: about thirteen triangles each, and there ar
 
 `scripts/runs/unmoved.js` prints a fingerprint of what the other parts of the game stand by, for seed 1603.
 
-PROOF_TABLE
+| What | Before | After |
+| --- | --- | --- |
+| Footprints (every building's name, place, box, turn): 103 | `0f09ea96` | `0f09ea96` |
+| Fronts (walls, bays, doors, lean-to posts) | `4fc00968` | `4fc00968` |
+| The first 700 circles the car is kept out of | `82f8457d` | `82f8457d` |
+| Roads | `768440f3` | `768440f3` |
+| Walkway sides | `b03ade1a` | `b03ade1a` |
+| Walkway fronts and terraces | `a3edfe71` | `a3edfe71` |
+| The square's spots, the car's start | `9f71b937`, `5543f0ec` | the same |
+| Circles in all | 886 | 899 |
+| Trees | 277, `71f5a99c` | 278, `4e5d4417` |
+| Yards (trodden earth) | `8a9b933b` | `b2c9f69f` |
+
+Three things changed, each by adding to the END of a list. Thirteen circles keep the car off the shrine (nine over the terrace, two down the steps, one for each pillar of its gate). One tree is the shrine's great pine. One yard is the trodden earth from the road to the shrine's steps. The landmarks are raised last in `buildTown` and throw none of its dice.
 
 A building's height is left out of the fingerprint on purpose (a roof changes it). `Frontage.eaves` is still the eave the plan asked for, so whatever is stood by an eave stands where it did.
 
