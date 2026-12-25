@@ -201,7 +201,7 @@ function* layCanal(ground: StreetGround): Steps<void> {
 const FOREIGN: Piece[] = [[chests([3, 2, 1]), 0.5], [parasols, 0.8], [stallOf('pots', MADDER, MOSS), 1], [basketPile([3, 2]), 0.45], [chests([4, 3]), 0.5], [stallOf('cloth', MOSS), 1]];
 
 function* layIsland(ground: StreetGround): Steps<void> {
-  yield* layLane(ground, { name: 'Fan Island street', every: 25, pieces: FOREIGN });
+  yield* layLane(ground, { name: 'Fan Island street', every: 18, pieces: FOREIGN });
 }
 
 // ---- The city's east: Long Street, Paper Street, and the short ones between them.

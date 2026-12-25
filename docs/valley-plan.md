@@ -102,7 +102,7 @@ A new page, `?valley`. The game itself does not change.
 - **Dull, by its count of more than 20 s straight on:** the river road and Paper Street (32 s each), Cloth Street (23 s), Bowyers' Street (22 s).
 - **Slow, under 30 km/h:** six corners of the dike road, two each on Spear, Bow and Saddle Streets, and two in each of the four castle gates.
 - **Two short cuts are longer than the road they leave:** Under the cedars, Over the sand. (Down the river bed was a third. Since the first stretch was finished it crosses the river, beside the five arches and up to Comb Street, and is the quicker way into the eastern half of the city: 20 s against about 28 by the gate and Cloth Street for an ordinary driver.)
-- **Not solved:** going down a cliff the car keeps to its face and does not fall. The harbour's water is mostly hidden from Quay Street by the quay.
+- **Not solved:** going down a cliff the car keeps to its face and does not fall.
 
 **The owner decides after driving:** what to do about those roads, and whether the city's fan of streets stays.
 
