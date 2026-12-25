@@ -98,6 +98,8 @@ export class Road {
   private tell = (news: News): void => void this.told.news.push(news);
   private heard = 0;
   private clock = 0;
+  /** Where the car's last small step left it. */
+  private stood = { x: 0, z: 0 };
 
   private constructor(
     readonly world: World,
@@ -136,8 +138,13 @@ export class Road {
     const stepped = drive.step.bind(drive);
     drive.step = (asked: DriveInput, dt: number): void => {
       this.turbo.step(asked.throttle, drive.tune, dt);
+      // The car is not where its last step left it: it was put there, not driven (the watch takes a caught car up
+      // the pass). Being carried is not a knock to the load, and the road's line is looked along afresh from there.
+      if (Math.hypot(drive.x - this.stood.x, drive.z - this.stood.z) > 0.5) this.settle();
       const before = this.past();
       stepped(asked, dt);
+      this.stood.x = drive.x;
+      this.stood.z = drive.z;
       // The water drags: strongly at speed, hardly at all at a crawl.
       if (this.wet) drive.speed *= Math.exp(-dt * 0.09 * Math.abs(drive.speed));
       const { s: along, away } = this.nearest(drive.x, drive.z);
@@ -378,6 +385,8 @@ export class Road {
   private settle(): void {
     const { drive, chase } = this;
     this.delivery.moved();
+    this.stood.x = drive.x;
+    this.stood.z = drive.z;
     this.along = this.nearest(drive.x, drive.z, true).s;
     chase.snap(drive.x, drive.z, drive.heading);
   }
