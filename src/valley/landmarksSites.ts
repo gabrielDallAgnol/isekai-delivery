@@ -112,6 +112,9 @@ const STANDING: Array<[string, number, number, number, number, number, string?]>
   ['sand_ribs', 1148.6, 1282.5, -33, 3, 5, 'the way over the sand runs through 1143, 1279 itself: a mark is something to go round, so it stands six metres beside it'],
   ['sand_pine', 1040, 1420, 0, 3, 3],
   ['sand_cloth', 899.2, 1474.4, 0, 2, 2, 'the way over the sand runs through 901, 1481 itself'],
+  // The hills: a mound with a tree on either side of the west highway, by which travellers count how far they have come.
+  ['mile_mound', -930.5, 85, 180, 6, 6],
+  ['mile_mound', -930.5, 55, 0, 6, 6],
 ];
 
 /** Sights that are built round a house of the plan, which stays there with its door: they take no ground from the houses. */

@@ -2,6 +2,7 @@ import { KEEP } from '../map/valley';
 import { CLEARINGS } from './districts/clearings';
 import { YARD_TREES } from './districts/templesClearings';
 import { gateSites, landmarkSites } from './landmarksSites';
+import { paddied } from './paddies';
 import type { ValleyLand, ValleyRoad } from './valleyLand';
 import { ON_BRIDGE, ROAD_REACH } from './valleyLand';
 import { MOATS } from './waterPlaces';
@@ -403,6 +404,8 @@ export class WoodsPlan {
   open(x: number, z: number, y: number, high: number, wide = 1, row = false): boolean {
     for (const round of this.rounds) if ((round.x - x) ** 2 + (round.z - z) ** 2 < (round.r + wide) ** 2) return false;
     if (this.cleared.size) for (const [cx, cz, radius, low = 0] of this.cleared.get(Math.floor(x / CLEARED) * 8192 + Math.floor(z / CLEARED)) ?? []) if (high > low && (cx - x) ** 2 + (cz - z) ** 2 < (radius + wide) ** 2) return false;
+    // (In the flooded fields, and on the bank round them.)
+    if (paddied(this.land, x, z) > -1.5 - wide / 4) return false;
     if (Math.abs(x) < 84 && z < -470 && z > -515) {
       const [bx, bz] = [CLOTHS.x1 - CLOTHS.x0, CLOTHS.z1 - CLOTHS.z0];
       const t = clamp(((Math.abs(x) - CLOTHS.x0) * bx + (z - CLOTHS.z0) * bz) / (bx * bx + bz * bz));

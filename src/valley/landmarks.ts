@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { makeSmoke } from './districts/templesSmoke';
 import { Hidden } from './housesHidden';
 import { buildBridge, farBridges, findBridges, type Deck } from './landmarksBridges';
+import { hillWorks } from './landmarksHills';
 import { bytesOf, flow, Kit, kitMaterial, shade } from './landmarksKit';
 import { smallGate, SIGHT_KINDS } from './landmarksSights';
 import { gateSites, landmarkSites, offRoad, type Lookout, type Mouth, type Site } from './landmarksSites';
@@ -112,6 +113,7 @@ export async function makeLandmarks({ land, light, obstacles, pace }: ValleyAsks
   for (const bridge of bridges) small.push({ x: bridge.x, y: bridge.y, z: bridge.z, r: bridge.r + 4, work: (k) => buildBridge(k, land, bridge, k.tells ? decks : null) });
   for (const wall of castleWalls(land)) small.push(wall);
   small.push(...(await paced(pace, templeThings(land))));
+  for (const field of hillWorks(land)) small.push(field);
   // The small things, by the square of ground they are on.
   const squares = new Map<string, typeof small>();
   for (const thing of small) {

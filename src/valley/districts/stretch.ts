@@ -9,6 +9,7 @@ import { clothFrame, flag, notices, roofedWell, scaffold, UNDYED, type Wares } f
 import { diceAt } from '../housesPlan';
 import { layUpperPostEast } from './coastUpperPost';
 import type { District } from './district';
+import { layWestRoads } from './hills';
 
 /**
  * The stretch that was finished first: out of the post town, over the five arches, through the city's gate, to the castle's
@@ -362,5 +363,7 @@ export const stretch: District = {
     }
     yield* layStreets(ground);
     yield* layUpperPostEast(ground);
+    // (The west half of two of its roads belongs to the hills' story.)
+    yield* layWestRoads(ground);
   },
 };
