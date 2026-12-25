@@ -5,8 +5,11 @@ import { TEMPLE_CLEARINGS } from './templesClearings';
  *
  * They are apart from the districts themselves because the woods are planted from the start and partly beside the page
  * (helperWork.ts), where a district's own things are of no use and would only have to be fetched.
+ *
+ * With a fourth number, what is no higher than that many metres may stay: grass, bushes and stones, for a wide view that
+ * is not to look like a felled wood.
  */
-type Clearing = readonly [x: number, z: number, radius: number];
+type Clearing = readonly [x: number, z: number, radius: number, low?: number];
 
 const STRETCH: Clearing[] = [];
 
@@ -27,7 +30,19 @@ const TEMPLES: Clearing[] = TEMPLE_CLEARINGS;
 
 const HARBOUR: Clearing[] = [];
 
-const SPRINGS: Clearing[] = [];
+/** Grass and bushes stay wherever the springs want a view. */
+const LOW = 2.6;
+const SPRINGS: Clearing[] = [
+  // The great window: the whole of the white mountain over the moor for whoever drives west, and no tree before it.
+  ...[-1010, -1060, -1110, -1160, -1210, -1260, -1310, -1360, -1410, -1460].map((x): Clearing => [x, -2196 - 0.13 * (x + 1010) * (x < -1110 ? 1 : 0) + 62, 50, LOW]),
+  ...[-1080, -1140, -1200, -1260, -1320, -1380, -1440, -1500].map((x): Clearing => [x, -2050 - 0.13 * (x + 1080), 52, LOW]),
+  ...[-1240, -1310, -1380, -1450, -1520].map((x): Clearing => [x, -1955 - 0.13 * (x + 1240), 52, LOW]),
+  // The ring's two corners from which one sees far: over the north-west to the peaks, and down to the lake.
+  [-2300, -2085, 42, LOW], [-2255, -2115, 42, LOW], [-2345, -2030, 40, LOW], [-2275, -2050, 45, LOW], [-2338, -2122, 20, LOW],
+  [-2545, -1185, 34, LOW], [-2566, -1212, 24, LOW], [-2525, -1135, 40, LOW], [-2490, -1095, 45, LOW], [-2450, -1050, 45, LOW], [-2410, -1010, 40, LOW], [-2360, -985, 36, LOW], [-2585, -1140, 18, LOW], [-2395, -1065, 42, LOW], [-2335, -1050, 34, LOW], [-2320, -1000, 30, LOW],
+  // The long fall, its pagoda and the mountain over both, one behind the other from the road that comes up to them.
+  [-1512, -606, 26, LOW], [-1502, -644, 24, LOW], [-1546, -640, 24, LOW], [-1504, -686, 28, LOW], [-1548, -700, 34, LOW], [-1502, -728, 26, LOW], [-1534, -760, 22, LOW], [-1472, -742, 16, LOW], [-1482, -778, 20, LOW],
+];
 
 const COAST: Clearing[] = [];
 

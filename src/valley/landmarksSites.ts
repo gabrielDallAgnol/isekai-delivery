@@ -89,7 +89,13 @@ const STANDING: Array<[string, number, number, number, number, number, string?]>
   ['hide_cedars', -952, 722, 0, 6, 9],
   ['hide_boat_house', 772, 600, 90, 6, 10],
   ['hide_storehouse', 967, -830, 0, 6, 11],
-  ['hide_lava', -2588, -1782, 70, 11, 10],
+  ['hide_lava', -2588, -1782, 70, 19, 12],
+  // The moor's cairns, one, two and three together, on the far side of the road from the white mountain.
+  ['cairns', -998, -2181, 0, 2.5, 2.5],
+  ['cairns', -846, -2147, -18, 5, 3.5],
+  ['cairns', -697, -2091, -14, 7, 5],
+  // Across the road from the ice cutters' hut, down the bank and out on the lake: its front is toward the water.
+  ['ice_jetty', -2090, -928, 180, 7, 17],
 ];
 
 /** Sights that are built round a house of the plan, which stays there with its door: they take no ground from the houses. */

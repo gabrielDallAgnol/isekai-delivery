@@ -272,6 +272,8 @@ class Ground {
     this.rounds.push([38, -316, 9]);
     // (The two ways into the pagoda's court, from Temple Street and from Drum Lane.)
     this.rounds.push([216, -1481, 8], [230, -1474, 8], [206, -1527, 5]);
+    // (Between Steam Street's corner and the steaming field: whoever comes down the street looks right across it.)
+    this.rounds.push([-934, -1146, 9]);
     // (Nor does anything crowd the ends of a wide road's bridge, where its lanterns stand and a driver looks for the way.)
     for (const road of land.roads)
       if (road.width >= 13) for (let i = 1; i < road.x.length; i++) if ((road.on[i] === ON_BRIDGE) !== (road.on[i - 1] === ON_BRIDGE)) this.rounds.push([road.x[i], road.z[i], road.width / 2 + 8]);
@@ -624,6 +626,8 @@ function* layHouses(land: ValleyLand): Steps<Lot[]> {
   yield* along('The cliff shrine road', [[20, 60], [560, 600]], TEA, 'tea', 14, 2);
   yield* along('The pilgrims\' way', [[10, 100]], TEA, 'springs', 13, 2);
   yield* along('The terrace sweep', [[1440, 1500]], TEA, 'tea', 14, 2);
+  // The ice cutters' hut on the road by Mirror Lake, its door to the road and the lake across from it.
+  free({ ...TEA, wide: 9.5, cover: 'thatch', pitch: 0.75 }, 'springs', -2100, -889.7, 0, -1, 2.4, land.height(-2100, -889.7), 2);
 
   const ring = named('The great ring');
   // ---- The middles of the blocks: what is seen of them from a lookout is roofs, lower than the street's.

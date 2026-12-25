@@ -5,6 +5,7 @@ import { C, chance, Kit, type Paint, type Point, type RoofPaints } from './landm
 import { foamRound } from './waterFoam';
 import { offRoad, type Site } from './landmarksSites';
 import { festivalStage, goldPond, pagodaCourt } from './landmarksTemples';
+import { cairns, iceJetty, springField } from './landmarksSprings';
 import { BARK, COPPER, patch, PLASTERED, THATCH, TILED, tower, turret, wallGate, walls, whiteWall } from './landmarksWalls';
 import { barrackGate, fireTower, ridingSand, spearStand } from './landmarksSamurai';
 import type { ValleyLand } from './valleyLand';
@@ -542,31 +543,6 @@ function* teaHills(k: Kit, _far: boolean, _site: Site, land: ValleyLand): Genera
   k.within(0, k.floor(0, 0), 0, 0, () => teaHouse(k, 3, 2, THATCH, true));
 }
 
-/** Hot water run through wooden channels to cool it, side by side, into a green pool. */
-function springField(k: Kit): void {
-  const at = Math.max(k.floor(-14, 0), k.floor(14, 0), 0) + 0.3;
-  k.footing(C.stone, 14.6, 7.4, at);
-  k.box(C.timberPale, 26, 0.5, 12.6, 0, at, 0);
-  // Nine channels, each on its trestles, sloping to the pool.
-  for (let i = 0; i < 9; i++) {
-    const z = (i - 4) * 1.32;
-    const y = at + 1.35;
-    k.beam(C.timberPale, [-12, y, z], [4.6, y - 0.5, z], 1.05, 0.34, true, i % 2 ? 0.94 : 1.04);
-    k.quad([-11.9, y + 0.19, z + 0.36], [4.6, y - 0.31, z + 0.36], [4.6, y - 0.31, z - 0.36], [-11.9, y + 0.19, z - 0.36], C.hot);
-    k.sheet([4.75, at + 0.5, z + 0.36], [4.75, at + 0.5, z - 0.36], [4.65, y - 0.32, z - 0.36], [4.65, y - 0.32, z + 0.36], C.fall);
-  }
-  for (const x of [-11, -5, 1, 4]) k.box(C.timber, 0.4, 0.8, 11.6, x, at + 0.3, 0);
-  k.quad([4.7, at + 0.56, 6], [12.6, at + 0.56, 6], [12.6, at + 0.56, -6], [4.7, at + 0.56, -6], C.hot);
-  // A rail all round, with lamps at its corners.
-  walls(k, 14, 6.9, (reach, out) => {
-    k.rail(C.timber, [-reach, at + 0.8, out], [reach, at + 0.8, out], 0.14, 0.14);
-    for (let u = -reach; u < reach - 0.1; u += 2.8) k.box(C.timber, 0.2, 1, 0.2, u, at, out);
-    k.box(C.timberDark, 0.3, 2.5, 0.3, reach, at, out);
-    k.box(C.lamp, 0.6, 0.7, 0.6, reach, at + 2.5, out);
-    k.hip({ w: 0.6, d: 0.6, y: at + 3.2, w1: 0.05, d1: 0.05, y1: at + 3.6, cols: 1, rows: 1, thick: 0.08 }, BARK);
-  });
-  k.stopBox(0, 0, 14.6, 7.4);
-}
 function monkeyPool(k: Kit): void {
   const n = 12;
   for (let i = 0; i < n; i++) {
@@ -705,6 +681,8 @@ export const SIGHT_KINDS: Record<string, SightKind> = {
   rice_steps: { make: (k) => riceSteps(k), sees: 420 },
   tea_hills: { make: teaHills, sees: 420 },
   spring_field: { make: (k) => springField(k), sees: 420 },
+  ice_jetty: { make: (k, _far, site, land) => iceJetty(k, site, land), sees: 420 },
+  cairns: { make: (k, _far, site) => cairns(k, site.x), sees: 420 },
   monkey_pool: { make: (k) => monkeyPool(k), sees: 420 },
   cherry_hill: { make: (k) => cherryHill(k), sees: 480 },
   dunes: { make: (k) => dunesBoat(k), sees: 420 },
