@@ -198,7 +198,7 @@ export const WAYS: Way[] = [
   { name: 'The falls road', kind: 'road', width: 9, bend: 80, through: [[-1480, -470], [-1480, -640], [-1440, -780], [-1440, -900]], ends: [['The terrace sweep'], [MOUNT]] },
   { name: 'The springs ring', kind: 'road', width: 10, bend: 110, round: true, through: [[-770, -1010], [-790, -1300], [-1050, -1330], [-1120, -1120], [-1000, -960]] },
   // Right round the white mountain: wide and fast by the lake and over the north side, broken ground on the west.
-  { name: MOUNT, kind: 'road', width: 13, bend: 300, round: true, through: [[-1235, -1130, 280], [-1195, -1640, 700], [-1350, -2090, 430], [-1800, -2310, 600], [-2260, -2190, 330], [-2400, -1960, 90], [-2600, -1900, 60], [-2540, -1740, 45], [-2670, -1620, 55], [-2530, -1480, 70], [-2610, -1200, 220], [-2420, -940, 320], [-1960, -835, 900], [-1560, -900, 700], [-1330, -870, 160]] },
+  { name: MOUNT, kind: 'road', width: 13, bend: 300, round: true, through: [[-1235, -1130, 280], [-1195, -1640, 700], [-1350, -2090, 430], [-1800, -2310, 600], [-2260, -2190, 330], [-2400, -1960, 90], [-2600, -1900, 60], [-2540, -1740, 45], [-2670, -1620, 55], [-2530, -1480, 70], [-2610, -1200, 220], [-2420, -940, 200], [-2230, -900, 500], [-1800, -903, 700], [-1560, -900, 400], [-1330, -870, 160]] },
   { name: 'The cloud road', kind: 'road', width: 9, bend: 22, through: [[-1210, -1600], [-1440, -1610], [-1450, -1552], [-1290, -1530], [-1285, -1476], [-1500, -1450, 26], [-1530, -1230, 90], [-1400, -1060, 120], [-1400, -880]], ends: [[MOUNT], [MOUNT]] },
   { name: 'The pilgrims\' way', kind: 'road', width: 9, bend: 60, through: [[-1100, -1190], [-1215, -1190]], ends: [['The springs ring'], [MOUNT]] },
   { name: 'The moor road', kind: 'road', width: 12, bend: 600, through: [[-1420, -2110], [-1000, -2200], [-560, -2010], [-60, -2170], [300, -1930], [330, -1640]], ends: [[MOUNT], [RING]] },
@@ -235,7 +235,7 @@ export const WAYS: Way[] = [
   // ---- The short cuts.
   { name: 'Through the bamboo', kind: 'cut', width: 5, bend: 90, through: [[-470, -12], [-560, -130], [-600, -230], [-640, -330]], ends: [['The west highway'], ['The river road']] },
   { name: 'Over the vine bridge', kind: 'cut', width: 4, bend: 90, through: [[-1060, -480], [-1060, -920]], ends: [['The terrace sweep'], ['The springs ring']] },
-  { name: 'Along the canal', kind: 'cut', width: 6, bend: 300, through: [[454, -640], [454, -1000], [492, -1160]], ends: [[LONG], ['Net Street']] },
+  { name: 'Along the canal', kind: 'cut', width: 6, bend: 300, through: [[468, -640], [471, -960], [522, -1130]], ends: [[LONG], ['Net Street']] },
   { name: 'Through the castle garden', kind: 'cut', width: 5, bend: 60, through: [[-106, -1186], [-233, -1313]], ends: [['Inner moat street'], [MOAT]] },
   { name: 'Under the cedars', kind: 'cut', width: 5, bend: 80, through: [[-1190, 430], [-970, 560], [-970, 900], [-1080, 1010]], ends: [[VALE], [VALE]] },
   { name: 'Through the open barns', kind: 'cut', width: 5, bend: 40, through: [[-1450, -470], [-1450, -330], [-1390, -200]], ends: [['The terrace sweep'], ['The dike road']] },
@@ -262,12 +262,12 @@ export const HIDES: Array<Spot & { name: HideName; title: string }> = [
 
 /** Places to stop and look: where one stands, and what is looked at. */
 export const VIEWS: Array<Spot & { title: string; to: Spot; says: string }> = [
-  { title: 'Mirror Lake', x: -1960, z: -850, to: { x: -1945, z: -1600 }, says: 'The whole white mountain, and again upside down in the water.' },
-  { title: 'The Cloud Terrace', x: -1505, z: -1440, to: { x: 0, z: -1080 }, says: 'Above the mist: the city, the castle and the sea behind it.' },
-  { title: 'The Moor Stone', x: -60, z: -2130, to: { x: 0, z: -1080 }, says: 'Nothing for a mile, and then every roof of Akeboshi at once.' },
+  { title: 'Mirror Lake', x: -1960, z: -892, to: { x: -1945, z: -1600 }, says: 'The whole white mountain, and again upside down in the water.' },
+  { title: 'The Cloud Terrace', x: -1391, z: -1449, to: { x: 0, z: -1080 }, says: 'Above the mist: the city, the castle and the sea behind it.' },
+  { title: 'The Moor Stone', x: -32, z: -2099, to: { x: 0, z: -1080 }, says: 'Nothing for a mile, and then every roof of Akeboshi at once.' },
   { title: 'Pilgrims\' Ridge', x: -1760, z: 885, to: { x: 0, z: 0 }, says: 'Fields to the horizon, with the post town in the middle of them.' },
-  { title: 'Maple Saddle', x: -60, z: 1450, to: { x: 0, z: -400 }, says: 'Straight up the valley, from the red gate to the castle.' },
-  { title: 'Cape Lantern', x: 1395, z: 850, to: { x: 1568, z: 905 }, says: 'The two rocks, and the sun coming up between them.' },
+  { title: 'Maple Saddle', x: -142, z: 1425, to: { x: 0, z: -400 }, says: 'Straight up the valley, from the red gate to the castle.' },
+  { title: 'Cape Lantern', x: 1488, z: 880, to: { x: 1568, z: 905 }, says: 'The two rocks, and the sun coming up between them.' },
 ];
 /** Open country, with nothing built on it. */
 export const WILDS: Array<Spot & { title: string }> = [
@@ -286,7 +286,7 @@ export const LAKES: Array<{ title: string; ring: Array<[number, number]> }> = [
 export const RIVERS: Array<{ width: number; through: Array<[number, number]> }> = [
   { width: 56, through: [[-1575, -705], [-1400, -735], [-1180, -725], [-1000, -725], [-850, -640], [-720, -490], [-540, -425], [-250, -428], [0, -420], [300, -424], [620, -430], [800, -424], [960, -420]] },
   { width: 15, through: [[-2350, 250], [-2050, 330], [-1750, 290], [-1450, 330], [-1190, 262], [-900, 230], [-620, 165], [-385, 137], [-200, 128], [0, 137], [200, 146], [385, 137], [520, 170], [720, 135], [900, 165], [1030, 160]] },
-  { width: 15, through: [[452, -430], [452, -640], [452, -1000], [500, -1190], [640, -1215], [780, -1235], [1000, -1270]] },
+  { width: 15, through: [[452, -430], [452, -640], [455, -960], [510, -1150], [640, -1215], [780, -1235], [1000, -1270]] },
 ];
 /** An island made by hand, in the shape of a fan. */
 export const ISLAND: Array<[number, number]> = [[1075, -1030], [1130, -1072], [1210, -1096], [1300, -1092], [1318, -850], [1200, -872], [1088, -885]];
@@ -323,7 +323,7 @@ export const HILLS: Array<{ x: number; z: number; wide: number; high: number; sn
   { x: -200, z: 1890, wide: 320, high: 150 },
   { x: 520, z: 960, wide: 200, high: 80 },
   { x: 620, z: -150, wide: 170, high: 80 },
-  { x: -790, z: 450, wide: 180, high: 90 },
+  { x: -700, z: 740, wide: 180, high: 90 },
   { x: -1230, z: 1640, wide: 280, high: 140 },
   { x: -700, z: -2310, wide: 300, high: 140, snow: true },
   { x: -180, z: -2370, wide: 340, high: 150, snow: true },

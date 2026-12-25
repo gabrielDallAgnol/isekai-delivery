@@ -162,7 +162,11 @@ export class ValleyLand {
   /** The bridge deck over or under a place, if there is one: its height. */
   deck(x: number, z: number): number | null {
     const at = this.roadAt(x, z, 14, (road, i) => road.on[i] === ON_BRIDGE || road.on[i + 1] === ON_BRIDGE);
-    return at && at.far <= at.road.width / 2 + ValleyLand.RAIL ? at.y : null;
+    if (!at || at.far > at.road.width / 2 + ValleyLand.RAIL) return null;
+    // (It ends square across the road, where the bridge does, and not in a half circle beyond.)
+    const { road, i, t } = at;
+    const bridge = (k: number) => k >= 0 && k + 1 < road.x.length && (road.on[k] === ON_BRIDGE || road.on[k + 1] === ON_BRIDGE);
+    return (t === 0 && !bridge(i - 1)) || (t === 1 && !bridge(i + 1)) ? null : at.y;
   }
 
   /** What a car at this height drives on: the land, or the deck of a bridge if the car is not under it. */

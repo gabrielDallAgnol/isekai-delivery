@@ -1,6 +1,7 @@
 import type { Block, Post } from '../car/labDrive';
 import { C, Kit, type Paint, type Point } from './landmarksKit';
 import { alongRoad } from './landmarksSites';
+import { foamRound } from './waterFoam';
 import { ON_BRIDGE, ValleyLand, type ValleyRoad } from './valleyLand';
 
 /**
@@ -284,6 +285,7 @@ export function* buildBridge(k: Kit, land: ValleyLand, b: Bridge, decks: Deck[] 
   const leg = (x: number, z: number, r: number) => {
     const thing = decks && deck ? k.stopPost(x, z, r) : null;
     if (thing && deck) deck.below.push({ thing, x: thing.x });
+    k.undo.push(foamRound(...k.world(x, z), r));
   };
   if (b.style === 'arches') arches(k, land, half, leg);
   else if (clear > 1.2 && look.spans < 1e6) {

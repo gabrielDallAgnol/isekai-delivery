@@ -21,6 +21,7 @@ import { makeReadout } from '../valley/readout';
 import { makeSteady } from '../valley/steady';
 import { loadValleyLand } from '../valley/valleyLand';
 import { makeValleyMap } from '../valley/valleyMap';
+import { wetAt } from '../valley/water';
 import { Chase } from '../world/chase';
 
 /**
@@ -91,7 +92,12 @@ export async function startValleyLab(asks: URLSearchParams): Promise<void> {
     parts.push(part);
     scene.add(part.object);
   }
-  const horizon = mountains({ x: -550, z: -250 });
+  // (Turned to stand round the three sides that are not the sea, well outside the map; no higher than they were, so that
+  // the white mountain stays the greatest thing there is.)
+  const horizon = mountains();
+  horizon.position.set(-550, 0, -250);
+  horizon.rotation.y = Math.PI / 2;
+  horizon.scale.set(1.85, 1, 1.85);
   scene.add(horizon);
   scene.add(car.group);
 
@@ -164,6 +170,34 @@ export async function startValleyLab(asks: URLSearchParams): Promise<void> {
   button(() => `Season: ${season}`, () => (season = SEASONS[(SEASONS.indexOf(season) + 1) % 4]));
   document.body.appendChild(bar);
 
+  // ---- Out of deep water. Shallows only slow the car. Where it would swim, the picture goes dark for a moment and it
+  // stands on the road again where it last was, facing the way it was going: nothing else is lost.
+  const dark = document.createElement('div');
+  dark.style.cssText = 'position:fixed;inset:0;background:#0b1018;opacity:0;pointer-events:none;transition:opacity .25s;z-index:2';
+  document.body.appendChild(dark);
+  const road = { x: start[0], z: start[1], heading: THREE.MathUtils.degToRad(start[2] || 0) };
+  let sinceRoad = 0;
+  let sunk = 0;
+  let rescues = 0;
+  const mindWater = (dt: number) => {
+    const wet = wetAt(land, drive.x, drive.z, drive.y);
+    drive.drag = wet > 0 ? Math.min(1.2, 2.5 * wet) : 0;
+    sunk = wet > 0.7 ? sunk + dt : 0;
+    if (sunk > 0.4) dark.style.opacity = '1';
+    if (sunk > 0.75) {
+      rescues++;
+      sunk = 0;
+      go(road.x, road.z, road.heading);
+      dark.style.opacity = '0';
+    }
+    if ((sinceRoad += dt) < 0.5 || wet > 0) return;
+    sinceRoad = 0;
+    const at = land.roadAt(drive.x, drive.z);
+    if (!at || at.far > at.road.width / 2 || Math.abs(at.y - drive.y) > 1.5) return;
+    const along = -Math.sin(drive.heading) * at.dx - Math.cos(drive.heading) * at.dz >= 0 ? 1 : -1;
+    Object.assign(road, { x: drive.x, z: drive.z, heading: Math.atan2(-at.dx * along, -at.dz * along) });
+  };
+
   // ---- Each frame.
   const size = new THREE.Vector2();
   const still = { steer: 0, throttle: 0, brake: 1, handbrake: 0, reset: false };
@@ -184,6 +218,7 @@ export async function startValleyLab(asks: URLSearchParams): Promise<void> {
       obstacles.gather(drive.x, drive.z);
       drive.step(asked, Math.min(left, 1 / 120));
     }
+    mindWater(dt);
     poseCar(car.group, drive);
     car.setWheels(drive.steer, drive.speed * dt * car.rollPerMetre);
     car.setLean(drive.lean.side, drive.lean.fore);
@@ -210,7 +245,8 @@ export async function startValleyLab(asks: URLSearchParams): Promise<void> {
     daylight.follow(drive.x, drive.z, drive.y);
     dial.show(drive);
     map.update(dt);
-    if (draws) grade.draw(renderer, scene, chase.camera, airUniforms.uSunWay.value);
+    // (Nothing is drawn behind the large map.)
+    if (draws && !map.open) grade.draw(renderer, scene, chase.camera, airUniforms.uSunWay.value);
   };
   let last = -1;
   const tick = (now: number) => {
@@ -219,6 +255,7 @@ export async function startValleyLab(asks: URLSearchParams): Promise<void> {
     if (!manual) {
       const from = performance.now();
       frame(Math.min(0.05, Math.max(0, between / 1000)));
+      if (map.open) return void requestAnimationFrame(tick);
       readout.frame(between, performance.now() - from);
       if (steady.frame(between)) renderer.setSize(innerWidth, innerHeight, false);
     }
@@ -277,6 +314,7 @@ export async function startValleyLab(asks: URLSearchParams): Promise<void> {
       textures: renderer.info.memory.textures,
       madeIn,
       building,
+      rescues,
       parts: Object.fromEntries(parts.map((part) => [part.name, part.counts?.() ?? {}])),
     }),
   };

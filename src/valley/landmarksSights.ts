@@ -1,4 +1,5 @@
 import { C, chance, Kit, type Paint, type Point, type RoofPaints } from './landmarksKit';
+import { foamRound } from './waterFoam';
 import { offRoad, type Site } from './landmarksSites';
 import type { ValleyLand } from './valleyLand';
 
@@ -295,6 +296,7 @@ function seaGate(k: Kit, far: boolean): void {
     }
   for (const s of [1, -1]) for (const y of far ? [7.6] : [3.6, 8.2]) k.box(C.red, 0.55, 0.85, 12.6, s * half, y, 0, 0, true);
   if (far) return;
+  for (const s of [1, -1]) for (const [e, r] of [[-5.4, 1], [0, 1.5], [5.4, 1]]) k.undo.push(foamRound(...k.world(s * half, e), r));
   // Weed and salt at its feet, and a roof of bark along the top.
   for (const s of [1, -1]) k.rod(C.pineDark, 1.5, 1.45, 5.1, s * half, -4, 0, 10, true);
   k.box(C.goldDim, 3, 3.4, 0.5, 0, high * 0.8, 0);

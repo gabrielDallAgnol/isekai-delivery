@@ -1,4 +1,4 @@
-import { ALL_WAYS, coastLine, HILLS, ISLAND, KEEP, LAKES, lineOf, RIVERS, smooth as curve, VALLEY, type Spot, type Way } from '../map/valley';
+import { ALL_WAYS, coastLine, HILLS, ISLAND, KEEP, LAKES, lineOf, RIVERS, smooth as curve, VALLEY, VIEWS, type Spot, type Way } from '../map/valley';
 
 /**
  * The shape of the whole valley, worked out from its plan (map/valley.ts): how high the land is everywhere, and how high
@@ -168,13 +168,13 @@ export function riverAt(x: number, z: number): { edge: number; level: number; wi
 
 export const LAKE_RING: Spot[] = curve([...LAKES[0].ring], true, 12);
 const lakeRing = new Ring(LAKE_RING);
-const nearLake = new Near([...LAKE_RING, LAKE_RING[0]], 80);
-/** How far it is to the lake's edge: less than 0 in the water, 80 where the lake is not near. */
+const nearLake = new Near([...LAKE_RING, LAKE_RING[0]], 290);
+/** How far it is to the lake's edge: less than 0 in the water, 290 where the lake is not near. */
 export function offLake(x: number, z: number): number {
-  if (x < -2400 || x > -1480 || z < -1240 || z > -820) return 80;
+  if (x < -2620 || x > -1270 || z < -1440 || z > -620) return 290;
   const at = nearLake.at(x, z);
   const inside = lakeRing.has(x, z);
-  return at ? (inside ? -at.far : at.far) : inside ? -80 : 80;
+  return at ? (inside ? -at.far : at.far) : inside ? -290 : 290;
 }
 
 /** The castle's two moats: rings of water between these distances from the keep. */
@@ -282,8 +282,9 @@ export function wild(x: number, z: number): number {
     for (const moat of MOATS) h = mix(h, MOAT_LEVEL - 2.4, ease(moat.from - 5, moat.from + 3, d) * ease(moat.to + 5, moat.to - 3, d));
   }
   const lake = offLake(x, z);
-  if (lake < 80) {
-    h = mix(LAKE + 0.9, h, ease(0, 60, lake));
+  if (lake < 280) {
+    // (The mountain comes down to it in one long slope, and not in a wall.)
+    h = mix(LAKE + 0.9, h, ease(0, mix(60, 270, ease(-1000, -1110, z)), lake));
     h = mix(LAKE - 5, h, ease(-26, 1, lake));
   }
   const sea = offShore(x, z);
@@ -475,22 +476,76 @@ export function layRoads(): Net {
 const LEVEL = 4;
 const BLEND = 21;
 
+/** Whether a road comes to a bridge within so many metres of one of its points, going on this way along it. */
+function bridgeWithin(road: RoadLine, from: number, way: 1 | -1, reach: number): boolean {
+  for (let i = from, long = 0; i >= 0 && i < road.x.length && long < reach; i += way) {
+    if (road.on[i] === ON_BRIDGE) return true;
+    const j = i + way;
+    if (j < 0 || j >= road.x.length) return false;
+    long += Math.hypot(road.x[j] - road.x[i], road.z[j] - road.z[i]);
+  }
+  return false;
+}
+
+/**
+ * From a lookout, and from the road beside it, what it is there to show must be seen: any land that stands in the way
+ * is cut down to just under the line of sight, with its sides sloping up from there.
+ */
+function openViews(roads: RoadLine[], heights: Float32Array, count: number, step: number): void {
+  for (const view of VIEWS) {
+    if (view.title === 'Mirror Lake' || view.title === 'Cape Lantern') continue;
+    let least = Infinity;
+    let [x0, y0, z0] = [view.x, 0, view.z];
+    for (const road of roads)
+      for (let i = 0; i < road.x.length; i++) {
+        const d = Math.hypot(road.x[i] - view.x, road.z[i] - view.z);
+        if (d < least) [least, x0, y0, z0] = [d, road.x[i], road.y[i], road.z[i]];
+      }
+    const far = Math.hypot(view.to.x - x0, view.to.z - z0);
+    const [dx, dz] = [(view.to.x - x0) / far, (view.to.z - z0) / far];
+    for (let j = 0; j < count; j++)
+      for (let i = 0; i < count; i++) {
+        const [x, z] = [VALLEY.x0 + i * step - x0, VALLEY.z0 + j * step - z0];
+        const along = x * dx + z * dz;
+        if (along < 4 || along > far * 0.85) continue;
+        const aside = Math.max(0, Math.abs(x * dz - z * dx) - 14 - along * 0.3);
+        if (aside > 160) continue;
+        const at = j * count + i;
+        heights[at] = Math.min(heights[at], mix(y0 - 0.4, 6, along / far) + aside * 0.55);
+      }
+  }
+}
+
 export function shapeLand(roads: RoadLine[], step = STEP): { count: number; heights: Float32Array } {
   const count = Math.round(VALLEY.size / step) + 1;
   const heights = new Float32Array(count * count);
   for (let j = 0; j < count; j++) for (let i = 0; i < count; i++) heights[j * count + i] = wild(VALLEY.x0 + i * step, VALLEY.z0 + j * step);
+  openViews(roads, heights, count, step);
   // Each road's say in the heights near it: the nearer, the more, and the nearest road by far the most.
   const say = new Float32Array(count * count);
   const sum = new Float32Array(count * count);
   const most = new Float32Array(count * count);
   for (const road of roads) {
     const half = road.way.width / 2;
-    const reach = half + BLEND;
-    const best = new Map<number, [number, number]>();
+    // How far to each side the land is brought to the road: further where the road lies deep in a hill or stands high
+    // over a hollow, so that its banks are slopes and not walls. (In a town everything is level anyhow.)
+    const reaches = Float64Array.from(road.x, (x, i) => {
+      const z = road.z[i];
+      if (road.on[i] !== ON_LAND || Math.max(inCity(x, z), inTown(x, z)) > 0 || (riverAt(x, z)?.edge ?? 99) < 30) return half + BLEND;
+      const j = Math.min(road.x.length - 2, i);
+      const long = Math.hypot(road.x[j + 1] - road.x[j], road.z[j + 1] - road.z[j]) || 1;
+      const [ax, az] = [(-(road.z[j + 1] - road.z[j]) / long) * 26, ((road.x[j + 1] - road.x[j]) / long) * 26];
+      const off = Math.max(Math.abs(wild(x + ax, z + az) - road.y[i]), Math.abs(wild(x - ax, z - az) - road.y[i]));
+      return half + Math.min(76, Math.max(BLEND, off * 1.7));
+    });
+    const best = new Map<number, [number, number, number]>();
     for (let k = 0; k + 1 < road.x.length; k++) {
       // (A bridge leaves the land under it alone.)
       if (road.on[k] === ON_BRIDGE && road.on[k + 1] === ON_BRIDGE) continue;
+      const reach = Math.max(reaches[k], reaches[k + 1]);
       const [ax, az, bx, bz] = [road.x[k], road.z[k], road.x[k + 1] - road.x[k], road.z[k + 1] - road.z[k]];
+      // (Nor does the road's end at a bridge spread round under the bridge: the bank is cut square there.)
+      const [before, after] = [bridgeWithin(road, k, -1, reach), bridgeWithin(road, k + 1, 1, reach)];
       const i0 = Math.max(0, Math.ceil((Math.min(ax, ax + bx) - reach - VALLEY.x0) / step));
       const i1 = Math.min(count - 1, Math.floor((Math.max(ax, ax + bx) + reach - VALLEY.x0) / step));
       const j0 = Math.max(0, Math.ceil((Math.min(az, az + bz) - reach - VALLEY.z0) / step));
@@ -498,14 +553,18 @@ export function shapeLand(roads: RoadLine[], step = STEP): { count: number; heig
       for (let j = j0; j <= j1; j++)
         for (let i = i0; i <= i1; i++) {
           const [x, z] = [VALLEY.x0 + i * step, VALLEY.z0 + j * step];
-          const t = clamp(((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz || 1));
+          const past = ((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz || 1);
+          if ((past < 0 && before) || (past > 1 && after)) continue;
+          const t = clamp(past);
           const d = Math.hypot(x - ax - bx * t, z - az - bz * t);
           if (d >= reach) continue;
+          // (The earth a road stands on ends at the water: only a ford fills a river's bed.)
+          if (road.on[k] !== IN_WATER && road.on[k + 1] !== IN_WATER && (riverAt(x, z)?.edge ?? 9) < 0.5) continue;
           const was = best.get(j * count + i);
-          if (!was || d < was[0]) best.set(j * count + i, [d, mix(road.y[k], road.y[k + 1], t)]);
+          if (!was || d < was[0]) best.set(j * count + i, [d, mix(road.y[k], road.y[k + 1], t), mix(reaches[k], reaches[k + 1], t)]);
         }
     }
-    for (const [at, [d, y]] of best) {
+    for (const [at, [d, y, reach]] of best) {
       const w = 1 - ease(half + LEVEL, reach, d);
       const s = w ** 6 + 1e-9;
       say[at] += s;

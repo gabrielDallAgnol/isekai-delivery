@@ -1,6 +1,6 @@
 import { HIDES, KEEP, SQUARES } from '../map/valley';
 import { landmarkSites } from './landmarksSites';
-import type { ValleyLand, ValleyRoad } from './valleyLand';
+import { ON_BRIDGE, type ValleyLand, type ValleyRoad } from './valleyLand';
 
 /**
  * Where every house of the valley stands, and what kind of house it is: no pictures and no three.js here, only places
@@ -243,6 +243,9 @@ class Ground {
   constructor(private land: ValleyLand) {
     this.paved = new Paved(land);
     for (const hide of HIDES) this.rounds.push([hide.x, hide.z, 10]);
+    // (Nor does anything crowd the ends of a wide road's bridge, where its lanterns stand and a driver looks for the way.)
+    for (const road of land.roads)
+      if (road.width >= 13) for (let i = 1; i < road.x.length; i++) if ((road.on[i] === ON_BRIDGE) !== (road.on[i - 1] === ON_BRIDGE)) this.rounds.push([road.x[i], road.z[i], road.width / 2 + 8]);
     // (The landmarks say themselves what ground they take: a step more is left round each.)
     for (const site of landmarkSites(land)) {
       const [c, s, w, d] = [Math.cos(site.turn), Math.sin(site.turn), site.halfW + 2, site.halfD + 2];

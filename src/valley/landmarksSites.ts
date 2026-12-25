@@ -94,12 +94,7 @@ export interface Lookout extends Site {
  * and nothing stands in the way of the view. [x, z, why it is not at the plan's spot]
  */
 const LOOKOUTS: Record<string, [number, number, string?]> = {
-  'Mirror Lake': [-1960, -867.5, 'the spot is on the road'],
-  'The Cloud Terrace': [-1391.5, -1449.5, 'the road lies in a cutting at the spot, and nothing is seen from it'],
-  'The Moor Stone': [-32, -2099, 'a bank stands behind the spot and the road before it'],
   'Pilgrims\' Ridge': [-1760, 886],
-  'Maple Saddle': [-142, 1425.5, 'the road lies in a deep cutting at the spot, and nothing is seen from it'],
-  'Cape Lantern': [1488, 880, 'from beside the road the brow of the headland hides the two rocks: it stands on the brow, across the grass'],
 };
 export function lookoutSites(land: ValleyLand): Lookout[] {
   return VIEWS.map((view) => {

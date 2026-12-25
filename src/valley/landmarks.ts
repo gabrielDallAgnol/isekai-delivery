@@ -45,6 +45,7 @@ interface Group {
   /** What it stops the car with has been said. */
   told: boolean;
   gap: number;
+  undo?: Array<() => void>;
 }
 
 export async function makeLandmarks({ land, light, obstacles }: ValleyAsks): Promise<ValleyPart> {
@@ -120,6 +121,8 @@ export async function makeLandmarks({ land, light, obstacles }: ValleyAsks): Pro
   const letGo = (group: Group) => {
     bytes -= bytesOf(group.mesh!.geometry);
     group.mesh!.geometry.dispose();
+    for (const undo of group.undo ?? []) undo();
+    group.undo = undefined;
     object.remove(group.mesh!);
     group.mesh = null;
   };
@@ -160,6 +163,7 @@ export async function makeLandmarks({ land, light, obstacles }: ValleyAsks): Pro
       } else {
         const geometry = k.finish();
         group.told = true;
+        group.undo = k.undo;
         if (geometry) bytes += bytesOf(geometry);
         group.mesh = mesh(geometry ?? new THREE.BufferGeometry(), group.name, true);
         wanted.splice(wanted.indexOf(group), 1);

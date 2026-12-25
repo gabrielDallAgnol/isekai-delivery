@@ -286,6 +286,8 @@ export class WoodsPlan {
       return 0;
     }
     if (this.inTown(x, z)) return 0;
+    // (Nothing tall between the road and the lake, nor before the lake's far shore: there the mountain is seen twice.)
+    if (x > -2330 && x < -1680 && z > -1190 && z < -875) return 0;
     return this.land.cover('wood', x, z) * ease(18, 34, this.fromHouses(x, z)) * (y > 168 ? ease(200, 168, y) : 1);
   }
   kindOf(x: number, z: number, y: number, own: number): number {

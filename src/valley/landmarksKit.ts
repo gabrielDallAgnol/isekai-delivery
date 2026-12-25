@@ -133,6 +133,8 @@ export class Kit {
     /** The height of the ground at a place in the world. */
     readonly ground: (x: number, z: number) => number
   ) {}
+  /** What is to be done when the thing is let go of again: the foam round it goes too. */
+  readonly undo: Array<() => void> = [];
   get tells(): boolean {
     return this.obstacles !== null;
   }
