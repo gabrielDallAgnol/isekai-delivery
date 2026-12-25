@@ -382,7 +382,6 @@ export function dress(car: Car, name: CarName = 'coupe', opens = false): Looks {
         const front = wheels[i].name.includes('_F');
         const room = made.roomFor(front, -(front ? stance.front : stance.rear) * 0.01, THREE.MathUtils.degToRad(stance.lean), HALF * (now ? 1 + stance.poke * 0.035 : 1));
         holders[i].position.x = out * Math.min(Math.abs(holders[i].position.x), room);
-        shine.uWheels.value[i].set(holders[i].position.x, spots[i].z, HALF);
       }
       holders[i].rotation.z = out * THREE.MathUtils.degToRad(stance.lean);
       // (Wide wheels are fat ones: the tyre grows with it, so they do not look like coins on sticks.)
@@ -391,8 +390,8 @@ export function dress(car: Car, name: CarName = 'coupe', opens = false): Looks {
   };
 
   // ---- Under-glow: a light laid on the ground round the car, and the tubes it comes from.
-  // (`uWheels`: where the tyres stand, across and along, and half their width, where the light is not to be laid over them.)
-  const shine = { uWheels: { value: spots.map(() => new THREE.Vector3(1e3, 1e3, 0)) }, uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uStrength: { value: 0 }, uTime: { value: 0 }, uPulse: { value: 0 }, uHalf: { value: new THREE.Vector2(shape.half - 0.02, (shape.front - shape.back) / 2 - 0.12) } };
+  // (`uWheels`: from the car's own frame into each wheel's, its outer side to +x, so that the light is not laid over a tyre. Far off where there is no need of it.)
+  const shine = { uWheels: { value: spots.map(() => new THREE.Matrix4().makeTranslation(-1e3, 0, 0)) }, uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uStrength: { value: 0 }, uTime: { value: 0 }, uPulse: { value: 0 }, uHalf: { value: new THREE.Vector2(shape.half - 0.02, (shape.front - shape.back) / 2 - 0.12) } };
   const PULSE = /* glsl */ `
     uniform vec3 uA; uniform vec3 uB; uniform float uStrength; uniform float uTime; uniform int uPulse; uniform vec2 uHalf;
     vec3 lightAt(vec2 p) {
@@ -408,31 +407,52 @@ export function dress(car: Car, name: CarName = 'coupe', opens = false): Looks {
       uniforms: shine, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6,
       vertexShader: 'varying vec2 vAt; varying vec3 vWay; void main() { vAt = position.xz; vWay = position + vec3(0.0, 0.035, 0.0) - (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: `varying vec2 vAt; varying vec3 vWay; ${PULSE}
-      uniform vec3 uWheels[4];
-      // It lies a hand's breadth over the ground, so a tyre's foot is under it: is there one between here and the floor?
-      bool onTyre(vec3 wheel) {
-        vec3 way = vWay / max(-vWay.y, 1e-4);
-        vec3 from = vec3(vAt.x - wheel.x, 0.035 - ${RADIUS}, vAt.y - wheel.y) - way * 0.06;
-        vec2 slab = (vec2(-1.0, 1.0) * wheel.z - from.x) / (abs(way.x) < 1e-4 ? 1e-4 : way.x);
-        float a = dot(way.yz, way.yz), b = dot(from.yz, way.yz), c = dot(from.yz, from.yz) - ${(RADIUS + 0.003) ** 2};
+uniform mat4 uWheels[4];
+      // Does the line of sight go through a drum of this size, before it comes to the floor? (Both as the wheel has them.)
+      bool drum(vec3 from, vec3 way, float half_, float r) {
+        vec2 slab = (vec2(-1.0, 1.0) * half_ - from.x) / (abs(way.x) < 1e-4 ? 1e-4 : way.x);
+        float a = dot(way.yz, way.yz), b = dot(from.yz, way.yz), c = dot(from.yz, from.yz) - r * r;
         float h = b * b - a * c;
         if (h <= 0.0) return false;
         h = sqrt(h);
-        float near = max(max(min(slab.x, slab.y), (-b - h) / a), 0.0);
-        float far = min(min(max(slab.x, slab.y), (-b + h) / a), 0.095);
-        return near < far;
+        // (Its light lies 35 mm over the floor; it starts from above the whole wheel, so nothing on this side of the light is lit either.)
+        return max(max(min(slab.x, slab.y), (-b - h) / a), 0.0) < min(min(max(slab.x, slab.y), (-b + h) / a), 0.835);
+      }
+      /** 0 where a tyre stands in the way; less light than elsewhere in under the arch behind it. */
+      float past(mat4 wheel) {
+        vec3 at = (wheel * vec4(vAt.x, 0.035, vAt.y, 1.0)).xyz;
+        if (at.x < -1e2) return 1.0;
+        vec3 way = mat3(wheel) * (vWay / max(-vWay.y, 1e-4));
+        vec3 from = at - way * 0.8;
+        float ink = 0.009 * clamp(length(vWay) / 3.8, 0.22, 1.0);
+        // (The tyre's own shape, near enough: its shoulders are round.)
+        if (drum(from, way, ${HALF} + ink, ${RADIUS} + ink) && (drum(from, way, ${(HALF * 0.7).toFixed(4)}, ${RADIUS - 0.001} + ink) || drum(from, way, ${(HALF * 0.88).toFixed(4)}, ${RADIUS - 0.011} + ink) || drum(from, way, ${HALF} + ink, ${RADIUS - 0.027}))) return 0.0;
+        float under = (1.0 - smoothstep(0.02, 0.12, at.x)) * smoothstep(-0.45, -0.3, at.x) * (1.0 - smoothstep(0.3, 0.44, abs(at.z)));
+        return 1.0 - 0.85 * under;
       }
       void main() {
-        for (int i = 0; i < 4; i++) if (onTyre(uWheels[i])) discard;
+        float seen = 1.0;
+        for (int i = 0; i < 4; i++) seen *= past(uWheels[i]);
+        if (seen <= 0.0) discard;
         vec2 q = abs(vAt) - uHalf + 0.25;
         float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 0.25;
         float far = d > 0.0 ? exp(-d * 2.9) : exp(d * 1.6);
         far *= 1.0 - smoothstep(0.7, 1.25, d);
-        gl_FragColor = vec4(lightAt(vAt) * far * uStrength * 1.25, 1.0);
+        gl_FragColor = vec4(lightAt(vAt) * far * uStrength * 1.25 * seen, 1.0);
       }`,
     })
   );
   pool.position.y = 0.035;
+  /** Where the wheels are now: how far out, how they lean, how they are steered. (Not how far they have rolled.) */
+  const wheelFrames = (): void => {
+    if (!made) return;
+    wheels.forEach((wheel, i) => {
+      holders[i].updateMatrix();
+      const turn = new THREE.Matrix4().makeRotationY(wheel.rotation.y + (isRight(i) ? Math.PI : 0)).setPosition(wheel.position);
+      const wide = new THREE.Matrix4().makeScale(wheel.children.find((c) => c.name === 'made' && c.visible)?.scale.x ?? 1, 1, 1);
+      shine.uWheels.value[i].copy(holders[i].matrix).multiply(turn).multiply(wide).invert();
+    });
+  };
   pool.renderOrder = 2;
   pool.visible = false;
   root.add(pool);
@@ -560,6 +580,7 @@ export function dress(car: Car, name: CarName = 'coupe', opens = false): Looks {
     glow(dt, strength) {
       shine.uTime.value += dt;
       shine.uStrength.value = strength;
+      if (pool.visible) wheelFrames();
     },
     hub(front, left, into) {
       const i = Math.max(0, wheels.findIndex((w) => w.name === `Wheel_${front ? 'F' : 'R'}${left ? 'L' : 'R'}`));

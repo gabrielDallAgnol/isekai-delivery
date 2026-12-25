@@ -146,7 +146,7 @@ It is read from no file. The body is one smooth surface made of a few curves tra
 
 **The lamps that lift** are made as the owner's two photos of a real car show them (how it works is borrowed, not its shape). The lids belong to the body, so they stay when the bonnet opens. Up, the painted lid itself tips on a hinge at its back edge, and a black housing with a square lamp hangs under it (`popUp` in `coupe.ts`; how far is `RISE`). The lamp is let into the housing and bends as it does (`lampPod`): a flat lamp stuck out of it at the corners. Shut lamps lift by themselves when the lights come on and go down after (`lights` in `made.ts`, called by `rich.ts` and by the garage), in a few held steps as they would be drawn (`LIFT`). The lamps are a small mesh of their own, so that nothing else is made again for it. At night the glow is put where the lamp is.
 
-**The stance.** Let down, the body comes over the wheels, so a wheel stands only as far out as the wing has room for (`roomFor`); lifted, it may stand out as far as it is asked to. The glow under the car lies a little over the ground, and is not laid over the tyres' feet (`uWheels` in `looks.ts`).
+**The stance.** Let down, the body comes over the wheels, so a wheel stands only as far out as the wing has room for (`roomFor`); lifted, it may stand out as far as it is asked to. The glow under the car lies a little over the ground, and is not laid over the tyres' feet (`uWheels` in `looks.ts`, which knows how each wheel leans and is steered).
 
 **The scoop** on the bonnet is the first bolt-on made anew for this car.
 
