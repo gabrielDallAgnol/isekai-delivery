@@ -30,7 +30,8 @@ const steps = [
     until(() => false, 1.5);
     return page();
   },
-  () => (until(() => g.road.along > 215, 60), page()),
+  // (A barrel's worth of trouble is put on the count by hand, three times over, so that the picture shows the marks where a phone has them: nothing was broken.)
+  () => (until(() => g.road.along > 215, 60), [0, 1, 2].forEach(() => g.world.trouble.add(6, g.road.drive.x, g.road.drive.z, 'the run file')), g.step(1 / 60, false), { ...page(), marks: +g.world.trouble.marks.toFixed(2), shown: document.querySelector('#trouble')?.style.opacity }),
   async () => (g.pilot(null), await g.act('home'), until(() => g.state().mode === 'home', 10), until(() => false, 2.5), {}),
 ];
 window.__at = (window.__at ?? -1) + 1;

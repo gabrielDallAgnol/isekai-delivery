@@ -14,8 +14,8 @@ import type { JobKind } from './goods';
  * Far off it is drawn larger than it is, so that it never shrinks to nothing: a kite half a kilometre away is still
  * a mark in the sky. Nothing is made while it flies.
  *
- * THE KITE'S PICTURE IS A STAND-IN, drawn in code below, one for each kind of job. The owner's drawing takes its
- * place when it is in public/art/garage/kites.png (docs/garage.md has the prompt).
+ * THE KITE'S PICTURE IS A STAND-IN, drawn in code below, one for each kind of job. A drawing of the owner's can be
+ * handed to `new Kite(...)` in its place; no prompt for one has been written yet (docs/garage.md, "One world").
  */
 
 /** How high above the roof it flies, and how far downwind of the door, metres. */

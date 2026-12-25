@@ -70,6 +70,20 @@ const face = (place) => {
 const thumb = () => {
   for (const type of ['pointerdown', 'pointerup']) g.renderer.domElement.dispatchEvent(new PointerEvent(type, { pointerType: 'touch', pointerId: 77, clientX: innerWidth * 0.75, clientY: innerHeight * 0.4, bubbles: true }));
 };
+/** What one frame costs to draw, as it stands and with the kite and the senders' signs left out: draw calls and triangles. */
+const cost = () => {
+  const info = g.renderer.info;
+  const one = () => (info.reset(), g.step(1 / 60, true), { calls: info.render.calls, triangles: info.render.triangles });
+  info.autoReset = false;
+  const withAll = one();
+  const [kite, signs] = [g.road.kite.group, g.road.senders.group];
+  const was = [kite.visible, signs.visible];
+  kite.visible = signs.visible = false;
+  const without = one();
+  [kite.visible, signs.visible] = was;
+  info.autoReset = true;
+  return { withAll, without };
+};
 const settle = () => until(() => false, 1.6);
 /** What the town is doing: who is out of doors, how uneasy they are, what has been broken, and who waves. */
 const town = () => {
@@ -104,7 +118,7 @@ const steps = [
   // 4. Down the pass.
   () => (g.pilot(driver(g.road.place, 15)), until(() => g.road.along > g.road.length * 0.45, 200), { along: Math.round(g.road.along), of: Math.round(g.road.length), seconds: +g.state().seconds }),
   // 5. Into the town: the kite over the door, from a way off.
-  () => (until(() => g.road.along > g.road.length - 118 || g.state().panel === 'note', 200), { along: Math.round(g.road.along), seconds: +g.state().seconds }),
+  () => (until(() => g.road.along > g.road.length - 118 || g.state().panel === 'note', 200), { along: Math.round(g.road.along), seconds: +g.state().seconds, frame: cost() }),
   // 6. At the door: handed over (or, for trouble, brought down).
   () => {
     const done = until(() => g.state().panel === 'note', 200);
