@@ -376,11 +376,11 @@ export function dress(car: Car, name: CarName = 'coupe', opens = false): Looks {
       });
       calipers[i].visible = !!rim;
       const out = isRight(i) ? -1 : 1;
-      holders[i].position.x = spots[i].x + out * (stance.poke * 0.01 + (fits ? outBy(wears.arches, wheels[i].name.includes('_F')) : 0));
+      holders[i].position.x = spots[i].x + out * (stance.poke * 0.01 + (fits ? outBy(wears.arches, wheels[i].name.includes('_F')) : (made?.outBy(wears.arches, wheels[i].name.includes('_F')) ?? 0)));
       if (made) {
         // (Let down, the body comes over the wheel: it stands as far out as the wing has room for, and no further.)
         const front = wheels[i].name.includes('_F');
-        const room = made.roomFor(front, -(front ? stance.front : stance.rear) * 0.01, THREE.MathUtils.degToRad(stance.lean), HALF * (now ? 1 + stance.poke * 0.035 : 1));
+        const room = made.roomFor(front, -(front ? stance.front : stance.rear) * 0.01, THREE.MathUtils.degToRad(stance.lean), HALF * (now ? 1 + stance.poke * 0.035 : 1), wears.arches);
         holders[i].position.x = out * Math.min(Math.abs(holders[i].position.x), room);
       }
       holders[i].rotation.z = out * THREE.MathUtils.degToRad(stance.lean);
@@ -464,7 +464,8 @@ uniform mat4 uWheels[4];
   });
   const long = shape.axles.front - shape.axles.rear - 2 * RADIUS - 0.3;
   for (const s of [-1, 1]) tubes.add(new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, long).translate(s * (shape.half - (made ? 0.16 : 0.05)), shape.sill + (made ? 0.02 : -0.005), 0), tubeStuff));
-  for (const z of [shape.front - 0.2, shape.back + 0.2]) tubes.add(new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.03, 0.03).translate(0, (z > 0 ? shape.chin : shape.hem) - 0.005, z), tubeStuff));
+  // (The one at the back lies in front of the opening a kit may have under the tail.)
+  for (const z of [shape.front - 0.2, shape.back + (made ? 0.44 : 0.2)]) tubes.add(new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.03, 0.03).translate(0, (z > 0 ? shape.chin : shape.hem) - 0.005, z), tubeStuff));
   tubes.visible = false;
   tubes.traverse((o) => (o.userData.bolted = true));
   body.add(tubes);
@@ -543,7 +544,7 @@ uniform mat4 uWheels[4];
         for (const geometry of shells) move(geometry);
         drawLines(cut);
       }
-      made?.wear({ wing: wears.wing === 'own' ? 'own' : 'none', exhaust: wears.exhaust === 'own' ? 'own' : 'none', lamps: wears.lamps, bonnet: wears.bonnet });
+      made?.wear({ wing: wears.wing === 'own' ? 'own' : 'none', exhaust: wears.exhaust === 'own' ? 'own' : 'none', lamps: wears.lamps, bonnet: wears.bonnet, front: wears.front, sides: wears.sides, rear: wears.rear, arches: wears.arches });
       for (const look of SHAPED) put(look, made?.has(look, wears[look]) ? 'own' : wears[look]);
       for (const { mesh, all, without } of wings) mesh.geometry.setIndex(wears.wing === 'own' ? all : without);
       if (panels) panels.topless = (open = wears.top === 'off' && wears.roof === 'none') && !carries;
@@ -554,6 +555,7 @@ uniform mat4 uWheels[4];
       stand.rotation.x = -Math.atan((front - rear) / (shape.axles.front - shape.axles.rear));
       const neon = optionNamed('neon', wears.neon)?.hex;
       pool.visible = tubes.visible = neon !== undefined;
+      if (neon !== undefined) wheelFrames();
       if (neon !== undefined) {
         shine.uA.value.set(neon);
         shine.uB.value.set(wears.neon === 'gate' ? 0x2f8cff : neon);

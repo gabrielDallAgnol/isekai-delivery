@@ -23,7 +23,7 @@ import { Pointer } from '../garage/pointer';
 import { Road } from '../garage/road';
 import { garageView } from '../garage/room';
 import { fresh, owns, readSave, writeSave, type CarSave, type Save } from '../garage/save';
-import { basket, GROUPS, kitOf, lacks, PART_PINS, POSES, shelvesOf, wornLines, type GroupName, type Shelf } from '../garage/shop';
+import { basket, GROUPS, kitOf, PART_PINS, POSES, shelvesOf, wornLines, type GroupName, type Shelf } from '../garage/shop';
 import { Studio } from '../garage/studio';
 import { bars, DIALS, dialNamed, OWN_SETUPS, PRESETS, setUp, tidy } from '../garage/tuning';
 import { Turbo } from '../garage/turbo';
@@ -171,7 +171,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     if (s.panel === 'car' && s.side === 'looks' && !s.group) {
       const trying = wornLines(save, s.wears).map((l) => l.look as Shelf);
       const level = JSON.stringify(mine().stance) === JSON.stringify(LEVEL);
-      return GROUPS.filter((g) => !g.shelves.every(lacks)).map((g) => ({
+      return GROUPS.map((g) => ({
         name: g.name, title: g.title, act: 'group', lead: g.lead, at: () => home.onCar(g.at),
         has: g.shelves.some((x) => (x === 'stand' ? !level : x !== 'kit' && shelvesOf(g.name, s.wears).includes(x) && s.wears[x] !== carBare[x])),
         tries: g.shelves.some((x) => trying.includes(x)),
