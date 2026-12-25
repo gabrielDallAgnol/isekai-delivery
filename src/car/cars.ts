@@ -1,3 +1,5 @@
+import type { Tune } from './labDrive';
+
 /**
  * The cars there are. Today there is one; the garage is written so that another is a line here and a model file, and
  * nothing else has to know. What a car's body measures is read off its model (measure.ts), so bumpers, skirts, arches,
@@ -11,6 +13,12 @@ export interface CarSpec {
   /** Said under its name in the garage. */
   says: string;
   price: number;
+  /**
+   * How it drives before any part is on it, against the coupe: each number multiplies one of the drive's own
+   * (labDrive.ts, Tune), and what is left out is 1. The coupe has none, being what the drive's numbers were set for.
+   * The test bench measures it (docs/bench.md).
+   */
+  tune?: Partial<Tune>;
   /** The wing that is part of the body's own shape, in the body's metres (nose +z): what is above `y` and behind `z`. */
   wing: { y: number; z: number } | null;
   /** The boot lid to put where that wing was, if the body is open under it: its front edge, its back edge, and half its width. */

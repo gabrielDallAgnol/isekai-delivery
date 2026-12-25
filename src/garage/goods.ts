@@ -195,8 +195,9 @@ export interface Fitted {
   roll: number;
   boost: Boost | null;
 }
-export function fittedFrom(stages: Stages): Fitted {
-  const out: Fitted = { tune: { ...STOCK }, cargo: 1, roll: 1, boost: null };
+/** `own` is how the car itself drives (cars.ts, `tune`): the parts multiply that. */
+export function fittedFrom(stages: Stages, own: Partial<Tune> = {}): Fitted {
+  const out: Fitted = { tune: { ...STOCK, ...own }, cargo: 1, roll: 1, boost: null };
   for (const kind of KINDS) {
     const stage = kind.stages[(stages[kind.name] ?? 0) - 1];
     if (!stage) continue;

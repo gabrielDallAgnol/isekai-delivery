@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { loadCar } from '../car/car';
+import { carNamed } from '../car/cars';
 import { makeDial } from '../car/dial';
 import { chosenHandling, setHandling } from '../car/handling';
 import { LabDrive, STOCK } from '../car/labDrive';
@@ -94,7 +95,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     wear();
   };
   /** The car as it drives: its parts, and what the ECU makes of them. */
-  const driven = (): Fitted => setUp(fittedFrom(mine().fitted), mine().dials);
+  const driven = (): Fitted => setUp(fittedFrom(mine().fitted, carNamed(save.car).tune), mine().dials);
 
   // ---- Photographs for the shop, one a frame while the shop is open, each taken once for each paint.
   const album = new Map<string, string>();

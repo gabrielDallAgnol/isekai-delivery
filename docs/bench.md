@@ -1,0 +1,67 @@
+# The test bench
+
+Drives the game's own cars with no world built, and says what comes out: how fast each car is, what each part is worth, and how long each job takes. For three questions: is this car or part too strong or too weak, what would another number do, and what time makes a mission hard.
+
+| How | What |
+|---|---|
+| `npm run dev`, then `/?bench` | The page: **Drive** (two cars on one road, replayed from above, with their speed and the gap between them), **Parts** (what each is worth, and its numbers to change and try), **Missions** (who can do what in how long, and the marks) |
+| `npm run bench` | The same as tables in the terminal, in about 15 seconds. `-- cars`, `-- parts` or `-- jobs` for one of them, and `drift` after it for the drift handling |
+| `npm run bench -- page out.html` | The page as one file that opens anywhere, a phone included |
+| `npm run bench -- roads` | Records the game's roads again (needs a browser; about ten seconds) |
+
+Nothing on the page changes the game. Numbers tried there are copied with a button and put into `src/garage/goods.ts` by hand.
+
+## How it measures
+
+Three things, which are what the big games do too:
+
+1. **A test pad** (`src/bench/pad.ts`). The same short tests for every car: 0 to 50 and 0 to 100, 60 to 120, top speed, 100 to rest, cornering at three speeds, how soon it answers the wheel, one handbrake slide, and how much of a knock reaches the load.
+2. **One driver on the same roads** (`src/bench/driver.ts`). He learns the car on the pad, draws a line that cuts the bends, works out how fast each place can be taken, and drives the real drive model down it with pedals and steering.
+3. **A rating** (`src/bench/reports.ts`). His times on three roads (the loop round the town, the real pass, the red gate to the far inn) against the coupe as it was found, which is 100. A car that takes nine tenths of its time is 111. A difference under 0.2 is noise.
+
+The parts, the ECU, the turbo and the pay are the game's own modules, so a number changed in the game is changed here. The roads are recorded from the built town into `src/bench/roads.json`. The command says so when the files that lay the town out have changed since; if a road, a building or a door moved, record them again.
+
+## Does it tell the truth
+
+`scripts/runs/bench_check.js` puts the bench's driver in the real game, from the garage's gate to the door, and reads the player's own clock. On 25 December 2026:
+
+| Job, driver, car | In the game | On the bench |
+|---|---|---|
+| Hot buns, quick, as found | 15.12 s | 15.12 s |
+| Wet indigo, steady, as found | 17.67 s | 17.71 s |
+| Lamp oil, quick, every part at stage 3 | 14.90 s | 14.87 s |
+| Tofu through the stream, careful, as found | 36.37 s | 36.56 s |
+
+What it does not know:
+
+- **Three of the four drivers are guesses.** Careful, steady and quick are shares of what the car can do, and no real player has been timed. **Drive it yourself** on the page times a person by the same clock and says which driver they are nearest to; a few people's times (there is a button to copy them) are what `SKILLS` in `src/bench/driver.ts` should be set by.
+- **He never slides on purpose.** "Best possible" is the best by grip. Somebody who drifts well may beat it where a bend is tight.
+- **His roads are empty.** In the game people and carts can be in the way.
+- **It does not judge a sideways job**, which is paid by its slides, or whether a brewer's stall comes down.
+
+## What it said first (25 December 2026)
+
+| Car | Rating | 0 to 100 | Top speed | Hot buns, best possible | Parts cost |
+|---|---|---|---|---|---|
+| As found | 100.0 | 3.9 s | 140 km/h | 14.5 s | 0 |
+| Every part at stage 1 | 104.9 | 3.2 s | 147 km/h | 13.9 s | 57,000 |
+| Stage 2 | 110.1 | 2.6 s | 155 km/h | 13.5 s | 139,000 |
+| Stage 3 | 116.3 | 2.2 s | 166 km/h | 12.7 s | 289,000 |
+
+- **The engine and the tyres are most of the car**: without them the best car loses 6.0 and 5.1.
+- **The differential can hardly be felt.** At 36,000 yen it deepens a slide by 5.5% (under two degrees) and is worth 0.4.
+- **The turbo is the dearest part and is worth a third of the engine** (1.5 at 52,000 against 4.3 at 46,000).
+- **Hot food is no race.** The marks for the buns are 24, 32 and 42 seconds, and the steady driver takes 17 in the car as found. The dumplings' best mark goes even to the careful one. Fair marks for the buns would be 16, 18 and 22 in the car as found, or 14, 16 and 19 with every part at stage 3.
+
+None of these numbers has been changed: they are the owner's to decide.
+
+Fair marks are 1.06, 1.2 and 1.5 times the best possible time, which are the shares Trackmania starts from for gold, silver and bronze.
+
+## To add
+
+| What | How |
+|---|---|
+| A car | Its line in `src/car/cars.ts`. `tune` says how it drives before parts, against the coupe: `tune: { push: 1.2, rear: 0.9 }` is a fifth more engine and a tail that lets go sooner. It is then in the page's lists and in `npm run bench -- cars`. The Parts and Missions tabs measure the first car only |
+| A part, or a stage's numbers | `KINDS` in `src/garage/goods.ts`. A new kind also needs its test in `MEANT_FOR` (`src/bench/reports.ts`) |
+| A job or an errand | As [garage.md](garage.md) says, then `npm run bench -- roads`. It is left out, and the command says so, until its way has been recorded |
+| A road to rate cars on | `RATED` in `src/bench/roads.ts`. All ratings change with it |

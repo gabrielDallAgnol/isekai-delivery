@@ -45,7 +45,9 @@ export class Input {
   /** True once a thumb has driven. */
   touching = false;
 
-  constructor(private surface: HTMLElement) {
+  /** `until`: when it is aborted the keys and the pedals are let go of, for a page that drives only now and then. */
+  constructor(private surface: HTMLElement, private until?: AbortSignal) {
+    const signal = until;
     addEventListener('keydown', (e) => {
       // (Only where words are typed. A slider that was just dragged still has the keyboard, and must not keep the
       // driving keys: they go to the car, and are kept from moving the slider.)
@@ -54,9 +56,10 @@ export class Input {
       this.keys.add(e.code);
       if (e.code === 'KeyR') this.resetAsked = true;
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
-    });
-    addEventListener('keyup', (e) => this.keys.delete(e.code));
-    addEventListener('blur', () => this.keys.clear());
+    }, { signal });
+    addEventListener('keyup', (e) => this.keys.delete(e.code), { signal });
+    addEventListener('blur', () => this.keys.clear(), { signal });
+    until?.addEventListener('abort', () => this.pedals?.remove());
     // The left thumb steers, anywhere on the left half of the picture.
     surface.addEventListener('pointerdown', (e) => {
       if (e.pointerType !== 'touch') return;
@@ -154,7 +157,7 @@ export class Input {
     // (A phone on its side has no height to spare: 92 px up, the handbrake lay over the buttons at the top right. On a
     // page wider than it is tall the pedals sit at the foot.)
     const sit = () => (box.style.bottom = innerWidth >= innerHeight ? '12px' : '92px');
-    addEventListener('resize', sit);
+    addEventListener('resize', sit, { signal: this.until });
     sit();
   }
 

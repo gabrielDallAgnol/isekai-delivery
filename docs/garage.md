@@ -233,7 +233,7 @@ How it is made:
 | A wing, a bumper, a roof piece | One line there, and a few in `kit.ts` that say its shape |
 | A rim | One line there, and a cell on a sheet of wheels |
 | A dial or a preset | One entry in `src/garage/tuning.ts` |
-| A car | A line in `src/car/cars.ts`, its model, and a way to choose it. Bumpers, skirts, arches and glow are measured to fit. The save already keeps parts, setups and looks for each car, and paints and wheels once for all |
+| A car | A line in `src/car/cars.ts` (its `tune` says how it drives against the coupe; see how fast that is on the [test bench](bench.md)), its model, and a way to choose it. Bumpers, skirts, arches and glow are measured to fit. The save already keeps parts, setups and looks for each car, and paints and wheels once for all |
 
 **The second car has not been tried.** Two things are still written for this one: the red that the paint replaces, and where the tail lamps are. A new car's drawing should use the same red, or bring its own two numbers. The page for choosing a car is not built, because there is nothing to choose yet.
 
