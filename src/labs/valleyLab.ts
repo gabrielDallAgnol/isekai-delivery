@@ -3,7 +3,7 @@ import { loadCar } from '../car/car';
 import { makeDial } from '../car/dial';
 import { makeDust } from '../car/dust';
 import { makeFlames } from '../car/flames';
-import { chosenHandling } from '../car/handling';
+import { chosenHandling, chosenSpins } from '../car/handling';
 import { LabDrive } from '../car/labDrive';
 import { poseCar } from '../car/pose';
 import { makeTracks } from '../car/tracks';
@@ -171,6 +171,7 @@ export async function startValleyLab(asks: URLSearchParams): Promise<void> {
 
   const drive = new LabDrive([], { minX: land.x0 + EDGE, maxX: land.x1 - EDGE, minZ: land.z0 + EDGE, maxZ: land.z1 - EDGE });
   drive.easy = chosenHandling(asks);
+  drive.spins = chosenSpins(asks);
   drive.posts = obstacles.nearPosts;
   drive.blocks = obstacles.nearBlocks;
   const ground = (x: number, z: number) => land.ground(x, z, drive.y);
