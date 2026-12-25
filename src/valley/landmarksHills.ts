@@ -5,7 +5,8 @@ import type { Site } from './landmarksSites';
 import type { ValleyLand } from './valleyLand';
 
 /**
- * What the hills are known by from far off: the flooded steps of the terraces. Where they lie is in paddies.ts.
+ * What the hills are known by from far off: the flooded steps of the terraces (where they lie is in paddies.ts), the temple on
+ * its stage, the long fall with the way behind it, and the mile mounds of the west highway.
  * Whatever is smaller is only there when the car is near, and stands in districts/hills.ts.
  */
 
@@ -386,5 +387,5 @@ export function mileMound(k: Kit, site: Site): void {
   k.rod(C.bark, 0.42, 0.2, 3.6, 0.5, 7, 0.9, 6, false, -0.7, 0.6);
   for (const [x, z] of [[-2.6, -0.6], [2.8, 1.8], [0.4, 3.4]]) k.beam(C.bark, [0.4, 6.4, 0.8], [x, 8.3, z], 0.3, 0.3, false);
   const crown: Array<[number, number, number, number]> = [[-2.6, 7.9, -0.8, 2.7], [2.9, 8, 1.7, 2.8], [0.3, 8.3, 3.5, 2.6], [0.6, 8.8, -2.2, 2.5], [0, 10, 0.9, 3], [1.1, 11.6, 0.2, 1.8]];
-  for (const [i, [x, y, z, r]] of crown.entries()) k.pad(C.leaf, C.leafDark, x, y, z, r, r * 0.86, 8, i + (site.z > 70 ? 9 : 0));
+  for (const [i, [x, y, z, r]] of crown.entries()) k.pad(C.leafDark, C.pineDark, x, y, z, r, r * 0.86, 8, i + (site.z > 70 ? 9 : 0));
 }
