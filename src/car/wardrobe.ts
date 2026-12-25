@@ -42,13 +42,14 @@ const none = (title: string): Option => ({ name: 'none', title, price: 0 });
 const own = (title = 'As it came'): Option => ({ name: 'own', title, price: 0 });
 const item = (name: string, title: string, price: number, hex?: number): Option => ({ name, title, price, hex });
 
-/** The five families a body is dressed from. Their bumpers, skirts and arches can be mixed. */
+/** The families a body is dressed from. Their bumpers, skirts and arches can be mixed. */
 export const KITS = [
   { name: 'street', title: 'Street', says: 'Small lips all round, in the paint. She looks like herself, lower.' },
   { name: 'pass', title: 'Pass', says: 'Deep bumpers, a splitter, fins behind: for going down a mountain.' },
   { name: 'broad', title: 'Broad', says: 'Square shoulders and a wide mouth, bolted straight on.' },
   { name: 'trail', title: 'Trail', says: 'Tubes, a skid plate and spare lamps. Best raised.' },
   { name: 'smith', title: "Smith's", says: 'Iron plates and brass rivets, beaten by the smith in the town.' },
+  { name: 'sport', title: 'Super sport', says: 'A racing car with a number plate: wider again, open all over, with a bonnet, a wing and pipes of its own.' },
 ] as const;
 const family = (part: string, prices: number[]): Option[] => KITS.map((k, i) => item(k.name, `${k.title} ${part}`, prices[i]));
 
@@ -73,18 +74,18 @@ export const LOOKS = {
   metal: { title: 'Metal', shared: true, options: [item('silver', 'Silver', 0, 0xffffff), item('white', 'White', 0, 0xffffff), item('gold', 'Gold', 0, 0xe8b548), item('bronze', 'Bronze', 0, 0xa9764c), item('gun', 'Gunmetal', 0, 0x6a707b), item('black', 'Black', 0, 0x46464e), item('red', 'Red', 0, 0xd9503c), item('teal', 'Teal', 0, 0x4fa8a0), item('pink', 'Pink', 0, 0xec8fae)] },
   size: { title: 'Rim', shared: true, options: [item('small', 'Small, fat tyre', 0), item('middle', 'Middling', 0), item('large', 'Large, thin tyre', 2500)] },
   tyre: { title: 'Tyre wall', shared: true, options: [item('plain', 'Black', 0), item('white', 'White wall', 1200), item('line', 'Red line', 800), item('gold', 'Gold line', 800)] },
-  front: { title: 'Front bumper', shared: false, options: [own(), ...family('nose', [5000, 12000, 11000, 9000, 14000])] },
-  sides: { title: 'Skirts', shared: false, options: [own(), ...family('skirts', [4000, 8000, 8000, 6000, 10000])] },
-  rear: { title: 'Rear bumper', shared: false, options: [own(), ...family('tail', [5000, 11000, 10000, 8000, 13000])] },
-  arches: { title: 'Wheel arches', shared: false, options: [own(), item('flare', 'Soft flares', 7000), item('bolted', 'Bolted-on, black', 8000), item('box', 'Box shoulders', 12000), item('smith', 'Iron hoops', 11000)] },
-  bonnet: { title: 'Bonnet', shared: false, options: [own(), item('scoop', 'Scoop', 6000), item('vents', 'Vents', 5000), item('black', 'Black bonnet', 4000), item('louvre', 'Iron louvres', 8000)] },
+  front: { title: 'Front bumper', shared: false, options: [own(), ...family('nose', [5000, 12000, 11000, 9000, 14000, 18000])] },
+  sides: { title: 'Skirts', shared: false, options: [own(), ...family('skirts', [4000, 8000, 8000, 6000, 10000, 13000])] },
+  rear: { title: 'Rear bumper', shared: false, options: [own(), ...family('tail', [5000, 11000, 10000, 8000, 13000, 17000])] },
+  arches: { title: 'Wheel arches', shared: false, options: [own(), item('flare', 'Soft flares', 7000), item('bolted', 'Bolted-on, black', 8000), item('box', 'Box shoulders', 12000), item('smith', 'Iron hoops', 11000), item('gt', 'Racing arches', 20000)] },
+  bonnet: { title: 'Bonnet', shared: false, options: [own(), item('scoop', 'Scoop', 6000), item('vents', 'Vents', 5000), item('black', 'Black bonnet', 4000), item('louvre', 'Iron louvres', 8000), item('race', 'Racing bonnet', 10000)] },
   wing: {
     title: 'Wing', shared: false,
-    options: [own(), none('None at all'), item('duck', 'Ducktail', 4000), item('blade', 'Tall blade', 9000), item('double', 'Two decks', 12000), item('swan', 'Swan necks', 14000), item('plank', "Carpenter's plank", 6000), item('gate', 'The red gate', 16000)],
+    options: [own(), none('None at all'), item('duck', 'Ducktail', 4000), item('blade', 'Tall blade', 9000), item('double', 'Two decks', 12000), item('swan', 'Swan necks', 14000), item('plank', "Carpenter's plank", 6000), item('gate', 'The red gate', 16000), item('race', 'Racing wing', 15000)],
   },
   top: { title: 'Top', shared: false, options: [own('Roof on'), item('off', 'Open top', 18000)] },
   roof: { title: 'Roof', shared: false, options: [none('Bare'), item('vane', 'Rear lip', 3000), item('rack', "Carpenter's rack", 5000), item('scoop', 'Air scoop', 4000), item('lamps', 'Four lamps', 7000), item('sign', 'Delivery light', 5000), item('lantern', 'Paper lanterns', 6500)] },
-  exhaust: { title: 'Exhaust', shared: false, options: [own(), item('single', 'One big pipe', 3000), item('twin', 'Two and two', 5000), item('centre', 'In the middle', 5500), item('bamboo', 'Bamboo, in copper', 6500), item('side', 'Out at the side', 6000)] },
+  exhaust: { title: 'Exhaust', shared: false, options: [own(), item('single', 'One big pipe', 3000), item('twin', 'Two and two', 5000), item('centre', 'In the middle', 5500), item('bamboo', 'Bamboo, in copper', 6500), item('side', 'Out at the side', 6000), item('race', 'Racing pair', 7000)] },
   lamps: { title: 'Lamps', shared: false, options: [own('Shut'), item('up', 'Up', 0), item('sleepy', 'Half asleep', 1000), item('yellow', 'Up, yellow', 1500)] },
   neon: {
     title: 'Under-glow', shared: true,
