@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { toonMaterial } from '../look/toon';
 import { makeAtlas } from './housesAtlas';
+import { helped } from './helper';
+import { houseBlocks, SQUARE, type HouseBlock } from './housesBlocks';
 import { Hidden } from './housesHidden';
 import { lotsSoon, type Lot } from './housesPlan';
-import { addLot, Pieces } from './housesShape';
 import type { Obstacles, ValleyAsks, ValleyEye, ValleyPart } from './part';
 import { inPieces, type Steps } from '../steps';
 
@@ -26,17 +27,6 @@ import { inPieces, type Steps } from '../steps';
  * itself is given only the run between the first and the last cell of a block that can be seen in it: driving down a
  * street, half of the houses three would draw stand beside the picture or behind the eye.
  */
-const BLOCK = 500;
-const SQUARE = BLOCK / 2;
-/** Cells along a block's side: a power of two. */
-const CELLS = 8;
-const CELL = BLOCK / CELLS;
-/** A cell's place in the order: the four of each four, and the four fours of each sixteen, stay together. The two highest bits say which square it is in. */
-const placeOf = (cx: number, cz: number) => {
-  let place = 0;
-  for (let bit = 0; 1 << bit < CELLS; bit++) place |= (((cx >> bit) & 1) << (2 * bit)) | (((cz >> bit) & 1) << (2 * bit + 1));
-  return place;
-};
 /** A square's small pieces are drawn when the eye is this near to it, and until it is this far, metres. */
 const NEAR = { light: [230, 260], full: [380, 420] };
 /** The eye has to have gone this far before anything is looked at again. */
@@ -44,21 +34,9 @@ const STIR = 12;
 
 interface Block {
   mesh: THREE.Mesh<THREE.BufferGeometry, THREE.Material | THREE.Material[]>;
-  /** How many corners of triangles are drawn from any distance; those of each square come after them. */
   far: number;
-  squares: Array<{ x: number; z: number; from: number; count: number; near: boolean }>;
-  /** What is drawn from any distance, cell by cell, in the order it lies in the list. */
-  cells: Cell[];
-}
-interface Cell {
-  from: number;
-  count: number;
-  /** And its small pieces, further on in the list. */
-  nearFrom: number;
-  nearCount: number;
-  /** Its middle, and half its size. */
-  middle: THREE.Vector3;
-  half: THREE.Vector3;
+  squares: Array<HouseBlock['squares'][number] & { near: boolean }>;
+  cells: HouseBlock['cells'];
 }
 
 export async function makeHouses({ land, base, light, obstacles, pace }: ValleyAsks): Promise<ValleyPart> {
@@ -77,63 +55,27 @@ export async function makeHouses({ land, base, light, obstacles, pace }: ValleyA
   const blocks: Block[] = [];
   let bytes = 0;
   const hidden = new Hidden(land);
-  const inBlocks = new Map<string, { x0: number; z0: number; cells: Lot[][] }>();
-  for (const lot of lots) {
-    const [x, z] = [(lot.x[0] + lot.x[2]) / 2, (lot.z[0] + lot.z[2]) / 2];
-    const [x0, z0] = [Math.floor(x / BLOCK) * BLOCK, Math.floor(z / BLOCK) * BLOCK];
-    const key = `${x0},${z0}`;
-    const block = inBlocks.get(key) ?? inBlocks.set(key, { x0, z0, cells: Array.from({ length: CELLS * CELLS }, () => []) }).get(key)!;
-    block.cells[placeOf(Math.floor((x - x0) / CELL), Math.floor((z - z0) / CELL))].push(lot);
-    if (pace.due) await pace.rest();
-  }
-  const pieces = new Pieces();
-  const NET = CELL * 2;
-  const box = new THREE.Box3();
-  const corner = new THREE.Vector3();
-  for (const { x0, z0, cells: lotsOf } of inBlocks.values()) {
-    pieces.clear();
-    const squares: Block['squares'] = [];
-    const cells: Cell[] = [];
-    /** The highest roof round each corner of a net of 125 m laid over the block. */
-    const tops = new Map<number, number[]>();
-    const IN = lotsOf.length / 4;
-    for (let k = 0; k < 4; k++) {
-      const first = pieces.near.length;
-      for (const those of lotsOf.slice(k * IN, (k + 1) * IN)) {
-        const [from, nearFrom, corners] = [pieces.far.length, pieces.near.length, pieces.corners];
-        for (const lot of those) {
-          if (!pieces.full) addLot(pieces, lot);
-          if (pace.due) await pace.rest();
-        }
-        if (pieces.corners === corners) continue;
-        box.makeEmpty();
-        for (let i = corners; i < pieces.corners; i++) box.expandByPoint(corner.fromArray(pieces.position, i * 3));
-        cells.push({ from, count: pieces.far.length - from, nearFrom, nearCount: pieces.near.length - nearFrom, middle: box.getCenter(new THREE.Vector3()), half: box.getSize(new THREE.Vector3()).multiplyScalar(0.5) });
-        const { x, z } = cells[cells.length - 1].middle;
-        for (const cx of [Math.floor((x - x0) / NET), Math.ceil((x - x0) / NET)])
-          for (const cz of [Math.floor((z - z0) / NET), Math.ceil((z - z0) / NET)]) tops.set(cx * 8 + cz, [x0 + cx * NET, Math.max(box.max.y, tops.get(cx * 8 + cz)?.[1] ?? -Infinity), z0 + cz * NET]);
-      }
-      const count = pieces.near.length - first;
-      if (count) squares.push({ x: x0 + ((k & 1) + 0.5) * SQUARE, z: z0 + ((k >> 1) + 0.5) * SQUARE, from: first, count, near: false });
-    }
-    const far = pieces.far.length;
-    for (const square of squares) square.from += far;
-    for (const cell of cells) cell.nearFrom += far;
-    const geometry = await inPieces(geometryOf(pieces), pace);
+  const stand = (made: HouseBlock) => {
+    const geometry = geometryOf(made);
     bytes += geometry.userData.bytes;
     const mesh: Block['mesh'] = new THREE.Mesh(geometry, paint);
     mesh.name = 'Houses_block';
     mesh.receiveShadow = false;
     mesh.matrixAutoUpdate = false;
-    geometry.setDrawRange(0, far);
+    geometry.setDrawRange(0, made.far);
     object.add(mesh);
-    const block = { mesh, far, squares, cells };
+    const block = { mesh, far: made.far, squares: made.squares.map((square) => ({ ...square, near: false })), cells: made.cells };
     blocks.push(block);
     shadeNear(block);
     drawSeen(block);
-    hidden.watch([...tops.values()].flat(), (is) => (mesh.visible = !is));
+    hidden.watch(made.tops, (is) => (mesh.visible = !is));
+  };
+  const made = await helped('blocks', pace);
+  for (const block of made ?? []) {
+    stand(block);
     if (pace.due) await pace.rest();
   }
+  if (!made) await inPieces(houseBlocks(lots, stand), pace);
 
   // ---- Which squares are near.
   const [come, go] = light ? NEAR.light : NEAR.full;
@@ -208,8 +150,8 @@ function shadeNear({ mesh, cells }: Block): void {
     // (The far part of the list lies in the first group, if there are groups.)
     if (!group || group === (geometry.groups[0] as unknown))
       for (const { middle: m, half: h, from: first, count } of cells) {
-        if (Math.abs(e[0] * m.x + e[4] * m.y + e[8] * m.z + e[12]) > right + Math.abs(e[0]) * h.x + Math.abs(e[4]) * h.y + Math.abs(e[8]) * h.z) continue;
-        if (Math.abs(e[1] * m.x + e[5] * m.y + e[9] * m.z + e[13]) > top + Math.abs(e[1]) * h.x + Math.abs(e[5]) * h.y + Math.abs(e[9]) * h.z) continue;
+        if (Math.abs(e[0] * m[0] + e[4] * m[1] + e[8] * m[2] + e[12]) > right + Math.abs(e[0]) * h[0] + Math.abs(e[4]) * h[1] + Math.abs(e[8]) * h[2]) continue;
+        if (Math.abs(e[1] * m[0] + e[5] * m[1] + e[9] * m[2] + e[13]) > top + Math.abs(e[1]) * h[0] + Math.abs(e[5]) * h[1] + Math.abs(e[9]) * h[2]) continue;
         if (to < 0) from = first;
         to = first + count;
       }
@@ -239,8 +181,8 @@ function drawSeen({ mesh, cells }: Block): void {
     for (const { from: far, count, nearFrom, nearCount, middle, half } of cells) {
       const a = far >= first && far < end ? far : nearCount && nearFrom >= first && nearFrom < end ? nearFrom : -1;
       if (a < 0) continue;
-      box.min.copy(middle).sub(half);
-      box.max.copy(middle).add(half);
+      box.min.set(middle[0] - half[0], middle[1] - half[1], middle[2] - half[2]);
+      box.max.set(middle[0] + half[0], middle[1] + half[1], middle[2] + half[2]);
       if (!frustum.intersectsBox(box)) continue;
       const b = nearCount && nearFrom >= first && nearFrom < end ? nearFrom + nearCount : far + count;
       if (a < from) from = a;
@@ -252,23 +194,16 @@ function drawSeen({ mesh, cells }: Block): void {
   mesh.onAfterRender = (_renderer, _scene, _camera, geometry) => geometry.setDrawRange(was.start, was.count);
 }
 
-function* geometryOf(pieces: Pieces): Steps<THREE.BufferGeometry> {
-  const n = pieces.corners;
+function geometryOf({ position, normal, uv, color, index, low, high, round }: HouseBlock): THREE.BufferGeometry {
   const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.BufferAttribute(pieces.position.slice(0, n * 3), 3));
-  geometry.setAttribute('normal', new THREE.BufferAttribute(pieces.normal.slice(0, n * 4), 4, true));
-  geometry.setAttribute('uv', new THREE.BufferAttribute(pieces.uv.slice(0, n * 2), 2, true));
-  geometry.setAttribute('color', new THREE.BufferAttribute(pieces.color.slice(0, n * 4), 4, true));
-  yield;
-  const index = new Uint16Array(pieces.far.length + pieces.near.length);
-  index.set(pieces.far);
-  index.set(pieces.near, pieces.far.length);
+  geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
+  geometry.setAttribute('normal', new THREE.BufferAttribute(normal, 4, true));
+  geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2, true));
+  geometry.setAttribute('color', new THREE.BufferAttribute(color, 4, true));
   geometry.setIndex(new THREE.BufferAttribute(index, 1));
-  yield;
-  geometry.computeBoundingBox();
-  yield;
-  geometry.computeBoundingSphere();
-  geometry.userData.bytes = n * 24 + index.byteLength;
+  geometry.boundingBox = new THREE.Box3(new THREE.Vector3(...low), new THREE.Vector3(...high));
+  geometry.boundingSphere = new THREE.Sphere(geometry.boundingBox.getCenter(new THREE.Vector3()), round);
+  geometry.userData.bytes = (position.length / 3) * 24 + index.byteLength;
   return geometry;
 }
 

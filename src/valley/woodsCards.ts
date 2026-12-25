@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BAMBOO, BARE, BROAD, BUSH, CEDAR, chance, CHERRY, GRASS_BOX, grassShape, MAPLE, PINE, PLUME, RICE, SWATHE, TREE_SIZE, TUFT } from './woodsKinds';
+import { BAMBOO, BARE, bareTree, BROAD, BUSH, CEDAR, chance, CHERRY, GRASS_BOX, grassShape, MAPLE, PINE, PLUME, RICE, SWATHE, TREE_SIZE, TUFT } from './woodsKinds';
 import type { Steps } from './woodsSteps';
 
 /**
@@ -45,7 +45,7 @@ export function placeGrass(geo: THREE.BufferGeometry, kind: number): void {
 
 const strokesWide = 128;
 /** Brush marks, over and over: 1 where they change nothing. On the leaves and bark of what is near, and in the cards. */
-export function* strokes(): Steps<Float32Array> {
+function* strokes(): Steps<Float32Array> {
   const n = strokesWide;
   const out = new Float32Array(n * n).fill(0.8);
   for (let k = 0; k < 330; k++) {
@@ -274,8 +274,23 @@ function* smaller(from: Mip, cells: Cell[], shares: number[]): Steps<Mip> {
   return { data, width, height };
 }
 
+/** The sheet and the marks, as a helper beside the page sends them (helper.ts). */
+export interface CardsSent {
+  marks: Float32Array;
+  sheet: Mip[];
+}
+/** The sheet as a picture: it, and its smaller copies. */
+export function sheetPicture(mips: Mip[]): THREE.DataTexture {
+  const tex = new THREE.DataTexture(mips[0].data, SHEET.wide, SHEET.high, THREE.RGBAFormat);
+  tex.mipmaps = mips as unknown as typeof tex.mipmaps;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.generateMipmaps = false;
+  tex.needsUpdate = true;
+  return tex;
+}
 /** Draw the sheet. `kinds` are the shapes in their order, `bare` a tree in winter, `woods` how light each one's bark is. */
-export function* drawSheet(kinds: THREE.BufferGeometry[], bare: THREE.BufferGeometry, woods: number[], marks: Float32Array): Steps<THREE.DataTexture> {
+function* drawSheet(kinds: THREE.BufferGeometry[], bare: THREE.BufferGeometry, woods: number[], marks: Float32Array): Steps<Mip[]> {
   const sheet = new Uint8Array(SHEET.wide * SHEET.high * 4);
   const shapes = [...kinds.slice(0, BARE), bare];
   const cells: Cell[] = [];
@@ -329,11 +344,11 @@ export function* drawSheet(kinds: THREE.BufferGeometry[], bare: THREE.BufferGeom
   }
   const mips = [first];
   while (mips.length < 6) mips.push(yield* smaller(mips[mips.length - 1], cells, shares));
-  const tex = new THREE.DataTexture(sheet, SHEET.wide, SHEET.high, THREE.RGBAFormat);
-  tex.mipmaps = mips as unknown as typeof tex.mipmaps;
-  tex.magFilter = THREE.LinearFilter;
-  tex.minFilter = THREE.LinearMipmapLinearFilter;
-  tex.generateMipmaps = false;
-  tex.needsUpdate = true;
-  return tex;
+  return mips;
+}
+/** The sheet of trees as cards, drawn from their shapes and the colours of their bark, and the marks of the brush on it. */
+export function* drawCards(shapes: THREE.BufferGeometry[], barks: ReadonlyArray<ArrayLike<number>>): Steps<CardsSent> {
+  const bare = bareTree();
+  const marks = yield* strokes();
+  return { marks, sheet: yield* drawSheet(shapes, bare, barks.map((c) => c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11), marks) };
 }

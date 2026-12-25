@@ -28,10 +28,10 @@ import { basket, fitting, GROUPS, kitOf, PART_PINS, POSES, shelvesOf, wearKit, w
 import { Studio } from '../garage/studio';
 import { bars, DIALS, dialNamed, OWN_SETUPS, PRESETS, setUp, tidy } from '../garage/tuning';
 import { Turbo } from '../garage/turbo';
-import { Way } from '../garage/way';
+import { askForValley, Way } from '../garage/way';
 import { inShort, OLD_TOWN, WORK } from '../garage/work';
 import { clock, paysFor, Ui, type Panel, type RoadView, type Showing, type Side } from '../garage/ui';
-import { Input, wantsTouch, type DriveInput } from '../input';
+import { Input, isLight, wantsTouch, type DriveInput } from '../input';
 import { developPicture } from '../look/daylight';
 import { Grade, STORYBOOK_DAY, type Look } from '../look/grade';
 import { trouble } from '../town/trouble';
@@ -55,7 +55,7 @@ const INDOORS: Look = { ...STORYBOOK_DAY, colour: 0.98, contrast: 0.16 };
 export async function startGarageLab(asks: URLSearchParams): Promise<void> {
   document.title = 'Isekai Delivery: the garage';
   document.body.style.cssText = 'margin:0;overflow:hidden;background:#000;touch-action:none;user-select:none;-webkit-user-select:none';
-  const light = asks.get('quality') === 'low' || (asks.get('quality') !== 'high' && wantsTouch());
+  const light = isLight(asks);
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
   developPicture(renderer);
   /** Drawn finer at home, where the picture stands still and is looked at closely, than on the road. */
@@ -67,7 +67,9 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
   const input = new Input(page);
   const grade = new Grade();
 
-  const [art, car] = await Promise.all([loadArt(), loadCar(import.meta.env.BASE_URL, asks.get('car'))]);
+  const arriving = Promise.all([loadArt(), loadCar(import.meta.env.BASE_URL, asks.get('car'))]);
+  if (!OLD_TOWN) askForValley();
+  const [art, car] = await arriving;
   let save: Save = asks.has('fresh') ? fresh() : readSave();
   const looks = dress(car, save.car, true);
   const load = new Load(looks);
@@ -1009,7 +1011,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
   if (way) {
     requestAnimationFrame(make);
     // (The garage is seen first, and answers the first finger.)
-    setTimeout(() => void way.open(), asks.has('late') ? 1e9 : 400);
+    setTimeout(() => void way.open(), asks.has('late') ? 1e9 : 100);
   }
   requestAnimationFrame(tick);
 

@@ -37,14 +37,13 @@ export const coast: District = {
   title: 'The cove, the boat houses, ...',
   ground: [[480, -480, 1720, 200], [280, 200, 1720, 2000]],
   stories: { cove: { fronts: { plain: FISHERS, shop: FISHERS, boards: [[2, CALM], [1, (f) => wood(f)]] } } },
-  clearings: [[1236, 1040, 6]],
   *lay(ground) {
     // A street between houses that bends: metres along it (`s`). Where other roads meet it, the ground knows.
     const street = ground.road('Fish Market Street');
     yield* layRow(ground, { name: street.name, axis: 's', from: 12, to: ground.long(street) - 12, every: 26, over: 'lanterns', overEvery: 40, pieces: [[fish, 0.5], [basketPile([3, 2]), 0.45], [casks([3, 2]), 0.45]] });
     // A road in the open.
     yield* layWayside(ground, { name: 'The headland road', from: 150, to: 700, every: 110, pieces: [[stack(1.2, 2.8), 1.1], [fish, 0.5]] });
-    // By itself, in open country: nothing grows there, for the clearing above.
+    // By itself, in open country: nothing grows there, for `[1236, 1040, 6]` stands in COAST in clearings.ts.
     ground.stand(1236, 1040, 0, [...put(pine, -1.2), ...put(lantern, 1.2)]);
     yield;
     // More of a landmark: metres from its middle, its front toward +z.
@@ -60,7 +59,7 @@ This was tried as it stands, and the check below found nothing wrong with it. It
 - **`ground.stand(x, z, turn, things)`**: anywhere. It refuses ground that is a house's, a landmark's, a bridge's, a short cut's, too uneven, or where a load is fetched. It does not ask whether something else of the street stands there (`ground.clear` does), nor about trees.
 - **`ground.adorn(site, things)`**: a landmark in more detail near the car needs nothing of its own: it is things like any other, stood in the landmark's own place. With `y` a thing is on the landmark's floor, without it on the ground. A landmark's shape itself is seen from 400 m and stays in `landmarks*.ts`; what is smaller than about 40 cm belongs here, since it is seen from 112 m. (A thing seen from further needs to be part of the landmark.) One `adorn` for what is near together: it is seen and let go as one.
 - **`ground.put(item)`**: something made by hand in the world's own metres (`DressItem` in `dressing.ts`). It answers for its own ground.
-- **`clearings`: where nothing grows.** Trees are planted without knowing what a district stands. Beside most highways a row of them is 5 m from the edge and stakes and fences are 1.75 m from it, so what is not deeper than 1.5 m has room between. For anything else, name a circle.
+- **`src/valley/districts/clearings.ts`: where nothing grows**, near or far; each district has its own list in it. Trees are planted without knowing what a district stands. Beside most highways a row of them is 5 m from the edge and stakes and fences are 1.75 m from it, so what is not deeper than 1.5 m has room between. For anything else, name a circle.
 
 **The rules** are those of `dressing.ts`: the middle of a road stays free. Between houses a thing may come as near to it as `innerOf(width)` says, in the open 1.2 m in from the edge of a road 10 m wide or more and not at all on a narrower one. What is meant to be in the way is stood with a last `true` (`reach` does so), breaks, is seen from 80 m off, and leaves 3.2 m beside it. Nothing of a district may stand more than 20 m outside its ground.
 

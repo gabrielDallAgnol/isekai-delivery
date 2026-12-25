@@ -114,17 +114,29 @@ function* findingPaper(data: Uint8ClampedArray, w: number, h: number): Steps<Fou
   for (const v of votes.values()) if (v.n > best.n) best = v;
   const colour: [number, number, number] = [best.r / Math.max(1, best.n), best.g / Math.max(1, best.n), best.b / Math.max(1, best.n)];
 
-  const near = (p: number, by: number) => {
-    const i = p * 4;
-    return Math.abs(data[i] - colour[0]) <= by && Math.abs(data[i + 1] - colour[1]) <= by && Math.abs(data[i + 2] - colour[2]) <= by;
+  // How far each pixel is from that colour, once for all that is asked below: 0 is paper, 1 a pale ring round the ink, 2 the
+  // drawing. (By a table of the 256 values a channel can have, and then bytes only: a sheet has five million pixels, and
+  // whoever opens the game waits for ten sheets.)
+  const [red, green, blue] = colour.map((c) => Uint8Array.from({ length: 256 }, (_, v) => (Math.abs(v - c) <= PAPER ? 0 : Math.abs(v - c) <= PAPER * 3 ? 1 : 2)));
+  const off = new Uint8Array(w * h);
+  // (The loops over single pixels are in functions of their own: the browser runs them a quarter slower where they can be laid down.)
+  const weigh = (from: number, to: number) => {
+    for (let p = from, i = from * 4; p < to; p++, i += 4) {
+      const [r, g, b] = [red[data[i]], green[data[i + 1]], blue[data[i + 2]]];
+      off[p] = r > g ? (r > b ? r : b) : g > b ? g : b;
+    }
   };
+  for (let p = 0; p < w * h; p += AT_ONCE) {
+    weigh(p, Math.min(w * h, p + AT_ONCE));
+    yield;
+  }
   const paper = new Uint8Array(w * h);
   const queue = new Int32Array(w * h);
   let head = 0;
   let tail = 0;
   let edge = 0;
   const start = (p: number) => {
-    if (!paper[p] && near(p, PAPER)) {
+    if (!paper[p] && !off[p]) {
       paper[p] = 1;
       queue[tail++] = p;
       edge++;
@@ -138,24 +150,18 @@ function* findingPaper(data: Uint8ClampedArray, w: number, h: number): Steps<Fou
     start(y * w);
     start(y * w + w - 1);
   }
-  const neighbours = (p: number, each: (q: number) => void) => {
-    const x = p % w;
-    if (x > 0) each(p - 1);
-    if (x < w - 1) each(p + 1);
-    if (p >= w) each(p - w);
-    if (p < w * (h - 1)) each(p + w);
-  };
-  // (The loops over single pixels are in functions of their own: the browser runs them a quarter slower where they can be laid down.)
+  const last = w * (h - 1);
   const spread = () => {
-    for (const until = head + AT_ONCE; head < tail && head < until; ) {
-      const p = queue[head++];
-      neighbours(p, (q) => {
-        if (!paper[q] && near(q, PAPER)) {
-          paper[q] = 1;
-          queue[tail++] = q;
-        }
-      });
+    let [from, to] = [head, tail];
+    for (const until = from + AT_ONCE; from < to && from < until; ) {
+      const p = queue[from++];
+      const x = p % w;
+      if (x > 0 && !paper[p - 1] && !off[p - 1]) (paper[p - 1] = 1), (queue[to++] = p - 1);
+      if (x < w - 1 && !paper[p + 1] && !off[p + 1]) (paper[p + 1] = 1), (queue[to++] = p + 1);
+      if (p >= w && !paper[p - w] && !off[p - w]) (paper[p - w] = 1), (queue[to++] = p - w);
+      if (p < last && !paper[p + w] && !off[p + w]) (paper[p + w] = 1), (queue[to++] = p + w);
     }
+    [head, tail] = [from, to];
   };
   while (head < tail) {
     spread();
@@ -167,12 +173,9 @@ function* findingPaper(data: Uint8ClampedArray, w: number, h: number): Steps<Fou
     const grown: number[] = [];
     const look = (from: number, to: number) => {
       for (let p = from; p < to; p++) {
-        if (paper[p] || !near(p, PAPER * 3)) continue;
-        let beside = false;
-        neighbours(p, (q) => {
-          if (paper[q]) beside = true;
-        });
-        if (beside) grown.push(p);
+        if (paper[p] || off[p] === 2) continue;
+        const x = p % w;
+        if ((x > 0 && paper[p - 1]) || (x < w - 1 && paper[p + 1]) || (p >= w && paper[p - w]) || (p < last && paper[p + w])) grown.push(p);
       }
     };
     for (let p = 0; p < w * h; p += AT_ONCE) {
@@ -298,13 +301,11 @@ function crop(canvas: HTMLCanvasElement, box: Box): HTMLCanvasElement {
 export function clearPaper(image: ImageData, paper: Uint8Array, colour: [number, number, number]): void {
   const { data, width: w, height: h } = image;
   const far = 110;
-  for (let p = 0; p < w * h; p++) {
-    const i = p * 4;
+  for (let p = 0, i = 0, x = 0; p < w * h; p++, i += 4, x = x + 1 === w ? 0 : x + 1) {
     if (paper[p]) {
       data[i + 3] = 0;
       continue;
     }
-    const x = p % w;
     const edge = (x > 0 && paper[p - 1]) || (x < w - 1 && paper[p + 1]) || (p >= w && paper[p - w]) || (p < w * (h - 1) && paper[p + w]);
     if (!edge) continue;
     const off = Math.max(Math.abs(data[i] - colour[0]), Math.abs(data[i + 1] - colour[1]), Math.abs(data[i + 2] - colour[2]));

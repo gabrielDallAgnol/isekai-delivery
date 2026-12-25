@@ -1,7 +1,9 @@
 import { HIDES, KEEP, SQUARES } from '../map/valley';
 import { Once, type Steps } from '../steps';
 import { landmarkSites } from './landmarksSites';
+import { helped } from './helper';
 import type { Pace } from './pace';
+import { thingsOf } from './table';
 import { ON_BRIDGE, type ValleyLand, type ValleyRoad } from './valleyLand';
 
 /**
@@ -404,8 +406,14 @@ const laid = new WeakMap<ValleyLand, Once<Lot[]>>();
 const laying = (land: ValleyLand) => laid.get(land) ?? laid.set(land, new Once(layHouses(land))).get(land)!;
 /** Every lot of this valley. They are laid the first time they are asked for. */
 export const lotsOf = (land: ValleyLand): Lot[] => laying(land).now();
-/** The same for whoever can wait: laid a few at a time, as the page's pace allows. */
-export const lotsSoon = (land: ValleyLand, pace: Pace): Promise<Lot[]> => laying(land).soon(pace);
+/** The same for whoever can wait: laid by a helper beside the page (helper.ts), or else a few at a time, as the page's pace allows. */
+export async function lotsSoon(land: ValleyLand, pace: Pace): Promise<Lot[]> {
+  if (!laid.has(land)) {
+    const sent = await helped('lots', pace);
+    if (sent && !laid.has(land)) laid.set(land, new Once(thingsOf(sent)));
+  }
+  return laying(land).soon(pace);
+}
 
 function* layHouses(land: ValleyLand): Steps<Lot[]> {
   const ground = new Ground(land);

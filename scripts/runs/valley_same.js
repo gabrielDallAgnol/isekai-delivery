@@ -23,6 +23,8 @@ const picture = (t) => {
   if (!t?.isTexture || pictures.has(t)) return;
   pictures.set(t, true);
   const im = t.image;
+  // (What was painted beside the page comes as bare pixels, and of a lamp only how bright it is: read as what a canvas would say.)
+  if (im?.data && t.flipY && im.data.length === im.width * im.height) return array(Uint8Array.from({ length: im.data.length * 4 }, (_, i) => (i % 4 === 3 ? 255 : im.data[i >> 2])));
   if (im?.data) return array(im.data);
   if (im instanceof HTMLCanvasElement || im instanceof ImageBitmap || im instanceof HTMLImageElement) {
     const c = Object.assign(document.createElement('canvas'), { width: im.width, height: im.height });

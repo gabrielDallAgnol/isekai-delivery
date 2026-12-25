@@ -170,7 +170,7 @@ if (doing('things')) {
     }
   }
   // Trees and rocks, as they will be planted: only where something of the district's own file stands, which is beside a road in the open or on a landmark.
-  const plan = atOnce(WoodsPlan.made(land, 1, (x, z, room) => housesAt(x, z).some((lot) => inHouse(lot, x, z) > -room), DISTRICTS.flatMap(({ clearings }) => clearings ?? [])));
+  const plan = atOnce(WoodsPlan.made(land, 1, (x, z, room) => housesAt(x, z).some((lot) => inHouse(lot, x, z) > -room)));
   const squares = new Set(all.filter((each) => each.circles.length).map(({ item }) => Math.floor((item.x - land.x0) / SQUARE) * 64 + Math.floor((item.z - land.z0) / SQUARE)));
   for (const key of squares)
     for (const post of atOnce(plan.fill(key >> 6, key & 63)).posts)

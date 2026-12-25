@@ -27,8 +27,6 @@ export interface District {
   ground: Box[];
   /** What its houses have at their doors, by quarter, in place of what they have everywhere else (STORIES in dressHousesStories.ts). A quarter that is not named keeps that. */
   stories?: Stories;
-  /** Where nothing is to grow, because something of the district stands there: trees, bushes, high grass, the stakes and fences beside a road keep out of these circles (woodsPlan.ts). */
-  clearings?: Array<readonly [x: number, z: number, radius: number]>;
   /**
    * Stands everything else, by `ground.stand`, `ground.adorn` and `ground.put`. A generator: it says `yield` between two
    * things, for it is done a little in each frame while the car drives. It has to come out the same every time it is asked

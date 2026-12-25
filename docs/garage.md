@@ -24,18 +24,24 @@ The car is the one that stands in the garage: its parts, its turbo, its springs 
 
 **Why the way out is quick**
 
-- The valley is asked for as soon as the garage is seen, and made behind it (`src/garage/way.ts`). Everything that makes it can be left lying every few milliseconds (`src/valley/pace.ts`), and takes only what each picture has left over: less while a finger is on the page, more when nothing moves.
+- What is only numbers or a painted picture is made beside the page, by two helpers on other cores of the phone, from the first moment the page is there (`src/valley/helper.ts`). First they cut up the garage's own sheets, so the garage itself is there sooner. Then they work out the valley: its houses, its ground, its woods and its map.
+- The helpers run the same code as the page. If there are none (an old phone, a host that allows none, or one that dies on the way), the page makes everything itself. So nothing is kept in a file that could be out of date, and nothing is missing without them. `&alone` opens the page without helpers, to compare.
+- The valley is asked for as soon as the garage is seen, and put together behind it (`src/garage/way.ts`). Everything that makes it can be left lying every few milliseconds (`src/valley/pace.ts`), and takes only what each picture has left over: less while a finger is on the page, more when nothing moves.
+- Its shaders are asked for part by part, as soon as there is a part, so that the graphics chip is at work on the first while the last is still being made.
 - When it stands, every kind of thing is drawn once in a corner of the picture that the garage then covers (`src/valley/ready.ts`), so that the graphics chip has it all before the car comes out. The view through the door is drawn beforehand, too.
-- Pressed before it is ready, the car turns at once and stands at the shut door, and the rest is made at full speed.
+- Pressed before it is ready, the car turns at once and stands at the shut door, and the rest is made at full speed. A device whose pictures are slow then gives the valley a share of that slowness, and draws the garage less often: at the shut door nothing moves any more.
 
-| Measured here, on four slow cores with no graphics chip | Before | Now |
+| Measured here, on four slow cores with no graphics chip | Before the helpers | Now |
 |---|---|---|
-| Drive to the road, by the wall's clock | 10 s | 2 s |
-| The same by the game's own clock, as a phone that keeps up would show it | not measured | 1.4 s |
-| The longest step of making the valley's parts | 780 ms | 7 ms |
-| The longest step of drawing things for the first time | 3,450 ms, all at once | 25 to 180 ms, one thing at a time |
+| From opening the page to the garage | 5.4 s | 4.3 s |
+| From opening the page to the road, with Drive pressed at once | 21.5 s | 16.5 s |
+| From opening the page until the valley is ready, with the garage left alone | 44 to 57 s | 22 to 28 s |
+| The page's own code from opening it to the road | 9.4 s | 4.4 s |
+| Drive to the road once the valley is ready, by the game's own clock | 1.4 s | 1.4 s |
+| The longest step of making the valley's parts, on the page | 5 to 15 ms, now and then 26 | the same |
+| The longest step of drawing things for the first time | 45 to 85 ms | 40 to 85 ms |
 
-The last line is the graphics chip's work, which is done by the processor here: a phone's own figure is not known. A phone has not been measured yet. The run is `scripts/runs/way.js`, the whole loop `scripts/runs/loop.js`.
+The first three and the last were timed on a machine nearly quiet, the old build and the new one by turns. What is left between the garage and the open door is nearly all the graphics chip's work, which is done by the processor here: a phone's own figure is not known. A phone has not been measured yet. The run is `scripts/runs/way.js` (with `&soon` for whoever presses Drive at once), the whole loop `scripts/runs/loop.js`. On the valley's own page `__LAB__.valley.beside` says how long the helpers took over each thing.
 
 ## Running it
 

@@ -1,7 +1,9 @@
 import * as THREE from 'three';
-import { paintTiles } from '../look/ground';
+import { paintTiles, tileOf } from '../look/ground';
+import { helped } from './helper';
 import type { Pace } from './pace';
 import { atOnce, paced, type Work } from './paceWork';
+import type { Reach } from './terrain';
 import { ON_BRIDGE, type ValleyLand } from './valleyLand';
 
 /**
@@ -69,8 +71,8 @@ class Kept {
   }
 }
 
-async function picture(pace: Pace, side: number, format: THREE.PixelFormat, make: () => Work<Numbers>, sharp = 1): Promise<THREE.DataTexture> {
-  const kept = new Kept(side, side, await paced(pace, make()), make);
+async function picture(pace: Pace, side: number, format: THREE.PixelFormat, made: Numbers | undefined, make: () => Work<Numbers>, sharp = 1): Promise<THREE.DataTexture> {
+  const kept = new Kept(side, side, made ?? (await paced(pace, make())), make);
   const map = new THREE.DataTexture(null, side, side, format);
   map.image = kept as unknown as typeof map.image;
   map.minFilter = THREE.LinearMipmapLinearFilter;
@@ -413,14 +415,37 @@ function* unevenness(): Work<Uint8Array> {
   return out;
 }
 
+/** Everything of it that is only numbers, for a helper beside the page (helper.ts). */
+export interface GroundNumbers extends Record<'heights' | 'normals' | 'roads' | 'cover' | 'works' | 'waters' | 'noise', Numbers> {
+  heights: Uint16Array;
+  /** For choosing its tiles (terrain.ts). */
+  reaches: Reach[];
+  top: { x: number; z: number };
+}
+export function* groundPictures(land: ValleyLand): Work<Omit<GroundNumbers, 'reaches' | 'top'>> {
+  const all = pieces(land);
+  const cells = land.coverGrid('wood').count;
+  const crossed = new Uint8Array(cells * cells);
+  const heights = yield* heightUnits(land);
+  const normals = yield* facings(land);
+  const roads = yield* roadMap(land, all, ROADS_SIDE, crossed);
+  return { heights, normals, roads, cover: yield* covers(land), works: yield* works(land, all, crossed), waters: yield* waterLevels(land), noise: yield* unevenness() };
+}
+
+/** Points along a side of the picture of the roads. */
+const ROADS_SIDE = 2048;
 /** The game's own painted tiles, smaller for a phone: a tile of 2.6 m needs no thousand points there. */
-async function tiles(side: number, light: boolean, pace: Pace): Promise<Pick<TerrainMaps, 'turf' | 'earth' | 'mould'>> {
-  const all = await paced(pace, paintTiles(side));
+export const tileSide = (light: boolean): number => (light ? 512 : 1024);
+async function tiles(light: boolean, pace: Pace): Promise<Pick<TerrainMaps, 'turf' | 'earth' | 'mould'>> {
+  const side = tileSide(light);
+  const sent = await helped('tiles', pace);
+  const all = sent ? { turf: tileOf(sent.turf, side), earth: tileOf(sent.earth, side), mould: tileOf(sent.mould, side) } : await paced(pace, paintTiles(side));
   if (light) for (const map of Object.values(all)) map.anisotropy = 2;
   return all;
 }
 
-export async function makeTerrainMaps(land: ValleyLand, light: boolean, pace: Pace): Promise<TerrainMaps> {
+/** `made`: all that is only numbers, if a helper has made it. */
+export async function makeTerrainMaps(land: ValleyLand, light: boolean, pace: Pace, made: GroundNumbers | null = null): Promise<TerrainMaps> {
   const took: Record<string, number> = {};
   const timed = async <T>(name: string, make: () => Promise<T>): Promise<T> => {
     const from = performance.now();
@@ -430,36 +455,36 @@ export async function makeTerrainMaps(land: ValleyLand, light: boolean, pace: Pa
   };
   const { count } = land;
   const cells = land.coverGrid('wood').count;
-  const side = 2048;
+  const side = ROADS_SIDE;
   // How many places each is read at where the ground is seen aslant. The ground is most of the picture and reads a dozen
   // pictures for every point of it, so on a phone only what has lines in it that would blur (the roads, the painted tiles) gets a second.
   const sharp = light ? 2 : 8;
   const even = light ? 1 : 2;
 
-  const heights = await timed('heights', () => picture(pace, count, THREE.RedIntegerFormat, () => heightUnits(land)));
+  const heights = await timed('heights', () => picture(pace, count, THREE.RedIntegerFormat, made?.heights, () => heightUnits(land)));
   heights.type = THREE.UnsignedShortType;
   heights.internalFormat = 'R16UI';
   heights.minFilter = heights.magFilter = THREE.NearestFilter;
   heights.generateMipmaps = false;
-  const normals = await timed('normals', () => picture(pace, count, THREE.RGFormat, () => facings(land), even));
+  const normals = await timed('normals', () => picture(pace, count, THREE.RGFormat, made?.normals, () => facings(land), even));
 
   const all = pieces(land);
   const crossed = new Uint8Array(cells * cells);
   let first: Uint8Array | null = crossed;
   const roads = await timed('roads', () =>
-    picture(pace, side, THREE.RGFormat, () => {
+    picture(pace, side, THREE.RGFormat, made?.roads, () => {
       const into = first ?? undefined;
       first = null;
       return roadMap(land, all, side, into);
     }, sharp)
   );
-  const cover = await picture(pace, cells, THREE.RGBAFormat, () => covers(land));
-  const works_ = await timed('works', () => picture(pace, cells, THREE.RGBAFormat, () => works(land, all, crossed)));
-  const waters = await timed('waters', () => picture(pace, cells, THREE.RedFormat, () => waterLevels(land)));
-  const noise = await timed('noise', () => picture(pace, NOISE, THREE.RGBAFormat, unevenness, even));
+  const cover = await picture(pace, cells, THREE.RGBAFormat, made?.cover, () => covers(land));
+  const works_ = await timed('works', () => picture(pace, cells, THREE.RGBAFormat, made?.works, () => works(land, all, crossed)));
+  const waters = await timed('waters', () => picture(pace, cells, THREE.RedFormat, made?.waters, () => waterLevels(land)));
+  const noise = await timed('noise', () => picture(pace, NOISE, THREE.RGBAFormat, made?.noise, unevenness, even));
   noise.wrapS = noise.wrapT = THREE.RepeatWrapping;
-  const tile = light ? 512 : 1024;
-  const painted = await timed('painted', () => tiles(tile, light, pace));
+  const tile = tileSide(light);
+  const painted = await timed('painted', () => tiles(light, pace));
 
   const third = 4 / 3;
   const bytes = count * count * 2 + (count * count * 2 + side * side * 2 + cells * cells * 9 + NOISE * NOISE * 4 + 3 * tile * tile * 4) * third;

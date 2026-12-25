@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { loadCar } from '../car/car';
 import { chosenHandling, chosenSpins } from '../car/handling';
-import { Input, wantsTouch } from '../input';
+import { Input, isLight } from '../input';
 import { developPicture } from '../look/daylight';
 import { isSeason } from '../look/season';
 import { Pace } from '../valley/pace';
@@ -58,7 +58,7 @@ function halved(car: THREE.Object3D, most: number): void {
 export async function startValleyLab(asks: URLSearchParams): Promise<void> {
   document.title = 'Isekai Delivery: the whole valley';
   document.body.style.cssText = 'margin:0;overflow:hidden;background:#8a93a6;touch-action:none;user-select:none;-webkit-user-select:none';
-  const light = asks.get('quality') === 'low' || (asks.get('quality') !== 'high' && wantsTouch());
+  const light = isLight(asks);
   const base = import.meta.env.BASE_URL;
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: asks.has('keep') || navigator.webdriver || /Headless/.test(navigator.userAgent), powerPreference: 'high-performance' });

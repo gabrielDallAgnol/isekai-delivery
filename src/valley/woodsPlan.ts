@@ -1,4 +1,5 @@
 import { KEEP } from '../map/valley';
+import { CLEARINGS } from './districts/clearings';
 import { gateSites, landmarkSites } from './landmarksSites';
 import type { ValleyLand, ValleyRoad } from './valleyLand';
 import { ON_BRIDGE, ROAD_REACH } from './valleyLand';
@@ -102,6 +103,14 @@ const GRID = 12.5;
 const CLEARED = 32;
 const WIDEST = 9;
 
+/** What is known of every point of a coarse grid: how far a road and a house are, how high the water stands, whether it is within the walls. */
+export interface WoodsTables {
+  roadFar: Float32Array;
+  houseFar: Float32Array;
+  water: Float32Array;
+  walled: Uint8Array;
+}
+
 export class WoodsPlan {
   private n: number;
   /** How far it is to the edge of the nearest road, and to where houses stand along a street or by themselves. */
@@ -133,28 +142,35 @@ export class WoodsPlan {
     /** How thick the small growth is: 1 for a phone. */
     private thick: number,
     /** Whether something is built within so many metres of a place. */
-    private taken: (x: number, z: number, room: number) => boolean = () => false,
-    clearings: ReadonlyArray<readonly [x: number, z: number, radius: number]> = []
+    private taken: (x: number, z: number, room: number) => boolean = () => false
   ) {
     this.n = Math.ceil((land.x1 - land.x0) / GRID) + 1;
-    for (const clearing of clearings) {
+    for (const clearing of CLEARINGS) {
       const [x, z, radius] = clearing;
       const [a, b, c, d] = [x - radius - WIDEST, x + radius + WIDEST, z - radius - WIDEST, z + radius + WIDEST].map((at) => Math.floor(at / CLEARED));
       for (let i = a; i <= b; i++) for (let j = c; j <= d; j++) (this.cleared.get(i * 8192 + j) ?? this.cleared.set(i * 8192 + j, []).get(i * 8192 + j)!).push(clearing);
     }
   }
-  /** The plan of a valley, with all that is worked out once already done. */
-  static *made(land: ValleyLand, thick: number, taken?: (x: number, z: number, room: number) => boolean, clearings?: ReadonlyArray<readonly [x: number, z: number, radius: number]>): Steps<WoodsPlan> {
-    const plan = new WoodsPlan(land, thick, taken, clearings);
+  /** The plan of a valley, with all that is worked out once already done. `tables`: the long part of that, if a helper has done it. */
+  static *made(land: ValleyLand, thick: number, taken?: (x: number, z: number, room: number) => boolean, tables?: WoodsTables | null): Steps<WoodsPlan> {
+    const plan = new WoodsPlan(land, thick, taken);
+    if (tables) Object.assign(plan, tables);
+    else yield* plan.measureAll();
     yield* plan.survey();
     return plan;
   }
-  private *survey(): Steps {
-    const { land } = this;
+  get tables(): WoodsTables {
+    const { roadFar, houseFar, water, walled } = this;
+    return { roadFar, houseFar, water, walled };
+  }
+  private *measureAll(): Steps {
     this.roadFar = yield* this.far(() => true);
     this.houseFar = yield* this.far((road, r, i) => (road.city && !this.isCountry(road, i)) || road.name === 'Steam Street' || (road.name === 'The springs ring' && Math.hypot(road.x[i] + 950, road.z[i] + 1150) < 175) || this.farmed(road, i));
     this.water = yield* this.wetness();
     this.walled = yield* this.wall();
+  }
+  private *survey(): Steps {
+    const { land } = this;
     for (const [r, road] of land.roads.entries()) {
       this.measure(road, r);
       yield;

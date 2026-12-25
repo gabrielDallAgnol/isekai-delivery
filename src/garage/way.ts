@@ -43,12 +43,24 @@ const GOING = 24;
 const STANDS = 600;
 const ALL = 60;
 /**
+ * But never less than this share of the time a picture takes on this device: a slow one would otherwise spend nearly all
+ * its time on a garage that nobody looks at any more. (At six pictures a second 60 ms is a third, at sixty it is all there is.)
+ */
+const GOING_SHARE = 0.6;
+const ALL_SHARE = 4;
+/**
  * At rest it is as much as the phone has left: a little more with each picture that comes in time, up to MOST, and much less
  * after one that came late. (A phone whose pictures are slow anyway gives it a share of that slowness, SHARE.)
  */
 const LEAST = 4;
 const MOST = 12;
 const SHARE = 0.3;
+
+/**
+ * The valley's code, asked for while the garage's own pictures are still being cut up beside the page, which has nothing else to do
+ * then. (If it does not come, it is asked for again when it is wanted.)
+ */
+export const askForValley = (): void => void import('../valley/valley').then((code) => code.askForParts(), () => {});
 
 export class Way {
   valley: Valley | null = null;
@@ -78,7 +90,8 @@ export class Way {
     if (sinceLast > this.usual * 1.5) this.rest = Math.max(LEAST, this.rest * 0.6);
     else this.rest = Math.min(MOST, this.rest + 0.25);
     this.goes = this.going ? this.goes + sinceLast : 0;
-    this.pace.give(this.going ? (this.goes > STANDS ? ALL : GOING) : busy ? BUSY : Math.max(this.rest, this.usual * SHARE));
+    const { usual } = this;
+    this.pace.give(this.going ? (this.goes > STANDS ? Math.max(ALL, usual * ALL_SHARE) : Math.max(GOING, usual * GOING_SHARE)) : busy ? BUSY : Math.max(this.rest, usual * SHARE));
   }
   /** He has pressed Drive, and it is not there yet; and for how long, ms. */
   going = false;

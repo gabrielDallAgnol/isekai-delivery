@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import type { ValleyAsks, ValleyEye, ValleyPart } from './part';
-import { drawSheet, GRASSES, placeGrass, strokes, strokesPicture } from './woodsCards';
-import { cardShape, makeFar, manyCards } from './woodsFar';
+import { helped } from './helper';
+import { drawCards, GRASSES, placeGrass, sheetPicture, strokesPicture } from './woodsCards';
+import { cardShape, makeFar, manyCards, standsOf } from './woodsFar';
 import { BAMBOO, bareTree, buildKinds, BUSH, FENCE, KINDS, MILE, PLUME, POST, RICE, ROCK, STONE, SWATHE, TEA, TREES, TUFT } from './woodsKinds';
 import { BARKS, cardMaterial, LOSES_LEAVES, nearMaterial, turnLeaves, woodsUniforms } from './woodsLook';
-import { DISTRICTS } from './districts';
 import { PATCHES, SQUARE, STRIDE, WoodsPlan, type Stood } from './woodsPlan';
-import { atPace } from './woodsSteps';
+import { atPace, type Steps } from './woodsSteps';
 
 /**
  * What grows, and what stands beside the roads.
@@ -90,19 +90,20 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
       return Math.abs(dx * c - dz * s) < b.halfW + room && Math.abs(dx * s + dz * c) < b.halfD + room;
     });
   };
-  const plan = await atPace(pace, WoodsPlan.made(land, set.thick, taken, DISTRICTS.flatMap(({ clearings }) => clearings ?? [])));
+  const plan = await atPace(pace, WoodsPlan.made(land, set.thick, taken, await helped('woods', pace)));
   turnLeaves();
   woodsUniforms.uWoodsFar.value = set.cards;
 
   // ---- The shapes, their pictures and their paint.
   const shapes = await atPace(pace, buildKinds());
   const bare = bareTree();
-  const marks = await atPace(pace, strokes());
+  const { marks, sheet: drawn } = (await helped('cards', pace)) ?? (await atPace(pace, drawCards(shapes, BARKS)));
   const picture = strokesPicture(marks);
-  const sheet = await atPace(pace, drawSheet(shapes, bare, BARKS.map((c) => c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11), marks));
+  const sheet = sheetPicture(drawn);
   const card = cardShape();
   const cardLook = cardMaterial(sheet, true);
-  const far = await atPace(pace, makeFar(plan, card, cardMaterial(sheet, false)));
+  const stands = (await helped('stands', pace)) ?? (await atPace(pace, standsOf(plan)));
+  const far = await atPace(pace, makeFar(land, stands, card, cardMaterial(sheet, false)));
   for (const kind of GRASSES) placeGrass(shapes[kind], kind);
   object.add(far.group);
 

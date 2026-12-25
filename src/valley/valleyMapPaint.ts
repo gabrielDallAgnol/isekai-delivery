@@ -21,7 +21,7 @@ interface Lines {
   path: Path2D;
 }
 export interface MapInk {
-  ground: HTMLCanvasElement;
+  ground: HTMLCanvasElement | ImageBitmap;
   roads: Lines[];
   rivers: Array<{ width: number; path: Path2D }>;
   lake: Path2D;
@@ -144,7 +144,13 @@ function trace(path: Path2D, x: Float32Array, z: Float32Array): void {
   for (let i = 0; i < x.length; i++) i ? path.lineTo(x[i], z[i]) : path.moveTo(x[i], z[i]);
 }
 
-export function* makeInk(land: ValleyLand): Work<MapInk> {
+/** What of the maps is painted beside the page (helper.ts): the ground, and the sheet of the small map. */
+export interface MapSent {
+  ground: ImageBitmap;
+  sheet: ImageBitmap;
+}
+/** `painted`: the ground, if a helper has painted it. */
+export function* makeInk(land: ValleyLand, painted?: ImageBitmap): Work<MapInk> {
   const roads = new Map<string, Lines>();
   for (const road of land.roads) {
     const key = `${road.kind} ${road.width}`;
@@ -160,7 +166,7 @@ export function* makeInk(land: ValleyLand): Work<MapInk> {
     return { width: river.width, path };
   });
   yield;
-  return { ground: yield* paintGround(land), roads: [...roads.values()], rivers, lake };
+  return { ground: painted ?? (yield* paintGround(land)), roads: [...roads.values()], rivers, lake };
 }
 
 /** The whole map with no words on it. The canvas is already set to metres; `scale` is the page's pixels to a metre. */

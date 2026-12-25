@@ -29,6 +29,6 @@ export async function paced<T>(pace: Pace, work: Work<T>): Promise<T> {
  * when it is first looked at. So whoever draws much on one asks this before each `yield`: a single point is taken from it.
  */
 export function drawn(canvas: HTMLCanvasElement): void {
-  // (Phones from before 2021 cannot be asked, and draw all of it at the end.)
-  if (typeof createImageBitmap === 'function') void createImageBitmap(canvas, 0, 0, 1, 1).then((point) => point.close(), () => {});
+  // (Phones from before 2021 cannot be asked, and draw all of it at the end. And a helper beside the page draws in one go, where asking only costs.)
+  if (typeof window !== 'undefined' && typeof createImageBitmap === 'function') void createImageBitmap(canvas, 0, 0, 1, 1).then((point) => point.close(), () => {});
 }

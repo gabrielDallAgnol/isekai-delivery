@@ -3,6 +3,7 @@ import { bottle, decorSheet, partSheet, RIMS, wheelSheet, wheelSheet2 } from './
 import { DECOR, DECOR_SHEETS, KINDS, type DecorName, type DecorSheet, type KindName } from './goods';
 import { PICTURE } from './place';
 import { FRAMES } from './skin';
+import { helped } from '../valley/helper';
 
 /**
  * The garage's pictures (docs/garage.md): the room, and sheets of things on white. Each is looked for in
@@ -41,22 +42,28 @@ const blank = (w: number, h: number): HTMLCanvasElement => Object.assign(documen
  * it, so it is looked for by itself: a patch of the paper's own colour, too even and too large to be a shine.
  */
 function clearHoles(data: Uint8ClampedArray, w: number, h: number, paper: Uint8Array, colour: [number, number, number]): void {
-  const near = (p: number) => !paper[p] && Math.abs(data[p * 4] - colour[0]) <= 7 && Math.abs(data[p * 4 + 1] - colour[1]) <= 7 && Math.abs(data[p * 4 + 2] - colour[2]) <= 7;
+  // What is as good as paper and has not been looked at yet: a byte a pixel, so that five million of them are soon asked.
+  const [red, green, blue] = colour.map((c) => Uint8Array.from({ length: 256 }, (_, v) => (Math.abs(v - c) <= 7 ? 1 : 0)));
+  const left = new Uint8Array(w * h);
+  for (let p = 0, i = 0; p < w * h; p++, i += 4) left[p] = red[data[i]] & green[data[i + 1]] & blue[data[i + 2]] & (paper[p] ^ 1);
   const least = w * h * 0.000007;
-  const seen = new Uint8Array(w * h);
+  const last = w * (h - 1);
   const patch: number[] = [];
+  const take = (p: number) => {
+    left[p] = 0;
+    patch.push(p);
+  };
   for (let start = 0; start < w * h; start++) {
-    if (seen[start] || !near(start)) continue;
+    if (!left[start]) continue;
     patch.length = 0;
-    patch.push(start);
-    seen[start] = 1;
+    take(start);
     for (let i = 0; i < patch.length; i++) {
       const p = patch[i];
-      for (const [next, on] of [[p - 1, p % w > 0], [p + 1, p % w < w - 1], [p - w, p >= w], [p + w, p < w * (h - 1)]] as const) {
-        if (!on || seen[next] || !near(next)) continue;
-        seen[next] = 1;
-        patch.push(next);
-      }
+      const x = p % w;
+      if (x > 0 && left[p - 1]) take(p - 1);
+      if (x < w - 1 && left[p + 1]) take(p + 1);
+      if (p >= w && left[p - w]) take(p - w);
+      if (p < last && left[p + w]) take(p + w);
     }
     if (patch.length >= least) for (const p of patch) paper[p] = 1;
   }
@@ -74,7 +81,7 @@ export function cutSheet(sheet: HTMLCanvasElement, across: number, down: number,
   const cw = Math.ceil(w / coarse);
   const ch = Math.ceil(h / coarse);
   const drawn = new Uint8Array(cw * ch);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (!paper[y * w + x]) drawn[((y / coarse) | 0) * cw + ((x / coarse) | 0)] = 1;
+  for (let y = 0, p = 0; y < h; y++) for (let x = 0, row = ((y / coarse) | 0) * cw; x < w; x++, p++) if (!paper[p]) drawn[row + ((x / coarse) | 0)] = 1;
   interface Box { x0: number; y0: number; x1: number; y1: number }
   const cells = new Array<Box | null>(across * down).fill(null);
   const owner = new Int16Array(cw * ch).fill(-1);
@@ -93,11 +100,10 @@ export function cutSheet(sheet: HTMLCanvasElement, across: number, down: number,
       box.x1 = Math.max(box.x1, x);
       box.y0 = Math.min(box.y0, y);
       box.y1 = Math.max(box.y1, y);
-      for (const [nx, ny] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) {
-        if (nx < 0 || ny < 0 || nx >= cw || ny >= ch || drawn[ny * cw + nx] !== 1) continue;
-        drawn[ny * cw + nx] = 2;
-        queue[tail++] = ny * cw + nx;
-      }
+      if (x > 0 && drawn[p - 1] === 1) (drawn[p - 1] = 2), (queue[tail++] = p - 1);
+      if (x < cw - 1 && drawn[p + 1] === 1) (drawn[p + 1] = 2), (queue[tail++] = p + 1);
+      if (y > 0 && drawn[p - cw] === 1) (drawn[p - cw] = 2), (queue[tail++] = p - cw);
+      if (y < ch - 1 && drawn[p + cw] === 1) (drawn[p + cw] = 2), (queue[tail++] = p + cw);
     }
     // (A speck of ink, or a line ruled between the cells, is no drawing.)
     const [bw, bh] = [box.x1 - box.x0 + 1, box.y1 - box.y0 + 1];
@@ -115,13 +121,13 @@ export function cutSheet(sheet: HTMLCanvasElement, across: number, down: number,
     const out = blank(Math.min(w, (box.x1 + 1) * coarse) - x0, Math.min(h, (box.y1 + 1) * coarse) - y0);
     const og = out.getContext('2d')!;
     const piece = og.createImageData(out.width, out.height);
+    // (Four bytes in one: a pixel is taken whole.)
+    const [all, own] = [new Int32Array(image.data.buffer), new Int32Array(piece.data.buffer)];
     for (let y = 0; y < out.height; y++) {
-      for (let x = 0; x < out.width; x++) {
+      const row = (((y + y0) / coarse) | 0) * cw;
+      for (let x = 0, from = (y + y0) * w + x0, to = y * out.width; x < out.width; x++, from++, to++) {
         // (What reaches in from the next cell's drawing is left out.)
-        if (owner[(((y + y0) / coarse) | 0) * cw + (((x + x0) / coarse) | 0)] !== cell) continue;
-        const from = ((y + y0) * w + x + x0) * 4;
-        const to = (y * out.width + x) * 4;
-        for (let c = 0; c < 4; c++) piece.data[to + c] = image.data[from + c];
+        if (owner[row + (((x + x0) / coarse) | 0)] === cell) own[to] = all[from];
       }
     }
     og.putImageData(piece, 0, 0);
@@ -176,20 +182,22 @@ function slatted(piece: HTMLCanvasElement): HTMLCanvasElement {
   return out;
 }
 
-async function find(slot: Slot): Promise<HTMLCanvasElement | null> {
-  const base = `${import.meta.env.BASE_URL}art/garage/${slot}`;
+async function find(slot: Slot, at: string): Promise<HTMLCanvasElement | null> {
+  const base = `${at}art/garage/${slot}`;
   let kinds = ['jpg', 'png', 'webp', 'jpeg'];
   let fresh = '';
+  // (A build knows which pictures there are: asking a host for those that are not costs a phone a tenth of a second each.)
+  let names = import.meta.env.VITE_GARAGE_ART?.split(' ');
   if (import.meta.env.DEV) {
     // (The development server says what is there, and is asked afresh each time: a picture just saved must show.)
     try {
-      const names = (await (await fetch('/__art/garage')).json()) as string[];
-      kinds = kinds.filter((kind) => names.includes(`${slot}.${kind}`));
+      names = (await (await fetch('/__art/garage')).json()) as string[];
       fresh = `?t=${Date.now()}`;
     } catch {
       // (Every kind is tried instead.)
     }
   }
+  if (names) kinds = kinds.filter((kind) => names.includes(`${slot}.${kind}`));
   for (const kind of kinds) {
     try {
       const res = await fetch(`${base}.${kind}${fresh}`);
@@ -233,22 +241,72 @@ export async function toCanvas(blob: Blob): Promise<HTMLCanvasElement> {
   return canvas;
 }
 
+type Sheet = Exclude<Slot, 'room'>;
+interface Way {
+  names: string[];
+  /** What is drawn in code for whatever the sheet lacks. */
+  standIn?: () => HTMLCanvasElement;
+  make?: (piece: HTMLCanvasElement) => HTMLCanvasElement;
+}
+/** How each sheet is cut up. */
+const WAYS: Record<Sheet, Way> = {
+  wheels: { names: RIMS.slice(0, 6), standIn: wheelSheet, make: squared },
+  wheels_2: { names: RIMS.slice(6), standIn: wheelSheet2, make: squared },
+  parts: { names: KINDS.slice(0, 8).map((k) => k.name), standIn: partSheet },
+  // (The nitro bottle came after the sheet of parts was drawn, and has a sheet to itself: seen from six sides, of which the shop uses the first.)
+  nitro: { names: ['front'] },
+  icons: { names: [...ICONS] },
+  frames: { names: [...FRAMES] },
+  apps: { names: ['work', 'market', 'hairpins', 'roof', 'book', 'walls'], make: small },
+  ...(Object.fromEntries(DECOR_SHEETS.map((slot) => [slot, { names: DECOR.filter((d) => d.sheet === slot).map((d) => d.name), standIn: slot === 'decor' ? decorSheet : undefined, make: slot === 'tables' ? squared : slot === 'doors' ? slatted : small }])) as Record<DecorSheet, Way>),
+};
+/** A rim's gaps are drawn dark, and a picture for the door or the turntable may have a white moon in it: only these have holes. */
+const HOLED: Sheet[] = ['parts', 'nitro', 'icons', 'apps', 'rare', 'decor', 'small', 'large', 'walls'];
+
+interface Cut {
+  pieces: Array<[string, HTMLCanvasElement]>;
+  says: string;
+}
+/** One sheet found and cut up. `at` is where the page's files are. */
+export async function cutUp(slot: Sheet, at: string, given?: HTMLCanvasElement): Promise<Cut> {
+  const drawn = given ?? (await find(slot, at));
+  const { names, standIn, make } = WAYS[slot];
+  const out = new Map<string, HTMLCanvasElement>();
+  const fill = (sheet: HTMLCanvasElement) => cutSheet(sheet, ...GRID[slot], HOLED.includes(slot)).forEach((piece, i) => piece && names[i] && !out.has(names[i]) && out.set(names[i], make ? make(piece) : piece));
+  if (drawn) fill(drawn);
+  const missing = names.filter((name) => !out.has(name));
+  // (What a drawn sheet lacks is filled from the stand-in, so nothing in the shop is ever invisible.)
+  if (missing.length && standIn) fill(standIn());
+  if (out.has('fan')) seeThrough(out.get('fan')!);
+  return { pieces: [...out], says: drawn ? (missing.length ? `drawn, but nothing was found for: ${missing.join(', ')}` : 'drawn') : standIn || slot === 'nitro' ? 'stand-in' : 'not drawn yet' };
+}
+/** The same as a helper sends it (valley/helper.ts): cutting takes a phone some seconds in all, and is done beside the page. */
+export interface CutSent {
+  pieces: Array<[string, ImageBitmap]>;
+  says: string;
+}
+
 /** Everything ready to use. `given` are pictures dropped on the page, which go before those in the folder. */
 export async function loadArt(given: Partial<Record<Slot, HTMLCanvasElement>> = {}): Promise<Art> {
-  const [painted, wheels, wheels2, parts, nitro, icons, frames, apps, ...sheets] = await Promise.all(SLOTS.map(async (slot) => given[slot] ?? (await find(slot))));
+  const at = import.meta.env.BASE_URL;
   const says = {} as Art['says'];
-  const cut = <T extends string>(slot: Exclude<Slot, 'room'>, drawn: HTMLCanvasElement | null, standIn: (() => HTMLCanvasElement) | null, names: T[], make = (c: HTMLCanvasElement) => c): Map<T, HTMLCanvasElement> => {
-    const out = new Map<T, HTMLCanvasElement>();
-    // (A rim's gaps are drawn dark, and a picture for the door or the turntable may have a white moon in it.)
-    const holes = slot === 'parts' || slot === 'nitro' || slot === 'icons' || slot === 'apps' || slot === 'rare' || slot === 'decor' || slot === 'small' || slot === 'large' || slot === 'walls';
-    const fill = (sheet: HTMLCanvasElement) => cutSheet(sheet, ...GRID[slot], holes).forEach((piece, i) => piece && names[i] && !out.has(names[i]) && out.set(names[i], make(piece)));
-    if (drawn) fill(drawn);
-    const missing = names.filter((name) => !out.has(name));
-    says[slot] = drawn ? (missing.length ? `drawn, but nothing was found for: ${missing.join(', ')}` : 'drawn') : standIn ? 'stand-in' : 'not drawn yet';
-    // (What a drawn sheet lacks is filled from the stand-in, so nothing in the shop is ever invisible.)
-    if (missing.length && standIn) fill(standIn());
-    return out;
+  const cut = async <T extends string>(slot: Sheet): Promise<Array<[T, HTMLCanvasElement]>> => {
+    const sent = given[slot] ? null : await helped(`art/${slot}`);
+    const { pieces, says: said } = sent ? { says: sent.says, pieces: sent.pieces.map(([name, piece]) => [name, unpacked(piece)] as const) } : await cutUp(slot, at, given[slot]);
+    says[slot] = said;
+    return pieces as Array<[T, HTMLCanvasElement]>;
   };
+  const [painted, wheels, wheels2, parts, nitro, icons, frames, apps, ...sheets] = await Promise.all([
+    given.room ?? find('room', at),
+    cut('wheels'),
+    cut('wheels_2'),
+    cut<KindName>('parts'),
+    cut('nitro'),
+    cut<IconName>('icons'),
+    cut('frames'),
+    cut('apps'),
+    ...DECOR_SHEETS.map((slot) => cut(slot)),
+  ]);
   // An image model gives the shape it has nearest to the guide's, and squeezes the picture a little to fit: that is undone.
   const shape = PICTURE.width / PICTURE.height;
   const wide = painted ? painted.width / painted.height / shape : 1;
@@ -258,19 +316,21 @@ export async function loadArt(given: Partial<Record<Slot, HTMLCanvasElement>> = 
     room.getContext('2d')!.drawImage(painted, 0, 0, room.width, room.height);
   }
   says.room = !room ? 'stand-in' : Math.abs(wide - 1) > 0.02 ? 'drawn, but not 4 to 3: the car will not sit right in it' : 'drawn';
-  // The nitro bottle came after the sheet of parts was drawn, and has a sheet to itself: seen from six sides, of which the shop uses the first.
-  const drawnBottle = nitro ? cut('nitro', nitro, null, ['front']).get('front') : undefined;
-  says.nitro ??= 'stand-in';
-  const decor = new Map(DECOR_SHEETS.flatMap((slot, i) => [...cut(slot, sheets[i], slot === 'decor' ? decorSheet : null, DECOR.filter((d) => d.sheet === slot).map((d) => d.name), slot === 'tables' ? squared : slot === 'doors' ? slatted : small)]));
-  if (decor.has('fan')) seeThrough(decor.get('fan')!);
   return {
     room,
-    wheels: new Map([...cut('wheels', wheels, wheelSheet, RIMS.slice(0, 6), squared), ...cut('wheels_2', wheels2, wheelSheet2, RIMS.slice(6), squared)]),
-    icons: cut('icons', icons, null, [...ICONS]),
-    frames: cut('frames', frames, null, [...FRAMES]),
-    apps: cut('apps', apps, null, ['work', 'market', 'hairpins', 'roof', 'book', 'walls'], small),
-    parts: cut('parts', parts, partSheet, KINDS.slice(0, 8).map((k) => k.name)).set('nitro', drawnBottle ?? small(bottle())),
-    decor,
+    wheels: new Map([...wheels, ...wheels2]),
+    icons: new Map(icons),
+    frames: new Map(frames),
+    apps: new Map(apps),
+    parts: new Map(parts).set('nitro', nitro[0]?.[1] ?? small(bottle())),
+    decor: new Map(sheets.flat()),
     says,
   };
+}
+/** A picture a helper sent, as a canvas like any other. */
+function unpacked(piece: ImageBitmap): HTMLCanvasElement {
+  const out = blank(piece.width, piece.height);
+  out.getContext('2d')!.drawImage(piece, 0, 0);
+  piece.close();
+  return out;
 }

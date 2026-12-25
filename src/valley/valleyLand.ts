@@ -1,4 +1,5 @@
 import type { WayKind } from '../map/valley';
+import { helped } from './helper';
 import { Pace } from './pace';
 import { atOnce, paced, type Work } from './paceWork';
 
@@ -84,10 +85,36 @@ export class ValleyLand {
     readonly lake: number,
     readonly moat: number,
     /** The pieces of `roads` by the square of ground they are near, as `roadsNear` finds them. */
-    private near: Map<number, number[]>
+    private near: Map<number, ArrayLike<number>>
   ) {
     this.x1 = x0 + (count - 1) * step;
     this.z1 = z0 + (count - 1) * step;
+  }
+
+  /** All of it as plain lists of numbers, for sending it from a helper to the page (helper.ts). The lists are the land's own, and not copies. */
+  *asSent(): Work<LandSent> {
+    const { x0, z0, step, count, heights, coverCount, coverStep, covers, roads, rivers, lakeRing, sea, lake, moat, near } = this;
+    let long = 0;
+    for (const those of near.values()) long += those.length;
+    const squares = new Int32Array(near.size * 2);
+    const pieces = new Uint16Array(long);
+    let [k, to] = [0, 0];
+    for (const [key, those] of near) {
+      pieces.set(those, to);
+      squares[k++] = key;
+      squares[k++] = to += those.length;
+    }
+    yield;
+    return { x0, z0, step, count, heights, coverCount, coverStep, covers, roads, rivers, lakeRing, sea, lake, moat, squares, pieces };
+  }
+  /** And the land out of what was sent. */
+  static *sent(l: LandSent): Work<ValleyLand> {
+    const near = new Map<number, ArrayLike<number>>();
+    for (let k = 0, from = 0; k < l.squares.length; k += 2) {
+      near.set(l.squares[k], l.pieces.subarray(from, (from = l.squares[k + 1])));
+      if (k % 2048 === 2046) yield;
+    }
+    return new ValleyLand(l.x0, l.z0, l.step, l.count, l.heights, l.coverCount, l.coverStep, l.covers, l.roads, l.rivers, l.lakeRing, l.sea, l.lake, l.moat, near);
   }
 
   /** How high the land is, off the same triangles that are drawn close by: each square is two, split from its +x corner to its +z corner. */
@@ -218,6 +245,27 @@ export class ValleyLand {
   }
 }
 
+/** The land as it is sent from one worker to another: what ValleyLand is made of. */
+export interface LandSent {
+  x0: number;
+  z0: number;
+  step: number;
+  count: number;
+  heights: Float32Array;
+  coverCount: number;
+  coverStep: number;
+  covers: Record<CoverName, Uint8Array>;
+  roads: ValleyRoad[];
+  rivers: ValleyRiver[];
+  lakeRing: { x: Float32Array; z: Float32Array };
+  sea: number;
+  lake: number;
+  moat: number;
+  /** The squares of ground that have a road near them: the square's number, and where its pieces end in `pieces`. */
+  squares: Int32Array;
+  pieces: Uint16Array;
+}
+
 /** Pieces of road by the square of ground they are near: [road, piece, road, piece, ...]. */
 function* roadsNear(roads: ValleyRoad[]): Work<Map<number, number[]>> {
   const near = new Map<number, number[]>();
@@ -314,7 +362,12 @@ function* reading(bytes: Uint8Array): Work<ValleyLand> {
 /** So much of the file is unpacked in one piece, bytes. */
 const LUMP = 1 << 14;
 
+/** The land for the page: a helper beside it has read it, or else it is read here. */
 export async function loadValleyLand(base: string, pace = new Pace()): Promise<ValleyLand> {
+  const sent = await helped('land', pace);
+  return sent ? paced(pace, ValleyLand.sent(sent)) : readLand(base, pace);
+}
+export async function readLand(base: string, pace = new Pace()): Promise<ValleyLand> {
   const res = await fetch(`${base}land/valley.json`);
   if (!res.ok) throw new Error('the land of the valley (land/valley.json) did not arrive');
   const written = await res.text();
