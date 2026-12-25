@@ -41,10 +41,10 @@ const STANDING: Array<[string, number, number, number, number, number, string?]>
   ['spring_field', -935, -1129, 0, 15, 8],
   ['monkey_pool', -1330, -1215, 40, 9, 9],
   ['cherry_hill', 622, -1457, 200, 5, 4, 'the spot is on the cherry climb'],
-  ['sea_gate', 1290, 110, 90, 22, 8],
+  ['sea_gate', 1165, 380, -24, 44, 16],
   ['pine_islands', 1290, -1420, 0, 150, 110],
-  ['rope_rocks', 1568, 905, -107, 26, 12],
-  ['dunes', 985, 1478, 35, 4, 8],
+  ['rope_rocks', 1568, 905, -107, 47, 22],
+  ['dunes', 985, 1478, 35, 4, 9],
   ['boat_houses', 800, 560, 90, 130, 16],
   // Traders moored along the quay, clear of the long bridge: their masts say from inside the quarter where the water is.
   ['harbour_ship', 990, -1112, 0, 4, 11],
@@ -64,12 +64,19 @@ const STANDING: Array<[string, number, number, number, number, number, string?]>
   ['fishers', 80, -393, 0, 9, 7],
   // Hiding places that are beside a road, or far from any.
   ['hide_grove', -601, -205, 25, 6, 6],
-  ['hide_cave', 1400, 960, -118, 10, 10],
+  ['hide_cave', 1400, 960, -118, 11, 12],
   ['hide_ice_house', -1000, -1270, 60, 6, 11],
   ['hide_cedars', -952, 722, 0, 6, 9],
   ['hide_boat_house', 772, 600, 90, 6, 10],
   ['hide_storehouse', 967, -830, 0, 6, 11],
   ['hide_lava', -2588, -1782, 70, 11, 10],
+  // The coast (landmarksCoast.ts): five times a hundred metres of what stands in the bay beside the causeway; the gaps in Boat
+  // House Lane, each as wide as two houses, their front to the sea; the salt makers' yard; and the marks on the sand.
+  ['bay_stakes', 1102, 750, 0, 30, 54],
+  ['bay_stakes', 1101, 650, 0, 30, 54],
+  ['bay_stakes', 1088, 550, 13, 30, 54],
+  ['bay_stakes', 1061, 450, 17, 30, 54],
+  ['bay_stakes', 1024, 350, 20, 30, 54],
 ];
 
 /** Gates and roofs that stand over a road, with the car going through: [name, road, near this place, half across, half deep]. */

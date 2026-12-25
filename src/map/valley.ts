@@ -99,7 +99,7 @@ export const SIGHTS: Sight[] = [
   { name: 'spring_field', title: 'The steaming field', after: 'the Yubatake, Kusatsu', district: 'springs', x: -935, z: -1130, wide: 150, says: 'Hot water run through wooden channels, in the middle of a village of inns.' },
   { name: 'monkey_pool', title: 'The monkeys\' pool', after: 'Jigokudani, Nagano', district: 'springs', x: -1330, z: -1215, wide: 120, says: 'They bathe in the snow, and they steal from open cars.' },
   { name: 'cherry_hill', title: 'The cherry hill', after: 'Mount Yoshino, Nara', district: 'castle', x: 628, z: -1440, wide: 190, says: 'A whole hill of blossom with one road over the top.' },
-  { name: 'sea_gate', title: 'The gate in the sea', after: 'Itsukushima, Miyajima', district: 'cove', x: 1290, z: 110, wide: 190, says: 'At low tide the sand is hard enough to drive round it.' },
+  { name: 'sea_gate', title: 'The gate in the sea', after: 'Itsukushima, Miyajima', district: 'cove', x: 1165, z: 380, wide: 190, says: 'The road over the bay runs straight at it, and turns away at the last moment.' },
   { name: 'boat_houses', title: 'The boat houses', after: 'the funaya of Ine, Kyoto', district: 'cove', x: 800, z: 500, wide: 150, says: 'Houses with the sea for a ground floor. Fish leaves here at dawn.' },
   { name: 'pine_islands', title: 'The pine islands', after: 'Matsushima, Miyagi', district: 'castle', x: 1290, z: -1420, wide: 230, says: 'Best at sunrise, from the quay.' },
   { name: 'rope_rocks', title: 'The two rocks', after: 'Meoto Iwa, Mie', district: 'cove', x: 1568, z: 905, wide: 130, says: 'Tied together with a straw rope, for luck. The headland road goes past.' },

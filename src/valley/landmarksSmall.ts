@@ -1,5 +1,6 @@
 import { C, chance, Kit, type Paint, type Point } from './landmarksKit';
 import { mast } from './landmarksBridges';
+import { seaCave } from './landmarksCoast';
 import { boat } from './landmarksRiver';
 import { offRoad, type Lookout, type Mouth, type Site } from './landmarksSites';
 import { hollow, parasol, teaHouse } from './landmarksSights';
@@ -302,7 +303,7 @@ const HIDE_MAKERS: Record<string, (k: Kit, site: Site, land: ValleyLand) => void
       k.stopBox(s * 4.1, 0, 1.4, 5.4);
     }
   },
-  hide_cave: (k) => hollow(k, 4, 5.2, 15, C.stone, 5, C.moss),
+  hide_cave: (k) => void [...seaCave(k)],
   hide_lava: (k) => {
     hollow(k, 4.1, 5, 16, C.basalt, 9);
     for (const [x, z, r] of [[9.5, 5, 2.4], [-9.5, -5, 2.8], [10, -6, 1.8]]) k.rock(C.basalt, x, k.floor(x, z) - 0.5, z, r, r * 1.2, r, x, 6, 3, 0.4), k.stopPost(x, z, r * 0.8);
