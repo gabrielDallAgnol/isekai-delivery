@@ -11,10 +11,10 @@ import { UNDYED } from '../dressStreetThings';
  * times something reaches half across it, from the left and from the right in turn, and each is a trade of its own.
  */
 
-/** The last of each ends a hand short of the street's middle: five metres stay clear beside it. */
-const CARTED: Reach = [...put(cart('bales'), -1.55), ...put(bales([4, 3, 2]), -3.9, 0.3), ...put(mark(INDIGO, UNDYED, 6), -0.4, -0.5)];
+/** The last of each ends half a metre short of the street's middle: five metres stay clear beside it. */
+const CARTED: Reach = [...put(cart('bales'), -1.95), ...put(bales([4, 3, 2]), -4.1, 0.3), ...put(mark(INDIGO, UNDYED, 6), -0.4, -0.5)];
 const DYED: Reach = [...put(curtain(3.4, [PERSIMMON, UNDYED, PERSIMMON]), -2, 0.3), ...put(curtain(1.8, [UNDYED, PERSIMMON]), -4, -1)];
-const COOPERED: Reach = [...put(casks([3, 2, 1]), -1.35, 0.2), ...put(casks([3, 2]), -3.6, -0.2), ...put(mark(MOSS, UNDYED, 6), -2.5, -0.8)];
+const COOPERED: Reach = [...put(casks([3, 2, 1]), -1.65, 0.2), ...put(casks([3, 2]), -3.6, -0.2), ...put(mark(MOSS, UNDYED, 6), -2.5, -0.8)];
 const STRAWED: Reach = [...put(stack(1.25, 3), -1.7), ...put(basketPile([3, 2, 1]), -3.8, 0.4), ...put(mark(PERSIMMON, UNDYED, 6), -0.5, -0.6)];
 const REACHES: Array<[x: number, side: number, things: Reach]> = [[60, -1, CARTED], [150, 1, DYED], [265, -1, COOPERED], [385, 1, STRAWED]];
 /** One thing by itself between two of them, across from where the next one comes. */

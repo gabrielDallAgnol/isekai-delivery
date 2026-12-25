@@ -351,7 +351,8 @@ export function* wreck(k: Kit): Generator<void> {
   const [foot, top]: Point[] = [[0, y + 0.2, 1], [-3.6, y + 13.2, -0.6]];
   const mast = (t: number, x = 0, z = 0): Point => [mix(foot[0], top[0], t) + x, mix(foot[1], top[1], t), mix(foot[2], top[2], t) + z];
   k.rod(DRIFT_DARK, 0.34, 0.17, top[1] - foot[1], foot[0], foot[1], foot[2], 7, true, top[0] - foot[0], top[2] - foot[2]);
-  const [a, b] = [mast(0.86, 0.6, 3.4), mast(0.76, 0.4, -3.6)];
+  // (Her yard hangs far down on one side: straight across, mast and yard would be a cross.)
+  const [a, b] = [mast(0.95, 0.5, 2.7), mast(0.68, 0.4, -4)];
   k.beam(DRIFT_DARK, a, b, 0.2, 0.2);
   // What is left of the sail: strips of it, long and short.
   for (let i = 0; i < 7; i++) {
