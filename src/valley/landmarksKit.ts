@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { toonMaterial } from '../look/toon';
 import type { Block, Post } from '../car/labDrive';
+import { atOnce, type Work } from './paceWork';
 import type { Obstacles } from './part';
 import { LIT_PAPER } from '../town/lights';
 
@@ -613,6 +614,9 @@ export class Kit {
 
   /** What was made, as one shape; null if there is nothing. */
   finish(): THREE.BufferGeometry | null {
+    return atOnce(this.finishing());
+  }
+  *finishing(): Work<THREE.BufferGeometry | null> {
     if (!this.marks) return null;
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(this.at.slice(0, this.corners * 3), 3));
@@ -622,8 +626,10 @@ export class Kit {
     geo.setAttribute('aWay', way);
     geo.setAttribute('aFace', new THREE.BufferAttribute(this.face.slice(0, this.corners * 4), 4, true));
     geo.setAttribute('color', new THREE.BufferAttribute(this.tint.slice(0, this.corners * 4), 4, true));
+    yield;
     const marks = this.index.subarray(0, this.marks);
     geo.setIndex(new THREE.BufferAttribute(this.corners < 65536 ? Uint16Array.from(marks) : marks.slice(), 1));
+    yield;
     geo.computeBoundingSphere();
     return geo;
   }

@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { airUniforms } from '../look/air';
 import { SNOW } from '../look/season';
 import { NOISE_PARS } from '../look/sky';
+import type { Pace } from './pace';
+import { paced, type Work } from './paceWork';
 import type { ValleyEye } from './part';
 import type { ValleyLand } from './valleyLand';
 import { PEAK } from './waterPlaces';
@@ -40,7 +42,7 @@ export interface LakeMirror {
 }
 
 /** The mountain and its hills on a plain net, each point with its slope and what covers it. */
-function plainLand(land: ValleyLand, every: number): THREE.BufferGeometry {
+function* plainLand(land: ValleyLand, every: number): Work<THREE.BufferGeometry> {
   const nx = Math.round((LAND.x1 - LAND.x0) / every);
   const nz = Math.round((LAND.z1 - LAND.z0) / every);
   const at = new Float32Array((nx + 1) * (nz + 1) * 3);
@@ -48,7 +50,7 @@ function plainLand(land: ValleyLand, every: number): THREE.BufferGeometry {
   const kind = new Float32Array(at.length);
   const up = new THREE.Vector3();
   let k = 0;
-  for (let j = 0; j <= nz; j++)
+  for (let j = 0; j <= nz; j++) {
     for (let i = 0; i <= nx; i++, k += 3) {
       const x = LAND.x0 + ((LAND.x1 - LAND.x0) * i) / nx;
       const z = LAND.z0 + ((LAND.z1 - LAND.z0) * j) / nz;
@@ -61,6 +63,8 @@ function plainLand(land: ValleyLand, every: number): THREE.BufferGeometry {
       up.toArray(normal, k);
       kind.set([wood, land.cover('bare', x, z), land.cover('dry', x, z)], k);
     }
+    if (j % 4 === 3) yield;
+  }
   const index: number[] = [];
   const high = (i: number) => at[i * 3 + 1];
   for (let j = 0; j < nz; j++)
@@ -71,6 +75,7 @@ function plainLand(land: ValleyLand, every: number): THREE.BufferGeometry {
       if (Math.max(high(a), high(b), high(c), high(d)) < land.lake + 0.4) continue;
       index.push(a, c, b, b, c, d);
     }
+  yield;
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(at, 3));
   geometry.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
@@ -135,7 +140,7 @@ function plainMaterial(land: ValleyLand, uSquash: THREE.IUniform<number>): THREE
   });
 }
 
-export function makeLakeMirror(land: ValleyLand, light: boolean): LakeMirror {
+export async function makeLakeMirror(land: ValleyLand, light: boolean, pace: Pace): Promise<LakeMirror> {
   const ring = Array.from(land.lakeRing.x, (x, i) => new THREE.Vector3(x, land.lake, land.lakeRing.z[i]));
   const middle = new THREE.Box3().setFromPoints(ring).getCenter(new THREE.Vector3());
   const high = land.height(PEAK.x, PEAK.z + 55) - land.lake;
@@ -152,7 +157,7 @@ export function makeLakeMirror(land: ValleyLand, light: boolean): LakeMirror {
     /** How far a ripple moves it: one radian, in that part's own measure. */
     uMirrorStir: { value: new THREE.Vector2(1, 1) },
   };
-  const geometry = plainLand(land, light ? 29 : 20);
+  const geometry = await paced(pace, plainLand(land, light ? 29 : 20));
   const mesh = new THREE.Mesh(geometry, plainMaterial(land, uSquash));
   mesh.frustumCulled = false;
   scene.add(mesh);

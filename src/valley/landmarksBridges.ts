@@ -373,10 +373,11 @@ export function mast(k: Kit, x: number, y: number, z: number, high: number): voi
 }
 
 /** All the bridges as they are from far off: a plain deck on plain piers. */
-export function farBridges(k: Kit, land: ValleyLand, bridges: Bridge[]): void {
+export function* farBridges(k: Kit, land: ValleyLand, bridges: Bridge[]): Generator<void> {
   k.stand(0, 0, 0);
   const five = bridges.find((b) => b.style === 'arches');
   if (five) farArches(k, land, five.road.width / 2 + ValleyLand.RAIL);
+  yield;
   for (const b of bridges) {
     if (b.road.width < 7 && b.style !== 'vine') continue;
     const look = LOOKS[b.style];
@@ -391,5 +392,6 @@ export function farBridges(k: Kit, land: ValleyLand, bridges: Bridge[]): void {
       const bed = Math.max(DEEPEST, land.height(p.x, p.z) - 0.3);
       if (p.y - bed > 2.5 && b.style !== 'vine') k.taper(look.legs, half * 1.5, 0.5, half * 1.5, 0.5, p.y - 0.6 - bed, p.x, bed, p.z, alongRoad(q.x - p.x, q.z - p.z));
     }
+    yield;
   }
 }

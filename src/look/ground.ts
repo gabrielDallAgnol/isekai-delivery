@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { breathe } from './air';
 import { SEASON_GROUND } from './season';
 import { NOISE_PARS } from './sky';
+import { atOnce, drawn, type Work } from '../valley/paceWork';
 
 /**
  * The ground, painted as evolution paints its own (docs/ground.md there): a sheet that says what the ground is
@@ -18,16 +19,26 @@ const PX = 1024;
  * Three tiles that repeat, painted by hand as the drawings are: 0.5 grey on the whole, since they are laid over the ground's own colour.
  * @param side how many points across: the same strokes, painted smaller, for a phone that shows no more of them
  */
-export function groundTiles(side = PX): { turf: THREE.Texture; earth: THREE.Texture; mould: THREE.Texture } {
+export const groundTiles = (side = PX): GroundTiles => atOnce(paintTiles(side));
+export interface GroundTiles {
+  turf: THREE.Texture;
+  earth: THREE.Texture;
+  mould: THREE.Texture;
+}
+/** The same, for whoever has only a moment at a time for it. */
+export function* paintTiles(side = PX): Work<GroundTiles> {
   let seed = 5521;
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const tile = (draw: (g: CanvasRenderingContext2D, each: (count: number, reach: number, one: (g: CanvasRenderingContext2D) => void) => void) => void): THREE.Texture => {
+  type Each = (count: number, reach: number, one: (g: CanvasRenderingContext2D) => void) => Work<void>;
+  const tile = function* (draw: (g: CanvasRenderingContext2D, each: Each) => Work<void>): Work<THREE.Texture> {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = side;
     const g = canvas.getContext('2d')!;
     if (side !== PX) g.scale(side / PX, side / PX);
     /** Draw so many, each somewhere on the tile and again across its edges. */
-    const each = (count: number, reach: number, one: (g: CanvasRenderingContext2D) => void) => {
+    const each: Each = function* (count, reach, one) {
+      // (What reaches further takes longer to fill.)
+      const few = reach > 60 ? 16 : 40;
       for (let i = 0; i < count; i++) {
         const [x, y, turn, kept] = [rand() * PX, rand() * PX, rand() * 6.2832, seed];
         for (const ox of [0, x < reach ? PX : x > PX - reach ? -PX : 0]) {
@@ -41,22 +52,41 @@ export function groundTiles(side = PX): { turf: THREE.Texture; earth: THREE.Text
             g.restore();
           }
         }
+        if ((i + 1) % few && i + 1 < count) continue;
+        drawn(canvas);
+        yield;
       }
     };
-    draw(g, each);
+    yield* draw(g, each);
     // Brought to the middle, so that the tile changes nothing from far off.
     // (By tables of the 256 values a channel can have: the same numbers as working each pixel out, at a fraction of
     // the time. Worked out per pixel it was 0.7 s of the game's start: docs/loading.md.)
+    // (And so many rows at a time, since all of it at once would be felt.)
     const image = g.getImageData(0, 0, side, side);
+    const { data } = image;
+    const lump = 64 * 4 * side;
+    yield;
     const linear = new Float64Array(256).map((_, v) => (v / 255) ** 2.2);
     const mean = [0, 0, 0];
-    for (let i = 0; i < image.data.length; i += 4) for (let c = 0; c < 3; c++) mean[c] += linear[image.data[i + c]];
+    const weigh = (from: number) => {
+      for (let i = from; i < from + lump; i += 4) for (let c = 0; c < 3; c++) mean[c] += linear[data[i + c]];
+    };
+    for (let from = 0; from < data.length; from += lump) {
+      weigh(from);
+      yield;
+    }
     const lift = mean.map((m) => (0.5 ** 2.2 * 1) / (m / (side * side)));
     const out = [0, 1, 2].map((c) => {
       const k = 0.4 * lift[c] + 0.2 * (lift[0] + lift[1] + lift[2]);
       return new Uint8ClampedArray(256).map((_, v) => Math.min(255, (linear[v] * k) ** (1 / 2.2) * 255));
     });
-    for (let i = 0; i < image.data.length; i += 4) for (let c = 0; c < 3; c++) image.data[i + c] = out[c][image.data[i + c]];
+    const bring = (from: number) => {
+      for (let i = from; i < from + lump; i += 4) for (let c = 0; c < 3; c++) data[i + c] = out[c][data[i + c]];
+    };
+    for (let from = 0; from < data.length; from += lump) {
+      bring(from);
+      yield;
+    }
     g.putImageData(image, 0, 0);
     const map = new THREE.CanvasTexture(canvas);
     map.wrapS = map.wrapT = THREE.RepeatWrapping;
@@ -83,12 +113,12 @@ export function groundTiles(side = PX): { turf: THREE.Texture; earth: THREE.Text
   };
 
   // Turf: soft clumps, and short strokes of the brush all ways, light over dark.
-  const turf = tile((g, each) => {
+  const turf = yield* tile(function* (g, each) {
     g.fillStyle = 'rgb(112,122,84)';
     g.fillRect(0, 0, PX, PX);
-    each(260, 130, (c) => blob(c, 40 + rand() * 70, 0.8, pick(['rgba(84,98,60,.4)', 'rgba(138,146,94,.35)', 'rgba(122,116,78,.35)'])));
+    yield* each(260, 130, (c) => blob(c, 40 + rand() * 70, 0.8, pick(['rgba(84,98,60,.4)', 'rgba(138,146,94,.35)', 'rgba(122,116,78,.35)'])));
     for (const [count, tones] of [[2600, ['rgba(70,84,48,.75)', 'rgba(84,94,56,.7)']], [3200, ['rgba(120,134,80,.8)', 'rgba(134,140,84,.75)']], [1500, ['rgba(164,172,108,.85)', 'rgba(176,170,108,.7)']]] as const) {
-      each(count, 40, (c) => {
+      yield* each(count, 40, (c) => {
         const [l, b, w] = [12 + rand() * 22, (rand() - 0.5) * 14, 1.4 + rand() * 1.8];
         c.fillStyle = pick(tones as unknown as string[]);
         c.beginPath();
@@ -101,11 +131,11 @@ export function groundTiles(side = PX): { turf: THREE.Texture; earth: THREE.Text
   });
   // Earth: packed and swept, as a street or a yard is. Soft flat dabs, long strokes of the brush lying one way, and a
   // few small stones, each with its line of ink below. (It was a stony crust, which read as rubble under a town.)
-  const earth = tile((g, each) => {
+  const earth = yield* tile(function* (g, each) {
     g.fillStyle = 'rgb(128,114,92)';
     g.fillRect(0, 0, PX, PX);
-    each(360, 120, (c) => blob(c, 24 + rand() * 70, 0.6, pick(['rgba(112,98,78,.3)', 'rgba(146,132,106,.32)', 'rgba(124,110,90,.34)'])));
-    each(520, 90, (c) => {
+    yield* each(360, 120, (c) => blob(c, 24 + rand() * 70, 0.6, pick(['rgba(112,98,78,.3)', 'rgba(146,132,106,.32)', 'rgba(124,110,90,.34)'])));
+    yield* each(520, 90, (c) => {
       const l = 30 + rand() * 70;
       c.strokeStyle = pick(['rgba(104,90,70,.22)', 'rgba(156,142,114,.26)', 'rgba(140,126,100,.2)']);
       c.lineWidth = 1.5 + rand() * 3;
@@ -115,8 +145,8 @@ export function groundTiles(side = PX): { turf: THREE.Texture; earth: THREE.Text
       c.quadraticCurveTo(0, (rand() - 0.5) * 8, l, (rand() - 0.5) * 6);
       c.stroke();
     });
-    each(260, 30, (c) => blob(c, 2 + rand() * 5, 0.6, pick(['rgba(96,82,62,.4)', 'rgba(162,148,120,.45)'])));
-    each(46, 30, (c) => {
+    yield* each(260, 30, (c) => blob(c, 2 + rand() * 5, 0.6, pick(['rgba(96,82,62,.4)', 'rgba(162,148,120,.45)'])));
+    yield* each(46, 30, (c) => {
       const r = 3 + rand() ** 2 * 9;
       blob(c, r * 1.16, 0.76, 'rgba(70,58,46,.6)');
       blob(c, r, 0.72, pick(['rgb(146,140,126)', 'rgb(128,122,108)', 'rgb(158,150,132)']));
@@ -125,12 +155,12 @@ export function groundTiles(side = PX): { turf: THREE.Texture; earth: THREE.Text
     });
   });
   // Leaf mould: leaves over leaves, going brown into the ground, and needles.
-  const mould = tile((g, each) => {
+  const mould = yield* tile(function* (g, each) {
     g.fillStyle = 'rgb(88,76,56)';
     g.fillRect(0, 0, PX, PX);
-    each(300, 100, (c) => blob(c, 20 + rand() * 60, 0.7, pick(['rgba(66,58,42,.5)', 'rgba(106,92,62,.4)', 'rgba(80,84,52,.4)'])));
+    yield* each(300, 100, (c) => blob(c, 20 + rand() * 60, 0.7, pick(['rgba(66,58,42,.5)', 'rgba(106,92,62,.4)', 'rgba(80,84,52,.4)'])));
     for (const [count, tones, alpha] of [[700, ['96,74,48', '84,68,46', '110,86,54'], 0.75], [420, ['134,96,54', '150,116,62', '116,82,50', '124,112,66'], 0.95]] as const) {
-      each(count, 46, (c) => {
+      yield* each(count, 46, (c) => {
         const [l, w] = [15 + rand() * 18, 5 + rand() * 6];
         leafShape(c, l + 1.6, w + 1.6);
         c.fillStyle = `rgba(42,32,22,${alpha * 0.8})`;
@@ -146,7 +176,7 @@ export function groundTiles(side = PX): { turf: THREE.Texture; earth: THREE.Text
         c.stroke();
       });
     }
-    each(900, 24, (c) => {
+    yield* each(900, 24, (c) => {
       c.strokeStyle = pick(['rgba(52,42,30,.7)', 'rgba(160,128,80,.6)']);
       c.lineWidth = 1.4;
       c.beginPath();

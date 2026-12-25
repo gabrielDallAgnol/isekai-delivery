@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { paced, type Work } from './paceWork';
 import type { ValleyAsks, ValleyEye, ValleyPart } from './part';
 import { makeTerrainMaps } from './terrainMaps';
 import { FALLS, terrainSkin } from './terrainSkin';
@@ -58,15 +59,19 @@ function sheet(most: number): { geometry: THREE.InstancedBufferGeometry; tiles: 
   return { geometry, tiles };
 }
 
+interface Reach {
+  low: Float32Array;
+  high: Float32Array;
+}
 /** The lowest and highest ground in every tile of every size, for telling which are in sight. */
-function reaches(land: ValleyLand): Array<{ low: Float32Array; high: Float32Array }> {
+function* reaches(land: ValleyLand): Work<Reach[]> {
   const { count, heights, step } = land;
-  const out: Array<{ low: Float32Array; high: Float32Array }> = [];
+  const out: Reach[] = [];
   for (let level = 0; level <= ROOT; level++) {
     const wide = 1 << (ROOT - level);
     const low = new Float32Array(wide * wide).fill(Infinity);
     const high = new Float32Array(wide * wide).fill(-Infinity);
-    for (let b = 0; b < wide; b++)
+    const row = (b: number) => {
       for (let a = 0; a < wide; a++) {
         const k = b * wide + a;
         if (level) {
@@ -82,20 +87,34 @@ function reaches(land: ValleyLand): Array<{ low: Float32Array; high: Float32Arra
             if (h > high[k]) high[k] = h;
           }
       }
+    };
+    for (let b = 0; b < wide; b++) {
+      row(b);
+      if (level === 0) yield;
+    }
     out.push({ low, high });
   }
   return out;
 }
 
 /** The top of the white mountain: the highest place that is not on the rim of the map. (The rim is higher in one corner.) */
-function top(land: ValleyLand): { x: number; z: number } {
+function* top(land: ValleyLand): Work<{ x: number; z: number }> {
   const { count: n, heights, step } = land;
   const rim = Math.round(300 / step);
   // (Its crater is a bowl: the middle of all that is nearly as high is the middle of the mountain.)
   let most = -Infinity;
-  for (let j = rim; j < n - rim; j++) for (let i = rim; i < n - rim; i++) most = Math.max(most, heights[j * n + i]);
+  const highest = (j: number) => {
+    for (let i = rim; i < n - rim; i++) most = Math.max(most, heights[j * n + i]);
+  };
   let [sum, x, z] = [0, 0, 0];
-  for (let j = rim; j < n - rim; j++) for (let i = rim; i < n - rim; i++) if (heights[j * n + i] > most - 45) sum++, (x += i), (z += j);
+  const count = (j: number) => {
+    for (let i = rim; i < n - rim; i++) if (heights[j * n + i] > most - 45) sum++, (x += i), (z += j);
+  };
+  for (const over of [highest, count])
+    for (let j = rim; j < n - rim; j++) {
+      over(j);
+      if (j % 64 === 0) yield;
+    }
   return { x: land.x0 + (x / sum) * step, z: land.z0 + (z / sum) * step };
 }
 
@@ -111,7 +130,7 @@ class Tiles {
   constructor(
     private land: ValleyLand,
     private slides: Array<[number, number]>,
-    private reach: ReturnType<typeof reaches>,
+    private reach: Reach[],
     readonly list: Int16Array
   ) {}
 
@@ -155,12 +174,12 @@ class Tiles {
 }
 
 /** The ground. */
-export function makeTerrain({ land, light }: ValleyAsks): ValleyPart {
-  const maps = makeTerrainMaps(land, light);
+export async function makeTerrain({ land, light, pace }: ValleyAsks): Promise<ValleyPart> {
+  const maps = await makeTerrainMaps(land, light, pace);
   const slides = SLIDES[light ? 'light' : 'full'];
   const { geometry, tiles } = sheet(640);
-  const skin = terrainSkin(land, maps, slides, top(land));
-  const chosen = new Tiles(land, slides, reaches(land), tiles.array as Int16Array);
+  const skin = terrainSkin(land, maps, slides, await paced(pace, top(land)));
+  const chosen = new Tiles(land, slides, await paced(pace, reaches(land)), tiles.array as Int16Array);
 
   const mesh = new THREE.Mesh(geometry, skin.material);
   mesh.name = 'Terrain';

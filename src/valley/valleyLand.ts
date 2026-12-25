@@ -1,4 +1,6 @@
 import type { WayKind } from '../map/valley';
+import { Pace } from './pace';
+import { atOnce, paced, type Work } from './paceWork';
 
 /**
  * The whole valley's land as the game has it: read from public/land/valley.json, which scripts/bake_valley.mjs makes
@@ -63,8 +65,6 @@ export class ValleyLand {
   static readonly RAIL = 0.6;
   readonly x1: number;
   readonly z1: number;
-  /** Pieces of road by the square of ground they are near: [road, piece, road, piece, ...]. */
-  private near = new Map<number, number[]>();
 
   constructor(
     readonly x0: number,
@@ -82,22 +82,12 @@ export class ValleyLand {
     /** Levels of the sea, the lake and the moats. */
     readonly sea: number,
     readonly lake: number,
-    readonly moat: number
+    readonly moat: number,
+    /** The pieces of `roads` by the square of ground they are near, as `roadsNear` finds them. */
+    private near: Map<number, number[]>
   ) {
     this.x1 = x0 + (count - 1) * step;
     this.z1 = z0 + (count - 1) * step;
-    roads.forEach((road, r) => {
-      for (let i = 0; i + 1 < road.x.length; i++) {
-        const [ax, az, bx, bz] = [road.x[i], road.z[i], road.x[i + 1], road.z[i + 1]];
-        for (let gx = Math.floor((Math.min(ax, bx) - ROAD_REACH) / BOX); gx <= Math.floor((Math.max(ax, bx) + ROAD_REACH) / BOX); gx++)
-          for (let gz = Math.floor((Math.min(az, bz) - ROAD_REACH) / BOX); gz <= Math.floor((Math.max(az, bz) + ROAD_REACH) / BOX); gz++) {
-            const key = gx * 8192 + gz;
-            const those = this.near.get(key);
-            if (those) those.push(r, i);
-            else this.near.set(key, [r, i]);
-          }
-      }
-    });
   }
 
   /** How high the land is, off the same triangles that are drawn close by: each square is two, split from its +x corner to its +z corner. */
@@ -228,6 +218,24 @@ export class ValleyLand {
   }
 }
 
+/** Pieces of road by the square of ground they are near: [road, piece, road, piece, ...]. */
+function* roadsNear(roads: ValleyRoad[]): Work<Map<number, number[]>> {
+  const near = new Map<number, number[]>();
+  for (const [r, road] of roads.entries())
+    for (let i = 0; i + 1 < road.x.length; i++) {
+      const [ax, az, bx, bz] = [road.x[i], road.z[i], road.x[i + 1], road.z[i + 1]];
+      for (let gx = Math.floor((Math.min(ax, bx) - ROAD_REACH) / BOX); gx <= Math.floor((Math.max(ax, bx) + ROAD_REACH) / BOX); gx++)
+        for (let gz = Math.floor((Math.min(az, bz) - ROAD_REACH) / BOX); gz <= Math.floor((Math.max(az, bz) + ROAD_REACH) / BOX); gz++) {
+          const key = gx * 8192 + gz;
+          const those = near.get(key);
+          if (those) those.push(r, i);
+          else near.set(key, [r, i]);
+        }
+      if (i % 64 === 63) yield;
+    }
+  return near;
+}
+
 interface Head {
   x0: number;
   z0: number;
@@ -252,26 +260,38 @@ function run(steps: number[], unit: number): Float32Array {
   return out;
 }
 
-export function readValleyLand(bytes: Uint8Array): ValleyLand {
+/** The land from its file, unpacked. For scripts: all at once. */
+export const readValleyLand = (bytes: Uint8Array): ValleyLand => atOnce(reading(bytes));
+
+function* reading(bytes: Uint8Array): Work<ValleyLand> {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const words = view.getUint32(0, true);
   const head = JSON.parse(new TextDecoder().decode(bytes.subarray(4, 4 + words))) as Head;
   const n = head.count;
   const low = bytes.subarray(4 + words, 4 + words + n * n);
   const high = bytes.subarray(4 + words + n * n, 4 + words + 2 * n * n);
+  yield;
   const units = new Uint16Array(n * n);
   const heights = new Float32Array(n * n);
-  for (let j = 0, k = 0; j < n; j++) {
-    for (let i = 0; i < n; i++, k++) {
+  const row = (j: number) => {
+    for (let i = 0, k = j * n; i < n; i++, k++) {
       const guess = i && j ? units[k - 1] + units[k - n] - units[k - n - 1] : i ? units[k - 1] : j ? units[k - n] : 0;
       const z = low[k] | (high[k] << 8);
       units[k] = guess + ((z >> 1) ^ -(z & 1));
       heights[k] = head.base + units[k] * head.unit;
     }
+  };
+  for (let j = 0; j < n; j++) {
+    row(j);
+    if (j % 32 === 31) yield;
   }
   const m = head.cover.count ** 2;
   const from = 4 + words + 2 * n * n;
   const covers = Object.fromEntries(head.cover.names.map((name, k) => [name, bytes.slice(from + k * m, from + (k + 1) * m)])) as Record<CoverName, Uint8Array>;
+  yield;
+  const roads: ValleyRoad[] = head.roads.map((r) => ({ name: r.name, kind: r.kind, width: r.width, city: r.city, round: r.round, today: r.today, x: run(r.x, 0.05), y: run(r.y, 0.01), z: run(r.z, 0.05), on: Uint8Array.from(r.on, Number) }));
+  yield;
+  const near = yield* roadsNear(roads);
   return new ValleyLand(
     head.x0,
     head.z0,
@@ -281,23 +301,73 @@ export function readValleyLand(bytes: Uint8Array): ValleyLand {
     head.cover.count,
     head.cover.step,
     covers,
-    head.roads.map((r) => ({ name: r.name, kind: r.kind, width: r.width, city: r.city, round: r.round, today: r.today, x: run(r.x, 0.05), y: run(r.y, 0.01), z: run(r.z, 0.05), on: Uint8Array.from(r.on, Number) })),
+    roads,
     head.rivers.map((r) => ({ width: r.width, x: run(r.x, 0.1), z: run(r.z, 0.1), level: run(r.level, 0.01) })),
     { x: run(head.lakeRing.x, 0.1), z: run(head.lakeRing.z, 0.1) },
     head.sea,
     head.lake,
-    head.moat
+    head.moat,
+    near
   );
 }
 
-export async function loadValleyLand(base: string): Promise<ValleyLand> {
+/** So much of the file is unpacked in one piece, bytes. */
+const LUMP = 1 << 14;
+
+export async function loadValleyLand(base: string, pace = new Pace()): Promise<ValleyLand> {
   const res = await fetch(`${base}land/valley.json`);
   if (!res.ok) throw new Error('the land of the valley (land/valley.json) did not arrive');
-  const text = atob(((await res.json()) as { gz: string }).gz);
-  const packed = new Uint8Array(text.length);
-  for (let i = 0; i < text.length; i++) packed[i] = text.charCodeAt(i);
-  // (Phones from before 2023 cannot unpack by themselves.)
-  if (typeof DecompressionStream === 'undefined') return readValleyLand((await import('three/examples/jsm/libs/fflate.module.js')).gunzipSync(packed));
-  const open = new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip')));
-  return readValleyLand(new Uint8Array(await open.arrayBuffer()));
+  const written = await res.text();
+  pace.who = 'land';
+  pace.fresh();
+  const { gz } = JSON.parse(written) as { gz: string };
+  if (pace.due) await pace.rest();
+  const packed = await paced(pace, unwritten(gz));
+  const bytes = await unpacked(packed, pace);
+  return paced(pace, reading(bytes));
+}
+
+/** The bytes that a text in base 64 stands for. */
+function* unwritten(gz: string): Work<Uint8Array<ArrayBuffer>> {
+  const packed = new Uint8Array((gz.length / 4) * 3 - (gz.endsWith('==') ? 2 : gz.endsWith('=') ? 1 : 0));
+  // (Four letters are three bytes, so it can be cut after any four.)
+  for (let from = 0, to = 0; from < gz.length; from += 4 * LUMP) {
+    const text = atob(gz.slice(from, from + 4 * LUMP));
+    for (let i = 0; i < text.length; i++) packed[to++] = text.charCodeAt(i);
+    yield;
+  }
+  return packed;
+}
+
+async function unpacked(packed: Uint8Array<ArrayBuffer>, pace: Pace): Promise<Uint8Array> {
+  const parts: Uint8Array[] = [];
+  if (typeof DecompressionStream === 'undefined') {
+    // (Phones from before 2023 cannot unpack by themselves.)
+    const { Gunzip } = await import('three/examples/jsm/libs/fflate.module.js');
+    pace.fresh();
+    const open = new Gunzip((part) => parts.push(part));
+    for (let at = 0; at < packed.length; at += LUMP) {
+      open.push(packed.subarray(at, at + LUMP), at + LUMP >= packed.length);
+      if (pace.due) await pace.rest();
+    }
+  } else {
+    let at = 0;
+    const lumps = new ReadableStream<Uint8Array<ArrayBuffer>>({
+      async pull(to) {
+        // (Between two lumps the page does other things. The unpacking of one is a millisecond or so.)
+        pace.fresh();
+        if (pace.due) await pace.rest();
+        if (at < packed.length) to.enqueue(packed.slice(at, (at += LUMP)));
+        else to.close();
+      },
+    });
+    const from = lumps.pipeThrough(new DecompressionStream('gzip')).getReader();
+    for (let next = await from.read(); !next.done; next = await from.read()) parts.push(next.value);
+    pace.fresh();
+  }
+  const whole = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
+  let to = 0;
+  for (const part of parts) whole.set(part, to), (to += part.length);
+  if (pace.due) await pace.rest();
+  return whole;
 }

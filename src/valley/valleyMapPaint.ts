@@ -1,4 +1,5 @@
 import { KEEP, SIGHTS, VIEWS, type WayKind } from '../map/valley';
+import { atOnce, drawn, type Work } from './paceWork';
 import type { ValleyLand, ValleyRoad } from './valleyLand';
 
 /**
@@ -41,23 +42,29 @@ const LIT = rgb('#fffcec');
 const SHADE = rgb('#3a3e4e');
 
 /** What grows on the ground as one colour with its share (each colour times its share, then the share), at the size the land has it. */
-function covers(land: ValleyLand): { tint: Float32Array; count: number; step: number } {
+function* covers(land: ValleyLand): Work<{ tint: Float32Array; count: number; step: number }> {
   const layers = ([['field', FIELD, 0.8], ['wood', WOOD, 0.85], ['bare', BARE, 0.8], ['sand', SAND, 1]] as const).map(([name, colour, most]) => ({ share: land.coverGrid(name).share, colour, most: most / 255 }));
   const { count, step } = land.coverGrid('wood');
   const tint = new Float32Array(count * count * 4);
   for (const { share, colour, most } of layers) {
-    for (let k = 0, p = 0; k < share.length; k++, p += 4) {
-      const t = share[k] * most;
-      if (!t) continue;
-      for (let q = 0; q < 3; q++) tint[p + q] += (colour[q] - tint[p + q]) * t;
-      tint[p + 3] += (1 - tint[p + 3]) * t;
+    const some = (from: number, to: number) => {
+      for (let k = from, p = from * 4; k < to; k++, p += 4) {
+        const t = share[k] * most;
+        if (!t) continue;
+        for (let q = 0; q < 3; q++) tint[p + q] += (colour[q] - tint[p + q]) * t;
+        tint[p + 3] += (1 - tint[p + 3]) * t;
+      }
+    };
+    for (let from = 0; from < share.length; from += 64 * count) {
+      some(from, from + 64 * count);
+      yield;
     }
   }
   return { tint, count, step };
 }
 
 /** The ground, a pixel to each square of the land: its colours, and a light from the north-west that shows the hills. (Nearly a million of them, at the start, on a phone: so it is written out plainly, with nothing made on the way.) */
-function paintGround(land: ValleyLand): HTMLCanvasElement {
+function* paintGround(land: ValleyLand): Work<HTMLCanvasElement> {
   const n = land.count;
   const h = land.heights;
   const { sea, moat, step, x0, z0 } = land;
@@ -65,7 +72,8 @@ function paintGround(land: ValleyLand): HTMLCanvasElement {
   const g = canvas.getContext('2d')!;
   const picture = g.createImageData(n, n);
   const to = picture.data;
-  const { tint, count: m, step: wide } = covers(land);
+  yield;
+  const { tint, count: m, step: wide } = yield* covers(land);
   const per = step / wide;
   // (The colour by height alone, a metre at a time from the town's level up: with snow on the heights, and after that without. It only lies in the north.)
   const byHeight = new Float32Array(2 * 600 * 3);
@@ -76,14 +84,14 @@ function paintGround(land: ValleyLand): HTMLCanvasElement {
       byHeight[y * 3 + q] = byHeight[1800 + y * 3 + q] * (1 - snow) + SNOW[q] * snow;
     }
   }
-  for (let j = 0, k = 0; j < n; j++) {
+  const line = (j: number) => {
     const gj = Math.min(m - 1.001, j * per);
     const row = Math.floor(gj) * m;
     const v = gj - Math.floor(gj);
     const above = j ? n : 0;
     const snows = z0 + j * step < -500;
     const byKeep = Math.abs(z0 + j * step - KEEP.z) < 312;
-    for (let i = 0; i < n; i++, k++) {
+    for (let i = 0, k = j * n; i < n; i++, k++) {
       const high = h[k];
       const p = k * 4;
       to[p + 3] = 255;
@@ -112,8 +120,13 @@ function paintGround(land: ValleyLand): HTMLCanvasElement {
         to[p + q] = light > 0 ? colour + (LIT[q] - colour) * light : colour + (colour - SHADE[q]) * light;
       }
     }
+  };
+  for (let j = 0; j < n; j++) {
+    line(j);
+    if (j % 16 === 15) yield;
   }
   g.putImageData(picture, 0, 0);
+  yield;
   // Where the houses are: a warm ground under the streets that have them.
   g.setTransform(1 / land.step, 0, 0, 1 / land.step, -land.x0 / land.step, -land.z0 / land.step);
   g.lineCap = g.lineJoin = 'round';
@@ -122,6 +135,8 @@ function paintGround(land: ValleyLand): HTMLCanvasElement {
   const built = new Path2D();
   for (const road of land.roads) if (road.city) trace(built, road.x, road.z);
   g.stroke(built);
+  drawn(canvas);
+  yield;
   return canvas;
 }
 
@@ -129,7 +144,7 @@ function trace(path: Path2D, x: Float32Array, z: Float32Array): void {
   for (let i = 0; i < x.length; i++) i ? path.lineTo(x[i], z[i]) : path.moveTo(x[i], z[i]);
 }
 
-export function makeInk(land: ValleyLand): MapInk {
+export function* makeInk(land: ValleyLand): Work<MapInk> {
   const roads = new Map<string, Lines>();
   for (const road of land.roads) {
     const key = `${road.kind} ${road.width}`;
@@ -144,13 +159,20 @@ export function makeInk(land: ValleyLand): MapInk {
     trace(path, river.x, river.z);
     return { width: river.width, path };
   });
-  return { ground: paintGround(land), roads: [...roads.values()], rivers, lake };
+  yield;
+  return { ground: yield* paintGround(land), roads: [...roads.values()], rivers, lake };
 }
 
 /** The whole map with no words on it. The canvas is already set to metres; `scale` is the page's pixels to a metre. */
 export function drawLand(g: G, land: ValleyLand, ink: MapInk, scale: number): void {
+  drawGround(g, land, ink);
+  atOnce(drawLines(g, ink, scale));
+}
+function drawGround(g: G, land: ValleyLand, ink: MapInk): void {
   const half = land.step / 2;
   g.drawImage(ink.ground, land.x0 - half, land.z0 - half, land.count * land.step, land.count * land.step);
+}
+function* drawLines(g: G, ink: MapInk, scale: number): Work<void> {
   g.lineJoin = g.lineCap = 'round';
   g.fillStyle = g.strokeStyle = WATER;
   g.fill(ink.lake);
@@ -158,6 +180,7 @@ export function drawLand(g: G, land: ValleyLand, ink: MapInk, scale: number): vo
     g.lineWidth = Math.max(river.width * 0.8, 1.6 / scale);
     g.stroke(river.path);
   }
+  yield;
   const edge = Math.max(3, 1.3 / scale);
   for (const pass of ['edge', 'fill'] as const) {
     for (const kind of ['street', 'road', 'highway'] as const) {
@@ -167,6 +190,7 @@ export function drawLand(g: G, land: ValleyLand, ink: MapInk, scale: number): vo
         // (Far off, the ink round the narrow streets would be all there is to see of the city.)
         g.strokeStyle = pass === 'fill' ? FILL[kind] : kind === 'street' && scale < 0.16 ? 'rgba(51,38,31,.35)' : INK;
         g.stroke(lines.path);
+        yield;
       }
     }
   }
@@ -178,6 +202,7 @@ export function drawLand(g: G, land: ValleyLand, ink: MapInk, scale: number): vo
     if (lines.kind !== 'cut') continue;
     g.lineWidth = Math.max(lines.width, LEAST.cut / scale);
     g.stroke(lines.path);
+    yield;
   }
   g.setLineDash([]);
 }
@@ -224,12 +249,29 @@ export function drawGoal(g: G, x: number, y: number, r: number, paint: string): 
 }
 
 /** The sheet the small map is a hole over: everything on it at once, at one size. `shown`: how many times smaller it is shown, for how large its marks must be. */
-export function makeSheet(land: ValleyLand, ink: MapInk, perMetre: number, shown: number): HTMLCanvasElement {
+export function* makeSheet(land: ValleyLand, ink: MapInk, perMetre: number, shown: number): Work<HTMLCanvasElement> {
   const canvas = Object.assign(document.createElement('canvas'), { width: Math.round((land.x1 - land.x0) * perMetre), height: Math.round((land.z1 - land.z0) * perMetre) });
   const g = canvas.getContext('2d')!;
-  g.setTransform(perMetre, 0, 0, perMetre, -land.x0 * perMetre, -land.z0 * perMetre);
   g.imageSmoothingQuality = 'high';
-  drawLand(g, land, ink, perMetre * shown);
+  const metres = () => g.setTransform(perMetre, 0, 0, perMetre, -land.x0 * perMetre, -land.z0 * perMetre);
+  // (The ground a strip at a time: drawn this much larger and smooth it is as much work as all the lines on it.)
+  const STRIP = 128;
+  for (let y = 0; y < canvas.height; y += STRIP) {
+    g.save();
+    g.beginPath();
+    g.rect(0, y, canvas.width, STRIP);
+    g.clip();
+    metres();
+    drawGround(g, land, ink);
+    g.restore();
+    drawn(canvas);
+    yield;
+  }
+  metres();
+  for (const lines = drawLines(g, ink, perMetre * shown); !lines.next().done; ) {
+    drawn(canvas);
+    yield;
+  }
   const r = 4 / (perMetre * shown);
   for (const sight of SIGHTS) drawDot(g, sight.x, sight.z, r, false);
   for (const view of VIEWS) drawDot(g, view.x, view.z, r, true);

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { KEEP } from '../map/valley';
+import { paced, type Work } from './paceWork';
 import type { ValleyAsks, ValleyEye, ValleyPart } from './part';
 import { makeFoam } from './waterFoam';
 import { makeLakeMirror, type LakeMirror } from './waterMirror';
@@ -227,7 +228,7 @@ function buried(land: ValleyLand, s: Stream, i: number): boolean {
   return true;
 }
 
-function riversAndMoats(land: ValleyLand): THREE.BufferGeometry {
+function* riversAndMoats(land: ValleyLand): Work<THREE.BufferGeometry> {
   const sheet = new Sheet();
   for (const s of watersOf(land).streams) {
     const n = s.x.length;
@@ -251,6 +252,7 @@ function riversAndMoats(land: ValleyLand): THREE.BufferGeometry {
       // (Where a road is carried over it on a bank of earth there is none of it to be seen, and none is drawn.)
       if (before && !(buried(land, s, i - 1) && buried(land, s, i))) sheet.quad(before[0], ends[0], before[1], ends[1]);
       before = ends;
+      if (i % 8 === 7) yield;
     }
   }
   for (const moat of MOATS) {
@@ -268,7 +270,7 @@ function riversAndMoats(land: ValleyLand): THREE.BufferGeometry {
 }
 
 /** The sea: squares of 100 m wherever the map has any of it, and large ones from there on out. */
-function sea(land: ValleyLand): THREE.BufferGeometry {
+function* sea(land: ValleyLand): Work<THREE.BufferGeometry> {
   const sheet = new Sheet();
   const over = [900, 2800, SEA_BEYOND];
   const xs: number[] = [];
@@ -291,7 +293,11 @@ function sea(land: ValleyLand): THREE.BufferGeometry {
       }
     return false;
   };
-  for (let i = 0; i + 1 < xs.length; i++) for (let j = 0; j + 1 < zs.length; j++) if (wet(i, j)) sheet.quad(point(i, j), point(i + 1, j), point(i, j + 1), point(i + 1, j + 1));
+  for (let i = 0; i + 1 < xs.length; i++)
+    for (let j = 0; j + 1 < zs.length; j++) {
+      if (wet(i, j)) sheet.quad(point(i, j), point(i + 1, j), point(i, j + 1), point(i + 1, j + 1));
+      if (j % 8 === 7) yield;
+    }
   return sheet.done();
 }
 
@@ -306,20 +312,29 @@ function lake(land: ValleyLand): THREE.BufferGeometry {
 // ---- The part.
 
 /** The land's heights as a picture for the shader: half as many bits as the numbers it is made from, which is three centimetres on the lake's shore and less than one everywhere else. */
-function landPicture(land: ValleyLand): THREE.DataTexture {
+function* landPicture(land: ValleyLand): Work<THREE.DataTexture> {
   const bits = new Uint16Array(land.heights.length);
-  for (let i = 0; i < bits.length; i++) bits[i] = THREE.DataUtils.toHalfFloat(land.heights[i]);
+  const some = (from: number, to: number) => {
+    for (let i = from; i < to; i++) bits[i] = THREE.DataUtils.toHalfFloat(land.heights[i]);
+  };
+  for (let from = 0; from < bits.length; from += 32 * land.count) {
+    some(from, Math.min(bits.length, from + 32 * land.count));
+    yield;
+  }
   const picture = new THREE.DataTexture(bits, land.count, land.count, THREE.RedFormat, THREE.HalfFloatType);
   picture.minFilter = picture.magFilter = THREE.LinearFilter;
   picture.needsUpdate = true;
   return picture;
 }
 
-export function makeWater({ land, light }: ValleyAsks): ValleyPart {
+export async function makeWater({ land, light, pace }: ValleyAsks): Promise<ValleyPart> {
   const object = new THREE.Group();
   object.name = 'Water';
-  const picture = landPicture(land);
-  const mirror: LakeMirror = makeLakeMirror(land, light);
+  const picture = await paced(pace, landPicture(land));
+  const mirror: LakeMirror = await makeLakeMirror(land, light, pace);
+  // (Where all of it lies is found out when it is first asked for, and then remembered.)
+  watersOf(land);
+  if (pace.due) await pace.rest();
   const add = (name: string, geometry: THREE.BufferGeometry, material: THREE.Material): THREE.Mesh => {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.name = name;
@@ -329,8 +344,9 @@ export function makeWater({ land, light }: ValleyAsks): ValleyPart {
     object.add(mesh);
     return mesh;
   };
-  const inland = add('Rivers_And_Moats', riversAndMoats(land), waterMaterial('river', land, picture));
-  const seaMesh = add('Sea', sea(land), waterMaterial('sea', land, picture));
+  const inland = add('Rivers_And_Moats', await paced(pace, riversAndMoats(land)), waterMaterial('river', land, picture));
+  const seaMesh = add('Sea', await paced(pace, sea(land)), waterMaterial('sea', land, picture));
+  if (pace.due) await pace.rest();
   const still = add('Mirror_Lake', lake(land), waterMaterial('lake', land, picture, mirror));
   // Each is drawn once at the start wherever the eye is, so that its shader is ready before it first comes in sight.
   for (const mesh of [seaMesh, still]) {

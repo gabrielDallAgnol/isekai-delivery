@@ -6,6 +6,7 @@ import { smallGate, SIGHT_KINDS } from './landmarksSights';
 import { gateSites, landmarkSites, offRoad, type Lookout, type Mouth, type Site } from './landmarksSites';
 import { hide, lookout, mouth } from './landmarksSmall';
 import { bankWall, wallGate, whiteWall } from './landmarksWalls';
+import { paced, type Work as Slow } from './paceWork';
 import type { ValleyAsks, ValleyEye, ValleyPart } from './part';
 import type { ValleyLand } from './valleyLand';
 
@@ -53,7 +54,7 @@ interface Group {
   undo?: Array<() => void>;
 }
 
-export async function makeLandmarks({ land, light, obstacles }: ValleyAsks): Promise<ValleyPart> {
+export async function makeLandmarks({ land, light, obstacles, pace }: ValleyAsks): Promise<ValleyPart> {
   const object = new THREE.Group();
   object.name = 'Landmarks';
   const material = kitMaterial();
@@ -69,16 +70,16 @@ export async function makeLandmarks({ land, light, obstacles }: ValleyAsks): Pro
     object.add(made);
     return made;
   };
-  /** Finish something at once: the far versions. */
-  const now = (work: Work): THREE.BufferGeometry | null => {
+  /** Finish something before anything else is done: the far versions. */
+  const whole = function* (work: Work): Slow<THREE.BufferGeometry | null> {
     const k = new Kit(null, ground);
-    const going = work(k);
-    if (going) while (!going.next().done);
-    return k.finish();
+    yield* work(k) || [];
+    return yield* k.finishing();
   };
 
   // ---- What stands where.
   const sites = landmarkSites(land);
+  if (pace.due) await pace.rest();
   const behind = new Hidden(land);
   const small: Array<{ x: number; y: number; z: number; r: number; work: Work }> = [];
   for (const site of sites) {
@@ -95,7 +96,7 @@ export async function makeLandmarks({ land, light, obstacles }: ValleyAsks): Pro
       small.push({ x: site.x, y: site.y, z: site.z, r, work: near });
       continue;
     }
-    const plain = kind.far ? now(at((k) => kind.make(k, true, site, land))) : null;
+    const plain = kind.far ? await paced(pace, whole(at((k) => kind.make(k, true, site, land)))) : null;
     groups.push({ name: site.name, works: [near], x: site.x, y: site.y, z: site.z, r, sees: kind.sees * more, mesh: null, far: plain && mesh(plain, `${site.name} far`, false), hidden: false, told: false, gap: 0 });
     if (!plain) continue;
     const group = groups[groups.length - 1];
@@ -105,6 +106,7 @@ export async function makeLandmarks({ land, light, obstacles }: ValleyAsks): Pro
   }
   const decks: Deck[] = [];
   const bridges = findBridges(land);
+  if (pace.due) await pace.rest();
   for (const bridge of bridges) small.push({ x: bridge.x, y: bridge.y, z: bridge.z, r: bridge.r + 4, work: (k) => buildBridge(k, land, bridge, k.tells ? decks : null) });
   for (const wall of castleWalls(land)) small.push(wall);
   // The small things, by the square of ground they are on.
@@ -118,14 +120,15 @@ export async function makeLandmarks({ land, light, obstacles }: ValleyAsks): Pro
     const r = Math.max(...things.map((t) => Math.hypot(t.x - x, t.z - z) + t.r));
     groups.push({ name: `square ${key}`, works: things.map((t) => t.work), x, y, z, r, sees: SEES * more, mesh: null, far: null, hidden: false, told: false, gap: 0 });
   }
-  const over = now((k) => farBridges(k, land, bridges));
+  if (pace.due) await pace.rest();
+  const over = await paced(pace, whole((k) => farBridges(k, land, bridges)));
   if (over) mesh(over, 'bridges far', false).material = kitMaterial(SEES * more - 5);
-  const gates = thousandGates(land, material, object, (x, z, radius) => obstacles.post({ x, z, radius }), more);
+  const gates = await paced(pace, thousandGates(land, material, object, (x, z, radius) => obstacles.post({ x, z, radius }), more));
 
   // ---- As the eye goes about.
   let bytes = 0;
   object.traverse((o) => (o instanceof THREE.Mesh ? (bytes += bytesOf(o.geometry)) : 0));
-  let job: { group: Group; k: Kit; at: number; going: Generator<void> | null } | null = null;
+  let job: { group: Group; k: Kit; at: number; going: Generator<void> | null; finishing: Slow<THREE.BufferGeometry | null> | null } | null = null;
   const seen = new THREE.Vector3(NaN, 0, 0);
   const wanted: Group[] = [];
   const nearest = (a: Group, b: Group) => a.gap - b.gap;
@@ -163,7 +166,7 @@ export async function makeLandmarks({ land, light, obstacles }: ValleyAsks): Pro
     while (wanted.length) {
       if (!job) {
         const group = wanted[0];
-        job = { group, k: new Kit(group.told ? null : obstacles, ground), at: 0, going: null };
+        job = { group, k: new Kit(group.told ? null : obstacles, ground), at: 0, going: null, finishing: null };
       }
       const { group, k } = job;
       if (job.going) {
@@ -172,7 +175,12 @@ export async function makeLandmarks({ land, light, obstacles }: ValleyAsks): Pro
         // (One that is made in one go may have moved to a place of its own.)
         job.going = group.works[job.at++](k) || null;
       } else {
-        const geometry = k.finish();
+        job.finishing ??= k.finishing();
+        const { done, value: geometry } = job.finishing.next();
+        if (!done) {
+          if (performance.now() - from >= spare) return;
+          continue;
+        }
         group.told = true;
         group.undo = k.undo;
         if (geometry) bytes += bytesOf(geometry);
@@ -181,7 +189,7 @@ export async function makeLandmarks({ land, light, obstacles }: ValleyAsks): Pro
         job = null;
         show(group);
       }
-      if (performance.now() - from > spare) return;
+      if (performance.now() - from >= spare) return;
     }
   };
   /** Railings are for a car on the deck, and piers for one under it. */
@@ -281,14 +289,18 @@ function castleWalls(land: ValleyLand): Array<{ x: number; y: number; z: number;
 }
 
 /** The tunnel of red gates: one gate, drawn as often as there are gates, in lengths that are left out when out of sight. */
-function thousandGates(land: ValleyLand, material: THREE.Material, object: THREE.Group, post: (x: number, z: number, radius: number) => void, more: number) {
+function* thousandGates(land: ValleyLand, material: THREE.Material, object: THREE.Group, post: (x: number, z: number, radius: number) => void, more: number) {
   const shape = (n: number) => {
     const k = new Kit(null, () => 0);
     smallGate(k, n);
     return k.finish()!;
   };
-  const [near, far] = [shape(7), shape(0)];
+  const near = shape(7);
+  yield;
+  const far = shape(0);
+  yield;
   const all = gateSites(land);
+  yield;
   const LENGTH = 25;
   const lengths: Array<{ x: number; z: number; r: number; near: THREE.InstancedMesh; far: THREE.InstancedMesh }> = [];
   const m = new THREE.Matrix4();
@@ -308,6 +320,7 @@ function thousandGates(land: ValleyLand, material: THREE.Material, object: THREE
     const pair = { near: make(near, true), far: make(far, false) };
     const { center, radius } = pair.near.boundingSphere!;
     lengths.push({ ...pair, x: center.x, z: center.z, r: radius });
+    yield;
   }
   for (const { x, z, turn } of all) for (const s of [1, -1]) post(x + Math.cos(turn) * 3.35 * s, z - Math.sin(turn) * 3.35 * s, 0.3);
   return {

@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { groundTiles } from '../look/ground';
+import { paintTiles } from '../look/ground';
+import type { Pace } from './pace';
+import { atOnce, paced, type Work } from './paceWork';
 import { ON_BRIDGE, type ValleyLand } from './valleyLand';
 
 /**
@@ -40,33 +42,35 @@ export interface TerrainMaps {
   mould: THREE.Texture;
   /** What they take on the graphics chip, bytes. */
   bytes: number;
-  /** How long each took to make, milliseconds. */
+  /** How long each took to make, milliseconds. (With the waiting, if it was made a little at a time.) */
   took: Record<string, number>;
 }
 
+type Numbers = Uint8Array | Uint16Array;
 /** The numbers of a picture that are let go once the graphics chip has them, and worked out again if it ever loses them (a phone may take them back while the page is hidden). */
 class Kept {
-  private held: Uint8Array | Uint16Array | null;
+  private held: Numbers | null;
   /** How many there are, for whoever only wants to know that. */
   readonly bytes: number;
   constructor(
     readonly width: number,
     readonly height: number,
-    private make: () => Uint8Array | Uint16Array
+    made: Numbers,
+    private make: () => Work<Numbers>
   ) {
-    this.held = make();
-    this.bytes = this.held.byteLength;
+    this.held = made;
+    this.bytes = made.byteLength;
   }
-  get data(): Uint8Array | Uint16Array {
-    return (this.held ??= this.make());
+  get data(): Numbers {
+    return (this.held ??= atOnce(this.make()));
   }
   letGo(): void {
     this.held = null;
   }
 }
 
-function picture(side: number, format: THREE.PixelFormat, make: () => Uint8Array | Uint16Array, sharp = 1): THREE.DataTexture {
-  const kept = new Kept(side, side, make);
+async function picture(pace: Pace, side: number, format: THREE.PixelFormat, make: () => Work<Numbers>, sharp = 1): Promise<THREE.DataTexture> {
+  const kept = new Kept(side, side, await paced(pace, make()), make);
   const map = new THREE.DataTexture(null, side, side, format);
   map.image = kept as unknown as typeof map.image;
   map.minFilter = THREE.LinearMipmapLinearFilter;
@@ -86,21 +90,27 @@ const ease = (a: number, b: number, t: number) => {
 
 // ---- The shape of the land.
 
-function heightUnits(land: ValleyLand): Uint16Array {
-  const { heights } = land;
+function* heightUnits(land: ValleyLand): Work<Uint16Array> {
+  const { heights, count } = land;
   const out = new Uint16Array(heights.length);
-  for (let i = 0; i < out.length; i++) out[i] = Math.round((heights[i] - HIGH_BASE) / HIGH_UNIT);
+  const some = (from: number, to: number) => {
+    for (let i = from; i < to; i++) out[i] = Math.round((heights[i] - HIGH_BASE) / HIGH_UNIT);
+  };
+  for (let from = 0; from < out.length; from += 64 * count) {
+    some(from, Math.min(out.length, from + 64 * count));
+    yield;
+  }
   return out;
 }
 
 /** x and z of the way each corner faces; up is what is left of one. */
-function facings(land: ValleyLand): Uint8Array {
+function* facings(land: ValleyLand): Work<Uint8Array> {
   const { count: n, heights: h, step } = land;
   const out = new Uint8Array(n * n * 2);
-  for (let j = 0, k = 0; j < n; j++) {
+  const row = (j: number) => {
     const up = j ? n : 0;
     const down = j < n - 1 ? n : 0;
-    for (let i = 0; i < n; i++, k++) {
+    for (let i = 0, k = j * n; i < n; i++, k++) {
       const left = i ? 1 : 0;
       const right = i < n - 1 ? 1 : 0;
       const dx = (h[k - left] - h[k + right]) / ((left + right) * step);
@@ -109,6 +119,10 @@ function facings(land: ValleyLand): Uint8Array {
       out[k * 2] = Math.round(128 + dx * long);
       out[k * 2 + 1] = Math.round(128 + dz * long);
     }
+  };
+  for (let j = 0; j < n; j++) {
+    row(j);
+    if (j % 32 === 31) yield;
   }
   return out;
 }
@@ -193,9 +207,14 @@ function near(p: Piece, reach: number, x0: number, z0: number, step: number, cou
  * points, two metres apart, an edge and a wheel rut are still straight lines. Where two roads meet, whichever's edge is
  * nearer (or whoever is deeper inside) has the say, which makes one outline of the two.
  */
-function roadMap(land: ValleyLand, all: Piece[], side: number, crossed?: Uint8Array): Uint8Array {
+function* roadMap(land: ValleyLand, all: Piece[], side: number, crossed?: Uint8Array): Work<Uint8Array> {
   const out = new Uint8Array(side * side * 2);
-  for (let i = 0; i < out.length; i += 2) (out[i] = 255), (out[i + 1] = 128);
+  // (Nowhere near a road: 255, and 128 for the middle of it.)
+  const both = new Uint16Array(out.buffer).fill(255 + 128 * 256, 0, 1);
+  for (let full = 1; full < both.length; full *= 2) {
+    both.copyWithin(full, 0, full);
+    yield;
+  }
   const step = ((land.count - 1) * land.step) / side;
   const owner = crossed ? new Uint8Array(side * side) : null;
   const [inside, coarse] = [(ROAD_IN - 0.6) * ROAD_FINE, land.coverGrid('wood')];
@@ -215,32 +234,38 @@ function roadMap(land: ValleyLand, all: Piece[], side: number, crossed?: Uint8Ar
       out[at * 2 + 1] = Math.max(1, Math.min(255, 128 + Math.round(across * ROAD_FINE)));
       if (owner) owner[at] = id;
     });
+    yield;
   }
   return out;
 }
 
 // ---- What covers it.
 
-function covers(land: ValleyLand): Uint8Array {
+function* covers(land: ValleyLand): Work<Uint8Array> {
   const each = (['wood', 'sand', 'bare', 'dry'] as const).map((name) => land.coverGrid(name).share);
   const out = new Uint8Array(each[0].length * 4);
-  for (let i = 0; i < each[0].length; i++) for (let c = 0; c < 4; c++) out[i * 4 + c] = each[c][i];
   // The dry grass is a square on the plan, with a frayed edge. From a lookout it is still a square, so its outline is
   // bent here, by up to eighty metres.
   const { count, step } = land.coverGrid('dry');
   const bend = (a: number, b: number) => 46 * Math.sin(a / 71 + 1.3 * Math.sin(b / 97)) + 34 * Math.sin(b / 43 + a / 160);
-  for (let j = 0, at = 0; j < count; j++)
-    for (let i = 0; i < count; i++, at++) {
+  const row = (j: number) => {
+    for (let i = 0, at = j * count; i < count; i++, at++) {
+      for (let c = 0; c < 3; c++) out[at * 4 + c] = each[c][at];
       const [x, z] = [i * step, j * step];
       out[at * 4 + 3] = each[3][Math.min(count - 1, Math.max(0, Math.round((z + bend(x, z)) / step))) * count + Math.min(count - 1, Math.max(0, Math.round((x + bend(z + 900, x)) / step)))];
     }
+  };
+  for (let j = 0; j < count; j++) {
+    row(j);
+    if (j % 8 === 7) yield;
+  }
   return out;
 }
 
 /** How strongly a highway is written that is no street: less than one with houses along it, which is paved like a street. */
 const COUNTRY = 190;
 /** Fields; ground that is built on (near a street with houses); highways, those of a city stronger; and where roads cross and everything is trodden alike. */
-function works(land: ValleyLand, all: Piece[], crossed: Uint8Array): Uint8Array {
+function* works(land: ValleyLand, all: Piece[], crossed: Uint8Array): Work<Uint8Array> {
   const { count, step, share: field } = land.coverGrid('field');
   const [wood, dry, sand] = [land.coverGrid('wood').share, land.coverGrid('dry').share, land.coverGrid('sand').share];
   const out = new Uint8Array(count * count * 4);
@@ -256,9 +281,10 @@ function works(land: ValleyLand, all: Piece[], crossed: Uint8Array): Uint8Array 
         const much = (road.city ? 255 : COUNTRY) * (1 - ease(p.half + 2, p.half + 14, far));
         if (much > out[at * 4 + 2]) out[at * 4 + 2] = much;
       });
+    yield;
   }
-  for (let j = 0, at = 0; j < count; j++)
-    for (let i = 0; i < count; i++, at++) {
+  const row = (j: number) => {
+    for (let i = 0, at = j * count; i < count; i++, at++) {
       out[at * 4] = field[at];
       out[at * 4 + 1] *= 1 - Math.min(255, wood[at] + dry[at] + field[at] + sand[at] * 0.5) / 255;
       // (A crossing is told of a little way off, so that the ruts are gone before they would break.)
@@ -266,11 +292,16 @@ function works(land: ValleyLand, all: Piece[], crossed: Uint8Array): Uint8Array 
       if (!most) for (const by of [-1, 1, -count, count]) if (crossed[at + by]) most = 150;
       out[at * 4 + 3] = most;
     }
+  };
+  for (let j = 0; j < count; j++) {
+    row(j);
+    if (j % 32 === 31) yield;
+  }
   return out;
 }
 
 /** How high the nearest water stands, for the wet strip along it and the bed under it. The sea's level where there is none. */
-function waterLevels(land: ValleyLand): Uint8Array {
+function* waterLevels(land: ValleyLand): Work<Uint8Array> {
   const { count, step } = land.coverGrid('wood');
   const out = new Uint8Array(count * count);
   const units = (level: number) => Math.round(((level - WATER_FROM) / WATER_SPAN) * 255);
@@ -287,7 +318,12 @@ function waterLevels(land: ValleyLand): Uint8Array {
     const [x, z] = [mean(outer.x), mean(outer.z)];
     round(x, z, Math.hypot(outer.x[0] - x, outer.z[0] - z) + 6, land.moat);
   }
-  for (const river of land.rivers) for (let k = 0; k < river.x.length; k++) round(river.x[k], river.z[k], river.width / 2 + 34, river.level[k]);
+  yield;
+  for (const river of land.rivers)
+    for (let k = 0; k < river.x.length; k++) {
+      round(river.x[k], river.z[k], river.width / 2 + 34, river.level[k]);
+      if (k % 16 === 15) yield;
+    }
   // The lake: inside its ring, and from there up its shores as far as they are wet. Not over a bank and down behind it: the
   // road beside the lake lies lower than its water, and that is no lake bed.
   const { x, z } = land.lakeRing;
@@ -298,9 +334,11 @@ function waterLevels(land: ValleyLand): Uint8Array {
     return inside;
   };
   let shore: number[] = [];
-  for (let j = Math.ceil((Math.min(...z) - land.z0) / step); j <= (Math.max(...z) - land.z0) / step; j++)
+  for (let j = Math.ceil((Math.min(...z) - land.z0) / step); j <= (Math.max(...z) - land.z0) / step; j++) {
     for (let i = Math.ceil((Math.min(...x) - land.x0) / step); i <= (Math.max(...x) - land.x0) / step; i++)
       if (within(land.x0 + i * step, land.z0 + j * step)) (out[j * count + i] = v), shore.push(j * count + i);
+    if (j % 4 === 3) yield;
+  }
   for (let steps = 0; steps < 4; steps++) {
     const next: number[] = [];
     for (const at of shore)
@@ -312,6 +350,7 @@ function waterLevels(land: ValleyLand): Uint8Array {
         if (high < land.lake + 3) next.push(to);
       }
     shore = next;
+    yield;
   }
   return out;
 }
@@ -323,16 +362,16 @@ const NOISE = 256;
  * A square of it that repeats. Red and green: broad, in three sizes. Blue: fine, in two. Alpha: loose spots of every
  * size, each a cone, for stones and tufts (cut through it at some height and there they lie).
  */
-function unevenness(): Uint8Array {
+function* unevenness(): Work<Uint8Array> {
   let seed = 90127;
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const out = new Uint8Array(NOISE * NOISE * 4);
   const sum = new Float32Array(NOISE * NOISE);
-  const layer = (cells: number, much: number) => {
+  const layer = function* (cells: number, much: number): Work<void> {
     const grid = Float32Array.from({ length: cells * cells }, rand);
     const size = NOISE / cells;
     const soft = Float32Array.from({ length: size }, (_, k) => (k / size) ** 2 * (3 - (2 * k) / size));
-    for (let y = 0; y < NOISE; y++) {
+    const line = (y: number) => {
       const v = soft[y % size];
       const row = Math.floor(y / size) * cells;
       const next = (row + cells) % grid.length;
@@ -343,14 +382,19 @@ function unevenness(): Uint8Array {
         const above = grid[row + i] + (grid[row + i2] - grid[row + i]) * u;
         sum[y * NOISE + x] += much * (above + (grid[next + i] + (grid[next + i2] - grid[next + i]) * u - above) * v);
       }
+    };
+    for (let y = 0; y < NOISE; y++) {
+      line(y);
+      if (y % 32 === 31) yield;
     }
   };
-  [[8, 0.58, 16, 0.27, 32, 0.15], [8, 0.58, 16, 0.27, 32, 0.15], [32, 0.6, 64, 0.4]].forEach((sizes, c) => {
+  for (const [c, sizes] of [[8, 0.58, 16, 0.27, 32, 0.15], [8, 0.58, 16, 0.27, 32, 0.15], [32, 0.6, 64, 0.4]].entries()) {
     sum.fill(0);
-    for (let k = 0; k < sizes.length; k += 2) layer(sizes[k], sizes[k + 1]);
+    for (let k = 0; k < sizes.length; k += 2) yield* layer(sizes[k], sizes[k + 1]);
     // (Spread over the whole of 0 to 1: added up, it keeps to the middle.)
     for (let i = 0; i < sum.length; i++) out[i * 4 + c] = 255 * Math.min(1, Math.max(0, (sum[i] - 0.5) * 1.5 + 0.5));
-  });
+    yield;
+  }
   const spots = 16;
   const size = NOISE / spots;
   // (Each is written on the points round it, across the picture's edges too.)
@@ -364,22 +408,23 @@ function unevenness(): Uint8Array {
         const at = (((y + NOISE) % NOISE) * NOISE + ((x + NOISE) % NOISE)) * 4 + 3;
         if (much > 0) out[at] = Math.max(out[at], 255 * Math.min(1, much));
       }
+    if (n % 16 === 15) yield;
   }
   return out;
 }
 
 /** The game's own painted tiles, smaller for a phone: a tile of 2.6 m needs no thousand points there. */
-function tiles(side: number, light: boolean): Pick<TerrainMaps, 'turf' | 'earth' | 'mould'> {
-  const all = groundTiles(side);
+async function tiles(side: number, light: boolean, pace: Pace): Promise<Pick<TerrainMaps, 'turf' | 'earth' | 'mould'>> {
+  const all = await paced(pace, paintTiles(side));
   if (light) for (const map of Object.values(all)) map.anisotropy = 2;
   return all;
 }
 
-export function makeTerrainMaps(land: ValleyLand, light: boolean): TerrainMaps {
+export async function makeTerrainMaps(land: ValleyLand, light: boolean, pace: Pace): Promise<TerrainMaps> {
   const took: Record<string, number> = {};
-  const timed = <T>(name: string, make: () => T): T => {
+  const timed = async <T>(name: string, make: () => Promise<T>): Promise<T> => {
     const from = performance.now();
-    const made = make();
+    const made = await make();
     took[name] = Math.round(performance.now() - from);
     return made;
   };
@@ -391,30 +436,30 @@ export function makeTerrainMaps(land: ValleyLand, light: boolean): TerrainMaps {
   const sharp = light ? 2 : 8;
   const even = light ? 1 : 2;
 
-  const heights = timed('heights', () => picture(count, THREE.RedIntegerFormat, () => heightUnits(land)));
+  const heights = await timed('heights', () => picture(pace, count, THREE.RedIntegerFormat, () => heightUnits(land)));
   heights.type = THREE.UnsignedShortType;
   heights.internalFormat = 'R16UI';
   heights.minFilter = heights.magFilter = THREE.NearestFilter;
   heights.generateMipmaps = false;
-  const normals = timed('normals', () => picture(count, THREE.RGFormat, () => facings(land), even));
+  const normals = await timed('normals', () => picture(pace, count, THREE.RGFormat, () => facings(land), even));
 
   const all = pieces(land);
   const crossed = new Uint8Array(cells * cells);
   let first: Uint8Array | null = crossed;
-  const roads = timed('roads', () =>
-    picture(side, THREE.RGFormat, () => {
+  const roads = await timed('roads', () =>
+    picture(pace, side, THREE.RGFormat, () => {
       const into = first ?? undefined;
       first = null;
       return roadMap(land, all, side, into);
     }, sharp)
   );
-  const cover = picture(cells, THREE.RGBAFormat, () => covers(land));
-  const works_ = timed('works', () => picture(cells, THREE.RGBAFormat, () => works(land, all, crossed)));
-  const waters = timed('waters', () => picture(cells, THREE.RedFormat, () => waterLevels(land)));
-  const noise = timed('noise', () => picture(NOISE, THREE.RGBAFormat, unevenness, even));
+  const cover = await picture(pace, cells, THREE.RGBAFormat, () => covers(land));
+  const works_ = await timed('works', () => picture(pace, cells, THREE.RGBAFormat, () => works(land, all, crossed)));
+  const waters = await timed('waters', () => picture(pace, cells, THREE.RedFormat, () => waterLevels(land)));
+  const noise = await timed('noise', () => picture(pace, NOISE, THREE.RGBAFormat, unevenness, even));
   noise.wrapS = noise.wrapT = THREE.RepeatWrapping;
   const tile = light ? 512 : 1024;
-  const painted = timed('painted', () => tiles(tile, light));
+  const painted = await timed('painted', () => tiles(tile, light, pace));
 
   const third = 4 / 3;
   const bytes = count * count * 2 + (count * count * 2 + side * side * 2 + cells * cells * 9 + NOISE * NOISE * 4 + 3 * tile * tile * 4) * third;

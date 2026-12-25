@@ -2,8 +2,10 @@ import type { LabDrive } from '../car/labDrive';
 import { DISTRICTS, QUARTERS, SIGHTS, VALLEY, VIEWS, WILDS, type PlaceName } from '../map/valley';
 import { drawnSights } from '../map/sights';
 import { desk } from './jobsDesk';
+import type { Pace } from './pace';
+import { atOnce, paced, type Work } from './paceWork';
 import type { ValleyLand } from './valleyLand';
-import { drawDot, drawGoal, drawLand, GOAL_PAINT, goalSvg, INK, LOOKOUT_PAINT, makeInk, makeSheet, nearestRoad, PAPER, WAITS_PAINT } from './valleyMapPaint';
+import { drawDot, drawGoal, drawLand, GOAL_PAINT, goalSvg, INK, LOOKOUT_PAINT, makeInk, makeSheet, type MapInk, nearestRoad, PAPER, WAITS_PAINT } from './valleyMapPaint';
 
 export interface ValleyMapAsks {
   land: ValleyLand;
@@ -11,6 +13,12 @@ export interface ValleyMapAsks {
   base: string;
   /** Put the car somewhere, facing a way (radians, as LabDrive.heading: 0 is north, growing to the left). */
   go(x: number, z: number, heading: number): void;
+  /** What `paintValleyMap` has painted before, if there was time for that; else it is painted now, in one go. */
+  painted?: MapPainted;
+}
+export interface MapPainted {
+  ink: MapInk;
+  sheet: HTMLCanvasElement;
 }
 export interface Marked {
   x: number;
@@ -150,17 +158,23 @@ const CSS = `
 }
 `;
 
-export function makeValleyMap({ land, drive, go }: ValleyMapAsks): ValleyMap {
+function* painting(land: ValleyLand): Work<MapPainted> {
+  const ink = yield* makeInk(land);
+  return { ink, sheet: yield* makeSheet(land, ink, SHEET, 0.27 / SHEET) };
+}
+/** The painting of the maps, which is nearly all there is to do for them, a little at a time: for `painted`. */
+export const paintValleyMap = (land: ValleyLand, pace: Pace): Promise<MapPainted> => paced(pace, painting(land));
+
+export function makeValleyMap({ land, drive, go, painted = atOnce(painting(land)) }: ValleyMapAsks): ValleyMap {
   const style = document.createElement('style');
   style.textContent = CSS;
   document.head.appendChild(style);
-  const ink = makeInk(land);
+  const { ink, sheet } = painted;
 
   // ==== The small map ================================================================================================
   const el = document.createElement('button');
   el.id = 'v-mini';
   el.setAttribute('aria-label', 'Open the map');
-  const sheet = makeSheet(land, ink, SHEET, 0.27 / SHEET);
   const north = document.createElement('b');
   north.textContent = 'N';
   const goal = document.createElement('span');
