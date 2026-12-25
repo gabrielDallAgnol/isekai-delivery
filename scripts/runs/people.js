@@ -31,10 +31,12 @@ out.frame = { calls: cost.calls, triangles: cost.triangles, meshes: cost.meshes,
 out.doing = tally();
 
 // ---- The streets, the walkways and who is on them.
+// (How far from the middle of the main street its road ends. Everything below that stands beside the walkway goes by it.)
+const edge = walks.sides.find((s) => s.along === 'z').road;
 g.place(0, 34, 0);
 frames(0.3);
 await shot(`${tag}_1_street`);
-g.view([-0.8, 1.7, 27, -4.6, 1.0, 12]);
+g.view([1.5 - edge, 1.7, 27, -2.3 - edge, 1.0, 12]);
 await shot(`${tag}_2_street_side`);
 // A home's door on the main street: its planks over the channel, the stone to step up by.
 const trades = ['shop', 'inn', "merchant's house", 'storehouse', 'tea house'];
@@ -42,7 +44,7 @@ const home = walks.fronts.find((f) => f.side === 0 && f.door && f.door.z > 10 &&
 if (home) {
   g.place(0, home.door.z + 11, 0);
   frames(0.2);
-  g.view([-0.5, 1.25, home.door.z + 2.9, -3.3, 0.25, home.door.z - 0.2]);
+  g.view([1.8 - edge, 1.25, home.door.z + 2.9, -1 - edge, 0.25, home.door.z - 0.2]);
   await shot(`${tag}_3_walkway`);
   out.door = { house: home.print.name, at: [+home.door.x.toFixed(1), +home.door.z.toFixed(1)] };
 }
@@ -65,7 +67,7 @@ if (pair) {
   g.place(Math.sign(mid.x) * -0.2, mid.z + 9, 0);
   frames(0.2);
   // (From the road, square on to the two of them.)
-  const road = Math.abs(mid.x) < 5 ? { x: Math.sign(mid.x) * 0.3, z: mid.z + 0.5 } : { x: mid.x + 2.4, z: mid.z + 3.4 };
+  const road = Math.abs(mid.x) < edge + 2.7 ? { x: Math.sign(mid.x) * (edge - 2), z: mid.z + 0.5 } : { x: mid.x + 2.4, z: mid.z + 3.4 };
   g.view([road.x, 1.45, road.z, mid.x, 0.9, mid.z]);
   await shot(`${tag}_5_talking`);
   out.talking = pair.map((p) => `${p.kind} at ${p.x} ${p.z}`);
@@ -78,7 +80,7 @@ g.view(null);
 
 // ---- The car coming at someone on a walkway: slowly, then fast. Before, the dodge, after; and once from the car.
 // (Someone on the east side of the main street, which by day is the side in the sun.)
-const walker = () => all().find((p) => p.doing === 'walk' && Math.abs(p.x - 3.2) < 0.3 && p.z > 14 && p.z < 40 && p.kind !== 'child' && !all().some((q) => q.i !== p.i && Math.hypot(q.x - p.x, q.z - p.z) < 1.2));
+const walker = () => all().find((p) => p.doing === 'walk' && Math.abs(p.x - edge - 0.9) < 0.3 && p.z > 14 && p.z < 40 && p.kind !== 'child' && !all().some((q) => q.i !== p.i && Math.hypot(q.x - p.x, q.z - p.z) < 1.2));
 const comeAt = async (speed, name, fromCar) => {
   frames(240, () => walker());
   const who = walker();
@@ -86,7 +88,7 @@ const comeAt = async (speed, name, fromCar) => {
   const me = () => people.list()[who.i];
   const side = Math.sign(who.x);
   const lead = speed * (speed < 7 ? 2.0 : 0.9 + 0.012 * speed) + 2.25;
-  g.place(side * 2.4, who.z + lead + speed * 0.9, 0);
+  g.place(side * (edge + 0.1), who.z + lead + speed * 0.9, 0);
   const on = (seconds, until) => {
     for (let i = 0; i < Math.round(seconds * 60) && !until?.(); i++) {
       drive.speed = speed;
@@ -95,7 +97,7 @@ const comeAt = async (speed, name, fromCar) => {
   };
   const said = [`a ${who.kind}, the car ${(drive.z - who.z).toFixed(1)} m off at ${speed} m/s`];
   // (From the road, a few strides past the person, looking back at the car as it comes.)
-  const ahead = () => g.view(fromCar ? null : [-side * 1.2, 1.75, me().z - 4.6, side * 3.0, 0.85, me().z + 4]);
+  const ahead = () => g.view(fromCar ? null : [side * (edge - 3.5), 1.75, me().z - 4.6, side * (edge + 0.7), 0.85, me().z + 4]);
   on(0.6);
   // (The car was put down already at speed, which no driver can do: whoever it was put down beside is not counted.)
   Object.assign(people.stats, { nearest: Infinity, nearestAfter: Infinity });
@@ -112,7 +114,7 @@ const comeAt = async (speed, name, fromCar) => {
   }
   on(8, () => drive.z < me().z - (speed < 7 ? 4 : 7));
   said.push(`${me().doing} as the car went by; the nearest anyone was to the car on the way, ${people.stats.nearest.toFixed(2)} m (${people.stats.nearestWas})`);
-  g.view([-side * 1.2, 1.75, me().z + 5.2, side * 2.8, 0.85, me().z - 5]);
+  g.view([side * (edge - 3.5), 1.75, me().z + 5.2, side * (edge + 0.5), 0.85, me().z - 5]);
   await shot(`${name}_3_after`);
   on(1);
   frames(6, () => me().doing === 'walk' || me().doing === 'dwell');
@@ -155,7 +157,7 @@ let putBack = 0;
 for (let i = 0; i < 3600; i++) {
   // The driver weaves: it steers for a place ten metres on that swings from one walkway to the other every five
   // seconds, never more than a little across the street. If it leaves the street all the same, it is put back.
-  const want = 3.4 * Math.sin((i / 60) * ((2 * Math.PI) / 5));
+  const want = (edge + 1.1) * Math.sin((i / 60) * ((2 * Math.PI) / 5));
   const across = Math.max(-0.3, Math.min(0.3, Math.atan2(want - drive.x, 10)));
   let turn = (north ? -across : Math.PI + across) - drive.heading;
   turn = Math.atan2(Math.sin(turn), Math.cos(turn));
@@ -164,7 +166,7 @@ for (let i = 0; i < 3600; i++) {
   g.step(1 / 60, false);
   if (walks.kind(drive.x, drive.z) === 'walk') onWalk++;
   widest = Math.max(widest, Math.abs(drive.x));
-  const lost = Math.abs(drive.x) > 7.5 || Math.abs(turn) > 1.2;
+  const lost = Math.abs(drive.x) > edge + 5.2 || Math.abs(turn) > 1.2;
   if (lost) putBack++;
   if (lost) g.place(0, drive.z, north ? 0 : 180);
   if ((north && drive.z < -120) || (!north && drive.z > 95)) {
@@ -176,7 +178,7 @@ keys('');
 out.minute = { ...people.stats, nearest: +people.stats.nearest.toFixed(2), nearestAfter: +people.stats.nearestAfter.toFixed(2), secondsWithTheCarsMiddleOnAWalkway: +(onWalk / 60).toFixed(1), furthestFromTheMiddleOfTheStreet: +widest.toFixed(2), timesPutBackInTheStreet: putBack };
 // And slowly along one walkway, which is where a step aside is seen.
 Object.assign(people.stats, { nearest: Infinity, nearestAfter: Infinity, steps: 0, leaps: 0, snatched: 0, ducked: 0 });
-g.place(-2.4, 95, 0);
+g.place(-edge - 0.1, 95, 0);
 for (let i = 0; i < 1800; i++) {
   drive.speed = 4;
   g.step(1 / 60, false);
@@ -187,7 +189,7 @@ out.crawl = { ...people.stats, nearest: +people.stats.nearest.toFixed(2), neares
 g.place(0, -36, 0);
 frames(0.5);
 const road = drive.y;
-g.place(3.55, -36, 0);
+g.place(edge + 1.25, -36, 0);
 frames(0.5);
 out.rise = { road: +road.toFixed(3), walkway: +drive.y.toFixed(3), walkwayIs: walks.high, carAt: [+drive.x.toFixed(2), +drive.z.toFixed(2)] };
 return out;

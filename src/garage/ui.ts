@@ -501,7 +501,7 @@ export class Ui {
     if (s.side === 'feel') {
       const preset = PRESETS.find((p) => same(p.dials, car.dials));
       const own = car.setups.flatMap((d, i) => (d ? [`<button class="one word ${same(d, car.dials) && !preset ? 'on' : ''}" data-act="recall" data-with="${i}">Setup ${i + 1}<em>Your own</em></button>`] : []));
-      return ['deep', `<div class="head">${back}${sides}${pay}</div><div class="row">${PRESETS.map((p) => `<button class="one word ${p === preset ? 'on' : ''}" data-act="preset" data-with="${p.name}">${p.title}<em>${p.says}</em></button>`).join('')}${own.join('')}<button class="one word" data-act="open" data-with="ecu">Every dial &rsaquo;<em>Easy or drift handling, and 13 dials to turn yourself.</em></button></div>`];
+      return ['deep', `<div class="head">${back}${sides}${pay}</div><div class="row">${PRESETS.map((p) => `<button class="one word ${p === preset ? 'on' : ''}" data-act="preset" data-with="${p.name}">${p.title}<em>${p.says}</em></button>`).join('')}${own.join('')}<button class="one word" data-act="open" data-with="ecu">Every dial &rsaquo;<em>Street or drift handling, and 13 dials to turn yourself.</em></button></div>`];
     }
     if (group) return this.looksRow(save, s, group, deep, tabs);
     return ['', `<div class="head">${back}${sides}${pay}</div>`];
@@ -616,8 +616,8 @@ export class Ui {
       return [
         'ECU',
         `<div id="g-setups">${this.setupsHead(save)}</div>
-        <div class="tabs"><button class="${s.easy ? 'on' : ''}" data-act="handling" data-with="easy" aria-pressed="${s.easy}">Easy handling</button><button class="${s.easy ? '' : 'on'}" data-act="handling" data-with="drift" aria-pressed="${!s.easy}">Drift handling</button></div>
-        <p class="says">${s.easy ? 'She helps: she holds her line, and slides while the handbrake is held.' : 'No help: firm steering with the throttle down is enough to slide.'}</p>
+        <div class="tabs"><button class="${s.easy ? 'on' : ''}" data-act="handling" data-with="easy" aria-pressed="${s.easy}">Street handling</button><button class="${s.easy ? '' : 'on'}" data-act="handling" data-with="drift" aria-pressed="${!s.easy}">Drift handling</button></div>
+        <p class="says">${s.easy ? 'Fast, and she holds her line. Tap the handbrake in a bend and she drifts for as long as you steer.' : 'No help: firm steering with the throttle down is enough to slide.'}</p>
         ${DIALS.map((d) => {
           const head = d.group === group ? '' : `<h3>${(group = d.group)}</h3>`;
           const idle = !!d.needs && !mine.fitted[d.needs];

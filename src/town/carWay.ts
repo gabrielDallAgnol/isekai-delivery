@@ -52,7 +52,7 @@ export class CarWay {
   track(drive: LabDrive, dt: number): void {
     const vx = this.known && dt > 0 ? (drive.x - this.x) / dt : 0;
     const vz = this.known && dt > 0 ? (drive.z - this.z) / dt : 0;
-    const jumped = Math.hypot(vx, vz) > 60;
+    const jumped = Math.hypot(vx, vz) > 90;
     this.putDown = jumped || !this.known ? 0.5 : Math.max(0, this.putDown - dt);
     this.vx = jumped ? 0 : vx;
     this.vz = jumped ? 0 : vz;

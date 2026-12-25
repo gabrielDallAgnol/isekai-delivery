@@ -18,14 +18,48 @@ import { layWalks, type Walks } from './walks';
  * builder.ts): what differs is which bays, how many, how many storeys, and the roof's shape and age.
  *
  * North is -z. The main street is the line x = 0.
+ *
+ * It is laid out to be driven fast through (the owner, 25 December 2026: "the town space does not help much"). The
+ * streets are three cars wide between their channels where a real post town's would be one, nothing is built on the
+ * corners, and a loop of open road with no square corner in it runs right round the town and its two gates, meeting
+ * every way out: docs/town.md, "Room to drive".
  */
 
-export const STREET = 7;
+export const STREET = 12;
+/** The cross street, the lanes behind, and the loop round the town. */
+const CROSS_WIDE = 11;
+const LANE = 8;
+const LOOP = 13;
+/** Nothing is built this near a corner where two streets meet, past the streets' own edges: it is seen round, and cut. */
+const CORNER = 4.5;
 /** The built-up stretch of the main street, the cross street's place on it, and how far that street runs each way. */
 const SOUTH = 96;
 const NORTH = -124;
 const CROSS = -12;
-const CROSS_REACH = 82;
+const CROSS_REACH = 80;
+/** The loop, as places it passes through: out of each gate and across each end of the cross street, swinging in and out on the way so that no stretch of it is only straight. */
+const LOOP_BY: RoadPoint[] = [
+  { x: 0, z: 119 },
+  { x: 42, z: 116 },
+  { x: 78, z: 96 },
+  { x: 92, z: 58 },
+  { x: 86, z: 20 },
+  { x: 91, z: -16 },
+  { x: 98, z: -58 },
+  { x: 88, z: -104 },
+  { x: 72, z: -140 },
+  { x: 36, z: -160 },
+  { x: 0, z: -156 },
+  { x: -36, z: -162 },
+  { x: -72, z: -146 },
+  { x: -90, z: -108 },
+  { x: -86, z: -66 },
+  { x: -93, z: -24 },
+  { x: -88, z: 18 },
+  { x: -94, z: 56 },
+  { x: -80, z: 94 },
+  { x: -44, z: 114 },
+];
 
 export interface TownPlan {
   footprints: Footprint[];
@@ -148,24 +182,24 @@ export function buildTown(builder: TownBuilder, seed = 1603, most = 170, cells =
   const centre = (t: number, other: number) => Math.hypot(t - CROSS, other) < 40;
   const mainKind = (z: number) => {
     const far = Math.abs(z - CROSS);
-    if (far < 36) return r() < 0.62 ? 'shop' : r() < 0.6 ? 'merchant' : 'inn';
-    if (far < 72) return r() < 0.35 ? 'shop' : r() < 0.5 ? 'merchant' : r() < 0.7 ? 'rowhouse' : 'farmhouse';
+    if (far < 36) return r() < 0.8 ? 'shop' : r() < 0.6 ? 'merchant' : 'inn';
+    if (far < 72) return r() < 0.55 ? 'shop' : r() < 0.5 ? 'merchant' : r() < 0.7 ? 'rowhouse' : 'farmhouse';
     return r() < 0.5 ? 'rowhouse' : r() < 0.7 ? 'farmhouse' : 'longhouse';
   };
-  const crossKind = (x: number) => (Math.abs(x) < 42 ? (r() < 0.4 ? 'rowhouse' : r() < 0.6 ? 'shop' : 'merchant') : r() < 0.55 ? 'rowhouse' : 'farmhouse');
+  const crossKind = (x: number) => (Math.abs(x) < 42 ? (r() < 0.2 ? 'rowhouse' : r() < 0.8 ? 'shop' : 'merchant') : r() < 0.55 ? 'rowhouse' : 'farmhouse');
   const laneKind = (t: number) => (centre(t, 40) && r() < 0.3 ? 'merchant' : r() < 0.42 ? 'rowhouse' : r() < 0.5 ? 'farmhouse' : r() < 0.6 ? 'storehouse' : r() < 0.6 ? 'shed' : 'longhouse');
-  const WEST = -40;
-  const EAST = 47;
+  const WEST = -50;
+  const EAST = 58;
   const streets: Street[] = [
     { along: 'z', at: 0, from: SOUTH, to: NORTH, width: STREET, kind: mainKind },
-    { along: 'x', at: CROSS, from: -CROSS_REACH, to: CROSS_REACH, width: STREET - 1, kind: crossKind },
-    { along: 'z', at: WEST, from: SOUTH - 18, to: NORTH + 18, width: 5, kind: laneKind },
-    { along: 'z', at: EAST, from: SOUTH - 18, to: NORTH + 18, width: 5, kind: laneKind },
-    { along: 'x', at: 46, from: WEST, to: EAST, width: 5, kind: laneKind },
-    { along: 'x', at: -78, from: WEST, to: EAST, width: 5, kind: laneKind },
+    { along: 'x', at: CROSS, from: -CROSS_REACH, to: CROSS_REACH, width: CROSS_WIDE, kind: crossKind },
+    { along: 'z', at: WEST, from: SOUTH - 18, to: NORTH + 18, width: LANE, kind: laneKind },
+    { along: 'z', at: EAST, from: SOUTH - 18, to: NORTH + 18, width: LANE, kind: laneKind },
+    { along: 'x', at: 46, from: WEST, to: EAST, width: LANE, kind: laneKind },
+    { along: 'x', at: -78, from: WEST, to: EAST, width: LANE, kind: laneKind },
   ];
   // The square, north-east of the crossing.
-  const square = { x0: STREET / 2 + 1.5, x1: EAST - 4, z0: CROSS - STREET / 2 - 1.5, z1: CROSS - 46 };
+  const square = { x0: STREET / 2 + 1.5, x1: EAST - 4, z0: CROSS - CROSS_WIDE / 2 - 1.5, z1: CROSS - 50 };
   /** Ground nothing may be built on: the streets themselves and the square. */
   const kept: Array<{ x: number; z: number; hx: number; hz: number }> = [{ x: (square.x0 + square.x1) / 2, z: (square.z0 + square.z1) / 2, hx: (square.x1 - square.x0) / 2, hz: (square.z0 - square.z1) / 2 }];
   for (const s of streets) {
@@ -173,6 +207,16 @@ export function buildTown(builder: TownBuilder, seed = 1603, most = 170, cells =
     const half = Math.abs(s.to - s.from) / 2 + 8;
     kept.push(s.along === 'z' ? { x: s.at, z: mid, hx: s.width / 2 + 0.4, hz: half } : { x: mid, z: s.at, hx: half, hz: s.width / 2 + 0.4 });
   }
+  // The two old roads as they run on out of the town (south, as far as the road from the pass is straight).
+  kept.push({ x: 0, z: NORTH - 100, hx: STREET / 2 + 0.4, hz: 100 }, { x: 0, z: SOUTH + 30, hx: STREET / 2 + 0.4, hz: 30 }, { x: 0, z: CROSS, hx: CROSS_REACH + 190, hz: CROSS_WIDE / 2 + 0.4 });
+  // The corners, left open; and the loop, a box for each few metres of it.
+  for (const s of streets) for (const o of streets) {
+    if (s.along !== 'z' || o.along !== 'x') continue;
+    if (o.at > Math.max(s.from, s.to) + 1 || o.at < Math.min(s.from, s.to) - 1 || s.at < Math.min(o.from, o.to) - 1 || s.at > Math.max(o.from, o.to) + 1) continue;
+    kept.push({ x: s.at, z: o.at, hx: s.width / 2 + CORNER, hz: o.width / 2 + CORNER });
+  }
+  const loop = winding([...LOOP_BY, LOOP_BY[0]], 4, true);
+  for (const p of loop) kept.push({ x: p.x, z: p.z, hx: LOOP / 2 + 1.5, hz: LOOP / 2 + 1.5 });
   const built: Array<{ x: number; z: number; hx: number; hz: number }> = [];
   const fits = (x: number, z: number, hx: number, hz: number, room = 0.35) => ![...kept, ...built].some((k) => Math.abs(k.x - x) < k.hx + hx + room && Math.abs(k.z - z) < k.hz + hz + room);
   const stand = (spec: BuildingSpec, x: number, z: number, angle: number): boolean => {
@@ -186,22 +230,35 @@ export function buildTown(builder: TownBuilder, seed = 1603, most = 170, cells =
     built.push({ x, z, hx, hz });
     return true;
   };
+  // First the houses that jobs are for and that a post town would not be without, where garage/goods.ts and
+  // garage/errands.ts say they are: an inn at the far end of the main street, one south of the crossing and one at it,
+  // and the two merchants' houses. The rest of each street fills in round them.
+  for (const [kind, side, z] of [['inn', -1, -100], ['inn', 1, 31], ['inn', 1, 9], ['merchant', -1, 30], ['merchant', 1, -112]] as const) {
+    const spec = make[kind]();
+    stand(spec, side * (STREET / 2 + 0.6 + widthOf(kit, spec.side) / 2 + (spec.awning ? 1.75 : 0.4)), z, side < 0 ? Math.PI / 2 : -Math.PI / 2);
+  }
   for (const s of streets) {
     for (const side of [-1, 1]) {
       // (Fronts face the street. On a street that runs north, the west side's fronts face east, a quarter turn.)
       const angle = s.along === 'z' ? (side < 0 ? Math.PI / 2 : -Math.PI / 2) : side < 0 ? 0 : Math.PI;
       const step = Math.sign(s.to - s.from);
       let t = s.from;
-      for (let guard = 0; guard < 140 && (s.to - t) * step > 4; guard++) {
-        const spec = make[s.kind(t)]();
-        const w = widthOf(kit, spec.front);
-        const d = widthOf(kit, spec.side);
-        const back = s.width / 2 + between(0.3, 1.0) + d / 2 + (spec.awning ? 1.75 : 0);
-        const mid = t + step * (w / 2);
-        const x = s.along === 'z' ? s.at + side * back : mid;
-        const z = s.along === 'z' ? mid : s.at + side * back;
-        if ((s.to - (t + step * w)) * step > 0 && stand(spec, x, z, angle)) t += step * (w + between(0.6, 2.2));
-        else t += step * 2.5;
+      for (let guard = 0; guard < 200 && (s.to - t) * step > 4; guard++) {
+        // (A few kinds are tried at each place before it is left empty: the wide streets take ground from the blocks,
+        // and a front with holes in it is not a street.)
+        let stood = 0;
+        for (let go = 0; go < 4 && !stood; go++) {
+          const spec = make[s.kind(t)]();
+          const w = widthOf(kit, spec.front);
+          const d = widthOf(kit, spec.side);
+          // (A front with no lean-to stands a stride further back: nearer than 0.9, `fits` has it standing in the street, and turned nearly every such house away.)
+          const back = s.width / 2 + between(0.3, 1.0) + d / 2 + (spec.awning ? 1.75 : 0.65);
+          const mid = t + step * (w / 2);
+          const x = s.along === 'z' ? s.at + side * back : mid;
+          const z = s.along === 'z' ? mid : s.at + side * back;
+          if ((s.to - (t + step * w)) * step > 0 && stand(spec, x, z, angle)) stood = w + between(0.6, 2.2);
+        }
+        t += step * (stood || 1.5);
       }
     }
   }
@@ -218,13 +275,13 @@ export function buildTown(builder: TownBuilder, seed = 1603, most = 170, cells =
   // What ground is free for the small things (props.ts): off the streets, out of the buildings, clear of each other.
   const ground = townGround(
     builder.footprints,
-    streets.map((s) => {
+    [...streets.map((s) => {
       // (The two old roads run on out of the town; the lanes stop at its edge.)
-      const out = s.width >= STREET - 1 ? 170 : 4;
+      const out = s.width >= CROSS_WIDE ? 170 : 4;
       const a = Math.min(s.from, s.to) - out;
       const b = Math.max(s.from, s.to) + out;
       return s.along === 'z' ? { x0: s.at, z0: a, x1: s.at, z1: b, width: s.width } : { x0: a, z0: s.at, x1: b, z1: s.at, width: s.width };
-    }),
+    }), ...loop.slice(1).map((p, i) => ({ x0: loop[i].x, z0: loop[i].z, x1: p.x, z1: p.z, width: LOOP }))],
     posts
   );
   // The well: a stone ring under a little roof on two posts.
@@ -258,7 +315,7 @@ export function buildTown(builder: TownBuilder, seed = 1603, most = 170, cells =
   }
 
   // ---- A gate at each end of the main street: two great posts, two beams, a roof.
-  for (const gz of [SOUTH + 10, NORTH - 10]) gate(builder, at(0, gz, 0), posts);
+  for (const gz of [SOUTH + 10, NORTH - 10]) gate(builder, at(0, gz, 0), posts, STREET / 2 + 0.7);
 
   // ---- Rice fields on the flat ground either side of the town: flooded squares between low banks of earth. The water
   // mirrors the sky (look/water.ts), and the rice that stands in it is planted by whoever shows the town.
@@ -280,7 +337,8 @@ export function buildTown(builder: TownBuilder, seed = 1603, most = 170, cells =
         builder.box(bank, m, 0.55, 0.2, d + 0.5, s * (w / 2), 0, 0);
       }
     };
-    for (const [fx, fz, cols, rows] of [[-131, -64, 3, 6], [78, 8, 3, 5]] as const) {
+    // (Outside the loop, and in three pieces: the cross street runs out between the two western ones.)
+    for (const [fx, fz, cols, rows] of [[-162, -66, 3, 3], [-162, -3, 3, 2], [109, 8, 3, 5]] as const) {
       const w = 17.5;
       const d = 15;
       for (let cx = 0; cx < cols; cx++) for (let cz = 0; cz < rows; cz++) field(fx + cx * w, fz + cz * d, w, d);
@@ -300,11 +358,13 @@ export function buildTown(builder: TownBuilder, seed = 1603, most = 170, cells =
 
   // ---- Farmhouses outside the town, each in its yard behind a board fence, with stacks of straw.
   const farms: Array<{ x: number; z: number }> = [];
+  // (The ground beside the road in from the pass, just outside the loop, is the shrine's: landmarks.ts finds it free.)
+  const shrines = (x: number, z: number, room: number) => Math.abs(Math.abs(x) - (STREET / 2 + 16)) < 14 + room && Math.abs(z - (SOUTH + 40)) < 11 + room;
   for (let i = 0; i < 400 && farms.length < 12; i++) {
-    const x = between(-118, 118);
+    const x = between(-150, 150);
     const z = between(NORTH - 44, SOUTH + 44);
     if (x > WEST - 30 && x < EAST + 30 && z > NORTH - 8 && z < SOUTH + 8) continue;
-    if (farms.some((f) => Math.hypot(f.x - x, f.z - z) < 34) || taken(x, z, 14)) continue;
+    if (farms.some((f) => Math.hypot(f.x - x, f.z - z) < 34) || taken(x, z, 14) || shrines(x, z, 11)) continue;
     farms.push({ x, z });
     const spec = make[r() < 0.6 ? 'farmhouse' : 'longhouse']();
     // (It looks toward the town.)
@@ -328,7 +388,7 @@ export function buildTown(builder: TownBuilder, seed = 1603, most = 170, cells =
   // ---- The walkways: along each side of the two old roads a stone-edged channel and a strip of flat stones, and
   // paving before the houses on the square (walks.ts). Laid now that every house is standing, and before the things
   // at their doors, which stand on it.
-  const walks = layWalks(builder, streets, STREET - 1, square, builder.footprints);
+  const walks = layWalks(builder, streets, CROSS_WIDE, square, builder.footprints);
   ground.rise = walks.rise;
 
   // ---- Things in the street: what stands at each door, under each eave and before each shop (props.ts). The dice
@@ -378,7 +438,7 @@ export function buildTown(builder: TownBuilder, seed = 1603, most = 170, cells =
   ]);
   for (const s of streets) {
     // (The two old roads run on out of the town; the lanes stop at its edge.)
-    const old = s.width >= STREET - 1;
+    const old = s.width >= CROSS_WIDE;
     const out = old ? 190 : 4;
     const a = Math.min(s.from, s.to) - out;
     const b = Math.max(s.from, s.to) + out;
@@ -389,15 +449,17 @@ export function buildTown(builder: TownBuilder, seed = 1603, most = 170, cells =
     yards.push(s.along === 'z' ? { x: s.at, z: mid, halfX: s.width / 2 + 3.5, halfZ: half } : { x: mid, z: s.at, halfX: half, halfZ: s.width / 2 + 3.5 });
   }
 
+  roads.push({ points: loop, width: LOOP });
+
   // ---- The land: flat under the town and its farms, hills beyond, the roads cut into them.
   const middle = { x: 0, z: 90 };
   const size = 900;
-  const land = new Land({ x: middle.x, z: middle.z, size, cells, flat: { x0: -136, x1: 136, z0: NORTH - 60, z1: SOUTH + 54 }, roads: roads.filter((road) => road.width >= STREET - 1), seed });
+  const land = new Land({ x: middle.x, z: middle.z, size, cells, flat: { x0: -168, x1: 168, z0: NORTH - 60, z1: SOUTH + 54 }, roads: roads.filter((road) => road.width >= CROSS_WIDE), seed });
 
   // ---- Trees: woods on the hills, thickest along the road down from the pass, and a pine here and there among
   // the houses.
   const trees: TreeSpot[] = [];
-  const onRoad = (x: number, z: number, room: number) => roads.some((road) => road.points.some((p, i) => i % 2 === 0 && Math.hypot(p.x - x, p.z - z) < road.width / 2 + room)) || (Math.abs(x) < STREET / 2 + room && z < SOUTH + 60 && z > NORTH - 200) || (Math.abs(z - CROSS) < STREET / 2 + room && Math.abs(x) < 300);
+  const onRoad = (x: number, z: number, room: number) => roads.some((road) => road.points.some((p, i) => i % 2 === 0 && Math.hypot(p.x - x, p.z - z) < road.width / 2 + room)) || (Math.abs(x) < STREET / 2 + room && z < SOUTH + 60 && z > NORTH - 200) || (Math.abs(z - CROSS) < CROSS_WIDE / 2 + room && Math.abs(x) < 300);
   const clear = (x: number, z: number, room: number) => !taken(x, z, room) && !onRoad(x, z, room);
   for (let i = 0; i < 2400 && trees.length < most; i++) {
     let x: number;
@@ -414,7 +476,7 @@ export function buildTown(builder: TownBuilder, seed = 1603, most = 170, cells =
     if (Math.hypot(x - middle.x, z - middle.z) > size * 0.4) continue;
     const inTown = x > WEST - 24 && x < EAST + 24 && z > NORTH - 4 && z < SOUTH + 4;
     if (inTown && r() < 0.8) continue;
-    if (!clear(x, z, inTown ? 4.5 : 3.5)) continue;
+    if (!clear(x, z, inTown ? 4.5 : 3.5) || shrines(x, z, 0)) continue;
     const low = r() < 0.22;
     const y = land.height(x, z);
     trees.push(low ? { kind: r() < 0.5 ? 'bush_a' : r() < 0.6 ? 'bush_b' : 'tree_sapling', x, z, y, scale: between(1.2, 2.4), turn: r() * 6.28 } : { kind: r() < 0.6 ? 'tree_pine_b' : 'tree_pine_a', x, z, y, scale: between(0.9, 1.7), turn: r() * 6.28 });
@@ -425,12 +487,12 @@ export function buildTown(builder: TownBuilder, seed = 1603, most = 170, cells =
     let own = 90217;
     const toss = () => (own = (own * 16807) % 2147483647) / 2147483647;
     const broad = (kind: 'tree_cherry' | 'tree_maple', x: number, z: number, room = 2.6) => {
-      if (!clear(x, z, room) || trees.some((t) => Math.hypot(t.x - x, t.z - z) < 5.5)) return;
+      if (!clear(x, z, room) || shrines(x, z, 0) || trees.some((t) => Math.hypot(t.x - x, t.z - z) < 5.5)) return;
       trees.push({ kind, x, z, y: land.height(x, z), scale: 3.5 + toss() * 1.6, turn: toss() * 6.28 });
     };
     // Along the near side of the western fields, and the far side of the eastern ones.
-    for (let z = -60; z < 28; z += 9.5) broad(toss() < 0.8 ? 'tree_cherry' : 'tree_maple', -73.6 + toss() * 1.2, z + toss() * 2);
-    for (let z = 10; z < 84; z += 10.5) broad(toss() < 0.8 ? 'tree_cherry' : 'tree_maple', 73.0 - toss() * 1.2, z + toss() * 2);
+    for (let z = -60; z < 28; z += 9.5) broad(toss() < 0.8 ? 'tree_cherry' : 'tree_maple', -107.4 + toss() * 1.2, z + toss() * 2, 0.4);
+    for (let z = 10; z < 84; z += 10.5) broad(toss() < 0.8 ? 'tree_cherry' : 'tree_maple', 107.4 - toss() * 1.2, z + toss() * 2, 0.4);
     // Where the road comes in to the south gate, on both sides, and on up the hill.
     for (let i = 3; i < pass.length - 2; i += 3) {
       const way = Math.atan2(pass[i + 1].x - pass[i].x, pass[i + 1].z - pass[i].z);
@@ -440,8 +502,17 @@ export function buildTown(builder: TownBuilder, seed = 1603, most = 170, cells =
         broad(toss() < 0.6 ? 'tree_cherry' : 'tree_maple', pass[i].x + Math.cos(way) * off, pass[i].z - Math.sin(way) * off);
       }
     }
+    // Along the loop, close to its edge and a few strides apart, now on one side and now on the other: what goes by near
+    // the car is what tells the eye how fast it is going.
+    for (let i = 2; i < loop.length - 1; i += 3) {
+      const way = Math.atan2(loop[i + 1].x - loop[i - 1].x, loop[i + 1].z - loop[i - 1].z);
+      const off = (Math.floor(i / 12) % 2 ? 1 : -1) * (LOOP / 2 + 2.6 + toss() * 0.8);
+      const [x, z] = [loop[i].x + Math.cos(way) * off, loop[i].z - Math.sin(way) * off];
+      if (posts.some((p) => Math.hypot(p.x - x, p.z - z) < p.radius + 1.6) || builder.footprints.some((f) => Math.hypot(f.x - x, f.z - z) < 11) || onRoad(x, z, 1.6) || trees.some((t) => Math.hypot(t.x - x, t.z - z) < 5)) continue;
+      trees.push({ kind: toss() < 0.65 ? 'tree_cherry' : 'tree_maple', x, z, y: land.height(x, z), scale: 3.5 + toss() * 1.6, turn: toss() * 6.28 });
+    }
     // One each side of the way in at either gate of the main street, and four round the square.
-    for (const z of [SOUTH + 5, NORTH - 5]) for (const s of [-1, 1]) broad('tree_cherry', s * (STREET / 2 + 3.2), z, 1.4);
+    for (const z of [SOUTH + 5, NORTH - 5]) for (const s of [-1, 1]) broad('tree_cherry', s * (STREET / 2 + 6.4), z, 1.4);
     for (const [x, z] of [[square.x0 + 2.5, square.z0 - 4], [square.x1 - 2.5, square.z0 - 5], [square.x0 + 10, square.z1 + 4], [square.x1 - 3, square.z1 + 9]]) if (!posts.some((p) => Math.hypot(p.x - x, p.z - z) < 2.2)) trees.push({ kind: 'tree_cherry', x, z, y: land.height(x, z), scale: 3.4 + toss(), turn: toss() * 6.28 });
     // A few in the town, in the corners of the blocks and round the square.
     for (let i = 0, stood = trees.length; i < 400 && trees.length < stood + 22; i++) broad(toss() < 0.6 ? 'tree_cherry' : 'tree_maple', WEST - 16 + toss() * (EAST - WEST + 32), NORTH + 4 + toss() * (SOUTH - NORTH - 8));
@@ -544,16 +615,18 @@ export function buildTown(builder: TownBuilder, seed = 1603, most = 170, cells =
     const m = on(g.x, g.z, Math.atan2(pass[top - 5].x - pass[top - 7].x, pass[top - 5].z - pass[top - 7].z));
     const red = builder.flat(0xc4402f, 0.08);
     const black = builder.flat(0x2a2422, 0.05);
+    // (It stands clear of the road's edges, and is as much taller as it is wider.)
+    const half = STREET / 2 + 0.8;
     for (const s of [-1, 1]) {
-      builder.rod(red, m, 0.26, 0.3, 5.2, s * 4.6, 0, 0, 0.035, 10);
-      builder.rod(black, m, 0.36, 0.38, 0.5, s * 4.6, 0, 0, 0.02, 10);
-      const side = new THREE.Vector3(s * 4.6, 0, 0).applyMatrix4(m);
+      builder.rod(red, m, 0.34, 0.4, 6.6, s * half, 0, 0, 0.035, 10);
+      builder.rod(black, m, 0.47, 0.5, 0.6, s * half, 0, 0, 0.02, 10);
+      const side = new THREE.Vector3(s * half, 0, 0).applyMatrix4(m);
       posts.push({ x: side.x, z: side.z, radius: 0.5 });
     }
-    builder.box(red, m, 10.6, 0.36, 0.42, 0, 4.2, 0, 0.03);
-    builder.box(red, m, 12.4, 0.4, 0.5, 0, 5.1, 0, 0.035);
-    builder.box(black, m, 13.0, 0.2, 0.62, 0, 5.5, 0, 0.03);
-    builder.box(red, m, 0.36, 0.55, 0.3, 0, 4.56, 0);
+    builder.box(red, m, half * 2 + 1.6, 0.44, 0.5, 0, 5.4, 0, 0.03);
+    builder.box(red, m, half * 2 + 3.6, 0.5, 0.62, 0, 6.5, 0, 0.035);
+    builder.box(black, m, half * 2 + 4.3, 0.24, 0.76, 0, 7.0, 0, 0.03);
+    builder.box(red, m, 0.44, 0.68, 0.36, 0, 5.83, 0);
   }
 
   // ---- Landmarks: the shrine outside the south gate and the castle far off (landmarks.ts). Raised last and with none

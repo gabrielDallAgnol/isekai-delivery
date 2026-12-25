@@ -39,7 +39,7 @@ import { Turbo } from './turbo';
  */
 /** Where the stream crosses the road, and how wide it is. */
 const FORD = { z: 137, half: 3.6 };
-const GATE_HALF = 5.4;
+const GATE_HALF = 7.4;
 /** How near a stall trouble has to be made to be the trouble that was asked for, metres. */
 const AT_THE_STALL = 6;
 
@@ -208,8 +208,8 @@ export class Road {
     scene.add(this.ring);
 
     // Seen from the road, the gate has the garage in it, once the car is on its way home.
-    this.within = new THREE.Mesh(new THREE.PlaneGeometry(8.6, 4.2), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.FrontSide }));
-    this.within.position.set(gate.x, gate.y + 2.0, gate.z);
+    this.within = new THREE.Mesh(new THREE.PlaneGeometry(11.0, 5.3), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.FrontSide }));
+    this.within.position.set(gate.x, gate.y + 2.55, gate.z);
     this.within.rotation.y = gate.heading + Math.PI;
     this.within.visible = false;
     scene.add(this.within);
@@ -238,18 +238,21 @@ export class Road {
 
   /**
    * How far the car is past the edge of the nearest road: the road down from the pass and through the town (it is
-   * `away` from that one's middle), the cross street, the lanes, or the square's open ground. Nothing, or less, is on a road.
+   * `away` from that one's middle), the cross street, the lanes, the loop round the town, or the square's open ground. Nothing, or less, is on a road.
    */
   private offRoad(away: number): number {
     const { plan, walks, drive } = this.world;
     const { x, z } = drive;
     let off = away - plan.roads[0].width / 2;
     for (let i = 1; i < plan.roads.length && off > 0; i++) {
+      // (The streets are one straight piece each; the loop round the town is many.)
       const { points, width } = plan.roads[i];
-      const [a, b] = [points[0], points[points.length - 1]];
-      const [dx, dz] = [b.x - a.x, b.z - a.z];
-      const t = Math.min(1, Math.max(0, ((x - a.x) * dx + (z - a.z) * dz) / Math.max(1e-6, dx * dx + dz * dz)));
-      off = Math.min(off, Math.hypot(a.x + dx * t - x, a.z + dz * t - z) - width / 2);
+      for (let k = 0; k + 1 < points.length && off > 0; k++) {
+        const [a, b] = [points[k], points[k + 1]];
+        const [dx, dz] = [b.x - a.x, b.z - a.z];
+        const t = Math.min(1, Math.max(0, ((x - a.x) * dx + (z - a.z) * dz) / Math.max(1e-6, dx * dx + dz * dz)));
+        off = Math.min(off, Math.hypot(a.x + dx * t - x, a.z + dz * t - z) - width / 2);
+      }
     }
     if (off > 0 && walks && x > walks.square.x0 && x < walks.square.x1 && z > walks.square.z0 && z < walks.square.z1) off = 0;
     return off;

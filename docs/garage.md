@@ -81,15 +81,15 @@ There are twelve errands, and every word of them is in `src/garage/errands.ts`, 
 | Old Tane, the row house inside the south gate | A jar of pickled plums | Oyuki, at the tea house bench |
 | Kenta, a child at a farmhouse | A pipe and a tobacco pouch | Grandpa Mosuke, at the well |
 | Master Jubei, a shop south of the crossing | Six thin sake cups | The innkeeper, at the far end of the main street |
-| Oharu, the row house west along the cross street | A borrowed broom | Okiku, a shop on the main street |
-| Goro the porter, the inn south of the crossing | A sack of rice | Farmer Hayashi, the last farmhouse west |
-| A traveller, the inn on the square | A sealed letter | Master Kihei, the merchant's house |
-| Okiku, a shop on the main street | A mended kite | Shota, a child at the east end |
+| Oharu, the row house west along the cross street | A borrowed broom | Okiku, a shop on the main street, east side |
+| Goro the porter, the inn south of the crossing | A sack of rice | Farmer Hayashi, the last house west along the cross street |
+| A traveller, the inn on the square | A sealed letter | Master Kihei, the merchant's house at the far end of the main street |
+| Okiku, a shop on the main street, east side | A mended kite | Shota, a child at the farmhouse far east along the cross street |
 | Sakichi, the first house inside the south gate | Twenty eggs in straw | The cook, the inn by the crossing |
-| Oshin, the shop at the crossing | A box of hot dumplings (against the clock) | Yohei, the far farmhouse west |
-| Master Tobei, the merchant's house | A ledger, wrapped twice | The clerk, the last shop on the main street |
-| Old Denbei, a farmhouse | A notice, still wet | The board keeper, at the notice board |
-| Ohana, a child at a shop | A drawing, rolled up (sideways) | Granny Tane, the row house inside the south gate |
+| Oshin, the shop by the crossing, east side | A box of hot dumplings (against the clock) | Yohei, the far house west along the cross street |
+| Master Tobei, the merchant's house | A ledger, wrapped twice | The clerk, the last shop at the far end of the main street |
+| Old Denbei, a farmhouse east along the cross street | A notice, still wet | The board keeper, at the notice board |
+| Ohana, a child at a shop east along the cross street | A drawing, rolled up (sideways) | Granny Tane, the row house inside the south gate |
 
 **On a phone held upright, out in the world.**
 
@@ -113,6 +113,8 @@ There are twelve errands, and every word of them is in `src/garage/errands.ts`, 
 | Back up through the red gate | 29.1 | ¥20,900 counted into the tin |
 
 Twenty-nine or thirty of the thirty townspeople a phone gets were out of doors all the way, and no trouble was made. So a job is a minute or two there and back, and an evening's errands a few minutes more. The road from the red gate to the far end of the town is under 400 metres, not the kilometre it feels like. The simple driver beat the best mark of the hot buns by three seconds, so the marks are probably too kind: nobody has yet tried them with a thumb.
+
+**Since the town was opened out and the car made quicker** ([town.md](town.md#street-handling)), the inn is 438 metres from the red gate. The same simple driver takes 31.2 s; one who goes at up to 26 m/s takes 21.6. So the marks for the hot buns are now 24, 32 and 42 seconds (they were 32, 40 and 52), and the simple driver gets the second. The hot dumplings' marks, which go by how far it is, were tightened in the same way. Nobody has tried either with a thumb.
 
 **What it adds to a frame.** In the main street with a job on, on a phone's settings, one frame was 279 draw calls and about 464,000 triangles; with the kite and the senders' signs left out it was 276. So the kite and the signs add three draw calls and a handful of triangles, the ring one more, and nothing here adds a full-screen pass. The four people of this part are drawn with the town's people, in their draw calls. Nothing is made or thrown away while it runs; the page's words are touched only when they change. A desktop's settings were not counted.
 
@@ -145,15 +147,15 @@ Measured on flat, open ground with the same hands on the same pedals:
 
 | | 10 to 18 m/s | Stops from 15 m/s | Nose comes round in 0.6 s | Slide with half the steering | Radius of a full slide | A knock reaching the load |
 |---|---|---|---|---|---|---|
-| **Easy handling**, as it came | 3.2 s | 13.1 m | 16° | 16° | 14.6 m | 100% |
-| Everything at stage 1 | 2.1 s | 12.2 m | 18° | 19° | 12.5 m | 88% |
-| Everything at stage 2 | 1.4 s | 11.2 m | 20° | 20° | 10.2 m | 75% |
-| Everything at stage 3 | 1.0 s | 10.3 m | 22° | 20° | 7.7 m | 62% |
+| **Street handling**, as it came | 1.0 s | 6.8 m | 30° | 17° | 12.1 m | 100% |
+| Everything at stage 1 | 0.8 s | 6.2 m | 33° | 18° | 11.5 m | 88% |
+| Everything at stage 2 | 0.7 s | 5.7 m | 37° | 19° | 10.8 m | 75% |
+| Everything at stage 3 | 0.6 s | 5.2 m | 40° | 20° | 10.3 m | 62% |
 | **Drift handling**, as it came | 1.7 s | 13.2 m | 18° | 22° | 8.2 m | 100% |
 | Everything at stage 3 | 1.0 s | 10.3 m | 24° | 25° | 3.6 m | 62% |
 
 - In drift handling, full steering in the best car winds the slide up very tight and slow (3.6 m). Less steering, or the ECU's "On rails" (11.2 m), opens it out.
-- A clumsy driver written in code (`novice.js`) reached the foot of the pass in the best car at every pace, sooner than in the plain one in all four runs, and hit more things in three of them.
+- (With the easy handling, before [street handling](town.md#street-handling) took its place.) A clumsy driver written in code (`novice.js`) reached the foot of the pass in the best car at every pace, sooner than in the plain one in all four runs, and hit more things in three of them.
 - The first set of brakes did nothing at all when measured, because the tyres let go first. Brakes now bring a little grip as well.
 
 ## The ECU: how she feels
@@ -163,22 +165,22 @@ Measured on flat, open ground with the same hands on the same pedals:
 - **Seven presets:** Workshop, On rails, Sideways, Long slide, Carrying eggs, Hairpins, Wet night.
 - **Thirteen dials:** power, top speed, turbo, foot off the gas; front grip, rear grip, springs; how far it turns, how fast it answers; the angle of a slide, the handbrake; the brakes, and which end brakes.
 - **Three setups of the player's own,** kept with the car.
-- **Easy or drift handling** ([docs/town.md](town.md), "Two handlings"), the same choice as the town's.
+- **Street or drift handling** ([town.md](town.md#street-handling)), the same choice as the town's.
 - **Six bars** (go, grip, turn, slide, stop, load) move with the dials. They are a rough guide worked out from the numbers, not a measurement.
 
 A dial that would make the car better for nothing (power, top speed, grip, handbrake, brakes) only goes down from where the parts put it. A dial that is a matter of taste goes both ways. So money buys the car, and the ECU makes it one's own.
 
-What the presets do to the best car, in easy handling:
+What the presets do to the best car, in street handling:
 
 | Preset | Slide with half the steering | Radius of a full slide | 10 to 18 m/s | A knock reaching the load |
 |---|---|---|---|---|
-| Workshop | 20° | 7.7 m | 1.0 s | 62% |
-| On rails | 16° | 21.1 m | 1.0 s | 76% |
-| Sideways | 25° | 3.5 m | 1.2 s | 62% |
-| Long slide | 29° | 3.0 m | 1.1 s | 50% |
-| Carrying eggs | 20° | 6.7 m | 1.1 s | 37% |
-| Hairpins | 22° | 4.7 m | 1.0 s | 94% |
-| Wet night | 17° | 13.3 m | 1.9 s | 50% |
+| Workshop | 20° | 10.3 m | 0.6 s | 62% |
+| On rails | 15° | 14.3 m | 0.6 s | 76% |
+| Sideways | 24° | 10.3 m | 0.6 s | 62% |
+| Long slide | 28° | 9.5 m | 0.6 s | 50% |
+| Carrying eggs | 19° | 9.7 m | 0.6 s | 37% |
+| Hairpins | 22° | 10.0 m | 0.6 s | 94% |
+| Wet night | 16° | 10.4 m | 0.7 s | 50% |
 
 ### The one change to `src/car/labDrive.ts`
 
@@ -195,7 +197,7 @@ Marked `PARTS` wherever it is. An exported `Tune` (twelve numbers) and `STOCK` (
 | `brakes`, `balance` | `BRAKES`, and the front wheels' share of them (never above 0.95) |
 | `handbrake` | `HANDBRAKE` |
 
-Nothing else in that file was touched. With `STOCK` the car drives as it does on `main`: `scripts/runs/drift.js` (with `&handling=drift`) and `scripts/runs/novice.js` (easy handling) were run on both and printed the same, to the last figure. The turbo is not in the drive: `src/garage/turbo.ts` changes `tune.push` as it wakes.
+(In street handling a part's push counts for less, to the power of 0.65, and its top speed for more, 1.5: there is grip to spare there, and road to use it on.) Nothing else in that file was touched at the time. With `STOCK` the car drives as it does on `main`: `scripts/runs/drift.js` (with `&handling=drift`) and `scripts/runs/novice.js` (easy handling) were run on both before and after that change and printed the same, to the last figure. The turbo is not in the drive: `src/garage/turbo.ts` changes `tune.push` as it wakes.
 
 ## The car's looks
 
