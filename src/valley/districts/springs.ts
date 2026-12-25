@@ -153,7 +153,7 @@ export const springs: District = {
     // The bends of the ring that are met at speed: down to the broken ground, over it, and out of it again.
     for (const [from, to] of [[2380, 2470], [2505, 2600], [2690, 2790], [2830, 2905]]) yield* layBend(ground, 'The white mountain road', from, to, 16);
     // The turns of the cloud road.
-    for (const bend of cloudBends(ground)) yield* layBend(ground, 'The cloud road', bend - 16, bend + 16, 10.6);
+    for (const bend of yield* cloudBends(ground)) yield* layBend(ground, 'The cloud road', bend - 16, bend + 16, 10.6);
     // The woodcutters under the cliffs.
     const cliff = ground.road('The cliff road');
     for (const [k, at] of [312, 407, 502, 597, 692].entries()) {
@@ -171,11 +171,12 @@ export const springs: District = {
 };
 
 /** Where the cloud road turns back on itself: the places at which its way has changed the most over thirty metres. */
-function cloudBends(ground: StreetGround): number[] {
+function* cloudBends(ground: StreetGround): Steps<number[]> {
   const road = ground.road('The cloud road');
   const long = ground.long(road);
   const turns: Array<[at: number, much: number]> = [];
   for (let at = 20; at < long - 20; at += 8) {
+    yield;
     const [one, two] = [ground.on(road, 's', at - 15), ground.on(road, 's', at + 15)];
     if (one && two) turns.push([at, Math.acos(Math.max(-1, Math.min(1, one.dx * two.dx + one.dz * two.dz)))]);
   }

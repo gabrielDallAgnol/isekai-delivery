@@ -33,7 +33,7 @@ function lamp(k: Kit, x: number, y: number, z: number, high = 2.7): void {
  * wooden troughs until it has cooled enough to be borne, and falls into a green pool at the low end. It follows the slope,
  * so whoever comes down Steam Street looks along all of it. The street is on its -z side.
  */
-export function springField(k: Kit): void {
+export function* springField(k: Kit): Generator<void> {
   const [from, to] = [-11.5, 4.6];
   const ends = [k.floor(from, 0) + 1.35, k.floor(to, 0) + 1.35];
   const top = (x: number) => ends[0] + ((ends[1] - ends[0]) * (x - from)) / (to - from);
@@ -46,6 +46,7 @@ export function springField(k: Kit): void {
     k.quad([a + 0.1, y + 0.02, 6.7], [b - 0.1, y + 0.02, 6.7], [b - 0.1, y + 0.02, -6.7], [a + 0.1, y + 0.02, -6.7], CRUST, 0.94 + 0.06 * (i % 2));
     for (const x of [a + 0.7, b - 0.7]) k.box(C.timber, 0.3, 0.5, 13.2, x, Math.min(y + 0.1, top(x) - 0.6), 0);
   }
+  yield;
   const PITCH = 1.86;
   for (let i = 0; i < 7; i++) {
     const z = (i - 3) * PITCH;
@@ -59,6 +60,7 @@ export function springField(k: Kit): void {
     // (It falls a good way out into the pool, and is seen from the street as seven white lines.)
     const low = k.floor(9, 0) + 0.5;
     k.sheet([to + 1, low, z + 0.62], [to + 1, low, z - 0.62], [to + 0.1, b + 0.1, z - 0.54], [to + 0.1, b + 0.1, z + 0.54], C.fall);
+    if (i % 3 === 2) yield;
   }
   // The pool, in a ring of rocks.
   const level = k.floor(9, 0) + 0.45;
@@ -70,6 +72,7 @@ export function springField(k: Kit): void {
     const r = 1 + 0.55 * chance(i, 5);
     k.rock(i % 3 ? C.stoneDark : C.basalt, x, Math.min(k.floor(x, z), level) - 0.6, z, r * 1.15, r * 0.6 + 0.8, r, i + 30, 7, 2, 0.4, i % 4 ? C.stone : CRUST);
   }
+  yield;
   // Where it comes up: a deep box of timber under a roof of bark.
   const y = ends[0] - 0.4;
   k.box(C.timberDark, 2.6, 1.5, 9.4, from - 1.2, y - 0.4, 0);
@@ -93,7 +96,7 @@ export function springField(k: Kit): void {
  * Where the lake's ice is cut in winter and landed: a jetty with a thatched shed at its end, and a slide of timber up the
  * bank to the road, a block on its way up. The ice keeps under straw into the summer. The lake is on its +z side.
  */
-export function iceJetty(k: Kit, site: Site, land: ValleyLand): void {
+export function* iceJetty(k: Kit, site: Site, land: ValleyLand): Generator<void> {
   const lake = land.lake - site.y;
   const deck = lake + 0.85;
   // The slide: two long beams from the bank's brow to the deck, and rungs over them.
@@ -114,6 +117,7 @@ export function iceJetty(k: Kit, site: Site, land: ValleyLand): void {
   const going = on(0.42, 0, 0.32);
   block(going[0], going[1], going[2], 0.06, 1.15);
   k.beam(C.rope, [0, going[1] + 0.5, going[2] - 0.5], [0, head[1] + 0.9, head[2] - 0.5], 0.09, 0.09, false);
+  yield;
   // The windlass at its head.
   for (const s of [1, -1]) k.box(C.timberDark, 0.26, 1.5, 0.26, s * 1.7, k.floor(s * 1.7, -16.5) - 0.2, -16.5), k.stopPost(s * 1.7, -16.5, 0.25);
   k.beam(C.timberPale, [-2.1, head[1] + 0.95, -16.5], [2.1, head[1] + 0.95, -16.5], 0.42, 0.42);
@@ -121,6 +125,7 @@ export function iceJetty(k: Kit, site: Site, land: ValleyLand): void {
   // The jetty.
   for (let i = 0; i < 13; i++) k.box(i % 2 ? C.plank : C.plankOld, 2.8, 0.16, 0.92, 0, deck - 0.1, 2 + i, 0, true, 0.92 + 0.14 * chance(i, 4));
   for (let z = 3; z < 15; z += 3.6) for (const s of [1, -1]) k.box(C.timberDark, 0.26, 4.2, 0.26, s * 1.3, deck - 3.7, z);
+  yield;
   // Its end is broad, with the shed on it.
   const Z = 17.6;
   k.box(C.plankOld, 9, 0.2, 6, 0, deck - 0.12, Z, 0, true);
