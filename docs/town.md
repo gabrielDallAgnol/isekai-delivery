@@ -472,7 +472,41 @@ The people's picture is one sheet of 1,980 by 1,984 pixels on a desktop and 1,41
 
 **What is left for the watch**, which is built on this: a way to add a figure that is not a townsperson and move it each frame, the `trouble` call above, and a way to ask whether a place is road, walkway or neither. All three are in [people.md](people.md#for-whoever-builds-the-watch).
 
-### Animals and traffic
+### What was seen
+
+In still pictures (`scratch/shots/people_*.jpg`, by day), looked at full size and again shrunk to the size a phone shows them.
+
+- **Road from walkway: yes, at a glance.** From the car, by day and in the evening, and still when the picture is shrunk to a phone's size: pale flat stones against ochre earth, with the dark line of the channel between them. At that size the kerb's ink line is gone and it is the colour that does it.
+- The walkways make the main street a street. It was a wide strip of earth between houses.
+- **The stand-ins read as people of the place** from the car: a straw hat, a long robe, a load on a pole and a child by the hand are told apart at a glance. Shrunk to a phone's size the near ones still are. Past about thirty metres they are upright marks of colour, which is enough to make a street look lived in and not enough to say what anyone is doing.
+- Seen from behind they hold up, and the drawing turned about as in a mirror is not noticed.
+- A leap reads in a still, even small: arms up, feet off the ground, the hat off the head. Three people leaping at once as the car comes along the walkway is the funniest picture here (`people_8_fast_2_dodge.jpg`). A step aside does not read in a still: it is a person walking.
+- In the evening each person throws a long shadow of their own outline, the porter with his two loads. It does more to stand them on the ground than anything else.
+- In the shade of a lean-to a person goes as dark as the wall behind. That is right by day, and it means a dodge that ends under a lean-to is hard to see.
+- After trouble the street is the same picture without the people, which is what was wanted.
+- The madder of the townswoman and the persimmon of the porter are the loudest things in the street after the car. They were taken down once and could go down again.
+- A leap can end with a pole and its loads through a lean-to's roof.
+- Two people talking stand a stride apart and face each other; a third who stops at the same shop front overlaps them.
+
+### Not done, not checked
+
+- **Nobody has seen it move.** Every picture is a still, and whether a leap reads as a leap at speed is for the owner to say.
+- Not run on a real phone.
+- The figures are stand-ins. From the side a card is a card: someone walking straight across the view is shown from the front or from behind, whichever is nearer the truth.
+- People do not get out of each other's way. Two going the same way at different paces walk through each other, and three can stand in one doorway.
+- A person does not walk round the things that stand on a walkway (a barrel under a lean-to is clear of the line they keep, a cart left in a lane's mouth is not), or round a car that is standing still: it is moved aside by the last rule, with no step drawn.
+- A leap ends where there is room, which may be against a wall with the car going by a quarter of a metre off, or through a barrel. Nothing stops a leap into the channel, which is only drawn 5 cm deep.
+- Being put indoors by the last rule is a disappearance, not a door opening. In the two minutes of bad driving measured above it happened once.
+- The watch's figures, when there are any, are not covered by any of this: the townspeople do not see them, and the last rule does not move them.
+- Nobody sits on the benches under the inn's and the tea house's lean-tos, only on the bench under the parasol. Nobody draws water, carries anything into a shop, or goes into a house that is not on one of the two old roads or the square.
+- By night nobody goes home. The hour does not move by itself yet.
+- In winter the walkways are snowed over like every other flat thing, and the people are not.
+- The channel's water is one flat colour. It does not mirror the sky as the rice fields do, and it takes no shadows.
+- On the real pass (`?pass`) there are no walkways and no people.
+
+Pictures and numbers: `npm run play -- "?town&hour=day" run=scripts/runs/people.js` (add `&blind` to draw only the pictures, `&quality=low` for a phone's settings).
+
+## Animals and traffic
 
 25 December 2026. The owner asked for more life in the valley: "Maybe add some animals that exist at the time." This is the first night of it, cut short twice by the machine's limit, so it is a rough whole and not a finished thing. The four sheets the owner has to draw, with their prompts, are in [animals.md](animals.md). **Everything seen today is a stand-in drawn in code.**
 
@@ -517,40 +551,6 @@ By `scripts/runs/animals.js` ("?town&hour=day"), this night, on the stand-ins.
 - The dog is hard to see among the things on the walkway: the two pictures taken of it show almost nothing of it.
 - The sheet folder (`public/art/animals`) was not tried with a file.
 - Not built: sparrows, a heron, a crow, a cat, horses tied at the inn.
-
-## What was seen
-
-In still pictures (`scratch/shots/people_*.jpg`, by day), looked at full size and again shrunk to the size a phone shows them.
-
-- **Road from walkway: yes, at a glance.** From the car, by day and in the evening, and still when the picture is shrunk to a phone's size: pale flat stones against ochre earth, with the dark line of the channel between them. At that size the kerb's ink line is gone and it is the colour that does it.
-- The walkways make the main street a street. It was a wide strip of earth between houses.
-- **The stand-ins read as people of the place** from the car: a straw hat, a long robe, a load on a pole and a child by the hand are told apart at a glance. Shrunk to a phone's size the near ones still are. Past about thirty metres they are upright marks of colour, which is enough to make a street look lived in and not enough to say what anyone is doing.
-- Seen from behind they hold up, and the drawing turned about as in a mirror is not noticed.
-- A leap reads in a still, even small: arms up, feet off the ground, the hat off the head. Three people leaping at once as the car comes along the walkway is the funniest picture here (`people_8_fast_2_dodge.jpg`). A step aside does not read in a still: it is a person walking.
-- In the evening each person throws a long shadow of their own outline, the porter with his two loads. It does more to stand them on the ground than anything else.
-- In the shade of a lean-to a person goes as dark as the wall behind. That is right by day, and it means a dodge that ends under a lean-to is hard to see.
-- After trouble the street is the same picture without the people, which is what was wanted.
-- The madder of the townswoman and the persimmon of the porter are the loudest things in the street after the car. They were taken down once and could go down again.
-- A leap can end with a pole and its loads through a lean-to's roof.
-- Two people talking stand a stride apart and face each other; a third who stops at the same shop front overlaps them.
-
-### Not done, not checked
-
-- **Nobody has seen it move.** Every picture is a still, and whether a leap reads as a leap at speed is for the owner to say.
-- Not run on a real phone.
-- The figures are stand-ins. From the side a card is a card: someone walking straight across the view is shown from the front or from behind, whichever is nearer the truth.
-- People do not get out of each other's way. Two going the same way at different paces walk through each other, and three can stand in one doorway.
-- A person does not walk round the things that stand on a walkway (a barrel under a lean-to is clear of the line they keep, a cart left in a lane's mouth is not), or round a car that is standing still: it is moved aside by the last rule, with no step drawn.
-- A leap ends where there is room, which may be against a wall with the car going by a quarter of a metre off, or through a barrel. Nothing stops a leap into the channel, which is only drawn 5 cm deep.
-- Being put indoors by the last rule is a disappearance, not a door opening. In the two minutes of bad driving measured above it happened once.
-- The watch's figures, when there are any, are not covered by any of this: the townspeople do not see them, and the last rule does not move them.
-- Nobody sits on the benches under the inn's and the tea house's lean-tos, only on the bench under the parasol. Nobody draws water, carries anything into a shop, or goes into a house that is not on one of the two old roads or the square.
-- By night nobody goes home. The hour does not move by itself yet.
-- In winter the walkways are snowed over like every other flat thing, and the people are not.
-- The channel's water is one flat colour. It does not mirror the sky as the rice fields do, and it takes no shadows.
-- On the real pass (`?pass`) there are no walkways and no people.
-
-Pictures and numbers: `npm run play -- "?town&hour=day" run=scripts/runs/people.js` (add `&blind` to draw only the pictures, `&quality=low` for a phone's settings).
 
 ## What was seen
 
