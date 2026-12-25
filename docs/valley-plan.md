@@ -26,7 +26,7 @@ Today's town, 25 December 2026, `scripts/runs/cost.js`, day, from the main stree
 
 On phone settings the scene also holds 153 buildings, which with all their small things and ink lines are 216,000 triangles and 19 MB: about 1,400 triangles and 126 KB for each building. The 264 trees are 407,000 triangles, nearly twice the buildings.
 
-**No frame rate has ever been measured on a real phone.** These counts say what is asked of a phone and not whether it manages.
+**When these were counted, no frame rate had been measured on a real phone.** They say what is asked of a phone and not whether it manages. (The valley has since been measured on one: see step 3.)
 
 The map, counted from `src/map/valley.ts`:
 
@@ -96,7 +96,7 @@ A new page, `?valley`. The game itself does not change.
 | Things drawn | 283 | 83, and 145 at most |
 | Shapes and pictures held | not compared | about 10 MB and 44 MB |
 
-(Its houses are plainer than today's: no ink lines, nothing at the door, and they do not break. The counts were taken before what hills hide was left out. No real phone has been measured.)
+(Its houses are plainer than today's: no ink lines, nothing at the door, and they do not break. The counts were taken before what hills hide was left out. For a real phone's numbers see step 3.)
 
 - **Every road was driven by a script** (`scripts/runs/valley_roads.js`), both ways, 107 roads and 81 km: none is blocked, and the largest step in a road is 13 cm. It takes about three quarters of an hour of driving.
 - **Dull, by its count of more than 20 s straight on:** the river road and Paper Street (32 s each), Cloth Street (23 s), Bowyers' Street (22 s).
@@ -119,6 +119,18 @@ Out of the post town, over the five arches, through the city gate, to the castle
 **No people, watch or animals yet** (the owner, December 2026: "I don't want to handle npc for now. We need to build them properly first"). So this step comes before step 2, takes from today's town only what it needs (the things at the doors and how they break), and its jobs are handed over at a door with nobody standing at it. Moving in the town's own life waits until its people are built properly.
 
 **Passed when** it runs at 30 on the phone in the middle of the city, no house is seen to change, and the owner wants to keep driving there.
+
+**The owner's phone, 25 December 2026**, on the first version of the dressed stretch with the car of panels (3 dots to a point, picture 1426 x 880, phone settings, 1.2 km in 50 seconds):
+
+| | The city | The post town |
+|---|---|---|
+| Frames a second, average | 59.8 | 59.8 |
+| Worst second | 57.9 | 58.9 |
+| Longest single frame | 40 ms | 43 ms |
+| The page's own work in a frame | 3.5 ms | 3.8 ms |
+| Most triangles and things drawn | 412,000 and 204 | 368,000 and 213 |
+
+Shapes took 18 MB and pictures 47.5 MB. So the first of the three is passed on this phone, at twice the rate asked for. What it does not say: how an older phone does, and how this one does after a quarter of an hour, when it is warm. The limits below stay as they are for that reason.
 
 **Decide then** how large the finished map is. The work and pictures that this stretch took for each 100 m are written down, and they say what the rest costs. If it is too much, some quarters stay behind closed gates and open later: the map is made of districts for this reason.
 
