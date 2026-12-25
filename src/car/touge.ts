@@ -1,146 +1,190 @@
 import * as THREE from 'three';
 import { toonMaterial } from '../look/toon';
+import { LINEWORK_GLSL, lineworkSheet } from './linework';
 
 /**
- * A trial of a less cartoonish car, asked for with `&carlook=touge` in any page's address (docs/car.md, "Less of a
- * cartoon"). Without the switch nothing here runs. What it borrows from the mountain-road racing anime of the 1990s is
- * how a car is lit, never a car of theirs:
+ * A trial of a car drawn as the 1990s racing anime drew theirs: plain paint, clean lines, and light with hard edges.
+ * Asked for with `&carlook=touge` in any page's address (docs/car.md, "Less of a cartoon"); without it nothing here runs.
+ * What is borrowed is how a car is drawn and lit, never a car of theirs.
  *
- *   the line    a hair, and a dark tone of the paint, in place of a thick black one
- *   the paint   deeper, and the drawing's own shine and shade taken off it, so that all the light on it is the world's
- *   the shine   a hard-edged picture of what the paint faces: pale sky above, dark land below, the horizon along the flank
- *   the glass   nearly black, with a slanting streak of sky
+ *   the lines   drawn as shapes (linework.ts), not a picture stretched over the body
+ *   the paint   one plain colour under them, and the very same for whatever is bolted on
+ *   the shine   what the paint faces, in flat tones: pale sky above, dark land below, the horizon along the flank
+ *   the glass   dark, with a slanting streak of sky
  *   the surface the lumps of the generated shape evened out of its light (its outline is left as it is)
- *
- * It cannot mend what is in the drawing or the shape: torn lines at the bumpers and mirrors, and soft edges.
  */
 export const tougeAsked = (): boolean => typeof location !== 'undefined' && new URLSearchParams(location.search).get('carlook') === 'touge';
 
-export const TOUGE_LINE = { thick: 0.009, colour: 0x16090b };
+export const TOUGE_LINE = { thick: 0.012, colour: 0x16090b };
 
-/** Even out the light on a lumpy surface: each corner's normal is drawn toward its neighbours', but not across an edge. */
-export function evenNormals(geometry: THREE.BufferGeometry, times = 45, edge = 0.72): void {
+/**
+ * Even out the light on a lumpy surface: the shape is smoothed until its lumps are gone, and which way THAT faces is
+ * what the light falls on. The body itself does not move.
+ */
+export function evenNormals(geometry: THREE.BufferGeometry, times = 40, evened = 60): void {
   const { index } = geometry;
   const at = geometry.getAttribute('position');
-  const had = geometry.getAttribute('normal');
-  if (!index || !had) return;
-  // Corners that stand at one place are one corner, whatever piece of the picture each of them wears.
+  if (!index) return;
+  // Corners that stand at one place are one corner, whatever piece of a picture each of them wears.
   const places = new Map<string, number>();
   const which = new Uint32Array(at.count);
+  const start: number[] = [];
   for (let i = 0; i < at.count; i++) {
     const key = `${Math.round(at.getX(i) * 1e4)},${Math.round(at.getY(i) * 1e4)},${Math.round(at.getZ(i) * 1e4)}`;
-    if (!places.has(key)) places.set(key, places.size);
+    if (!places.has(key)) places.set(key, places.size), start.push(at.getX(i), at.getY(i), at.getZ(i));
     which[i] = places.get(key)!;
   }
-  let now = new Float32Array(places.size * 3);
+  let now = new Float32Array(start);
   const beside: Array<Set<number>> = Array.from({ length: places.size }, () => new Set());
-  const [a, b, c] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
   for (let i = 0; i < index.count; i += 3) {
-    const corners = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
-    a.fromBufferAttribute(at, corners[0]);
-    b.fromBufferAttribute(at, corners[1]).sub(a);
-    c.fromBufferAttribute(at, corners[2]).sub(a);
-    b.cross(c); // as long as the face is large, so large faces count for more
-    const p = corners.map((n) => which[n]);
-    for (let k = 0; k < 3; k++) {
-      now[p[k] * 3] += b.x;
-      now[p[k] * 3 + 1] += b.y;
-      now[p[k] * 3 + 2] += b.z;
-      beside[p[k]].add(p[(k + 1) % 3]).add(p[(k + 2) % 3]);
-    }
+    const p = [0, 1, 2].map((k) => which[index.getX(i + k)]);
+    for (let k = 0; k < 3; k++) beside[p[k]].add(p[(k + 1) % 3]).add(p[(k + 2) % 3]);
   }
-  const unit = (list: Float32Array): void => {
-    for (let i = 0; i < list.length; i += 3) {
-      const long = Math.hypot(list[i], list[i + 1], list[i + 2]) || 1;
-      list[i] /= long;
-      list[i + 1] /= long;
-      list[i + 2] /= long;
-    }
-  };
-  unit(now);
+  // (Whose neighbours are whose, laid end to end: it is gone through a few hundred times.)
+  const from = new Uint32Array(beside.length + 1);
+  beside.forEach((others, i) => (from[i + 1] = from[i] + others.size));
+  const near = Uint32Array.from(beside.flatMap((others) => [...others]));
+  let next = new Float32Array(now.length);
   for (let t = 0; t < times; t++) {
-    const next = now.slice();
-    beside.forEach((others, i) => {
-      for (const j of others) {
-        const same = now[i * 3] * now[j * 3] + now[i * 3 + 1] * now[j * 3 + 1] + now[i * 3 + 2] * now[j * 3 + 2];
-        if (same < edge) continue;
-        for (let k = 0; k < 3; k++) next[i * 3 + k] += now[j * 3 + k];
+    for (let i = 0; i < beside.length; i++) {
+      const many = from[i + 1] - from[i];
+      let [x, y, z] = [0, 0, 0];
+      for (let n = from[i]; n < from[i + 1]; n++) {
+        const j = near[n] * 3;
+        x += now[j];
+        y += now[j + 1];
+        z += now[j + 2];
       }
-    });
-    unit(next);
-    now = next;
+      next[i * 3] = many ? (now[i * 3] + x / many) / 2 : now[i * 3];
+      next[i * 3 + 1] = many ? (now[i * 3 + 1] + y / many) / 2 : now[i * 3 + 1];
+      next[i * 3 + 2] = many ? (now[i * 3 + 2] + z / many) / 2 : now[i * 3 + 2];
+    }
+    [now, next] = [next, now];
+  }
+  const smooth = new THREE.BufferGeometry();
+  smooth.setAttribute('position', new THREE.BufferAttribute(now, 3));
+  smooth.setIndex(Array.from({ length: index.count }, (_, i) => which[index.getX(i)]));
+  smooth.computeVertexNormals();
+  // Then the facings themselves are evened, each with those beside it, but never round a sharp edge.
+  let faces = smooth.getAttribute('normal').array as Float32Array;
+  for (let t = 0; t < evened; t++) {
+    const to = new Float32Array(faces.length);
+    for (let i = 0; i < beside.length; i++) {
+      const at0 = i * 3;
+      let [x, y, z] = [faces[at0], faces[at0 + 1], faces[at0 + 2]];
+      for (let n = from[i]; n < from[i + 1]; n++) {
+        const j = near[n] * 3;
+        if (faces[at0] * faces[j] + faces[at0 + 1] * faces[j + 1] + faces[at0 + 2] * faces[j + 2] < 0.8) continue;
+        x += faces[j];
+        y += faces[j + 1];
+        z += faces[j + 2];
+      }
+      const long = Math.hypot(x, y, z) || 1;
+      to[at0] = x / long;
+      to[at0 + 1] = y / long;
+      to[at0 + 2] = z / long;
+    }
+    faces = to;
   }
   const normals = new Float32Array(at.count * 3);
-  for (let i = 0; i < at.count; i++) normals.set(now.subarray(which[i] * 3, which[i] * 3 + 3), i * 3);
+  for (let i = 0; i < at.count; i++) normals.set(faces.subarray(which[i] * 3, which[i] * 3 + 3), i * 3);
   geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
 }
 
-/** The body's material. Give it its tail lamps and its spray after this, as the usual one is given them. */
-export function tougeBody(map: THREE.Texture | null): THREE.MeshToonMaterial {
-  const mat = toonMaterial({ bare: true, map, glint: 0.35, rimStrength: 0 });
+/** The paint a shade deeper, as far as it is a strong colour: a white car stays white. */
+const DEEPER = /* glsl */ `
+  float tgStrong = 1.0 - min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b)) / max(max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), 0.02);
+  diffuseColor.rgb *= mix(1.0, mix(0.72, 0.95, uNight), smoothstep(0.1, 0.8, tgStrong));
+`;
+/** What stands round the car, in it: three flat tones with hard edges. `tgPaint` and `tgGlass` say how much of a place is which. */
+const SHINE = /* glsl */ `{
+  vec3 tgN = normalize(normal);
+  vec3 tgV = normalize(vViewPosition);
+  mat3 tgWorld = transpose(mat3(viewMatrix));
+  vec3 tgSees = tgWorld * reflect(-tgV, tgN);
+  float tgEdge = pow(1.0 - max(dot(tgN, tgV), 0.0), 3.0);
+  float tgOver = smoothstep(0.075, 0.09, tgSees.y);
+  float tgHigh = smoothstep(0.50, 0.515, tgSees.y);
+  vec3 tgLow = mix(mix(vec3(0.80, 0.88, 0.95), vec3(1.0, 0.66, 0.34), uGolden), vec3(0.20, 0.30, 0.55), uNight);
+  vec3 tgTop = mix(mix(vec3(0.26, 0.42, 0.66), vec3(0.34, 0.30, 0.48), uGolden), vec3(0.03, 0.05, 0.13), uNight);
+  vec3 tgSky = mix(tgLow, tgTop, tgHigh);
+  float tgGloss = min(uShine * 3.0, 1.0) * tgPaint;
+  outgoingLight *= 1.0 - 0.26 * (1.0 - tgOver) * tgGloss;
+  outgoingLight = mix(outgoingLight, tgSky, tgOver * (0.04 + 0.5 * tgEdge) * tgGloss);
+  // By night an edge of moonlight, or the car is lost against the dark from behind.
+  outgoingLight += vec3(0.30, 0.42, 0.75) * uNight * 0.2 * smoothstep(0.66, 0.70, 1.0 - max(dot(tgN, tgV), 0.0)) * tgOver * tgGloss;
+  // Glass: the same sky, with one broad streak and one thin one aslant.
+  float tgSlant = vBodyAt.z * 0.8 + vBodyAt.y + abs(vBodyAt.x) * 0.35;
+  float tgStreak = max(step(abs(tgSlant - 0.86), 0.085), step(abs(tgSlant - 0.70), 0.022));
+  outgoingLight = mix(outgoingLight, tgSky, tgGlass * tgOver * (0.05 + 0.10 * tgStreak + 0.4 * tgEdge));
+}
+#include <opaque_fragment>`;
+
+/** Give a material the trial's paint. `body`: it is the car's own shell, and wears the line work. */
+function touge(mat: THREE.MeshToonMaterial, body: boolean): THREE.MeshToonMaterial {
   const inner = mat.onBeforeCompile;
+  const key = mat.customProgramCacheKey();
   mat.onBeforeCompile = (shader, renderer) => {
     inner.call(mat, shader, renderer);
     // (How glossy the chosen finish is still says how much the paint shines; the usual drawn shine is not used.)
     shader.uniforms.uShine = shader.uniforms.uGlint;
     shader.uniforms.uGlint = { value: 0 };
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTouge;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTouge = position;');
+    if (body) {
+      shader.uniforms.uLines = { value: lineworkSheet() };
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBodyFaces;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBodyFaces = normal;');
+    }
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vTouge;\nuniform float uShine;')
+      .replace('#include <common>', `#include <common>\nuniform float uShine;${body ? `\nvarying vec3 vBodyFaces;${LINEWORK_GLSL}` : ''}`)
       .replace(
         '#include <map_fragment>',
-        /* glsl */ `#include <map_fragment>
-        vec3 tgOwn = texture2D(map, vMapUv).rgb;
-        float tgRed = smoothstep(0.30, 0.52, (tgOwn.r - max(tgOwn.g, tgOwn.b)) / max(tgOwn.r, 0.02)) * smoothstep(0.02, 0.10, tgOwn.r);
-        // (Not the wheels' arches, nor the lamps at the tail.)
-        float tgArch = 1.0 - smoothstep(0.45, 0.47, length(vec2(abs(vTouge.z) - 1.277, vTouge.y - 0.366)));
-        float tgLamp = min(distance(vec2(abs(vTouge.x), vTouge.y), vec2(0.458, 0.766)), distance(vec2(abs(vTouge.x), vTouge.y), vec2(0.673, 0.766)));
-        float tgKeep = vTouge.z < -1.6 ? 1.0 - smoothstep(0.080, 0.088, tgLamp) : 0.0;
-        if (abs(vTouge.x) > 0.55) tgKeep = max(tgKeep, 1.0 - smoothstep(0.92, 1.0, length((vTouge.zy - vec2(-2.055, 0.815)) / 0.105)));
-        tgRed *= 1.0 - tgKeep;
-        float tgGlass = (1.0 - smoothstep(0.03, 0.07, max(tgOwn.r, max(tgOwn.g, tgOwn.b)))) * step(0.86, vTouge.y) * step(-1.62, vTouge.z);
-        float tgShade = dot(tgOwn, vec3(0.5, 0.35, 0.15)) / 0.32;
-        vec3 tgPaint = diffuseColor.rgb / max(tgShade, 0.2) * smoothstep(0.12, 0.62, tgShade);
-        // (Deeper only as far as it is a strong colour: a white car stays white.)
-        float tgStrong = 1.0 - min(tgPaint.r, min(tgPaint.g, tgPaint.b)) / max(max(tgPaint.r, max(tgPaint.g, tgPaint.b)), 0.02);
-        tgPaint *= mix(1.0, mix(0.6, 0.9, uNight), smoothstep(0.1, 0.8, tgStrong));
-        diffuseColor.rgb = mix(diffuseColor.rgb, max(tgPaint, 0.0), tgRed);
-        diffuseColor.rgb *= 1.0 - 0.65 * tgGlass;`
+        `#include <map_fragment>
+        ${DEEPER}
+        float tgPaint = 1.0;
+        float tgGlass = 0.0;
+        ${
+          body
+            ? /* glsl */ `
+        vec3 tgFaces = normalize(vBodyFaces);
+        vec4 tgDrawn = linework(vBodyAt, tgFaces);
+        // The mirrors' own glass, which looks back.
+        float tgMirror = step(0.8, abs(vBodyAt.x)) * step(0.9, vBodyAt.y) * step(vBodyAt.z, 0.7) * step(0.15, vBodyAt.z) * smoothstep(0.55, 0.6, -tgFaces.z);
+        tgDrawn = mix(tgDrawn, vec4(0.20, 0.25, 0.32, 1.0), tgMirror);
+        // The dark of the arches, with its edge a true circle, and what is underneath.
+        float tgAxle = length(vec2(abs(vBodyAt.z) - 1.277, vBodyAt.y - 0.366));
+        float tgArch = (1.0 - smoothstep(0.412, 0.416, tgAxle)) * step(0.5, abs(vBodyAt.x));
+        tgArch = max(tgArch, smoothstep(0.84, 0.88, -tgFaces.y) * step(vBodyAt.y, 0.3));
+        tgDrawn = mix(tgDrawn, vec4(0.055, 0.05, 0.055, 1.0), tgArch);
+        vec3 tgColour = tgDrawn.rgb / max(tgDrawn.a, 0.001);
+        tgGlass = tgDrawn.a * smoothstep(1.3, 1.45, tgColour.b / max(tgColour.r, 0.01));
+        tgPaint = 1.0 - tgDrawn.a;
+        diffuseColor.rgb = mix(diffuseColor.rgb, pow(tgColour, vec3(2.2)), tgDrawn.a);`
+            : ''
+        }`
       )
-      .replace(
-        '#include <opaque_fragment>',
-        /* glsl */ `{
-          vec3 tgN = normalize(normal);
-          vec3 tgV = normalize(vViewPosition);
-          mat3 tgWorld = transpose(mat3(viewMatrix));
-          vec3 tgSees = tgWorld * reflect(-tgV, tgN);
-          vec3 tgAt = cameraPosition - tgWorld * vViewPosition;
-          float tgEdge = pow(1.0 - max(dot(tgN, tgV), 0.0), 3.0);
-          // What stands round the car, as three flat tones: the land, a bright band over it, and the sky higher up.
-          float tgWay = atan(tgSees.x, tgSees.z);
-          float tgLand = 0.07 + 0.035 * sin(tgWay * 5.0 + tgAt.x * 0.11) + 0.02 * sin(tgWay * 13.0 + tgAt.z * 0.17);
-          float tgOver = smoothstep(tgLand - 0.008, tgLand + 0.008, tgSees.y);
-          float tgHigh = smoothstep(0.50, 0.53, tgSees.y);
-          vec3 tgLow = mix(mix(vec3(0.80, 0.88, 0.95), vec3(1.0, 0.66, 0.34), uGolden), vec3(0.20, 0.30, 0.55), uNight);
-          vec3 tgTop = mix(mix(vec3(0.26, 0.42, 0.66), vec3(0.34, 0.30, 0.48), uGolden), vec3(0.03, 0.05, 0.13), uNight);
-          vec3 tgSky = mix(tgLow, tgTop, tgHigh);
-          float tgGloss = min(uShine * 3.0, 1.0) * tgRed * (1.0 - tgArch);
-          outgoingLight *= 1.0 - 0.34 * (1.0 - tgOver) * tgGloss;
-          outgoingLight = mix(outgoingLight, tgSky, tgOver * (0.05 + 0.55 * tgEdge) * tgGloss);
-          // By night an edge of moonlight, or the car is lost against the dark from behind.
-          outgoingLight += vec3(0.30, 0.42, 0.75) * uNight * 0.2 * smoothstep(0.66, 0.72, 1.0 - max(dot(tgN, tgV), 0.0)) * tgOver * tgGloss;
-          // And the lit windows go along it as bars, as the car goes by them.
-          float tgBar = smoothstep(0.88, 0.91, sin(dot(tgAt.xz, vec2(0.83, 0.56)) * 2.6) * 0.5 + 0.5) * tgOver * (1.0 - smoothstep(0.20, 0.23, tgSees.y));
-          outgoingLight += vec3(1.0, 0.50, 0.16) * tgBar * uLamp * uNight * 0.16 * tgGloss;
-          // Glass: the same sky, with one broad streak and one thin one aslant.
-          float tgSlant = vTouge.z * 0.8 + vTouge.y + abs(vTouge.x) * 0.35;
-          float tgStreak = max(step(abs(tgSlant - 0.86), 0.085), step(abs(tgSlant - 0.70), 0.022));
-          outgoingLight = mix(outgoingLight, tgSky, tgGlass * tgOver * (0.05 + 0.10 * tgStreak + 0.5 * tgEdge));
-        }
-        #include <opaque_fragment>`
-      );
+      .replace('#include <opaque_fragment>', SHINE);
   };
-  const key = mat.customProgramCacheKey();
-  mat.customProgramCacheKey = () => `touge:${key}`;
+  mat.customProgramCacheKey = () => `touge-${body ? 'body' : 'part'}:${key}`;
   return mat;
 }
+
+/** The body's material: the car's red all over, which the garage's spray finds and changes as it does the drawing's. Give it its tail lamps after this, which also tell it where on the body a place is. */
+export function tougeBody(): THREE.MeshToonMaterial {
+  const red = new THREE.DataTexture(new Uint8Array([0xc9, 0x45, 0x39, 255]), 1, 1);
+  red.colorSpace = THREE.SRGBColorSpace;
+  red.needsUpdate = true;
+  const mat = toonMaterial({ bare: true, map: red, glint: 0.35, rimStrength: 0 });
+  mat.defines = { ...mat.defines, TOUGE: '' };
+  return touge(mat, true);
+}
+/** The wheels the car came with: their drawing is cut a hair too wide, and the white round it shows as slivers at the tyre's edge. */
+export function trimRim(mat: THREE.MeshToonMaterial): void {
+  const inner = mat.onBeforeCompile;
+  const key = mat.customProgramCacheKey();
+  mat.onBeforeCompile = (shader, renderer) => {
+    inner.call(mat, shader, renderer);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012), step(0.455, length(vMapUv - 0.5)));');
+  };
+  mat.customProgramCacheKey = () => `trim:${key}`;
+}
+/** The same paint for what is bolted on. */
+export const tougePart = (): THREE.MeshToonMaterial => touge(toonMaterial({ bare: true, color: 0xffffff, glint: 0.35, rimStrength: 0, side: THREE.DoubleSide }), false);

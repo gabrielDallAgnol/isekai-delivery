@@ -76,19 +76,33 @@ The owner finds the car too cartoonish and named the racing anime Initial D as a
 
 | Cause | Where it is | Can code mend it? |
 |---|---|---|
-| The sheet was asked for as a cartoon: "anime cel-shaded look, clean dark ink outlines". Its ink and shade are baked into the car's paint, and tear where two views meet (bumpers, number plate, mirrors, over the wheel arches) | The drawing | No: a new sheet |
+| The sheet was asked for as a cartoon: "anime cel-shaded look, clean dark ink outlines". Its ink and shade are baked into the car's paint, and tear where two views meet (bumpers, number plate, mirrors, over the wheel arches) | The drawing | Yes, in the trial: the lines are drawn again as shapes. A sheet of clean line art would be truer |
 | The shape is soft all over: no crisp shoulder or panel edge, and the boot's edge is ragged when it opens | The generated shape | No: a new shape |
 | Glass, lamps and paint are one skin, so nothing is really glass or a lamp | How it is built | When it is rebuilt |
 | A thick black line all round | The game's look | Yes, in the trial |
 | One bright orange-red, lit almost evenly; its shine is spots, not what stands round it | The game's look | Yes, in the trial |
 
-**The trial.** Add `&carlook=touge` to any page's address (`?town&carlook=touge`, `?garage&carlook=touge`). It is `src/car/touge.ts`, and without the switch the car is drawn as it was. The line is a hair in a dark tone of the paint; the paint is deeper and loses the drawing's own shine; it reflects a pale sky and dark land with a hard edge between them, so a horizon runs along the flank; the glass has a slanting streak of sky; and the lumps of the shape are evened out of the light. It also has none of the white rings the usual look puts round the wheels at night (the lining of the arches taking the paint's shine). Parts bolted on in the garage still have the usual look.
+**The trial.** Add `&carlook=touge` to any page's address (`?town&carlook=touge`, `?garage&carlook=touge`). Without the switch the car is drawn as it was.
+
+#### The line work
+
+The owner's word on the first trial: the lines of the design could not be seen properly, the paint went wrong once wheels and body kits were changed, and he wants a clean line design, like an anime. Both had one cause: the lines, the glass, the lamps and the red were one picture stretched over the body, so lines tore and blurred, and a new paint had to guess which parts of the picture were red. (The first trial made it worse: it faded the lines, and gave its deeper paint to the body and not to the kits.) So now:
+
+| What | How | Where |
+|---|---|---|
+| Lines, windows, lamps, plates, openings | Drawn as shapes, in metres read off the model sheet, each in one view only, so that none is drawn twice where views meet | `src/car/linework.ts` |
+| Paint | One plain colour under them; what is bolted on wears the very same | `src/car/touge.ts`, `src/car/looks.ts` |
+| Light | Flat tones with hard edges: sky above, land below, a streak on the glass. The lumps of the shape are evened out of it | `src/car/touge.ts` |
+
+To move a line, change its points in `linework.ts`: the sides are (z, y), the top (x, z), the ends (x, y).
+
+What it cannot mend, because it is the generated body: the edge of the shade still wanders a little, the arches' tops are ragged, the number plates and the lower bumpers are dented, and the boot's edge is torn when it is open.
 
 **What is next**, in order:
 
-1. The owner says whether the trial goes the right way. If so it becomes the usual look.
-2. The owner draws the new sheet below.
-3. The car is rebuilt from it in code, as `built` is, not by the image-to-3D service: clean surfaces, with glass, lamps, mirrors, wing, doors, bonnet and boot as parts of their own. The view from above, which the first sheet lacked, is what makes that possible. It also leaves behind the question of the generated shape's licence (above).
+1. The owner says whether this is the way. If so it becomes the usual look, and the old paint and its picture go.
+2. The owner draws the new sheet below: clean line art, with the view from above the first one lacked.
+3. The body is rebuilt from it in code, with clean surfaces and true arches, and glass, lamps, mirrors, wing, doors, bonnet and boot as parts of their own. The kits, which are made to the body's measurements, are then gone over against it. It also leaves behind the question of the generated shape's licence (above).
 
 ### The new sheet's prompts
 
@@ -100,9 +114,10 @@ Draw a technical model sheet of ONE car, for a game. It will be turned into a 3D
 The attached picture shows the car's DESIGN only: keep its layout (long bonnet, fastback roof, closed pop-up headlamps, four round tail lamps, low wing on two posts, five-spoke wheels, twin exhaust on the right). Do NOT copy its drawing style. It is a cartoon, and this must not be.
 
 STYLE
-The way cars are painted in serious Japanese street-racing anime and manga of the 1990s: a real, believable machine drawn by someone who knows cars. Real proportions, precise surfaces, correct construction. NOT cute, NOT rounded like a toy, NOT chibi, NOT a cartoon.
-- NO ink outline round the car and no thick black lines anywhere. Panel gaps (doors, bonnet, boot, bumpers, headlamp lids, fuel flap) are thin, even, dark grey lines.
-- Flat, even colour: NO painted shadows, NO highlights, NO reflections, NO gradients. The game adds all light itself.
+Clean anime LINE ART of a machine, as in the design sheets animators work from for a serious Japanese street-racing series of the 1990s. Real proportions and precise construction by someone who knows cars. NOT cute, NOT rounded like a toy, NOT chibi.
+- Every line is thin, crisp, unbroken and dark: a slightly heavier line round the outside of the car, a finer one for panel gaps (doors, bonnet, boot, bumpers, headlamp lids, fuel flap), windows, lamps and creases. No sketchy, doubled or fading lines, and no hatching.
+- Every line is a real edge or gap of the car. No lines for shine or shadow.
+- Flat, even colour between the lines: NO painted shadows, NO highlights, NO reflections, NO gradients. The game adds all light itself.
 
 THE CAR
 An original Japanese rear-wheel-drive sports coupe of about 1990, NOT a copy of any real car.
@@ -133,7 +148,7 @@ Then, in the same chat:
 Now draw the SAME car, with nothing about it changed, as FOUR three-quarter views in one square image of the same size, two rows and two columns, all at one scale:
 - Top left: from the front left corner. Top right: from the front right corner.
 - Bottom left: from the back left corner. Bottom right: from the back right corner.
-The camera is at the height of the door handles, far away, so there is almost no perspective. Same style, same flat even colour, no outline, no shadows, no reflections, plain white background, no text.
+The camera is at the height of the door handles, far away, so there is almost no perspective. Same clean line art, same flat even colour, no shadows, no reflections, plain white background, no text.
 Return one finished image.
 ```
 

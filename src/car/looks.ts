@@ -5,6 +5,7 @@ import type { Car } from './car';
 import { carNamed, type CarName, type CarSpec } from './cars';
 import { bolt, SHAPED, type Stuff } from './kit';
 import { measure, type Shape } from './measure';
+import { tougeAsked, tougePart } from './touge';
 import { cutPanels, type Panels } from './panels';
 import { BARE, LEVEL, optionNamed, type LookName, type Stance, type Wears } from './wardrobe';
 
@@ -150,6 +151,9 @@ export function dress(car: Car, name: CarName = 'coupe', opens = false): Looks {
             float red = smoothstep(0.30, 0.52, (was.r - max(was.g, was.b)) / max(was.r, 0.02)) * smoothstep(0.02, 0.10, was.r);
             float shade = (was.r * 0.5 + was.g * 0.35 + was.b * 0.15) / ${LIGHT.toFixed(4)};
             ${KEEP_LAMPS}
+            #ifdef TOUGE
+              lampKeep = 0.0; // (its lamps are drawn over the paint, not in it)
+            #endif
             vec3 coat = sprayed(vBodyAt, mix(uPaint, uPaint2, second));
             // (A very dark paint would lose the painter's lighter tones altogether: they are given back as a sheen.)
             vec3 now = coat * min(shade, 1.0) + (coat * 0.55 + 0.10) * max(shade - 1.0, 0.0);
@@ -162,7 +166,7 @@ export function dress(car: Car, name: CarName = 'coupe', opens = false): Looks {
     material.needsUpdate = true;
   });
   /** The same two colours, for what is bolted on: it has no drawing under it. */
-  const coat = toonMaterial({ bare: true, color: 0xffffff, glint: 0.35, rimStrength: 0.2, side: THREE.DoubleSide });
+  const coat = tougeAsked() ? tougePart() : toonMaterial({ bare: true, color: 0xffffff, glint: 0.35, rimStrength: 0.2, side: THREE.DoubleSide });
   glossy.push(coat);
   const inner = coat.onBeforeCompile;
   coat.onBeforeCompile = (shader, renderer) => {
@@ -171,7 +175,7 @@ export function dress(car: Car, name: CarName = 'coupe', opens = false): Looks {
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBodyAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBodyAt = position;');
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBodyAt;').replace('void main() {', `${SPRAY}\nvoid main() {`).replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = sprayed(vBodyAt, mix(uPaint, uPaint2, secondHere(vBodyAt)));');
   };
-  coat.customProgramCacheKey = () => 'coat';
+  coat.customProgramCacheKey = () => (tougeAsked() ? 'coat-touge' : 'coat');
 
   // ---- Cut so that it opens. (After the paint, which the pieces share; only the shell the lines were measured on.)
   const shell = body.children.find((c) => (c as THREE.Mesh).isMesh && !c.userData.ink) as THREE.Mesh | undefined;

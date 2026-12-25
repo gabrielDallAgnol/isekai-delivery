@@ -3,7 +3,7 @@ import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { loadModelIfThere } from '../look/model';
 import { addInk, toonMaterial } from '../look/toon';
 import { loadStandInCar, type StandInCar } from './standInCar';
-import { evenNormals, TOUGE_LINE, tougeAsked, tougeBody } from './touge';
+import { evenNormals, TOUGE_LINE, tougeAsked, tougeBody, trimRim } from './touge';
 
 /**
  * The car the labs drive: the owner's car, made from its drawings by tools/build_car.py (docs/car.md). There are two
@@ -80,11 +80,15 @@ function drawnCar(gltf: GLTF): StandInCar {
     if (was.name === 'Body') {
       if (was.map) was.map.anisotropy = 8;
       if (touge) evenNormals(mesh.geometry);
-      mesh.material = touge ? tougeBody(was.map) : toonMaterial({ bare: true, map: was.map, glint: 0.35, rimStrength: 0.2 });
+      mesh.material = touge ? tougeBody() : toonMaterial({ bare: true, map: was.map, glint: 0.35, rimStrength: 0.2 });
       lightTail(mesh.material);
       if (touge) addInk(mesh, TOUGE_LINE.thick, TOUGE_LINE.colour);
       else addInk(mesh, 0.024);
-    } else if (was.name === 'Rim') mesh.material = toonMaterial({ bare: true, map: was.map, rimStrength: 0.1 });
+    } else if (was.name === 'Rim') {
+      const rim = toonMaterial({ bare: true, map: was.map, rimStrength: 0.1 });
+      if (touge) trimRim(rim);
+      mesh.material = rim;
+    }
     else mesh.material = dark;
   }
   // The body leans on its springs; the wheels stay on the road.
