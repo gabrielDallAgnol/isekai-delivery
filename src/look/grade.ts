@@ -65,6 +65,9 @@ export class Grade {
         vec3 c = texture2D(seen, at).rgb;
         float most = max(c.r, max(c.g, c.b));
         float warm = clamp((c.r - c.b) * 1.6, 0.0, 1.0);
+        // (A light of one strong colour spills too, whatever the colour: the glow under the car.)
+        float least = min(c.r, min(c.g, c.b));
+        warm = max(warm, smoothstep(0.5, 0.8, (most - least) / max(most, 0.01)));
         return c * smoothstep(0.8, 1.0, most) * (0.25 + 0.75 * warm);
       }
       void main() {

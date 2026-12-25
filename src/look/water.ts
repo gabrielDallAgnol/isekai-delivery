@@ -92,7 +92,7 @@ export function mirrorWater(): THREE.ShaderMaterial {
         vec3 ridges = texture2D(uRidges, vec2(atan(back.x, -back.z) / 6.2831853 + 0.5, 0.5)).rgb;
         vec3 air = airAt(back);
         float soft = 0.006;
-        vec3 dusky = vec3(0.105, 0.075, 0.12);
+        vec3 dusky = mix(vec3(0.105, 0.075, 0.12), vec3(0.008, 0.014, 0.05), uNight);
         c = mix(c, mix(developed(mix(vec3(0.25, 0.30, 0.38), dusky, uGolden * 0.8)), air, 0.40), 1.0 - smoothstep(ridges.b - soft, ridges.b + soft, climb));
         c = mix(c, mix(developed(mix(vec3(0.145, 0.178, 0.223), dusky, uGolden * 0.8)), air, 0.34), 1.0 - smoothstep(ridges.g - soft, ridges.g + soft, climb));
         c = mix(c, mix(developed(mix(vec3(0.074, 0.102, 0.072), dusky, uGolden * 0.8)), air, 0.26), 1.0 - smoothstep(ridges.r - soft, ridges.r + soft, climb));
@@ -146,11 +146,11 @@ export function mirrorWater(): THREE.ShaderMaterial {
           float tuft = skyNoise(vField * vec2(5.0, 2.2)) * 0.6 + skyNoise(vField * 9.0) * 0.4;
           vec3 ripe = mix(vec3(0.13, 0.075, 0.025), mix(vec3(0.46, 0.27, 0.055), vec3(0.56, 0.36, 0.09), skyNoise(vAt.xz * 0.12)), smoothstep(0.32, 0.62, tuft + 0.18 - 0.28 * row * (1.0 - smoothstep(15.0, 60.0, far))));
           ripe *= mix(vec3(1.0), vec3(1.12, 0.78, 0.60), uGolden);
-          c = mix(c, developed(ripe), uSeason.z);
+          c = mix(c, developed(ripe * mix(vec3(1.0), vec3(0.16, 0.22, 0.42), uNight)), uSeason.z);
         }
         if (uSeason.w > 0.0) {
           // Winter: ice, with the snow blown off it in places.
-          vec3 white = ${SNOW} * mix(vec3(1.32), vec3(1.30, 1.0, 0.98), uGolden);
+          vec3 white = ${SNOW} * mix(mix(vec3(1.32), vec3(1.30, 1.0, 0.98), uGolden), vec3(0.2, 0.28, 0.52), uNight);
           c = mix(c, developed(${SNOW} * 1.1), 0.22 * uSeason.w);
           float thick = 0.66 * skyNoise(vAt.xz * vec2(0.17, 0.26)) + 0.34 * skyNoise(vAt.xz * vec2(0.8, 1.3));
           float least = mix(1.05, 0.46, uSeason.w);

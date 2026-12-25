@@ -90,7 +90,7 @@ export function makeDust(most = 56): Dust {
         float dark = smoothstep(0.80, 0.84, length(vAt - vec2(-0.27, 0.31)) / rim);
         // It comes quickly and goes slowly.
         float seen = min(1.0, vLife.x * 9.0) * pow(1.0 - vLife.x, 1.2) * 0.86 * vNear;
-        gl_FragColor = vec4(mix(mix(pale, shade, dark), mix(vec3(0.80, 0.84, 0.92), vec3(0.50, 0.58, 0.74), dark), uSeason.w) * mix(vec3(1.0), mix(vec3(1.0, 0.74, 0.55), vec3(1.0, 0.88, 0.84), uSeason.w), uGolden), inside * seen);
+        gl_FragColor = vec4(mix(mix(pale, shade, dark), mix(vec3(0.80, 0.84, 0.92), vec3(0.50, 0.58, 0.74), dark), uSeason.w) * mix(vec3(1.0), mix(vec3(1.0, 0.74, 0.55), vec3(1.0, 0.88, 0.84), uSeason.w), uGolden * (1.0 - uNight)) * mix(vec3(1.0), vec3(0.36, 0.44, 0.70), uNight), inside * seen);
         if (gl_FragColor.a < 0.004) discard;
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

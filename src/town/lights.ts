@@ -254,9 +254,9 @@ export function makeTownLights(asks: { lamps: Lamp[]; footprints: Footprint[]; g
           // under it. Rough ground draws the image out along the line of sight, more toward the eye than away.
           float from = far * beam.x / (beam.x + high);
           float to = far * beam.y / (beam.y + high);
-          float span = to - from;
-          from = max(from - 0.5 * span - 0.25, 0.0);
-          to = min(to + 1.3 * span + 0.9, far - 2.2);
+          float span = min(to - from, 6.0);
+          from = max(from - 0.3 * span - 0.25, 0.0);
+          to = min(from + 2.0 * span + 1.2, far - 2.2);
           float along = mix(from, to, corner.y);
           vec2 p = position.xz + toward * along + vec2(-toward.y, toward.x) * corner.x * beam.z * (1.0 + 0.05 * along);
           // (A hand above the walkway's stones, so that it lies on them as well as on the road.)
@@ -264,7 +264,7 @@ export function makeTownLights(asks: { lamps: Lamp[]; footprints: Footprint[]; g
           vAt = corner;
           // Not from behind the house it hangs on, not from right over it, and not from far off.
           float faces = length(way.xy) > 0.5 ? smoothstep(-0.06, 0.22, dot(toward, way.xy)) : 1.0;
-          vLight = vec2(beam.w * lit * uSmears * faces * smoothstep(4.0, 10.0, far) * (1.0 - smoothstep(90.0, 170.0, far)) * step(from + 0.5, to), way.z);
+          vLight = vec2(beam.w * lit * uSmears * faces * smoothstep(4.0, 10.0, far) * (1.0 - smoothstep(50.0, 120.0, far)) * step(from + 0.5, to), way.z);
           gl_Position = projectionMatrix * viewMatrix * vec4(vOn, 1.0);
         }`,
       fragmentShader: /* glsl */ `
@@ -278,9 +278,9 @@ export function makeTownLights(asks: { lamps: Lamp[]; footprints: Footprint[]; g
           float wander = (skyNoise(vOn.xz * 1.6) - 0.5) * 0.5;
           float side = 1.0 - smoothstep(0.3, 0.95, abs(vAt.x + wander));
           float along = smoothstep(0.0, 0.14, vAt.y) * (1.0 - smoothstep(0.38, 1.0, vAt.y));
-          float wet = smoothstep(0.3, 0.56, 0.6 * skyNoise(vOn.xz * 0.7 + 3.0) + 0.4 * skyNoise(vOn.xz * 2.7));
-          float strokes = 0.6 + 0.4 * step(0.42, fract(vAt.y * 11.0 + 2.0 * skyNoise(vOn.xz * 1.1)));
-          float a = side * along * mix(0.35, 1.0, wet) * strokes;
+          float wet = smoothstep(0.36, 0.6, 0.6 * skyNoise(vOn.xz * 0.7 + 3.0) + 0.4 * skyNoise(vOn.xz * 2.7));
+          float strokes = 0.45 + 0.55 * step(0.42, fract(vAt.y * 11.0 + 2.0 * skyNoise(vOn.xz * 1.1)));
+          float a = 0.6 * side * along * mix(0.14, 1.0, wet) * strokes;
           gl_FragColor = vec4(mix(uLantern, uScreen, vLight.y) * a * vLight.x, 1.0);
         }`,
     })

@@ -1,8 +1,9 @@
-import * as THREE from 'three';
+import { makeCarLamps } from '../car/lamps';
 import { makeTownLights, type Lamp, type TownLights } from '../town/lights';
 import type { Part, World } from '../world/world';
 import { airUniforms } from './air';
 import { skyUniforms } from './sky';
+import { glossUniforms } from './toon';
 
 /**
  * The rich look: what the owner asked for as "anime looking but richer". The night beyond the evening and the town's
@@ -47,7 +48,7 @@ export interface RichLook extends Part {
 }
 
 export function makeRichLook(world: World, asks: RichAsks = {}): RichLook {
-  const { hours, scene } = world;
+  const { hours, scene, drive } = world;
   const kinds = Object.fromEntries(RICH_KINDS.map((kind) => [kind, asks.rich === undefined || asks.rich === null || asks.rich === true || (Array.isArray(asks.rich) && asks.rich.includes(kind))])) as Record<RichKind, boolean>;
   let night = !!asks.night;
   let dark = night ? 1 : 0;
@@ -59,6 +60,10 @@ export function makeRichLook(world: World, asks: RichAsks = {}): RichLook {
   const lamps = (world.town.userData.lamps as Lamp[] | undefined) ?? [];
   const lights: TownLights | null = lamps.length || world.plan.footprints.length ? makeTownLights({ lamps, footprints: world.plan.footprints, ground: world.ground, land: world.land.height }) : null;
   if (lights) scene.add(lights.pools, lights.smears);
+
+  // ---- The car's own light (car/lamps.ts), and the shine on its paint (toon.ts).
+  const carLamps = makeCarLamps();
+  scene.add(carLamps.group);
 
   const eased = (t: number) => t * t * (3 - 2 * t);
 
@@ -110,6 +115,14 @@ export function makeRichLook(world: World, asks: RichAsks = {}): RichLook {
       const wet = kinds.wet ? Math.max(rained, 0.7 * deep) : 0;
       airUniforms.uWet.value = wet;
       lights?.update(dt, kinds.night ? lit * (0.2 + 0.8 * deep) : 0, wet);
+
+      // The car. It is braking when it is losing speed faster than lifting off alone would lose it; its tail is
+      // swinging when it is going somewhere other than where its nose points.
+      const pace = Math.abs(drive.speed);
+      const brake = kinds.car && pace > 0.8 ? Math.min(1, Math.max(0, (-drive.lean.fore - 0.42) / 0.25)) : 0;
+      const swing = Math.min(1, Math.abs(drive.slip) / 0.3) * Math.min(1, pace / 6);
+      glossUniforms.uGloss.value = kinds.car ? 1 : 0;
+      carLamps.update(dt, world.car.group, kinds.car ? lit : 0, deep, brake, swing);
     },
 
     state() {
