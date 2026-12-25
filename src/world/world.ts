@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { loadCar, type Car } from '../car/car';
 import { makeDust } from '../car/dust';
+import { makeFlames } from '../car/flames';
 import { LabDrive } from '../car/labDrive';
 import { poseCar } from '../car/pose';
 import { makeSplash, WHEELS } from '../car/splash';
@@ -74,7 +75,7 @@ export interface WorldAsks extends RichAsks {
   light: boolean;
   /** A car already loaded and dressed (the garage's own), or the name of one to load, or nothing for the usual one. */
   car?: Car | string | null;
-  /** Easy handling, or the drift tuning (docs/town.md, "Two handlings"). */
+  /** Street handling, or the drift tuning (docs/town.md, "Two handlings"). */
   easy: boolean;
   /** Whether it starts in the evening. */
   evening: boolean;
@@ -168,6 +169,8 @@ export async function buildWorld(asks: WorldAsks) {
   scene.add(tracks.mesh);
   const dust = makeDust();
   scene.add(dust.mesh);
+  const flames = makeFlames();
+  scene.add(flames.mesh);
 
   const drive = new LabDrive(plan.posts, plan.limits);
   // Things break (town/breaking.ts): the pieces they throw, and the buildings' boxes now that some of them give way.
@@ -282,6 +285,7 @@ export async function buildWorld(asks: WorldAsks) {
         left -= step;
       }
       poseCar(car.group, drive);
+      flames.update(dt, drive, car.group);
       if (dt > 0) way.track(drive, dt);
       // What the wheels are in: standing water, ripe rice, snow, or the road.
       const deep = fields ? splash.update(drive, dt, Fields.wet() > 0.5 ? (x, z) => fields.at(x, z) : () => null) : 0;

@@ -133,7 +133,7 @@ const linePart = () => {
   const got = {};
   for (const heat of [16, 31]) {
     for (const how of ['straight', 'slid', 'slid early', 'wide']) {
-      fresh(how === 'wide' ? 2.4 : 0, 110, 0);
+      fresh(how === 'wide' ? 4.2 : 0, 110, 0);
       W.test.noCatch = true;
       W.test.line(0, 30, 0);
       const broken = g.state().broken;
@@ -193,9 +193,17 @@ const neverPart = () => {
   fresh(0, 17, 0);
   W.test.noCatch = true;
   W.test.call(45);
-  /** Steer at the nearest figure that is shown and not on the car. */
+  /** Steer at the nearest figure that is shown and not on the car. (Two seconds against a wall and the car is put back in the middle of the street, or the rest of the time tests nothing.) */
+  let still = 0;
+  let putBack = 0;
   const at = (t, pace) => {
     trouble.heat = 45;
+    still = speed() < 0.5 ? still + 1 / 60 : 0;
+    if (still > 2) {
+      g.place(0, Math.max(-100, Math.min(100, drive.z)), drive.z > 0 ? 0 : 180);
+      still = 0;
+      putBack++;
+    }
     let best = null;
     let far = Infinity;
     for (const who of W.list()) {
@@ -216,7 +224,7 @@ const neverPart = () => {
   };
   let t = 0;
   frames(60, () => (at(t, 0), (t += 1 / 60), false));
-  got['after 60 s at whoever is nearest, Space on alternate 2 s'] = { ...stat() };
+  got['after 60 s at whoever is nearest, Space on alternate 2 s'] = { ...stat(), putBackInTheStreet: putBack };
   t = 0;
   frames(30, () => (at(t, 5), (t += 1 / 60), false));
   got['after 30 s more of the same at 5 m/s'] = { ...stat() };

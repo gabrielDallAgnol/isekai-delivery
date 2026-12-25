@@ -1,8 +1,8 @@
 import type { LabDrive } from './labDrive';
 
 /**
- * Which handling the player has chosen: easy (the car holds its line, and a slide is started with the handbrake) or
- * drift (firm steering with the throttle down is a slide). Easy unless he has said otherwise, in the address
+ * Which handling the player has chosen: street, called easy here and in what is saved (fast, the car holds its line,
+ * and a slide is started with the handbrake), or drift (firm steering with the throttle down is a slide). Street unless he has said otherwise, in the address
  * (`&handling=drift`) or with the button, which is remembered.
  */
 const KEPT = 'handling';

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { loadCar } from '../car/car';
+import { makeDial } from '../car/dial';
 import { chosenHandling, setHandling } from '../car/handling';
 import { LabDrive, STOCK } from '../car/labDrive';
 import { dress } from '../car/looks';
@@ -455,6 +456,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
   // ---- Out in the valley: what is on the page there, and the papers that come up at a door.
   const HELD: DriveInput = { steer: 0, throttle: 0, brake: 0, handbrake: 1, reset: false };
   const view: RoadView = { money: 0, carried: 0, job: null, handed: false, whole: 1, slides: 0, most: 4, sliding: false, seconds: 0, other: 0 };
+  const dial = makeDial(() => wantsTouch() || input.touching);
   const marks = makeTroubleMarks(trouble);
   ui.roadLeft.appendChild(marks.el);
   const pointer = new Pointer(ui.page);
@@ -537,6 +539,9 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
       paint(true);
     }
     ui.step(dt);
+    // (Out in the valley, and not over a paper that is being read.)
+    if (mode === 'road' && road && !s.panel) dial.show(road.drive);
+    else dial.hide();
     if (mode === 'home' && s.panel === 'car' && draws) develop();
     if (mode === 'road' && road && s.panel === 'ecu') {
       // (The road waits while the ECU is open.)

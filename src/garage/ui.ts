@@ -466,8 +466,8 @@ export class Ui {
       return [
         'ECU',
         `<div id="g-setups">${this.setupsHead(save)}</div>
-        <div class="seg" style="margin:0 0 6px"><button class="${s.easy ? 'on' : ''}" data-act="handling" data-with="easy">Easy handling</button><button class="${s.easy ? '' : 'on'}" data-act="handling" data-with="drift">Drift handling</button></div>
-        <p class="says" style="margin:0">${s.easy ? 'She helps: she holds her line, and slides while the handbrake is held.' : 'No help: firm steering with the throttle down is enough to slide.'}</p>
+        <div class="seg" style="margin:0 0 6px"><button class="${s.easy ? 'on' : ''}" data-act="handling" data-with="easy">Street handling</button><button class="${s.easy ? '' : 'on'}" data-act="handling" data-with="drift">Drift handling</button></div>
+        <p class="says" style="margin:0">${s.easy ? 'Fast, and she holds her line. Tap the handbrake in a bend and she drifts for as long as you steer.' : 'No help: firm steering with the throttle down is enough to slide.'}</p>
         ${DIALS.map((d) => {
           const head = d.group === group ? '' : `<h3>${(group = d.group)}</h3>`;
           const idle = !!d.needs && !mine.fitted[d.needs];

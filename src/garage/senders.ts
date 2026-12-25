@@ -278,7 +278,7 @@ export class Senders implements Part {
     const from = sender.place!;
     const to = findDoor(this.world.plan, errand.to.door)!;
     const far = Math.abs(to.x - from.x) + Math.abs(to.z - from.z);
-    const job = errandJob(errand, [Math.round(far / 9 + 7), Math.round(far / 7 + 9), Math.round(far / 5 + 12)]);
+    const job = errandJob(errand, [Math.round(far / 14 + 6), Math.round(far / 11 + 8), Math.round(far / 8 + 11)]);
     this.dismiss(sender);
     return job;
   }
