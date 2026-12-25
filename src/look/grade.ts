@@ -139,9 +139,9 @@ export class Grade {
           // At speed the edges of the picture run outward: three more looks along the line from the middle, and none
           // at all in the middle third, where the car and the road are.
           vec2 out1 = vUv - 0.5;
-          float edge = rush * smoothstep(0.27, 0.52, length(out1));
+          float edge = rush * smoothstep(0.3, 0.56, length(out1));
           if (edge > 0.0) {
-            out1 *= 0.022 * edge;
+            out1 *= 0.011 * edge;
             c = 0.25 * (c + texture2D(seen, vUv - out1).rgb + texture2D(seen, vUv - out1 * 2.0).rgb + texture2D(seen, vUv - out1 * 3.0).rgb);
           }
         }

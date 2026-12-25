@@ -189,9 +189,11 @@ export function toonMaterial(o: ToonOptions = {}): THREE.MeshToonMaterial {
             vec3 glossAt = cameraPosition - glossWorld * vViewPosition;
             vec3 glossSees = glossWorld * reflect(-rimV, rimN);
             vec3 glossSky = mix(mix(vec3(0.84, 0.92, 1.0), vec3(1.0, 0.80, 0.52), uGolden), vec3(0.50, 0.68, 1.0), uNight);
-            float glossBand = smoothstep(0.05, 0.09, glossSees.y) * (1.0 - smoothstep(0.34, 0.40, glossSees.y));
+            // (Not on a panel the eye looks at squarely, the tail seen from behind: there every dent in it would show.)
+            float glossBand = smoothstep(0.05, 0.09, glossSees.y) * (1.0 - smoothstep(0.34, 0.40, glossSees.y)) * smoothstep(0.3, 0.55, 1.0 - max(dot(rimN, rimV), 0.0));
             // Lights that stand in the world go along the paint as the car goes by them: lantern light at night.
-            float glossPass = smoothstep(0.62, 0.70, sin(dot(glossAt.xz, vec2(0.83, 0.56)) * 1.15) * 0.5 + 0.5) * smoothstep(-0.12, -0.04, glossSees.y) * (1.0 - smoothstep(0.55, 0.65, glossSees.y));
+            // (Only along what faces up, the roof, the bonnet and the tops of the wings: on an upright panel they are a muddle.)
+            float glossPass = smoothstep(0.62, 0.70, sin(dot(glossAt.xz, vec2(0.83, 0.56)) * 1.15) * 0.5 + 0.5) * smoothstep(-0.12, -0.04, glossSees.y) * (1.0 - smoothstep(0.55, 0.65, glossSees.y)) * smoothstep(0.25, 0.6, (glossWorld * rimN).y);
             vec3 glossLamp = mix(glossSky, vec3(1.0, 0.62, 0.26), uLamp * uNight);
             float glossMost = uGloss * min(uGlint * 3.0, 1.0);
             gl_FragColor.rgb = mix(gl_FragColor.rgb, glossSky, 0.30 * glossBand * glossMost);

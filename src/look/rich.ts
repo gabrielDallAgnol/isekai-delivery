@@ -80,6 +80,8 @@ export function makeRichLook(world: World, asks: RichAsks = {}): RichLook {
   let leans = 0;
   let shake = 0;
   let shaken = 0;
+  /** How many times it has shaken, for a run file: a shake is over too soon to be caught in a picture. */
+  let shakes = 0;
   let heard = world.trouble.total;
   const was = { x: drive.x, z: drive.z, speed: 0 };
   /** The camera as the page left it and as this left it, to take the lean off again if the page has not moved it. */
@@ -155,7 +157,10 @@ export function makeRichLook(world: World, asks: RichAsks = {}): RichLook {
       // (Not when it has been picked up and put somewhere else.)
       const moved = Math.hypot(drive.x - was.x, drive.z - was.z);
       const stopped = dt > 0 && moved < 3 && Math.abs(was.speed) - pace > 5;
-      if (kinds.speed && dt > 0 && (world.trouble.total > heard || stopped) && shake < 0.3) shake = 1;
+      if (kinds.speed && dt > 0 && (world.trouble.total > heard || stopped) && shake < 0.3) {
+        shake = 1;
+        shakes++;
+      }
       heard = world.trouble.total;
       was.x = drive.x;
       was.z = drive.z;
@@ -182,7 +187,7 @@ export function makeRichLook(world: World, asks: RichAsks = {}): RichLook {
     },
 
     state() {
-      return { on: look.on, kinds: { ...kinds }, night, dark: +dark.toFixed(2), wet: +airUniforms.uWet.value.toFixed(2), lights: lights?.count ?? 0, rush: +rush.toFixed(2), thick: +world.dust.thick.toFixed(2), lean: +((leans * 180) / Math.PI).toFixed(2), shake: +shake.toFixed(2) };
+      return { on: look.on, kinds: { ...kinds }, night, dark: +dark.toFixed(2), wet: +airUniforms.uWet.value.toFixed(2), lights: lights?.count ?? 0, rush: +rush.toFixed(2), thick: +world.dust.thick.toFixed(2), lean: +((leans * 180) / Math.PI).toFixed(2), shake: +shake.toFixed(2), shakes };
     },
   };
   return look;

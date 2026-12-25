@@ -94,7 +94,7 @@ export function makeCarLamps(ground: (x: number, z: number) => number = () => 0)
           float soft = lobe * along;
           // The bright middle has an edge, as a painted light has; the skirt round it has none.
           float hard = smoothstep(0.30, 0.34, soft);
-          gl_FragColor = vec4(uCone * (0.2 * soft + 0.11 * hard), 1.0);
+          gl_FragColor = vec4(uCone * (0.25 * soft + 0.13 * hard), 1.0);
         }`,
     })
   );
