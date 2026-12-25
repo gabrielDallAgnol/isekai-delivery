@@ -114,7 +114,9 @@ The builder makes one set of meshes for each square, and today's town is put int
 
 ### 3. One stretch, finished
 
-Out of the post town, over the five arches, through the city gate, to the castle moat: the first quarter of the city. Three grades of house, a landmark at each end, short cuts, hiding places, people, the watch, and three jobs that cross the bridge.
+Out of the post town, over the five arches, through the city gate, to the castle moat: the first quarter of the city. Three grades of house, a landmark at each end, short cuts, hiding places, and jobs that cross the bridge.
+
+**No people, watch or animals yet** (the owner, December 2026: "I don't want to handle npc for now. We need to build them properly first"). So this step comes before step 2, takes from today's town only what it needs (the things at the doors and how they break), and its jobs are handed over at a door with nobody standing at it. Moving in the town's own life waits until its people are built properly.
 
 **Passed when** it runs at 30 on the phone in the middle of the city, no house is seen to change, and the owner wants to keep driving there.
 
