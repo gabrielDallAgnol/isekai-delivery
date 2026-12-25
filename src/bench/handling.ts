@@ -6,7 +6,7 @@ import { REST, Rig, STEP, type Build } from './rig';
  * what a thumb or a key really does, all of it or none of it: a short tap of the handbrake a little before or after
  * the steering, a correction in the middle of a slide, the steering let go at the end of one, a street corner.
  */
-export type FeelName = 'starts' | 'soon' | 'keeps' | 'deep' | 'placed' | 'range' | 'exit' | 'snap' | 'round' | 'corner' | 'fast' | 'drifted' | 'across' | 'spin' | 'after' | 'after turn' | 'bites' | 'costs' | 'nudge' | 'steady';
+export type FeelName = 'starts' | 'soon' | 'keeps' | 'deep' | 'placed' | 'range' | 'exit' | 'snap' | 'round' | 'corner' | 'fast' | 'drifted' | 'across' | 'spin' | 'after' | 'after turn' | 'bites' | 'costs' | 'backwards' | 'nudge' | 'steady';
 export interface FeelTest {
   name: FeelName;
   title: string;
@@ -35,6 +35,7 @@ export const FEELS: FeelTest[] = [
   { name: 'after turn', title: 'Way it goes on turning on grip', unit: '°', better: -1, digits: 0, says: 'A second of full steering at 43, 72 and 108 km/h with no slide, then let go: how much further its way turns by itself.' },
   { name: 'bites', title: 'How hard the tyres bite, side on', unit: 'g', better: 1, digits: 2, says: 'What the car loses while it goes sideways with nothing pressed, from 65 km/h. Under about 0.4 it feels like ice; braking in a straight line is 1.6.' },
   { name: 'costs', title: 'What a slide costs', unit: 'g', better: 0, digits: 2, says: 'Speed lost in two seconds of a held slide at 80 km/h with the throttle down. Nought is a slide that is free.' },
+  { name: 'backwards', title: 'Nose turns, gas pressed going backwards', unit: '°', better: -1, digits: 0, says: 'Spun until it slides backwards, at 45, 65 and 90 km/h, then only the gas, steering straight: how much further the nose turns before the car drives off. It should go where it points; some is the turning it still had.' },
   { name: 'nudge', title: 'Turned by one tap of a key', unit: '°', better: -1, digits: 1, says: 'The steering held for a twelfth of a second, at 40 or at 110 km/h, whichever turns it more. Too much and it is nervous.' },
   { name: 'steady', title: 'Most the tail steps out on its own', unit: '°', better: -1, digits: 0, says: 'Full steering and throttle at 36 to 130 km/h, with no slide asked for.' },
 ];
@@ -206,6 +207,13 @@ export function feel(build: Build): Feel {
   from = long.going;
   long.hold({ ...GO, steer: 1 }, 2);
   out.costs = (from - long.going) / 2 / 9.81;
+  out.backwards = mean([12, 18, 25].map((speed) => {
+    const rig = at(build, speed);
+    rig.hold({ ...GO, steer: 1, handbrake: 1 }, 3, () => outOf(rig) < 150);
+    const nose = rig.drive.heading;
+    rig.hold(GO, 4);
+    return Math.abs(deg(rig.drive.heading - nose));
+  }));
 
   out.nudge = Math.max(...[40, 110].map((speed) => {
     const tapped = at(build, speed / KMH);
