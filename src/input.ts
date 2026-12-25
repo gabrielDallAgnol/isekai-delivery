@@ -144,6 +144,11 @@ export class Input {
     box.append(els.BRAKE, right);
     document.body.appendChild(box);
     this.pedals = box;
+    // (A phone on its side has no height to spare: 92 px up, the handbrake lay over the buttons at the top right. On a
+    // page wider than it is tall the pedals sit at the foot.)
+    const sit = () => (box.style.bottom = innerWidth >= innerHeight ? '12px' : '92px');
+    addEventListener('resize', sit);
+    sit();
   }
 
   /** Which pedals the thumbs have down. */
