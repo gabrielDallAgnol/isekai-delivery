@@ -1,4 +1,5 @@
 import { castleGate, cityGate, cityWall, moatFront, townGate, wallTower } from './landmarksGates';
+import { canalLamp, harbourLight, harbourShip, quayEdge } from './landmarksHarbour';
 import { fishers } from './landmarksRiver';
 import { C, chance, Kit, type Paint, type Point, type RoofPaints } from './landmarksKit';
 import { foamRound } from './waterFoam';
@@ -452,37 +453,6 @@ export function hollow(k: Kit, half: number, high: number, long: number, out: Pa
   for (const s of [1, -1]) k.stopBox(s * (half + 1.5), 0, 1.6, long / 2);
 }
 
-/** A trader of the coast at her moorings: a deep hull that climbs to both ends, one mast, and her sail hung out to dry: that is what is seen of her from the street, over the quay's edge. Her bow is toward +z. */
-function harbourShip(k: Kit): void {
-  k.stand(k.world(0, 0)[0], SEA, k.world(0, 0)[1], k.facing);
-  // [along, half her width at the rail, the rail's height, half her width at the water]
-  const ribs = [[-9.5, 2.1, 4.6, 1.2], [-6, 2.9, 3, 2.1], [0, 3.1, 2.3, 2.4], [5, 2.5, 2.8, 1.5], [8.6, 0.9, 4.3, 0.3], [9.8, 0.1, 5.2, 0.1]];
-  for (let i = 0; i + 1 < ribs.length; i++) {
-    const [[z0, w0, y0, b0], [z1, w1, y1, b1]] = [ribs[i], ribs[i + 1]];
-    for (const s of [1, -1]) {
-      const [a, b, c, d]: Point[] = [[s * b0, -0.8, z0], [s * b1, -0.8, z1], [s * w1, y1, z1], [s * w0, y0, z0]];
-      const [e, f]: Point[] = [[s * w1, y1 - 0.7, z1], [s * w0, y0 - 0.7, z0]];
-      // (Her planks, and a paler strake under the rail, seen from inside as well.)
-      if (s > 0) k.quad(b, a, f, e, C.timber);
-      else k.quad(a, b, e, f, C.timber);
-      k.sheet(f, e, c, d, C.timberPale);
-    }
-    k.quad([-w0, y0 - 0.7, z0], [w0, y0 - 0.7, z0], [w1, y1 - 0.7, z1], [-w1, y1 - 0.7, z1], C.plank);
-  }
-  k.quad([-1.2, -0.8, -9.5], [1.2, -0.8, -9.5], [2.1, 4.6, -9.5], [-2.1, 4.6, -9.5], C.timber, 0.9);
-  k.quad([2.1, 4.6, -9.5], [1.2, -0.8, -9.5], [-1.2, -0.8, -9.5], [-2.1, 4.6, -9.5], C.timber, 0.9);
-  // The house on her stern, bales on her deck, and the mast.
-  k.box(C.ivoryDim, 3.6, 1.7, 3.4, 0, 2.2, -6);
-  k.gable({ w: 2.1, d: 2.3, y: 3.9, rise: 0.8, cols: 2, rows: 1, thick: 0.14 }, BARK, C.timber);
-  for (const [x, z] of [[-1, 2.6], [0.9, 3.1], [0, 4.4]]) k.box(C.rope, 1.6, 1.3, 1.2, x, 1.7, z, x);
-  k.rod(C.timberPale, 0.32, 0.2, 17, 0, 1.4, -1, 6, true);
-  k.beam(C.timberPale, [-5.4, 17, -0.5], [5.4, 17, -0.5], 0.26, 0.26);
-  // (Five lengths of cloth, fuller below than above.)
-  const sail = (i: number, up: number): Point => [i * 2 - 5, 16.9 - 8.4 * up, -0.4 + 2.2 * Math.sin(up * 2.2) * (1 - 0.12 * Math.abs(i - 2.5))];
-  for (let i = 0; i < 5; i++) for (const up of [0, 0.5]) k.sheet(sail(i, up + 0.5), sail(i + 1, up + 0.5), sail(i + 1, up), sail(i, up), i % 2 ? C.ivoryDim : C.ivory);
-  for (const z of [-9.2, 8.8]) k.beam(C.rope, [0, 18.2, -1], [0, 4.6, z], 0.07, 0.07, false);
-}
-
 // ---- The cliff shrine.
 
 /** The hall at the foot of the rock, open to whoever comes up the road, with a lantern at each side of its steps. */
@@ -730,7 +700,10 @@ export const SIGHT_KINDS: Record<string, SightKind> = {
   red_gate: { make: (k, far) => (far ? k.shrineGate(8.7, 15.5, 0.66, 0) : gateOverRoad(k, 8.7, 15.5, 0.66, true)), sees: 420, far: true },
   shrine_gate_south: { make: (k, far) => (far ? k.shrineGate(5.6, 11.5, 0.46, 0) : gateOverRoad(k, 5.6, 11.5, 0.46, true)), sees: 380, far: true },
   shrine_gate_north: { make: (k, far) => (far ? k.shrineGate(5.6, 11.5, 0.46, 0) : gateOverRoad(k, 5.6, 11.5, 0.46, true)), sees: 380, far: true },
-  harbour_ship: { make: (k) => harbourShip(k), sees: 420 },
+  harbour_ship: { make: (k, _far, site) => harbourShip(k, site), sees: 420 },
+  harbour_light: { make: (k, far) => harbourLight(k, far), sees: 420, far: true },
+  quay_edge: { make: (k, _far, site, land) => quayEdge(k, site, land), sees: 420 },
+  canal_lamp: { make: (k, _far, site) => canalLamp(k, site), sees: 420 },
   cliff_gate: { make: (k) => gateOverRoad(k, 6, 10.5, 0.46, true), sees: 420 },
   cliff_shrine: { make: (k) => cliffShrine(k), sees: 420 },
   cliff_top: { make: (k) => cliffTop(k), sees: 420 },
