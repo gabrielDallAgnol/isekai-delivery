@@ -190,7 +190,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
   };
   /**
    * What the town's watch has fined the driver, if the watch is in the world: it is a part of the world named
-   * 'watch', built in its own file, and it says its fines as one number that only grows. Whatever is new of it is
+   * 'watch', built in its own file, and it says its fines as one sum in yen that only grows. Whatever is new of it is
    * paid on the way home: out of his pocket first, then out of the tin, and neither goes below nothing.
    */
   let finesPaid = 0;

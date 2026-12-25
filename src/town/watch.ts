@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { TROUBLE_DOCKS, yen } from '../garage/goods';
 import { wantsTouch, type DriveInput } from '../input';
 import type { Part, World } from '../world/world';
 import { CAR_LONG, CAR_WIDE, FAST } from './carWay';
@@ -291,7 +292,7 @@ export interface Watch extends Part {
   /** How many have hold of the car. */
   readonly hooks: number;
   readonly sideways: boolean;
-  /** Times caught and times got away this visit, and the fines run up: a bare number, taken from nobody yet. */
+  /** Times caught and times got away this visit, and the fines run up, in yen: the watch takes them from nobody, and the garage's page pays them on the way home. */
   readonly caught: number;
   readonly escapes: number;
   readonly fines: number;
@@ -870,10 +871,16 @@ export function makeWatch(world: World): Watch {
     fines += fine;
     caught++;
   };
+  /**
+   * The fine, in yen: everything broken since the town was last calm (5 at least), at the price the garage's trouble
+   * job docks for a point of what was not asked for. Worked out here and nowhere else, so that the card and whoever
+   * takes the money name the same sum.
+   */
+  const fineNow = (): number => Math.max(5, Math.round(trouble.total)) * TROUBLE_DOCKS;
   const catchIt = (): void => {
     if (noCatch || caughtFor >= 0) return;
     caughtFor = 0;
-    fine = Math.max(5, Math.round(trouble.total));
+    fine = fineNow();
     carded = darkened = rodeHome = false;
   };
   /**
@@ -1368,8 +1375,8 @@ export function makeWatch(world: World): Watch {
     // He pressed R while they were after him: that is giving himself up.
     if (gaveIn) {
       gaveIn = false;
-      fine = Math.max(5, Math.round(trouble.total));
-      showCard(`The watch has you.\nFine: ${fine}.`, 3);
+      fine = fineNow();
+      showCard(`The watch has you.\nFine: ${yen(fine)}.`, 3);
       rideHome();
       record('gave in', fine);
     }
@@ -1476,7 +1483,7 @@ export function makeWatch(world: World): Watch {
       if (caughtFor < HOME_AT) drive.drag += CAUGHT_DRAG;
       if (!carded && caughtFor >= CARD_AT) {
         carded = true;
-        showCard(`The watch has you.\nFine: ${fine}.`, 4.4);
+        showCard(`The watch has you.\nFine: ${yen(fine)}.`, 4.4);
       }
       if (!darkened && caughtFor >= DARK_AT) {
         darkened = true;

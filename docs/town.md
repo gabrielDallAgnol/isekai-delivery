@@ -528,11 +528,11 @@ It is one file, `src/town/watch.ts`, and it is a part of the world (`world.add(m
 | Thrown off | A man goes 2.5 m out across the car's way of going at a leap's speed from the first moment, then shakes his fist for 1.6 s and runs back to his mark if it is within 30 m. A horse rears for 2.2 s, getting out from beside the car as it does. |
 | A car that will not move | Under 6 m/s for 2 s: the men at their marks run at it (5.5 m/s) and hook it where it stands. |
 | The rider | From three marks (30), one rider. He comes in on the car's own tracks 70 m back, out of sight, follows them at up to 1.05 times the car's top speed (8 m/s round a corner), leaves them for the car's rear quarter, rides up to its bonnet and hooks on there. He does not let go by himself. Outside the town he is held to 0.65 of the car's top speed, and 110 m out he pulls up and goes home. |
-| Caught | Three on, or two for 4 s. The watch takes the pedals (handbrake on), the card reads "The watch has you. Fine: N." with N everything broken since the town was last calm (5 at least), the page fades, the car is at the top of the pass (on the garage's road, just below its red gate, where a car comes out of the door) and the town is calm. Nothing is mended. |
+| Caught | Three on, or two for 4 s. The watch takes the pedals (handbrake on), the card reads "The watch has you. Fine: ¥N." with N ¥500 for each point of everything broken since the town was last calm (5 points at least), the price the garage's trouble job docks for a point (`TROUBLE_DOCKS`, src/garage/goods.ts), the page fades, the car is at the top of the pass (on the garage's road, just below its red gate, where a car comes out of the door) and the town is calm. Nothing is mended. |
 | R | Pressed while they are out, it is giving himself up: the same fine, the same card. |
 | Getting away | Outside the town with no figure of the watch within 60 m for 6 s: "They have given up.", and the trouble is cut to 8. |
 | While they are out | The town is kept indoors (its unrest held at 2.9, asked once a second), and the trouble does not cool while any of them is within 60 m of the car. |
-| The fine | A number the watch keeps. No money is taken. `world.part('watch').fines` is the sum, and `.happened` the list of what happened, newest last (`out`, `rider`, `caught` or `gave in` with its fine, `escaped`, `stood down`), for whoever keeps the money. |
+| The fine | A sum in yen the watch keeps. The watch takes no money: the garage's page pays it on the way home (docs/garage.md), and on the town's own page there is none to take. `world.part('watch').fines` is the sum, and `.happened` the list of what happened, newest last (`out`, `rider`, `caught` or `gave in` with its fine, `escaped`, `stood down`), for whoever keeps the money. |
 
 Never hit, in three layers. No place the watch stands or rides is in the car's lane. Whoever is in the car's way gets out of it before it comes (the world's `way`, shared with the townspeople). And at the end of every frame whoever would be where the car is has been put out by its side; with a wall there, or the car sliding that way, he goes over it (1.5 m up, and is set down where he was) when the car is doing 3 m/s or more, and only under that is he gone in a puff of dust.
 
@@ -587,7 +587,7 @@ Each was taken as the brief recommended, for now.
 |---|---|---|
 | May the pole take speed, with a man or a rider hanging on the car until a slide throws him off? | Yes: 0.30 for each one on. | The watch only counts, and a bar fills. |
 | What is caught? | Three on, or two for 4 s. | 5 s, if 4 is too short for a thumb. Given the 1.3 s a slide takes with two on, try 5 first. |
-| The fine | A bare number: everything broken since the town was last calm, 5 at least. Kept by the watch, taken from nobody. | Its unit, and docking it from the day's pay, when there is pay. |
+| The fine | A sum in yen: ¥500 for each point of everything broken since the town was last calm, 5 points at least, which is what the garage's trouble job docks for a point. Kept by the watch, and paid on the garage's way home. | Another price for a point. |
 | "Home" after being caught | The top of the pass. | Just outside the nearest gate, if the 40 s drive back grates. |
 | R during a chase | Counts as being caught. | A free escape. |
 | Making fools of the watch raises the trouble | **Not built.** A man thrown off or a horse made to rear adds nothing. The critic's point was that it fines good sliding. | +1 a watchman and +2 a horse, capped so that it cannot bring the rider by itself. |
@@ -595,7 +595,7 @@ Each was taken as the brief recommended, for now.
 | The watch seen in a quiet town | Not built. | Six men at the ways in, an officer in the square. |
 | A rider behind cannot be seen on an upright phone, and there is no sound | Nothing yet: he is first seen beside the bonnet. | A small mirror strip at the top of the page, or hooves and the tok of a pole. |
 | The drift handling slides on any firm steering | Accepted: 20 degrees there in place of 8, and it is the easier chase. | Its own rule, once both have been tried. |
-| The words | "Hooked! Slide: DRIFT + steer" (on keys: "Space + steer"), "Two on! Slide or be stopped", "The watch has you. Fine: N.", "They have given up." | His to reword. |
+| The words | "Hooked! Slide: DRIFT + steer" (on keys: "Space + steer"), "Two on! Slide or be stopped", "The watch has you. Fine: ¥N.", "They have given up." | His to reword. |
 | One rider, not three | One, from three marks. | A second with him and a third from four marks, once one has been felt. |
 
 ### What nobody has felt, and what is not right

@@ -52,7 +52,7 @@ Every job has **one measure**, and the paper at the top left of the road's page 
 
 The load is hurt by hitting things, by speed off the road (any of the town's roads and the square count as road), and by going into the ford faster than 7 m/s. The road's own bumps and sliding do not hurt it. A slide is clean when the tail is out by more than 15 degrees for 0.8 seconds at a fair pace, is gathered up again on the road without touching anything, and does not begin where a slide has been paid for before, so turning in circles pays once.
 
-If the town's watch is in the world (it is being built as a part of the world named `watch`), whatever it has fined the driver comes off what is in his pocket on the way home, then out of the tin, and never below nothing. This is written and has not been seen: the watch was not in the world when this was made.
+If the town's watch is in the world (it is being built as a part of the world named `watch`), whatever it has fined the driver (a sum in yen: ¥500 for each point of trouble, the price the trouble job docks, and the sum the watch's own card names) comes off what is in his pocket on the way home, then out of the tin, and never below nothing. This is written and has not been seen: the watch was not in the world when this was made.
 
 ## One world (25 December 2026)
 
