@@ -556,7 +556,7 @@ Measured from the car by day, in the main street (x 0, z 60) and in the middle o
 | --- | --- | --- | --- | --- |
 | Phone settings (`&quality=low`, 390 x 844), main street | 253 | 280 | 457,776 | 496,821 |
 | Phone settings, middle of the town | 250 | 276 | 455,556 | 494,377 |
-DESK_ROW
+| A desk (1280 x 720), the last view of `scripts/runs/town.js`, over the rice fields | 842 | 873 | 759,627 | 798,448 |
 
 On a phone that is 27 more things to draw and about 39,000 more triangles, a twelfth more. Each new material is one thing to draw, and one more where it throws a shadow: the boards, the tiles, the ridge clay, the stones, the kura's white and dark, the shrine's red, black, moss and rope, the castle.
 
