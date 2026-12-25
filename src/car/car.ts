@@ -116,12 +116,13 @@ async function madeCar(): Promise<Car> {
   lightTail(made.whole.material as THREE.Material, false, LAMP);
   const [root, body] = [new THREE.Group(), new THREE.Group()];
   body.name = 'body';
-  body.add(made.whole);
+  body.add(made.whole, made.lamps);
   const wheels = makeWheels();
   for (const wheel of wheels) wheel.rotation.order = 'YXZ', root.add(wheel);
   const car = standing(root, body, wheels);
   // (Its light starts in front of its nose: from inside, it lit the nose itself.)
   car.group.userData.beamFrom = -2.3;
+  Object.defineProperty(car.group.userData, 'lampAt', { enumerable: true, get: () => made.lampAt });
   return { ...car, which: 'made', made };
 }
 

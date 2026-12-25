@@ -254,8 +254,12 @@ export function fixed({ shell, left, right, leftGlass, rightGlass, boot, roof }:
   for (const s of [1, -1]) {
     for (const z of [AXLE, -AXLE]) {
       const r = ARCH.r + 0.012;
-      const over = Array.from({ length: 27 }, (_, i): V3 => { const a = ((i / 26) * 1.24 - 0.12) * Math.PI; return [0.775, ARCH.y + Math.sin(a) * r, z + Math.cos(a) * r]; });
-      if (s > 0) shell.strip(over, over.map((p): V3 => [0.48, p[1], p[2]]), { skin: SKIN, as: STUFF.dark }, (t) => { const a = (t * 1.24 - 0.12) * Math.PI; return [0, -Math.sin(a), -Math.cos(a)]; });
+      // (Down to the body's own lower edge at each end, or the light under the car shows between.)
+      const hem = (y: number): number => Math.asin((y - ARCH.y) / r);
+      const [a0, a1] = z > 0 ? [hem(LEVEL.chin + 0.004), Math.PI - hem(LEVEL.sill + 0.004)] : [hem(LEVEL.sill + 0.004), Math.PI - hem(LEVEL.quarter + 0.004)];
+      const round = (t: number): number => a0 + (a1 - a0) * t;
+      const over = Array.from({ length: 29 }, (_, i): V3 => [0.79, ARCH.y + Math.sin(round(i / 28)) * r, z + Math.cos(round(i / 28)) * r]);
+      if (s > 0) shell.strip(over, over.map((p): V3 => [0.48, p[1], p[2]]), { skin: SKIN, as: STUFF.dark }, (t) => [0, -Math.sin(round(t)), -Math.cos(round(t))]);
       // (Its end, flat at the foot: a whole round would hang out under the car.)
       const end = new THREE.Shape(over.map(([, y, along]) => new THREE.Vector2((z - along) * s, y - ARCH.y)));
       shell.solid(new THREE.ShapeGeometry(end).rotateY((s * Math.PI) / 2).translate(s * 0.485, ARCH.y, z), STUFF.dark);
@@ -377,7 +381,7 @@ const LID = chain(lidTop, lidOut, lidFoot);
 const LID_MIDDLE: V3 = [0.565, 0.7, 1.95];
 const HINGE = { y: 0.75, z: 1.8 };
 /** How far up they go. */
-const RISE = { up: 25, sleepy: 13 };
+export const RISE = { up: 25, sleepy: 13 };
 /** Where the lamp is when it is up, in the body's metres (its left one). */
 export const LAMP_UP: V3 = [0.56, 0.68, 2.08];
 const tip = (degrees: number): THREE.Matrix4 =>
@@ -401,15 +405,19 @@ function wall(sheet: Sheet, one: Path, two: Path, as: Stuff, out: 1 | -1, ink = 
 function bucket(sheet: Sheet): void {
   wall(sheet, lidTop, lowered(lidTop, 0.2), STUFF.paint, 1);
 }
-/** The lamps up, `degrees` of the way. */
-function popUp({ shell }: Pieces, degrees: number, glass: Stuff, core: Stuff): void {
-  // The hole the lid leaves, and the dark in it.
-  const sunk = drop(LID, 0.07);
+/** The hole the lid leaves, the dark in it, and the painted side of the lamp's box: what stays where it is while the lamp moves. */
+function lampHole(shell: Sheet): void {
   shell.line(LID, SKIN, INK.bold);
-  wall(shell, LID, sunk, STUFF.dark, -1);
+  wall(shell, LID, drop(LID, 0.07), STUFF.dark, -1);
   shell.panel(LID, VIEWS.front, { skin: SKIN, as: STUFF.dark, deep: 0.07 });
   bucket(shell);
-  // The lid and what hangs under it, made as it is when it is right up.
+}
+/**
+ * The lid and what hangs under it, made as it is when it is right up. The lamp is let into the housing: the housing's
+ * face goes round it, a bright frame leads in, and the glass lies at the bottom. All of it bends as the housing does,
+ * so no corner of a flat lamp comes out of it. `set` is how far the housing stands back from the lid's front edge.
+ */
+function lampPod(set: number, glass: Stuff, core: Stuff): Sheet {
   const up = tip(RISE.up);
   const raised = (path: Path): Path => path.map((p) => new THREE.Vector3(...p).applyMatrix4(up).toArray() as V3);
   const lid = new Sheet();
@@ -418,41 +426,174 @@ function popUp({ shell }: Pieces, degrees: number, glass: Stuff, core: Stuff): v
   const pod = lid.turned(up);
   const side = chain(lidTop, lidOut);
   wall(pod, raised(side), lowered(drawnIn(side, 0.05), 0.14), STUFF.paint, 1, true);
-  // The black face, set back a little under the lid's front edge: more if it is not right up, or it would come through the nose.
-  const set = degrees === RISE.up ? 0.022 : 0.05;
   const top = raised(drawnIn(lidFoot, 0.06)).map(([x, y, z]): V3 => [x, y - 0.008, z - set]);
   const foot = lowered(drawnIn(lidFoot, 0.1), 0.14).map(([x, y, z]): V3 => [x, y, z - set + 0.022]);
   pod.strip(raised(lidFoot), top, { skin: SKIN, as: STUFF.dark }, () => [0, -1, 0]);
-  wall(pod, top, foot, STUFF.dark, 1);
-  // The lamp: a bright frame, and the glass in it.
-  const yaw = 0.3;
-  const looks = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
-  const [w, h] = [0.094, 0.05];
-  const middle = new THREE.Vector3(...LAMP_UP);
-  const out = Math.max(...[...top, ...foot].filter((p) => Math.abs(p[0] - middle.x) < w).map((p) => looks.dot(new THREE.Vector3(...p).sub(middle))));
-  middle.addScaledVector(looks, out + 0.004);
-  const lay = (half: number, high: number, r: number, deep: number, thick = 0): THREE.BufferGeometry => {
-    const flat = new THREE.Shape();
-    flat.moveTo(-half + r, -high).lineTo(half - r, -high).quadraticCurveTo(half, -high, half, -high + r).lineTo(half, high - r).quadraticCurveTo(half, high, half - r, high).lineTo(-half + r, high).quadraticCurveTo(-half, high, -half, high - r).lineTo(-half, -high + r).quadraticCurveTo(-half, -high, -half + r, -high);
-    const g = thick ? new THREE.ExtrudeGeometry(flat, { depth: thick, bevelEnabled: false, curveSegments: 5 }) : new THREE.ShapeGeometry(flat, 5);
-    return g.translate(0, 0, deep).rotateY(yaw).translate(middle.x, middle.y, middle.z);
+  // A place on the housing's face: how far along it, how high, and how far in.
+  const MANY = 48;
+  const [over, under] = [resample(top, MANY + 1), resample(foot, MANY + 1)];
+  const between = (path: Path, u: number): V3 => {
+    const at = Math.min(MANY - 1e-6, Math.max(0, u * MANY));
+    const i = Math.floor(at);
+    return [0, 1, 2].map((n) => path[i][n] + (path[i + 1][n] - path[i][n]) * (at - i)) as V3;
   };
-  for (const s of [false, true]) {
-    pod.solid(lay(w, h, 0.02, -0.02, 0.028), STUFF.steel, s);
-    pod.solid(lay(w - 0.007, h - 0.007, 0.015, 0.0095), STUFF.dark, s);
-    pod.solid(lay(w - 0.011, h - 0.011, 0.012, 0.011), glass, s);
-    pod.solid(lay(0.034, h - 0.018, 0.026, 0.0125), core, s);
+  const looks = (u: number): V3 => {
+    const [a, b] = [between(over, Math.max(0, u - 0.06)), between(over, Math.min(1, u + 0.06))];
+    const [dx, dz] = [b[0] - a[0], b[2] - a[2]];
+    const long = Math.hypot(dx, dz) || 1;
+    const way = dx < 0 ? 1 : -1;
+    return [(way * dz) / long, 0, (-way * dx) / long];
+  };
+  const place = (u: number, y: number, deep: number): V3 => {
+    const [a, b, n] = [between(over, u), between(under, u), looks(u)];
+    const t = Math.min(1, Math.max(0, (a[1] - y) / (a[1] - b[1])));
+    return [a[0] + (b[0] - a[0]) * t - n[0] * deep, Math.max(b[1], Math.min(a[1], y)), a[2] + (b[2] - a[2]) * t - n[2] * deep];
+  };
+  /** How far along the face it is `x` from the middle of the car. */
+  const reach = (x: number): number => {
+    let best = 0;
+    for (let i = 0; i <= 200; i++) if (Math.abs(between(over, i / 200)[0] - x) < Math.abs(between(over, best)[0] - x)) best = i / 200;
+    return best;
+  };
+  const [u0, u1] = [reach(HEAD.out), reach(HEAD.in)];
+  const long = Math.hypot(between(over, u1)[0] - between(over, u0)[0], between(over, u1)[2] - between(over, u0)[2]);
+  const [middle, half] = [(u0 + u1) / 2, (u1 - u0) / 2];
+  const [y, high] = [(HEAD.low + HEAD.high) / 2, (HEAD.high - HEAD.low) / 2];
+  /** Round the lamp, its corners rounded, drawn in by `by` metres and laid `deep` in. */
+  const ROUND = 40;
+  const ringAt = (k: number, by: number, corner: number): [number, number] => {
+    const [w, h, r] = [long / 2 - by, high - by, Math.max(0.003, corner - by)];
+    // (A quarter at a time: a few places round the corner, and one in the middle of each side.)
+    const quarter = ROUND / 4;
+    const [q, n] = [Math.floor(k / quarter) % 4, k % quarter];
+    const [sx, sy] = [[1, 1], [-1, 1], [-1, -1], [1, -1]][q];
+    const t = q % 2 ? quarter - n : n;
+    if (t === 0) return [sx * w, 0];
+    if (t === quarter) return [0, sy * h];
+    const a = ((t - 1) / (quarter - 2)) * (Math.PI / 2);
+    return [sx * (w - r + Math.cos(a) * r), sy * (h - r + Math.sin(a) * r)];
+  };
+  const ring = (by: number, deep: number, corner = 0.02, wide = 1): Path =>
+    Array.from({ length: ROUND + 1 }, (_, k) => { const [x, h] = ringAt(k, by, corner); return place(middle + ((x * wide) / (long / 2)) * half, y + h, deep); });
+  const facingOut = (t: number): V3 => looks(middle + (ringAt(Math.round(t * ROUND), 0, 0.02)[0] / (long / 2)) * half);
+  const lay = (one: Path, two: Path, as: Stuff): void => pod.strip(one, two, { skin: SKIN, as }, facingOut);
+  // The housing's face: the whole of it, less the lamp.
+  const edge = Array.from({ length: ROUND + 1 }, (_, k): V3 => {
+    const [x, h] = ringAt(k, 0, 0.02);
+    const [px, py] = [x / (long / 2), h / high];
+    const m = 1 / Math.max(Math.abs(px), Math.abs(py));
+    return place(middle + px * m * half * 1.02, y + (py * m > 0.99 ? 1 : py * m < -0.99 ? -1 : py * m) * (Math.abs(py * m) > 0.99 ? 1 : high), 0);
+  });
+  lay(edge, ring(0, 0), STUFF.dark);
+  for (const [from, to] of [[0, u0 + half * 0.03], [u1 - half * 0.03, 1]]) {
+    const some = Array.from({ length: 9 }, (_, i) => from + ((to - from) * i) / 8);
+    pod.strip(some.map((u) => place(u, 9, 0)), some.map((u) => place(u, -9, 0)), { skin: SKIN, as: STUFF.dark }, (t) => looks(from + (to - from) * t));
   }
+  // In it: the frame, a dark line, the glass, and the bright of the bulb.
+  lay(ring(0.001, 0.001), ring(0.0085, 0.013), STUFF.steel);
+  lay(ring(0.0085, 0.013), ring(0.0115, 0.0135), STUFF.dark);
+  const heart = Array.from({ length: ROUND + 1 }, () => place(middle, y, 0.0135));
+  lay(ring(0.0115, 0.0135), ring(0.018, 0.0135, 0.02, 0.42), glass);
+  lay(ring(0.018, 0.0135, 0.02, 0.42), heart, core);
+  return pod;
+}
+/** Where the glass is in the housing when it is up: across, from the car's middle, and in height. */
+const HEAD = { in: 0.468, out: 0.65, low: 0.632, high: 0.728 };
+const pods = new Map<string, Sheet>();
+/** The lamps up, `degrees` of the way: it is one thing, turned about its hinge. */
+export function popUp({ shell }: Pieces, degrees: number, glass: Stuff = STUFF.lens, core: Stuff = STUFF.lensCore): void {
+  lampHole(shell);
+  // (Further back if it is not right up, or it would come through the nose.)
+  const set = degrees >= RISE.up ? 0.022 : 0.05;
+  const id = `${set}/${glass.colour.getHex()}`;
+  const pod = pods.get(id) ?? lampPod(set, glass, core);
+  pods.set(id, pod);
   shell.add(degrees === RISE.up ? pod : pod.turned(tip(degrees - RISE.up)));
+}
+/** Where the left lamp is when it is `degrees` up. */
+export const lampAt = (degrees: number): V3 => new THREE.Vector3(...LAMP_UP).applyMatrix4(tip(degrees - RISE.up)).toArray() as V3;
+
+/** A scoop that grows out of the bonnet: over the engine, its mouth to the front. */
+function scoop({ bonnet }: Pieces): void {
+  OWN.bonnet({ bonnet } as Pieces);
+  const top = seen(SKIN).top;
+  const [ROWS, ACROSS] = [14, 14];
+  const [mouth, tail, tall] = [1.5, 0.98, 0.062];
+  const soft = (t: number): number => t * t * (3 - 2 * t);
+  /** A place on it: `v` from the mouth back, `u` from the middle out, `by` how much smaller, `inside` how far into the mouth. */
+  const spot = (u: number, v: number, by = 0, inside = 0): V3 => {
+    const a = (u * Math.PI) / 2;
+    const [wide, high] = [0.2 - 0.045 * soft(v) - by, tall * (1 - soft(v)) + 0.0025];
+    const x = wide * Math.sin(a) ** 0.42;
+    const z = mouth - (mouth - tail) * v - 0.045 * (x / 0.2) ** 2 * (1 - v) - inside;
+    const on = top(x, z);
+    return [u === 0 ? 0 : x, on[1] + Math.max(by && u < 1 ? by * 0.9 : 0.0005, (high - by) * Math.max(0, Math.cos(a)) ** 0.42 - (u === 1 && !by ? 0.002 : 0)), z];
+  };
+  const row = (v: number, by = 0, inside = 0): Path => Array.from({ length: ACROSS + 1 }, (_, i) => spot(i / ACROSS, v, by, inside));
+  const at: number[] = [];
+  const index: number[] = [];
+  for (let r = 0; r <= ROWS; r++) for (const p of row(r / ROWS)) at.push(...p);
+  for (let r = 0; r < ROWS; r++) {
+    for (let i = 0; i < ACROSS; i++) {
+      const k = r * (ACROSS + 1) + i;
+      index.push(k, k + 1, k + ACROSS + 1, k + 1, k + ACROSS + 2, k + ACROSS + 1);
+    }
+  }
+  const shape = new THREE.BufferGeometry();
+  shape.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+  shape.setIndex(index);
+  shape.computeVertexNormals();
+  const n = shape.getAttribute('normal');
+  // (Its two halves meet along the middle without a crease.)
+  for (let r = 0; r <= ROWS; r++) { const k = r * (ACROSS + 1); const long = Math.hypot(n.getY(k), n.getZ(k)); n.setXYZ(k, 0, n.getY(k) / long, n.getZ(k) / long); }
+  for (const s of [false, true]) bonnet.solid(shape, STUFF.paint, s);
+  // The mouth: a painted lip, and the dark behind it.
+  const [lipOut, lipIn, deep] = [row(0), row(0, 0.009), row(0, 0.009, 0.05)];
+  bonnet.strip(lipOut, lipIn, { skin: SKIN, as: STUFF.paint }, () => [0, 0, 1]);
+  bonnet.strip(lipIn, deep, { skin: SKIN, as: STUFF.dark }, (t) => (t > 0.7 ? [-1, 0, 0] : [-0.3 * t, -1, 0]));
+  bonnet.strip(deep, deep.map((p): V3 => [p[0], top(p[0], p[2])[1] + 0.001, p[2]]), { skin: SKIN, as: STUFF.dark }, () => [0, 0, 1]);
+  const floor = lipIn.map((p): V3 => { const q = top(p[0], p[2]); return [q[0], q[1] + 0.0012, q[2]]; });
+  bonnet.strip(floor, deep.map((p): V3 => { const q = top(p[0], p[2]); return [q[0], q[1] + 0.0012, q[2]]; }), { skin: SKIN, as: STUFF.dark }, () => [0, 1, 0]);
+  bonnet.line(lipOut, SKIN, INK.joint, [1, -1], -0.002);
+  bonnet.line(lipIn, SKIN, INK.fine, [1, -1], -0.002);
+  bonnet.line(Array.from({ length: ROWS + 1 }, (_, r): V3 => { const p = spot(1, r / ROWS); return top(p[0], p[2]); }), SKIN, INK.joint);
+  bonnet.line(row(1).map((p) => top(p[0], p[2])), SKIN, INK.fine);
 }
 /** What else there is to put in a slot, by the name it has in the garage. */
 export const MORE: Partial<Record<Slot, Record<string, (into: Pieces) => void>>> = {
+  bonnet: { scoop },
   lamps: {
-    up: (into) => popUp(into, RISE.up, STUFF.lens, STUFF.lensCore),
-    sleepy: (into) => popUp(into, RISE.sleepy, STUFF.lens, STUFF.lensCore),
+    up: (into) => popUp(into, RISE.up),
+    sleepy: (into) => popUp(into, RISE.sleepy),
     yellow: (into) => popUp(into, RISE.up, STUFF.yellow, STUFF.yellowCore),
   },
 };
+
+/**
+ * How far out the middle of a wheel may stand before its tyre comes through the body: where the tyre goes up past the
+ * arch's edge it has to be inside the wing. `drop` is how far the body has been let down over it, `lean` how far its top
+ * leans in, radians, `half` half the tyre's width.
+ */
+const room = new Map<string, number>();
+export function roomFor(front: boolean, drop: number, lean: number, half: number): number {
+  const id = [front, drop.toFixed(3), lean.toFixed(3), half.toFixed(4)].join();
+  const had = room.get(id);
+  if (had !== undefined) return had;
+  const axle = front ? AXLE : -AXLE;
+  const RADIUS = 0.366;
+  let most = Infinity;
+  for (const [r, t] of [[RADIUS - 0.045, 1], [RADIUS - 0.026, 0.95], [RADIUS - 0.011, 0.86], [RADIUS, 0.55]]) {
+    for (let i = 0; i <= 24; i++) {
+      const a = (i / 24) * Math.PI;
+      const [x, y, z] = [t * half, r * Math.sin(a), r * Math.cos(a)];
+      const up = RADIUS + x * Math.sin(lean) + y * Math.cos(lean) + drop;
+      if (Math.hypot(up - ARCH.y, z) < ARCH.r - 0.012 || up < LEVEL.sill) continue;
+      most = Math.min(most, seen(SKIN).side(axle + z, up)[0] - 0.016 - (x * Math.cos(lean) - y * Math.sin(lean)));
+    }
+  }
+  room.set(id, most);
+  return most;
+}
 
 /** A path of as many places as another, evenly laid. */
 function resample(path: Path, many: number): Path {
