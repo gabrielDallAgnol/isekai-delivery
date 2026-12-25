@@ -63,8 +63,8 @@ export function readSave(): Save {
   if (!from) return save;
   if ('money' in from) save.money = sum(from.money);
   if (isObject(from.owed) && sum(from.owed.pay)) save.owed = { pay: sum(from.owed.pay), words: String(from.owed.words ?? ''), keepsake: decorNamed(from.owed.keepsake as string)?.name ?? null };
-  save.job = JOBS.find((j) => j.name === from.job)?.name ?? null;
-  if (isObject(from.done)) for (const job of JOBS) if (sum(from.done[job.name])) save.done[job.name] = sum(from.done[job.name]);
+  save.job = (JOBS.find((j) => j.name === from.job)?.name as JobName | undefined) ?? null;
+  if (isObject(from.done)) for (const job of JOBS) if (sum(from.done[job.name])) save.done[job.name as JobName] = sum(from.done[job.name]);
   if (Array.isArray(from.decor)) save.decor = DECOR.map((d) => d.name).filter((name) => (from.decor as unknown[]).includes(name));
   if (isObject(from.hung)) {
     for (const spot of SPOT_NAMES) {

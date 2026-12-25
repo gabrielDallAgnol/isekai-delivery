@@ -1,7 +1,7 @@
 import type { Art } from './art';
 import type { Delivery } from './delivery';
 import { STANCE, STANCE_NAMES, STANDS, isFree, optionsOf, type LookName, type StanceName, type Wears } from '../car/wardrobe';
-import { DECOR, decorNamed, fittedFrom, JOBS, KINDS, kindNamed, MOST_SLIDES, yen, type DecorName, type Job, type KindName } from './goods';
+import { DECOR, decorNamed, fittedFrom, JOBS, KINDS, kindNamed, MOST_SLIDES, yen, type DecorName, type Job, type JobName, type KindName } from './goods';
 import type { Free } from './home';
 import { SPOT_KINDS, SPOT_NAMES, SPOTS, type SpotName } from './place';
 import { owns, type Save } from './save';
@@ -250,7 +250,7 @@ export class Ui {
     const job = JOBS.find((j) => j.name === save.job);
     this.foot.style.display = s.panel ? 'none' : 'flex';
     if (home) {
-      this.foot.innerHTML = `${hint ? `<div id="g-hint">${hint}</div>` : ''}<button id="g-go" data-act="out">Drive out<small>${job ? `${job.load}, to the town gate` : 'No load: just the road'}</small></button>
+      this.foot.innerHTML = `${hint ? `<div id="g-hint">${hint}</div>` : ''}<button id="g-go" data-act="out">Drive out<small>${job ? `${job.load || job.title}, to ${job.to.split(',')[0]}` : 'No load: the open valley'}</small></button>
       <div id="g-tabs">${[['jobs', 'Jobs'], ['parts', 'Parts'], ['ecu', 'ECU'], ['car', 'Car'], ['room', 'Room']].map(([k, t]) => `<button data-act="open" data-with="${k}">${t}</button>`).join('')}</div>`;
     } else this.foot.innerHTML = mode === 'leaving' ? `<div id="g-hint" style="position:fixed;left:50%;top:calc(66px + env(safe-area-inset-top));transform:translateX(-50%);white-space:nowrap">${hint}</div>` : '';
     if (mode === 'leaving') this.foot.insertAdjacentHTML('beforeend', `<button data-act="stay" class="up" style="position:fixed;right:12px;top:calc(10px + env(safe-area-inset-top));min-height:44px;padding:0 14px;border-radius:7px;background:rgba(28,22,24,.72);color:#fff7e8">Stay</button>`);
@@ -342,7 +342,7 @@ export class Ui {
         'JOB BOARD',
         `${JOBS.map((j: Job) => {
           const on = save.job === j.name;
-          const times = save.done[j.name] ?? 0;
+          const times = save.done[j.name as JobName] ?? 0;
           return `<button class="job ${on ? 'on' : ''}" data-act="job" data-with="${j.name}" aria-pressed="${on}"><span class="tag">${j.tag}</span><b>${j.title}</b><p>${j.asks}</p><span class="pay"><span>${yen(j.pays)} if whole</span><span>+${yen(j.slide)} a clean slide</span></span><span class="pay" style="margin-top:5px"><span>${times ? `done ${times} time${times > 1 ? 's' : ''}` : '&nbsp;'}</span><span>${on ? 'LOADED &#9632;' : 'TAKE IT &gt;'}</span></span></button>`;
         }).join('')}<p class="foot">Nobody pays for speed. Up to ${MOST_SLIDES} slides count on one run.</p>`,
       ];

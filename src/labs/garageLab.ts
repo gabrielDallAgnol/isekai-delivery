@@ -124,7 +124,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     const free = ui.free(!!s.panel);
     road?.cover(innerWidth - free.right, innerHeight - free.bottom);
     home.furnish(mine().fitted, s.tries && s.panel === 'room' ? { ...save.hung, [s.spot]: s.tries } : save.hung);
-    home.say(save.job ? ['LOADED', JOBS.find((j) => j.name === save.job)!.tag] : ['JOBS', '3 NEW']);
+    home.say(save.job ? ['LOADED', JOBS.find((j) => j.name === save.job)!.tag] : ['JOBS', `${JOBS.length} NEW`]);
     const view: View = mode === 'leaving' ? 'leave' : !s.panel ? 'all' : s.panel === 'room' ? { spot: s.spot } : VIEWS[s.panel];
     const now = JSON.stringify([view, s.panel === 'car' ? turnedFor(s.tab, s.shelf) : 0]);
     const other = now !== seen;
@@ -151,7 +151,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     // (Let the words be drawn before the seconds of building.)
     await new Promise((done) => setTimeout(done, 60));
     try {
-      road = await Road.build(car, looks, load, grade, light);
+      road = await Road.build(car, looks, load, { light, easy: s.easy, people: asks.has('people') ? Number(asks.get('people')) : null, standIns: asks.has('standins') });
       road.setWithin(room);
       road.resize();
       ui.say('', false, 0.01);
@@ -433,7 +433,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     if (mode === 'home' && s.panel === 'car' && draws) develop();
     if (mode === 'road' && road && s.panel === 'ecu') {
       // (The road waits while the ECU is open.)
-      if (draws) grade.draw(renderer, road.world, road.chase);
+      if (draws) road.draw(renderer);
     } else if (mode === 'road' && road) {
       const asked = pilot?.() ?? input.read();
       const told = road.step(dt, s.note ? { steer: 0, throttle: 0, brake: 0, handbrake: 1, reset: false } : asked);
@@ -450,17 +450,18 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
         const { load, slides, sum } = delivery.pay();
         const j = delivery.job!;
         const words = delivery.whole > 0.95 ? 'Not a scratch on it.' : delivery.whole > KEEPSAKE_WHOLE ? 'Most of it is as it should be.' : delivery.whole > 0.25 ? 'There were more when you left.' : 'They thanked you for the crate.';
-        save.owed = { pay: sum, words: `From ${j.to}.`, keepsake: delivery.whole >= KEEPSAKE_WHOLE && !save.done[j.name] ? j.keepsake : null };
-        save.done[j.name] = (save.done[j.name] ?? 0) + (delivery.whole >= KEEPSAKE_WHOLE ? 1 : 0);
-        if (!save.done[j.name]) delete save.done[j.name];
+        const name = j.name as JobName;
+        save.owed = { pay: sum, words: `From ${j.to}.`, keepsake: delivery.whole >= KEEPSAKE_WHOLE && !save.done[name] ? j.keepsake : null };
+        save.done[name] = (save.done[name] ?? 0) + (delivery.whole >= KEEPSAKE_WHOLE ? 1 : 0);
+        if (!save.done[name]) delete save.done[name];
         save.job = null;
         s.panel = 'note';
         s.note = { title: 'Received', words, rows: [[`${j.load}, ${Math.round(delivery.whole * 100)}% whole`, yen(load)], [`${delivery.slides} clean slide${delivery.slides === 1 ? '' : 's'}`, yen(slides)], ['Paid when you are home', yen(sum)]], buttons: [['drive', 'Drive back up to the gate'], ['home', 'Go straight home']] };
         keep();
       }
       if (told.home) goHome();
-      ui.roadSlip(delivery, road.length - road.along, road.handed);
-      if (draws) grade.draw(renderer, road.world, road.chase);
+      ui.roadSlip(delivery, road.place ? Math.hypot(road.place.x - road.drive.x, road.place.z - road.drive.z) : 0, road.handed);
+      if (draws) road.draw(renderer);
     } else {
       const was = { ready: home.ready, arriving: home.arriving };
       const asked = mode === 'leaving' && home.driving ? (pilot?.() ?? input.read()) : null;
@@ -482,7 +483,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
           road!.enter(job(), driven(), x - (DOOR.left + DOOR.right) / 2, speed, steer);
           paint();
           const j = job();
-          if (j) ui.say(`${j.load}. Down to the town gate.`, false, 3);
+          if (j) ui.say(j.load ? `${j.load}. Follow the kite.` : 'Follow the kite.', false, 3);
         });
       }
       if (draws) grade.draw(renderer, home.painted.scene, home.painted.camera);

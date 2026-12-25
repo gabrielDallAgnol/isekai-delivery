@@ -10,34 +10,81 @@ import type { SpotKind, SpotName } from './place';
  */
 
 // ---- Jobs ------------------------------------------------------------------------------------------------------------
-export type JobName = 'steep' | 'night' | 'ford';
+/**
+ * A job is an event with one clear way of being done well, said before it is taken and scored when it ends
+ * (docs/garage.md, "The deliveries are the events"):
+ *
+ *   careful    a load that breaks: paid by how whole it arrives
+ *   sideways   a load that wants the wind: paid by clean slides on the way
+ *   clock      hot food: paid by how hot it arrives, which is the one place in the game where time is looked at
+ *   trouble    something of somebody's to be brought down: paid when it is down, less for whatever else is broken
+ */
+export type JobKind = 'careful' | 'sideways' | 'clock' | 'trouble';
+export type JobName = 'steep' | 'night' | 'ford' | 'cloth' | 'hot' | 'rival';
+/**
+ * Whose door: a kind of building as the town names them (`plan.footprints`), and which of that kind, counted along
+ * the walkways as the town was laid out; `square` for the one that stands on the square; or one of the square's own
+ * places (`plan.spots`). src/garage/doors.ts finds it.
+ */
+export interface DoorAsk {
+  building?: string;
+  nth?: number;
+  square?: boolean;
+  spot?: 'well' | 'seat' | 'board';
+}
 export interface Job {
-  name: JobName;
+  /** One of the computer's (a JobName), or an errand's own name with 'errand:' before it. */
+  name: string;
+  kind: JobKind;
   title: string;
   /** What is on the roof, in a word or two, and who waits for it. */
   load: string;
   to: string;
+  /** The door it goes to, and the kind of townsperson who stands there waiting (a sheet in public/art/people). */
+  door: DoorAsk;
+  who: string;
   /** What the road asks: the one word on its tag, and a sentence. */
   tag: string;
   asks: string;
-  /** Paid in full for a whole load; each clean slide on the way adds `slide`, up to MOST_SLIDES of them. */
+  /** Paid in full for the job done as well as it can be; each clean slide on the way adds `slide`, up to `most` of them. */
   pays: number;
   slide: number;
+  most?: number;
   /** How easily the load is hurt: 1 is ordinary. */
   tender: number;
   hour: 'day' | 'dusk' | 'night';
   /** The stream is over the road. */
   water: boolean;
   /** What the receiver gives the first time a load comes mostly whole. */
-  keepsake: DecorName;
+  keepsake: DecorName | null;
+  /** Against the clock: the seconds to beat for each of the three marks (HEAT), the best first. */
+  marks?: [number, number, number];
+  /** What is said when it is handed over, by whoever takes it. */
+  thanks?: string;
 }
 export const MOST_SLIDES = 4;
 /** The load must be at least this whole for the keepsake to be given. */
 export const KEEPSAKE_WHOLE = 0.6;
+/**
+ * How hot food arrives: the three marks to beat and what is left when none is, with the share of the price each is
+ * paid. They are the receiver's own words for it, not prizes.
+ */
+export const HEAT: Array<{ name: string; share: number }> = [
+  { name: 'Burns the tongue', share: 1 },
+  { name: 'Steaming', share: 0.75 },
+  { name: 'Warm', share: 0.5 },
+  { name: 'Gone cold', share: 0.2 },
+];
+/** Trouble: what each thing broken beyond what was asked for takes off the price, for each point of its worth (town/trouble.ts), and the least that is paid. */
+export const TROUBLE_DOCKS = 500;
+export const TROUBLE_LEAST = 0.2;
 export const JOBS: Job[] = [
-  { name: 'steep', title: 'Roof tiles for the gatehouse', load: 'Forty clay tiles', to: 'the carpenter at the town gate', tag: 'STEEP', asks: 'Downhill from the red gate to the last bend. The load wants to arrive before you do.', pays: 14000, slide: 1000, tender: 1, hour: 'day', water: false, keepsake: 'sandals' },
-  { name: 'night', title: 'Lamp oil before the lamps go out', load: 'Six jars of oil', to: 'the watchman at the town gate', tag: 'NIGHT', asks: 'No light on the pass but yours, and it shows you one bend at a time.', pays: 16000, slide: 1200, tender: 1.15, hour: 'night', water: false, keepsake: 'lantern' },
-  { name: 'ford', title: 'Tofu for the tea house', load: 'A tub of tofu, in water', to: 'the girl from the tea house, at the town gate', tag: 'FORD', asks: 'Rain has put the stream over the road above the gate. Hit it fast and the tub goes over.', pays: 18000, slide: 1000, tender: 1.35, hour: 'dusk', water: true, keepsake: 'bowl' },
+  { name: 'steep', kind: 'careful', title: 'Roof tiles for the carpenter', load: 'Forty clay tiles', to: 'the carpenter, first door inside the town gate', door: { building: 'farmhouse', nth: 0 }, who: 'farmer', tag: 'CAREFUL', asks: 'Downhill from the red gate to the first door of the town. The load wants to arrive before you do.', pays: 14000, slide: 1000, tender: 1, hour: 'day', water: false, keepsake: 'sandals', thanks: 'Forty. I counted them twice, to be sure of you.' },
+  { name: 'night', kind: 'careful', title: 'Lamp oil before the lamps go out', load: 'Six jars of oil', to: 'the watchman, at the inn on the square', door: { building: 'inn', square: true }, who: 'merchant', tag: 'NIGHT', asks: 'No light on the pass but yours, and it shows you one bend at a time. Through the town to the square.', pays: 16000, slide: 1200, tender: 1.15, hour: 'night', water: false, keepsake: 'lantern', thanks: 'Then the lamps stay lit, and I can see who is coming.' },
+  { name: 'ford', kind: 'careful', title: 'Tofu for the tea house', load: 'A tub of tofu, in water', to: 'the girl at the tea house bench, on the square', door: { spot: 'seat' }, who: 'townswoman', tag: 'FORD', asks: 'Rain has put the stream over the road above the gate. Hit it fast and the tub goes over.', pays: 18000, slide: 1000, tender: 1.35, hour: 'dusk', water: true, keepsake: 'bowl', thanks: 'It is still shaking. So am I. Sit down, there is tea.' },
+  { name: 'cloth', kind: 'sideways', title: 'Wet indigo for the cloth shop', load: 'A bolt of new-dyed cloth', to: 'the cloth seller, west along the cross street', door: { building: 'shop', nth: 14 }, who: 'merchant', tag: 'SIDEWAYS', asks: 'It left the vat this morning and must be dry by the shop. It dries in the wind, and the wind is best sideways.', pays: 3000, slide: 2500, most: 6, tender: 0.5, hour: 'day', water: false, keepsake: null, thanks: 'Dry as a bone, and it smells of your smoke. I shall charge more for it.' },
+  { name: 'hot', kind: 'clock', title: 'Hot buns for the inn', load: 'Two baskets of steamed buns', to: 'the cook at the inn, far end of the main street', door: { building: 'inn', nth: 0 }, who: 'townswoman', tag: 'HOT', asks: 'Out of the steamer as the door goes up. The guests are at table and the cook is watching the gate.', pays: 20000, slide: 0, tender: 0.6, hour: 'day', water: false, keepsake: null, marks: [48, 58, 75], thanks: 'Give them here. No, do not tell me how. I do not want to know how.' },
+  { name: 'rival', kind: 'trouble', title: "The other brewer's stall", load: '', to: 'the stall of the brewer on the west side, just south of the crossing', door: { building: 'shop', nth: 2 }, who: 'merchant', tag: 'TROUBLE', asks: 'The brewer on the east side will pay to see the west side stall come down: its roof, its posts and its barrels. Nothing else. The watch will not like it.', pays: 15000, slide: 0, tender: 1, hour: 'day', water: false, keepsake: null },
 ];
 
 // ---- Upgrades --------------------------------------------------------------------------------------------------------
