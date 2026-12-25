@@ -4,12 +4,13 @@
  *   ?town             the town made from the painted house's parts (the page with no switch shows this)
  *   ?pass             a real mountain pass: the real road and the real land (docs/real-pass.md)
  *   ?house            the house look test (docs/house-look-test.md); ?house=scene starts in the painted scene
+ *   ?garage           the garage: jobs, a delivery, parts, looks, decoration (docs/garage.md)
  *
  * A lab can also be named after a # (the page's address may keep nothing else where it is hosted), and the buttons
  * that change lab remember the choice for the visit.
  */
 const asks = new URLSearchParams(location.search);
-const LABS = ['town', 'pass', 'house'] as const;
+const LABS = ['town', 'pass', 'house', 'garage'] as const;
 type Lab = (typeof LABS)[number];
 
 function remembered(): string | null {
@@ -22,7 +23,8 @@ function remembered(): string | null {
 
 function chosen(): Lab {
   const named = LABS.find((lab) => asks.has(lab)) ?? LABS.find((lab) => location.hash === `#${lab}`) ?? LABS.find((lab) => remembered() === lab);
-  return named ?? 'town';
+  // (A build can be made to open another lab by itself, for a host that keeps no switches: scripts/portable.mjs.)
+  return named ?? LABS.find((lab) => lab === import.meta.env.VITE_LAB) ?? 'town';
 }
 
 /** Change lab: the page is started again, which is the one sure way to let go of everything the last lab made. */
@@ -43,6 +45,9 @@ async function start(): Promise<void> {
   if (chosen() === 'house') {
     const { startHouseLab } = await import('./labs/houseLab');
     await startHouseLab(asks, change);
+  } else if (chosen() === 'garage') {
+    const { startGarageLab } = await import('./labs/garageLab');
+    await startGarageLab(asks);
   } else {
     const { startTownLab } = await import('./labs/townLab');
     await startTownLab(asks, change, chosen() === 'pass' ? 'pass' : 'town');

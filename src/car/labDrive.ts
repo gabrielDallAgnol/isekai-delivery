@@ -196,6 +196,35 @@ const BODY = 1.25;
 /** The longest step taken at once, seconds. */
 const STEP = 1 / 120;
 
+// ==== PARTS (docs/garage.md) =========================================================================================
+/**
+ * What the parts bolted onto the car, and the numbers in its ECU, change: each number multiplies one of the numbers
+ * above, where it is used, and 1 leaves it as it is. `drive.tune` is STOCK unless the garage sets it, and with STOCK
+ * the car drives exactly as it did. The places that read it are marked PARTS.
+ */
+export interface Tune {
+  /** The grip of the front and of the rear tyres. */
+  front: number;
+  rear: number;
+  /** How hard the engine pushes, the speed it runs out at, and how hard it holds the car back with the pedal up. */
+  push: number;
+  top: number;
+  coast: number;
+  /** How quickly the weight moves between the tyres. */
+  settles: number;
+  /** How deep a held slide is. */
+  hold: number;
+  /** How much of the steering the front wheels take, out of a slide, and how fast they follow the hands. */
+  turnIn: number;
+  quick: number;
+  /** How hard the brakes are, the front wheels' share of them, and how hard the handbrake is. */
+  brakes: number;
+  balance: number;
+  handbrake: number;
+}
+export const STOCK: Readonly<Tune> = { front: 1, rear: 1, push: 1, top: 1, coast: 1, settles: 1, hold: 1, turnIn: 1, quick: 1, brakes: 1, balance: 1, handbrake: 1 };
+// =====================================================================================================================
+
 const smooth = (x: number, from: number, to: number): number => {
   const t = Math.min(1, Math.max(0, (x - from) / (to - from)));
   return t * t * (3 - 2 * t);
@@ -247,6 +276,9 @@ export class LabDrive {
   drag = 0;
   /** How well the ground holds a tyre, against a dry dirt road (1): less on snow. */
   hold = 1;
+
+  /** PARTS: what is bolted on. */
+  tune: Tune = { ...STOCK };
 
   posts: Post[];
   limits: DriveLimits | null;
@@ -405,7 +437,7 @@ export class LabDrive {
     const rearGoes = Math.atan2(aside - HALF_BASE * turning, pace);
     const frontGoes = Math.atan2(aside + HALF_BASE * turning, pace);
     const out = Math.abs(rearGoes);
-    const byHand = -steerAsked * (LOCK_FAST + (LOCK_SLOW - LOCK_FAST) / (1 + (ahead / LOCK_SPEED) ** 2));
+    const byHand = -steerAsked * this.tune.turnIn /* PARTS */ * (LOCK_FAST + (LOCK_SLOW - LOCK_FAST) / (1 + (ahead / LOCK_SPEED) ** 2));
     // In a slide they are turned toward where the car is going, as a driver's hands would turn them, and then a
     // little inside that or outside it, to bring the slide to the angle the player is asking for. He asks by holding
     // the steering either way with the throttle or the handbrake: into the turn for a deep slide, against it for a
@@ -429,7 +461,7 @@ export class LabDrive {
     const powered = Math.max(this.gas, handbrake);
     // (In easy handling the slide is shallower and the handbrake does not deepen it: it is held down all through.)
     const deeper = easy ? 0 : handbrake * DEEPER;
-    const settle = asked * (powered * (easy ? EASY_HELD + EASY_SWING * into : HELD + SWING * into) + deeper + (1 - powered) * LIFTED * Math.max(0, Math.sign(into)));
+    const settle = this.tune.hold /* PARTS */ * asked * (powered * (easy ? EASY_HELD + EASY_SWING * into : HELD + SWING * into) + deeper + (1 - powered) * LIFTED * Math.max(0, Math.sign(into)));
     const caught = smooth(out - deeper, CATCH_FROM, CATCH_FULL);
     this.swinging += ((out - this.outBefore) / dt - this.swinging) * Math.min(1, dt * 25);
     this.outBefore = out;
@@ -439,21 +471,22 @@ export class LabDrive {
     const inside = Math.min(INSIDE_MOST, Math.max(-outsideMost, (GAIN * (settle - out - STEADY * this.swinging)) / REF_ANGLE)) - CATCH * caught;
     const byHelp = frontGoes + way * inside * REF_ANGLE;
     const turned = Math.min(LOCK_MOST, Math.max(-LOCK_MOST, byHand + (byHelp - byHand) * helped));
-    this.steer += (turned - this.steer) * Math.min(1, dt * (7 + 11 * helped));
+    this.steer += (turned - this.steer) * Math.min(1, dt * (7 + 11 * helped) * this.tune.quick /* PARTS */);
 
     // ---- What is asked of the wheels.
     let push = 0;
     /** How much of the rear wheels' push reaches the car: all of it, but for the extra spin of a slide. */
     let reaches = 1;
     // (In easy handling, with the throttle down, the handbrake locks the wheels only to start the slide.)
-    let hold = handbrake * HANDBRAKE * (easy && throttle > 0.3 ? 1 - smooth(this.pulled, KICK * 0.7, KICK) : 1);
+    let hold = handbrake * HANDBRAKE * this.tune.handbrake /* PARTS */ * (easy && throttle > 0.3 ? 1 - smooth(this.pulled, KICK * 0.7, KICK) : 1);
     let holdFront = 0;
     // Easy handling with no slide asked for: the power comes off as the tail steps out.
     const forBend = wanted ? 0 : smooth(held, BEND_FROM, BEND_FULL) * smooth(ahead, BEND_SLOW, BEND_FAST);
     const power = wanted ? throttle : throttle * (1 - 0.92 * rolling * smooth(out, POWER_OFF_FROM, POWER_OFF_FULL)) * (1 - forBend);
     const engine = easy ? ENGINE * EASY_ENGINE : ENGINE;
-    const top = easy ? TOP_SPEED * EASY_TOP : TOP_SPEED;
-    const brakesFront = easy && !wanted ? EASY_BRAKES_FRONT : BRAKES_FRONT;
+    const top = (easy ? TOP_SPEED * EASY_TOP : TOP_SPEED) * this.tune.top /* PARTS */;
+    const brakesFront = Math.min(0.95, (easy && !wanted ? EASY_BRAKES_FRONT : BRAKES_FRONT) * this.tune.balance) /* PARTS */;
+    const brakes = BRAKES * this.tune.brakes /* PARTS */;
     if (throttle > 0) {
       if (ahead >= -0.2) {
         // In a slide that is being asked for, the wheels are spun as if the engine had its full push whatever the
@@ -461,18 +494,18 @@ export class LabDrive {
         // engine can push at this speed.
         const breath = 1 - (Math.max(0, ahead) / top) ** 3;
         const spun = Math.max(breath, SLIDE_PUSH * helped * asked);
-        push += power * engine * spun;
+        push += power * engine * this.tune.push /* PARTS */ * spun;
         if (spun > breath) reaches = Math.max(0, breath) / spun;
       } else {
         // (Backing up, the throttle is the brake.)
-        hold += throttle * BRAKES * (1 - brakesFront);
-        holdFront += throttle * BRAKES * brakesFront;
+        hold += throttle * brakes * (1 - brakesFront);
+        holdFront += throttle * brakes * brakesFront;
       }
     }
     if (brake > 0) {
       if (ahead > 0.3) {
-        hold += brake * BRAKES * (1 - brakesFront);
-        holdFront += brake * BRAKES * brakesFront;
+        hold += brake * brakes * (1 - brakesFront);
+        holdFront += brake * brakes * brakesFront;
         this.brakedToRest = true;
         this.stoodFor = 0;
       } else {
@@ -486,7 +519,7 @@ export class LabDrive {
     } else this.brakedToRest = false;
     // (With no pedal down the engine holds the car back.)
     // (The pedal as the engine has it: in easy handling it has been lifted for a bend.)
-    const coast = (1 - Math.max(wanted ? throttle : power, brake)) * Math.min(COAST_MOST, COAST_STILL * Math.tanh(Math.abs(ahead) / 0.6) + COAST_FAST * Math.abs(ahead)) + Math.max(0, ahead - top) * OVER_TOP;
+    const coast = (1 - Math.max(wanted ? throttle : power, brake)) * Math.min(COAST_MOST, COAST_STILL * Math.tanh(Math.abs(ahead) / 0.6) + COAST_FAST * Math.abs(ahead)) * this.tune.coast /* PARTS */ + Math.max(0, ahead - top) * OVER_TOP;
     // (Through the rear wheels, which is what lets a lift of the throttle start a slide; in easy handling with no
     // slide asked for, through all four, which does not.)
     if (wanted) hold += coast;
@@ -516,7 +549,7 @@ export class LabDrive {
       const rolls = ahead - turning * HALF_TRACK * side;
       const slides = aside + turning * HALF_BASE;
       const weight = side > 0 ? frontLeft : frontRight;
-      this.tyre(rolls * cos + slides * sin, slides * cos - rolls * sin, weight, this.hold * GRIP_FRONT * worse(weight), 0, front > 0 ? (holdFront * weight) / front : 0, false);
+      this.tyre(rolls * cos + slides * sin, slides * cos - rolls * sin, weight, this.hold * GRIP_FRONT * this.tune.front /* PARTS */ * worse(weight), 0, front > 0 ? (holdFront * weight) / front : 0, false);
       const fore = this.along * cos - this.across * sin;
       const across = this.along * sin + this.across * cos;
       pushFore += fore;
@@ -527,7 +560,7 @@ export class LabDrive {
     for (let side = -1; side <= 1; side += 2) {
       const weight = side > 0 ? rearLeft : rearRight;
       const share = rear > 0 ? weight / rear : 0;
-      slipping += this.tyre(ahead - turning * HALF_TRACK * side, aside - turning * HALF_BASE, weight, this.hold * GRIP_REAR * worse(weight), push * share, hold * share, handbrake > 0) / 2;
+      slipping += this.tyre(ahead - turning * HALF_TRACK * side, aside - turning * HALF_BASE, weight, this.hold * GRIP_REAR * this.tune.rear /* PARTS */ * worse(weight), push * share, hold * share, handbrake > 0) / 2;
       if (this.along > 0) this.along *= reaches;
       pushFore += this.along;
       pushSide += this.across;
@@ -571,7 +604,7 @@ export class LabDrive {
     this.slip = Math.atan2(this.aside, Math.abs(this.speed)) * smooth(going, 1, 3);
     const ease = Math.min(1, dt * 6);
     this.sliding += (smooth(slipping, PAST_GRIP, ALL_GONE) - this.sliding) * Math.min(1, dt * 10);
-    const weightEase = Math.min(1, dt * SETTLES);
+    const weightEase = Math.min(1, dt * SETTLES * this.tune.settles /* PARTS */);
     this.pushed.fore += (pushFore - this.pushed.fore) * weightEase;
     this.pushed.side += (pushSide - this.pushed.side) * weightEase;
     // (A sliding car is shown leaning harder than one that grips.)

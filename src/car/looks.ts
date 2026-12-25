@@ -1,0 +1,437 @@
+import * as THREE from 'three';
+import { pictureTexture } from '../labs/house/pictures';
+import { addInk, toonMaterial } from '../look/toon';
+import type { Car } from './car';
+import { carNamed, type CarName, type CarSpec } from './cars';
+import { bolt, SHAPED, type Stuff } from './kit';
+import { measure, type Shape } from './measure';
+import { BARE, LEVEL, optionNamed, type LookName, type Stance, type Wears } from './wardrobe';
+
+/**
+ * What the car wears: its paint, its wheels, how it stands, what is bolted to it and what shines under it. None of it
+ * is read by the drive.
+ *
+ * Paint. The car's colours are the owner's drawing, wrapped round the body, and the drawing is one red in a few tones.
+ * So a new colour is not laid over it: wherever the drawing is that red, the red is taken out, how light or dark the
+ * painter made it there is kept, and the new colour is put in. Ink lines, glass, lamps and shadows stay the painter's.
+ * The four tail lamps are the same red as the body, so they are left alone by where they are. A second colour goes on
+ * by a pattern reckoned from where a point is on the car, and everything bolted on is sprayed with the same two.
+ *
+ * Wheels. The tyre is a solid; the rim is a drawing seen square on (one cell of a sheet of wheels). The gaps between
+ * its spokes are found by their darkness and cut out, and behind them lies a brake disc in a dark hollow: so the
+ * wheel has real depth when the car is turned, from one flat drawing.
+ *
+ * Shapes are made in kit.ts to the car's own measurements, and made once each.
+ */
+export interface Looks {
+  readonly spec: CarSpec;
+  readonly shape: Shape;
+  /** The body, which leans on its springs. */
+  readonly body: THREE.Object3D;
+  /** Put all of it on at once. `rim` is the chosen rim's drawing, or null for the wheels the car came with. */
+  wear(wears: Wears, stance: Stance, rim: HTMLCanvasElement | null): void;
+  /** Move whatever moves (the under-glow), and say how strongly it shows: 0 in full sun, 1 in the dark. */
+  glow(dt: number, strength: number): void;
+  /** Where a wheel's middle is, in the world. */
+  hub(front: boolean, left: boolean, into: THREE.Vector3): THREE.Vector3;
+  /** The colour of the lamps that are fitted. */
+  lampColour(): number;
+}
+
+const RED = new THREE.Color(0xc94539);
+/** How light the red is, reckoned as the shader reckons it. */
+const LIGHT = RED.r * 0.5 + RED.g * 0.35 + RED.b * 0.15;
+/** The tail lamps on the body, in its own metres: two round ones each side seen from behind, and the lamp's edge seen from the side. */
+const KEEP_LAMPS = /* glsl */ `
+  float lampFar = min(distance(vec2(abs(vBodyAt.x), vBodyAt.y), vec2(0.458, 0.766)), distance(vec2(abs(vBodyAt.x), vBodyAt.y), vec2(0.673, 0.766)));
+  float lampKeep = vBodyAt.z < -1.6 ? (1.0 - smoothstep(0.080, 0.088, lampFar)) * smoothstep(0.690, 0.698, vBodyAt.y) : 0.0;
+  if (abs(vBodyAt.x) > 0.55) lampKeep = max(lampKeep, 1.0 - smoothstep(0.92, 1.0, length((vBodyAt.zy - vec2(-2.055, 0.815)) / vec2(0.105, 0.105))));
+`;
+/** Where the second colour goes, and what the finish does to a colour. `uFit` is the car: its height, where the bonnet and the tail begin, and its sill. */
+const SPRAY = /* glsl */ `
+uniform vec3 uPaint;
+uniform vec3 uPaint2;
+uniform float uPainted;
+uniform int uSplit;
+uniform float uFlake;
+uniform float uPearl;
+uniform vec4 uFit;
+float secondHere(vec3 p) {
+  float y = p.y / uFit.x;
+  if (uSplit == 1) return step(p.y, uFit.x * 0.41 - 0.03 * p.z);
+  if (uSplit == 2) return step(uFit.x * 0.735, p.y) * step(p.z, uFit.y + 0.1) * step(uFit.z + 0.1, p.z);
+  if (uSplit == 3) return step(uFit.y + 0.03, p.z) * step(0.0, p.y - uFit.x * 0.5) * step(abs(p.x), 0.66);
+  if (uSplit == 4) return step(abs(abs(p.x) - 0.17), 0.1);
+  if (uSplit == 5) return max(step(abs(p.x - 0.36), 0.11), step(abs(p.x - 0.55), 0.022));
+  if (uSplit == 6) { float d = p.z + (p.y - 0.6) * 1.5; return max(step(d, -0.55), step(abs(d + 0.36), 0.035)); }
+  if (uSplit == 7) return step(p.z, uFit.z + 0.5 + (p.y - 0.6) * 0.7);
+  if (uSplit == 8) return step(p.y, uFit.x * 0.42 + 0.075 * sin(p.z * 4.2) + 0.03 * sin(p.z * 9.7 + 1.0));
+  if (uSplit == 9) return step(0.6, abs(p.x)) * step(length(vec2(p.z + 0.06, p.y - 0.62)), 0.235);
+  return 0.0;
+}
+vec3 sprayed(vec3 p, vec3 colour) {
+  if (uPearl > 0.0) {
+    float turned = 1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition)));
+    colour = mix(colour, colour.brg * 0.7 + vec3(0.16, 0.14, 0.22), uPearl * smoothstep(0.1, 0.75, turned));
+  }
+  if (uFlake > 0.0) {
+    vec3 cell = floor(p * 95.0);
+    float spark = fract(sin(dot(cell, vec3(12.99, 78.23, 37.72))) * 43758.5453);
+    float seen = fract(spark * 17.0 + dot(normalize(vViewPosition), vec3(3.1, 5.3, 2.7)));
+    colour = colour * 0.94 + step(0.8, spark) * smoothstep(0.55, 1.0, seen) * uFlake * (colour * 0.9 + 0.12);
+  }
+  return colour;
+}
+`;
+const SPLITS = ['none', 'low', 'roof', 'bonnet', 'stripes', 'band', 'slash', 'tail', 'wave', 'disc'];
+const FINISH: Record<string, { glint: number; flake: number; pearl: number }> = {
+  gloss: { glint: 0.35, flake: 0, pearl: 0 },
+  satin: { glint: 0.13, flake: 0, pearl: 0 },
+  matt: { glint: 0, flake: 0, pearl: 0 },
+  flake: { glint: 0.45, flake: 1, pearl: 0 },
+  pearl: { glint: 0.5, flake: 0, pearl: 0.75 },
+};
+/** How far a rim reaches from the wheel's middle, metres; the tyre's outside never changes. */
+const RIMS: Record<string, number> = { small: 0.232, middle: 0.268, large: 0.298 };
+
+export function dress(car: Car, name: CarName = 'coupe'): Looks {
+  const spec = carNamed(name);
+  const body = car.group.getObjectByName('body') ?? car.group;
+  const root = body.parent ?? car.group;
+  const wheels = root.children.filter((c) => c.name.startsWith('Wheel_'));
+  const spots = wheels.map((w) => w.position.clone());
+  const RADIUS = 0.366;
+  const HALF = 0.108;
+  const ownWing = (x: number, y: number, z: number): boolean => !!spec.wing && y > spec.wing.y - (Math.abs(x) > 0.62 ? 0.045 : 0) + Math.max(0, z - spec.wing.z) * 9 && z < spec.wing.z + 0.02 && Math.abs(x) < 2;
+  const shape = measure(body, spots, RADIUS, HALF, ownWing);
+
+  // ---- The body stands on its springs by a frame of its own, so how it is set and how it leans do not meet.
+  const stand = new THREE.Group();
+  root.add(stand);
+  stand.add(body);
+
+  // ---- Paint.
+  const uniforms = {
+    uPaint: { value: RED.clone() }, uPaint2: { value: new THREE.Color(1, 1, 1) }, uPainted: { value: 0 }, uSplit: { value: 0 }, uFlake: { value: 0 }, uPearl: { value: 0 },
+    uFit: { value: new THREE.Vector4(shape.high, shape.bonnet.from, shape.deck.to, shape.sill) },
+  };
+  const plain: THREE.MeshToonMaterial[] = [];
+  const glossy: THREE.MeshToonMaterial[] = [];
+  body.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    const material = mesh.material as THREE.MeshToonMaterial;
+    if (!mesh.isMesh || mesh.userData.ink || !material?.isMeshToonMaterial) return;
+    // (The free stand-in car is one flat red.)
+    if (!material.map) {
+      if (material.color.getHex() === 0xc94539) plain.push(material);
+      return;
+    }
+    glossy.push(material);
+    const inner = material.onBeforeCompile;
+    const key = material.customProgramCacheKey();
+    material.onBeforeCompile = (shader, renderer) => {
+      inner.call(material, shader, renderer);
+      Object.assign(shader.uniforms, uniforms);
+      shader.fragmentShader = shader.fragmentShader.replace('void main() {', `${SPRAY}\nvoid main() {`).replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+        {
+          float second = secondHere(vBodyAt);
+          if (uPainted + second + uFlake + uPearl > 0.0) {
+            vec3 was = diffuseColor.rgb;
+            // How much of this is the car's red: it is far redder than it is green, which ink, glass and lamps' glass are not.
+            float red = smoothstep(0.30, 0.52, (was.r - max(was.g, was.b)) / max(was.r, 0.02)) * smoothstep(0.02, 0.10, was.r);
+            float shade = (was.r * 0.5 + was.g * 0.35 + was.b * 0.15) / ${LIGHT.toFixed(4)};
+            ${KEEP_LAMPS}
+            vec3 coat = sprayed(vBodyAt, mix(uPaint, uPaint2, second));
+            // (A very dark paint would lose the painter's lighter tones altogether: they are given back as a sheen.)
+            vec3 now = coat * min(shade, 1.0) + (coat * 0.55 + 0.10) * max(shade - 1.0, 0.0);
+            diffuseColor.rgb = mix(was, now, red * (1.0 - lampKeep));
+          }
+        }`
+      );
+    };
+    material.customProgramCacheKey = () => `paint:${key}`;
+    material.needsUpdate = true;
+  });
+  /** The same two colours, for what is bolted on: it has no drawing under it. */
+  const coat = toonMaterial({ bare: true, color: 0xffffff, glint: 0.35, rimStrength: 0.2, side: THREE.DoubleSide });
+  glossy.push(coat);
+  const inner = coat.onBeforeCompile;
+  coat.onBeforeCompile = (shader, renderer) => {
+    inner.call(coat, shader, renderer);
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBodyAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBodyAt = position;');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBodyAt;').replace('void main() {', `${SPRAY}\nvoid main() {`).replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = sprayed(vBodyAt, mix(uPaint, uPaint2, secondHere(vBodyAt)));');
+  };
+  coat.customProgramCacheKey = () => 'coat';
+
+  // ---- The wing that is part of the body: which of the body's faces it is, so it can be left out.
+  const wings: Array<{ mesh: THREE.Mesh; all: THREE.BufferAttribute; without: THREE.BufferAttribute }> = [];
+  body.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    const { index } = mesh.geometry ?? {};
+    if (!mesh.isMesh || !index || !spec.wing || car.which === 'standin') return;
+    const at = mesh.geometry.getAttribute('position');
+    const keep: number[] = [];
+    for (let i = 0; i < index.count; i += 3) {
+      const [a, b, c] = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+      const middle = (get: (n: number) => number) => (get(a) + get(b) + get(c)) / 3;
+      if (!ownWing(middle((n) => at.getX(n)), middle((n) => at.getY(n)), middle((n) => at.getZ(n)))) keep.push(a, b, c);
+    }
+    if (keep.length < index.count) wings.push({ mesh, all: index, without: new THREE.BufferAttribute(new Uint32Array(keep), 1) });
+  });
+
+  // ---- Shapes: made the first time each is worn.
+  const flat = (color: number, rim = 0.1): THREE.Material => toonMaterial({ bare: true, color, rimStrength: rim, side: THREE.DoubleSide });
+  const lit = (color: number): THREE.Material => new THREE.MeshBasicMaterial({ color });
+  const stuffs: Record<Stuff, THREE.Material> = {
+    paint: coat, dark: flat(0x2a2a2f, 0.12), mesh: flat(0x111114, 0), iron: flat(0x565b63, 0.22), brass: flat(0xd6a545, 0.3), wood: flat(0xb0814c, 0.08), steel: flat(0xb4bac0, 0.25),
+    pale: flat(0xe9e6dc, 0), red: flat(0xc9402c, 0.12), copper: flat(0xb9713f, 0.25), lens: lit(0xfff6d8), amber: lit(0xffc23e), paper: lit(0xffd98e),
+  };
+  const shapes = new Map<string, THREE.Group | null>();
+  const worn = new Map<LookName, THREE.Group>();
+  const put = (look: LookName, option: string): void => {
+    const id = `${look}/${option}`;
+    if (!shapes.has(id)) {
+      const bits = bolt(look, option, shape, spec);
+      const group = bits && new THREE.Group();
+      if (bits && group) {
+        for (const [stuff, geometry] of bits.welded()) {
+          const mesh = new THREE.Mesh(geometry, stuffs[stuff]);
+          mesh.userData.bolted = true;
+          mesh.castShadow = true;
+          if (!['lens', 'amber', 'mesh', 'pale'].includes(stuff)) addInk(mesh, 0.011).userData.bolted = true;
+          group.add(mesh);
+        }
+      }
+      shapes.set(id, group);
+    }
+    const now = shapes.get(id) ?? null;
+    const was = worn.get(look);
+    if (was === now) return;
+    was?.removeFromParent();
+    if (now) body.add(now), worn.set(look, now);
+    else worn.delete(look);
+  };
+
+  // ---- Wheels. Each hangs in a holder of its own, which leans in and stands out; the car turns and steers the wheel in it.
+  const holders = wheels.map((wheel, i) => {
+    const holder = new THREE.Group();
+    holder.position.copy(spots[i]);
+    root.add(holder);
+    holder.add(wheel);
+    wheel.position.set(0, 0, 0);
+    return holder;
+  });
+  const isRight = (i: number) => wheels[i].name.endsWith('R');
+  const rubber = toonMaterial({ bare: true, color: 0x232126, rimStrength: 0.1 });
+  const hollow = toonMaterial({ bare: true, color: 0x1a191d, rimStrength: 0, side: THREE.DoubleSide });
+  const iron = toonMaterial({ bare: true, color: 0x777c82, rimStrength: 0.1 });
+  const caliper = toonMaterial({ bare: true, color: 0xc9a13a, rimStrength: 0.1 });
+  const barrel = toonMaterial({ bare: true, color: 0xbfc4c9, rimStrength: 0.2, side: THREE.DoubleSide });
+  const face = toonMaterial({ bare: true, alphaTest: 0.5, rimStrength: 0 });
+  const wall = toonMaterial({ bare: true, color: 0xe9e4d6, rimStrength: 0 });
+  const tyres = new Map<string, THREE.Group[]>();
+  /** The four wheels at one size of rim, made the first time that size is worn. */
+  const sized = (size: string): THREE.Group[] => {
+    const had = tyres.get(size);
+    if (had) return had;
+    const RIM = RIMS[size] ?? RIMS.middle;
+    const profile = [[RIM, -HALF * 0.86], [RIM + 0.02, -HALF], [RADIUS - 0.03, -HALF], [RADIUS - 0.008, -HALF * 0.82], [RADIUS, -HALF * 0.5], [RADIUS, HALF * 0.5], [RADIUS - 0.008, HALF * 0.82], [RADIUS - 0.03, HALF], [RIM + 0.02, HALF], [RIM, HALF * 0.86]].map(([r, y]) => new THREE.Vector2(r, y));
+    const tyreShape = new THREE.LatheGeometry(profile, 40).rotateZ(-Math.PI / 2);
+    const barrelShape = new THREE.CylinderGeometry(RIM + 0.004, RIM - 0.03, HALF * 1.5, 40, 1, true).rotateZ(-Math.PI / 2);
+    const faceShape = new THREE.CircleGeometry(RIM + 0.004, 40).rotateY(Math.PI / 2);
+    const [r0, r1] = [RIM + 0.02, RADIUS - 0.03];
+    const band = (a: number, b: number) => new THREE.RingGeometry(r0 + (r1 - r0) * a, r0 + (r1 - r0) * b, 40).rotateY(Math.PI / 2);
+    const [broad, thin] = [band(0.12, 0.78), band(0.45, 0.72)];
+    const made = wheels.map((wheel, i) => {
+      const group = new THREE.Group();
+      group.name = 'made';
+      // (The model's left is +x: a left wheel's outer face looks along +x, a right one's is turned half round.)
+      if (isRight(i)) group.rotation.y = Math.PI;
+      const add = (geometry: THREE.BufferGeometry, material: THREE.Material, x = 0, as = ''): THREE.Mesh => {
+        const mesh = new THREE.Mesh(geometry, material);
+        mesh.position.x = x;
+        mesh.castShadow = true;
+        mesh.name = as;
+        group.add(mesh);
+        return mesh;
+      };
+      addInk(add(tyreShape, rubber), 0.012);
+      add(barrelShape, barrel, 0.012);
+      add(new THREE.CircleGeometry(RIM, 32).rotateY(Math.PI / 2), hollow, -0.02);
+      add(new THREE.CylinderGeometry(0.17, 0.17, 0.016, 32).rotateZ(Math.PI / 2), iron, 0.0);
+      add(faceShape, face, HALF * 0.72);
+      add(broad, wall, HALF + 0.002, 'broad');
+      add(thin, wall, HALF + 0.002, 'thin');
+      group.visible = false;
+      wheel.add(group);
+      return group;
+    });
+    tyres.set(size, made);
+    return made;
+  };
+  // The brake's caliper does not turn with the wheel; it hangs beside it.
+  const calipers = wheels.map((wheel, i) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.15, 0.075), caliper);
+    mesh.position.set((isRight(i) ? -1 : 1) * 0.022, 0.03, wheel.name.includes('_F') ? -0.135 : 0.135);
+    mesh.visible = false;
+    holders[i].add(mesh);
+    return mesh;
+  });
+  const own = wheels.map((wheel) => wheel.children.filter((c) => c.name !== 'made'));
+  let rimWas: HTMLCanvasElement | null = null;
+  const metalOf = (n: string): THREE.Color => {
+    const metal = new THREE.Color(optionNamed('metal', n)?.hex ?? 0xffffff);
+    return n === 'white' ? metal.multiplyScalar(1.35) : metal;
+  };
+  const shoe = (wears: Wears, stance: Stance, rim: HTMLCanvasElement | null): void => {
+    if (rim && rim !== rimWas) {
+      face.map?.dispose();
+      face.map = pictureTexture(cutGaps(rim));
+      face.needsUpdate = true;
+      rimWas = rim;
+    }
+    const metal = metalOf(wears.metal);
+    face.color.copy(metal);
+    barrel.color.set(0xbfc4c9).multiply(metal);
+    wall.color.set({ white: 0xe9e4d6, line: 0xd1372a, gold: 0xe0ac3c }[wears.tyre] ?? 0xe9e4d6);
+    const now = rim ? sized(wears.size) : null;
+    wheels.forEach((wheel, i) => {
+      // (A wheel that is itself the drawn mesh keeps its place and is only not drawn; its children still are.)
+      if ((wheel as THREE.Mesh).isMesh) wheel.layers.set(rim ? 31 : 0);
+      for (const part of own[i]) part.visible = !rim;
+      for (const set of tyres.values()) set[i].visible = set === now;
+      now?.[i].children.forEach((part) => {
+        if (part.name) part.visible = part.name === 'broad' ? wears.tyre === 'white' : wears.tyre === 'line' || wears.tyre === 'gold';
+      });
+      calipers[i].visible = !!rim;
+      const out = isRight(i) ? -1 : 1;
+      holders[i].position.x = spots[i].x + out * stance.poke * 0.01;
+      holders[i].rotation.z = out * THREE.MathUtils.degToRad(stance.lean);
+      // (Wide wheels are fat ones: the tyre grows with it, so they do not look like coins on sticks.)
+      if (now) now[i].scale.x = 1 + stance.poke * 0.035;
+    });
+  };
+
+  // ---- Under-glow: a light laid on the ground round the car, and the tubes it comes from.
+  const shine = { uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uStrength: { value: 0 }, uTime: { value: 0 }, uPulse: { value: 0 }, uHalf: { value: new THREE.Vector2(shape.half - 0.02, (shape.front - shape.back) / 2 - 0.12) } };
+  const PULSE = /* glsl */ `
+    uniform vec3 uA; uniform vec3 uB; uniform float uStrength; uniform float uTime; uniform int uPulse; uniform vec2 uHalf;
+    vec3 lightAt(vec2 p) {
+      float by = 1.0;
+      if (uPulse == 1) by = 0.35 + 0.65 * (0.5 + 0.5 * sin(uTime * 1.9));
+      if (uPulse == 2) by = 0.18 + 0.82 * pow(0.5 + 0.5 * cos(atan(p.x / uHalf.x, p.y / uHalf.y) * 2.0 - uTime * 4.0), 2.0);
+      if (uPulse == 3) by = 0.72 + 0.16 * sin(uTime * 13.0) * sin(uTime * 7.3) + 0.12 * sin(uTime * 31.0);
+      return mix(uB, uA, smoothstep(-0.35, 0.35, p.y / uHalf.y)) * by;
+    }`;
+  const pool = new THREE.Mesh(
+    new THREE.PlaneGeometry(4.4, 7).rotateX(-Math.PI / 2).translate(0, 0, (shape.front + shape.back) / 2),
+    new THREE.ShaderMaterial({
+      uniforms: shine, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6,
+      vertexShader: 'varying vec2 vAt; void main() { vAt = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `varying vec2 vAt; ${PULSE}
+      void main() {
+        vec2 q = abs(vAt) - uHalf + 0.25;
+        float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 0.25;
+        float far = d > 0.0 ? exp(-d * 2.9) : exp(d * 1.6);
+        far *= 1.0 - smoothstep(0.7, 1.25, d);
+        gl_FragColor = vec4(lightAt(vAt) * far * uStrength * 1.25, 1.0);
+      }`,
+    })
+  );
+  pool.position.y = 0.035;
+  pool.renderOrder = 2;
+  pool.visible = false;
+  root.add(pool);
+  const tubes = new THREE.Group();
+  const tubeStuff = new THREE.ShaderMaterial({
+    uniforms: shine,
+    vertexShader: 'varying vec2 vAt; void main() { vAt = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `varying vec2 vAt; ${PULSE} void main() { gl_FragColor = vec4(lightAt(vAt) * 1.5 + 0.25, 1.0); }`,
+  });
+  const long = shape.axles.front - shape.axles.rear - 2 * RADIUS - 0.3;
+  for (const s of [-1, 1]) tubes.add(new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, long).translate(s * (shape.half - 0.05), shape.sill - 0.005, 0), tubeStuff));
+  for (const z of [shape.front - 0.2, shape.back + 0.2]) tubes.add(new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.03, 0.03).translate(0, (z > 0 ? shape.chin : shape.hem) - 0.005, z), tubeStuff));
+  tubes.visible = false;
+  tubes.traverse((o) => (o.userData.bolted = true));
+  body.add(tubes);
+
+  let lamps = 'own';
+  const looks: Looks = {
+    spec,
+    shape,
+    body,
+    wear(wears, stance, rim) {
+      const hex = optionNamed('paint', wears.paint)?.hex ?? 0xc94539;
+      uniforms.uPainted.value = wears.paint === BARE.paint ? 0 : 1;
+      uniforms.uPaint.value.set(hex);
+      uniforms.uPaint2.value.set(optionNamed('paint2', wears.paint2)?.hex ?? 0xffffff);
+      uniforms.uSplit.value = Math.max(0, SPLITS.indexOf(wears.split));
+      const finish = FINISH[wears.finish] ?? FINISH.gloss;
+      uniforms.uFlake.value = finish.flake;
+      uniforms.uPearl.value = finish.pearl;
+      for (const m of glossy) (m.userData.uniforms as { uGlint: { value: number } }).uGlint.value = finish.glint;
+      for (const material of plain) material.color.set(hex);
+      for (const look of SHAPED) put(look, wears[look]);
+      for (const { mesh, all, without } of wings) mesh.geometry.setIndex(wears.wing === 'own' ? all : without);
+      shoe(wears, stance, rim);
+      // How it stands: up or down at each end, which tips it about its middle.
+      const [front, rear] = [stance.front * 0.01, stance.rear * 0.01];
+      stand.position.y = (front + rear) / 2;
+      stand.rotation.x = -Math.atan((front - rear) / (shape.axles.front - shape.axles.rear));
+      const neon = optionNamed('neon', wears.neon)?.hex;
+      pool.visible = tubes.visible = neon !== undefined;
+      if (neon !== undefined) {
+        shine.uA.value.set(neon);
+        shine.uB.value.set(wears.neon === 'gate' ? 0x2f8cff : neon);
+      }
+      shine.uPulse.value = Math.max(0, ['steady', 'breathe', 'chase', 'flicker'].indexOf(wears.pulse));
+      lamps = wears.lamps;
+    },
+    glow(dt, strength) {
+      shine.uTime.value += dt;
+      shine.uStrength.value = strength;
+    },
+    hub(front, left, into) {
+      const i = Math.max(0, wheels.findIndex((w) => w.name === `Wheel_${front ? 'F' : 'R'}${left ? 'L' : 'R'}`));
+      return wheels[i].getWorldPosition(into);
+    },
+    lampColour: () => (lamps === 'yellow' ? 0xffca4a : 0xffe6b0),
+  };
+  looks.wear({ ...BARE }, { ...LEVEL }, null);
+  return looks;
+}
+
+/**
+ * A rim's drawing with the gaps between its spokes made clear. A gap is dark and wider than any ink line: so the dark
+ * is shrunk until lines are gone, and what is left is grown back to its edge (one ink line short of it).
+ */
+export function cutGaps(rim: HTMLCanvasElement): HTMLCanvasElement {
+  const out = document.createElement('canvas');
+  const n = (out.width = out.height = rim.width);
+  const g = out.getContext('2d', { willReadFrequently: true })!;
+  g.drawImage(rim, 0, 0);
+  const image = g.getImageData(0, 0, n, n);
+  const { data } = image;
+  let dark: Uint8Array = new Uint8Array(n * n);
+  for (let p = 0; p < n * n; p++) dark[p] = data[p * 4 + 3] > 128 && data[p * 4] * 0.3 + data[p * 4 + 1] * 0.6 + data[p * 4 + 2] * 0.1 < 52 ? 1 : 0;
+  const pass = (from: Uint8Array, keepIf: 'all' | 'any'): Uint8Array => {
+    const to = new Uint8Array(n * n);
+    for (let y = 1; y < n - 1; y++) {
+      for (let x = 1; x < n - 1; x++) {
+        const p = y * n + x;
+        const sum = from[p] + from[p - 1] + from[p + 1] + from[p - n] + from[p + n];
+        to[p] = keepIf === 'all' ? (sum === 5 ? 1 : 0) : sum ? 1 : 0;
+      }
+    }
+    return to;
+  };
+  const line = Math.max(2, Math.round(n / 128));
+  for (let i = 0; i < line; i++) dark = pass(dark, 'all');
+  for (let i = 0; i < line - 1; i++) dark = pass(dark, 'any');
+  for (let p = 0; p < n * n; p++) if (dark[p]) data[p * 4 + 3] = 0;
+  g.putImageData(image, 0, 0);
+  return out;
+}
