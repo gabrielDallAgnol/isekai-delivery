@@ -81,6 +81,7 @@ const FARMS: Record<string, Array<[number, number]>> = {
   'The gate road': [[6, 40]],
   'The cliff shrine road': [[20, 60], [560, 600]],
   'The pilgrims\' way': [[10, 100]],
+  'The white mountain road': [[3792, 3800]],
 };
 
 /** Roads that are driven fast, and so have to show from far off where another one leaves them. */
@@ -133,7 +134,7 @@ export class WoodsPlan {
   private corners = new Map<number, number[]>();
   private rounds: Array<{ x: number; z: number; r: number }> = [];
   /** The places the districts keep free for their own things, by the squares of ground they reach into. */
-  private cleared = new Map<number, Array<readonly [x: number, z: number, radius: number]>>();
+  private cleared = new Map<number, Array<(typeof CLEARINGS)[number]>>();
   private looks: Array<{ x: number; y: number; z: number; dx: number; dz: number; down: number; rises: boolean; far: number }> = [];
   private lists: number[][] = KINDS.map(() => []);
 
@@ -400,7 +401,7 @@ export class WoodsPlan {
   /** Whether a sight, a lookout or a hiding place wants this ground, or something this high here would stand in a lookout's view. (Trees in a `row` along a road may stand in it where they are far off: `under` keeps them low.) */
   open(x: number, z: number, y: number, high: number, wide = 1, row = false): boolean {
     for (const round of this.rounds) if ((round.x - x) ** 2 + (round.z - z) ** 2 < (round.r + wide) ** 2) return false;
-    if (this.cleared.size) for (const [cx, cz, radius] of this.cleared.get(Math.floor(x / CLEARED) * 8192 + Math.floor(z / CLEARED)) ?? []) if ((cx - x) ** 2 + (cz - z) ** 2 < (radius + wide) ** 2) return false;
+    if (this.cleared.size) for (const [cx, cz, radius, low = 0] of this.cleared.get(Math.floor(x / CLEARED) * 8192 + Math.floor(z / CLEARED)) ?? []) if (high > low && (cx - x) ** 2 + (cz - z) ** 2 < (radius + wide) ** 2) return false;
     if (Math.abs(x) < 84 && z < -470 && z > -515) {
       const [bx, bz] = [CLOTHS.x1 - CLOTHS.x0, CLOTHS.z1 - CLOTHS.z0];
       const t = clamp(((Math.abs(x) - CLOTHS.x0) * bx + (z - CLOTHS.z0) * bz) / (bx * bx + bz * bz));
