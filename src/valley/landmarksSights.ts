@@ -4,6 +4,7 @@ import { C, chance, Kit, type Paint, type Point, type RoofPaints } from './landm
 import { foamRound } from './waterFoam';
 import { offRoad, type Site } from './landmarksSites';
 import { BARK, COPPER, patch, PLASTERED, THATCH, TILED, tower, turret, wallGate, walls, whiteWall } from './landmarksWalls';
+import { barrackGate, fireTower, ridingSand, spearStand } from './landmarksSamurai';
 import type { ValleyLand } from './valleyLand';
 
 /**
@@ -731,6 +732,10 @@ export const SIGHT_KINDS: Record<string, SightKind> = {
   shrine_gate_south: { make: (k, far) => (far ? k.shrineGate(5.6, 11.5, 0.46, 0) : gateOverRoad(k, 5.6, 11.5, 0.46, true)), sees: 380, far: true },
   shrine_gate_north: { make: (k, far) => (far ? k.shrineGate(5.6, 11.5, 0.46, 0) : gateOverRoad(k, 5.6, 11.5, 0.46, true)), sees: 380, far: true },
   harbour_ship: { make: (k) => harbourShip(k), sees: 420 },
+  spear_stand: { make: (k) => spearStand(k), sees: 420 },
+  fire_tower: { make: fireTower, sees: 420, far: true },
+  riding_ground: { make: (k) => ridingSand(k), sees: 420 },
+  barrack_gate: { make: barrackGate, sees: 420 },
   cliff_gate: { make: (k) => gateOverRoad(k, 6, 10.5, 0.46, true), sees: 420 },
   cliff_shrine: { make: (k) => cliffShrine(k), sees: 420 },
   cliff_top: { make: (k) => cliffTop(k), sees: 420 },

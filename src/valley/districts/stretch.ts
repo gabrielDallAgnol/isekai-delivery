@@ -353,7 +353,7 @@ export const stretch: District = {
   name: 'stretch',
   title: 'Post town, five arches, city gate, to the castle moat',
   // (With the road from the red gate and what lies round it, so that whoever comes out of the garage has only this one to wait for.)
-  ground: [[-480, -800, 400, -480], [-480, -480, 480, 200], [-240, 200, 280, 560]],
+  ground: [[-440, -800, 400, -480], [-480, -480, 480, 200], [-240, 200, 280, 560]],
   *lay(ground) {
     for (const part of [layPostTown, layBanks, layRiverRoad, layMarket, layCastleSquare]) {
       part(ground);
