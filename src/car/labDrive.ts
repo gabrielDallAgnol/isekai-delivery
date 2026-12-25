@@ -234,16 +234,33 @@ const ROUND_DIES = 0.9;
 const CATCHES = (98 * Math.PI) / 180;
 const CAUGHT = (42 * Math.PI) / 180;
 /** All four tyres are sliding, on dirt: their grip then, as a share of the drift tuning's; and how much of what they scrub off is given back with the throttle down. */
-const ROUND_GRIP = 0.72;
+const ROUND_GRIP = 1.45;
 const ROUND_CARRY = 0.12;
 /** A car that is running out of way stops turning too: it turns ever less between these speeds. */
 const ROUND_FADES = [1.5, 9];
 /** It is over when the car has all but stopped. */
 const ROUND_ENDS = 2.5;
+/**
+ * Holding the road, the car stops turning when the hands do. By its tyres alone it went on for most of a second after
+ * the steering was let go, and 25 degrees further, which feels like a floor with no friction. So what it turns beyond
+ * what is asked is taken off it, this much of it a second. A little steering (ASKS_ALL of the way over) asks for all
+ * the turning the tyres can give (TURNS_G, metres a second, each second), so a bend that is being steered is left alone.
+ */
+const STOPS_TURNING = 14;
+const ASKS_ALL = 0.4;
+const TURNS_G = 18;
 /** In a slide the car is pushed on along the way it is going, up to this hard, so that it costs little speed: metres a second, each second. */
 const CARRY = 11;
 /** And its path is drawn round into the turn, this hard, the more with the steering held in: a slide has to get the car round a bend that grip alone would not, or nobody would slide. */
-const DRAWN = 11;
+const DRAWN = 9;
+/**
+ * What it costs: tyres going sideways bite, and a car that changes its way for nothing feels as if it were on ice. So
+ * the slide takes this much off it, by how far out the tail is (metres a second, each second, if it were side on),
+ * between these speeds. It is still the quicker way round a bend, and the slower way out of it.
+ */
+const SCRUBS = 3;
+const SCRUBS_FROM = 7;
+const SCRUBS_FULL = 15;
 /** How much of what a part adds to the push reaches the road, and to the top speed: less of the one and more of the other, since here there is grip to spare and road to use it on. */
 const PARTS_PUSH = 0.65;
 const PARTS_TOP = 1.5;
@@ -877,11 +894,23 @@ export class LabDrive {
       // (The speeds are the car's own, along it and across it: turning the car turns the way it is going with it, and the slide keeps its angle.)
       this.heading += (way * DRAWN * smooth(out, 0.12, 0.35) * smooth(going, 5, 10) * (0.5 + 0.5 * into) * Math.max(0, 1 - this.loose / LETS_GO) * dt) / Math.max(going, 1);
     }
+    if (easy && !round) {
+      const going = Math.hypot(ahead, aside);
+      const kept = Math.max(0, 1 - (SCRUBS * this.letGo * Math.sin(Math.min(out, Math.PI / 2)) * smooth(going, SCRUBS_FROM, SCRUBS_FULL) * dt) / Math.max(going, 1));
+      ahead *= kept;
+      aside *= kept;
+    }
     this.fill(dt, out, Math.hypot(ahead, aside));
     const slowed = Math.max(0, 1 - this.drag * dt);
     ahead *= slowed;
     aside *= slowed;
     if (!round) turning -= way * rolling * caught * (CATCH_TURN + CATCH_STEADY * Math.max(0, this.swinging)) * dt;
+    // (Only what turns the nose further off its way: coming back in line, it is let.)
+    if (easy && !round && turning * aside <= 0) {
+      const asked = Math.min(1, Math.max(0, -this.hand * Math.sign(turning)) / ASKS_ALL) * (TURNS_G / Math.max(Math.hypot(ahead, aside), 6));
+      const beyond = Math.max(0, Math.abs(turning) - asked);
+      turning -= Math.sign(turning) * beyond * (1 - Math.exp(-STOPS_TURNING * (1 - this.letGo) * rolling * dt));
+    }
     const most = round ? ROUND * 1.1 : easy ? Math.max(YAW_MOST, Math.abs(this.turning) - ROUND_CAUGHT * dt) : YAW_MOST;
     turning = Math.min(most, Math.max(-most, turning));
     // (Held on the handbrake at a standstill it stays put, slope or no slope.)

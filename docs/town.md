@@ -129,7 +129,7 @@ So the car had an **easy handling** unless asked otherwise, and the old tuning b
 
 - **It is quick.** 100 km/h in 3.9 s and 140 km/h at most, where it was 72 km/h. With every part bolted on, 2.1 s and 166 km/h.
 - **It holds its line.** With no slide asked for, full lock at any speed never put the tail out more than 10 degrees. Below about 50 km/h the steering is held to about 80 degrees of turn a second: the tyres could hold more, but a tap of a key then put the car across the road.
-- **A drift is started with a tap.** Steer and tap the handbrake (Space, or flick the stick to the handbrake and back). The slide goes on by itself, at about 30 degrees, for as long as the throttle is down. It turns the car half as far again as grip does and costs little speed. See [A tap is a drift](#a-tap-is-a-drift).
+- **A drift is started with a tap.** Steer and tap the handbrake (Space, or flick the stick to the handbrake and back). The slide goes on by itself, at about 30 degrees, for as long as the throttle is down. It turns the car more sharply than grip does, and costs some speed ([Friction](#friction)). See [A tap is a drift](#a-tap-is-a-drift).
 - **Drifting fills the nitro.** Two and a half seconds of drift is about two thirds of the bar; going fast fills it too, slowly. A full bar burns for 3 s and takes the car to 177 km/h (212 with every part). (That is here and in `street.mjs`. In the garage's game nitro is a [part from the shop](garage.md#upgrades-better-plainly) in three sizes, and a car without it has no place for it on the stick, no bar and no burst. This is the middle size.)
 - **A wall is scraped, not hit.** Into a wall 15, 30 and 60 degrees off its line at 28 m/s with the throttle held, the car was doing 36, 32 and 23 m/s a second or two later.
 - **The camera shows it** (`src/world/chase.ts`). It drops and closes in as the car speeds up, the view widens from 54 to about 76 degrees, more on nitro, it hangs back a little under power, looks further ahead, and trembles near top speed (not for whoever has asked their machine for less motion). The speed lines go by the car's own top speed.
@@ -177,9 +177,21 @@ So the car had an **easy handling** unless asked otherwise, and the old tuning b
 
 - **Across.** The steering held right over the other way for longer than a correction (0.35 s, `CROSSES`) swings the car through straight and into a slide to that side, as a driver throws its weight over. No second tap. Let go on the way across, and it is over.
 - **Right round.** The handbrake locks the rear wheels for as long as it is held, with the clutch down. Past 0.36 s with the steering over (`FREE_AFTER`) nothing steadies the tail any more, and the car goes on turning while it travels the way it was going, sideways, backwards and round. What it is let go at is what the driver has: with the throttle down, a tail within 98 degrees is caught into a slide (`CATCHES`); past that the turn carries on through backwards to the front, or steering the other way brings the nose back the way it came. With the throttle up nothing is caught.
-- **What it costs.** Four sliding tyres scrub speed off: about a quarter of it for one turn at 65 km/h. A car that runs out of way stops turning (`ROUND_FADES`).
+- **What it costs.** Four sliding tyres scrub speed off: about 60% of it for one turn at 65 km/h (a quarter, until [the tyres were made to bite](#friction)). A car that runs out of way stops turning (`ROUND_FADES`).
 - **A tap is still a tap.** Held for 0.35 s or less it is the same slide as before, to the degree.
 - **The camera and the valley's map** follow the way the car is going while it turns, not its nose (`follow`).
+
+##### Friction
+
+25 December 2026, last. The owner: "sometimes I feel that it has too little friction ... the car goes with the movement but it is almost like it shouldn't, as a real life feeling". The bench said where:
+
+| What was wrong | What it does now |
+|---|---|
+| Going fully sideways in a spin slowed the car by 0.3 g, near enough ice, where braking straight takes 1.6 | 0.6 g (`ROUND_GRIP`) |
+| A slide held on the throttle cost nothing: at 65 km/h the car came out faster than it went in | It costs about 0.13 g (`SCRUBS`), and its way is drawn round a little less hard (`DRAWN`). Still the quicker way round a bend, and the slower way out |
+| After a bend on grip, with the steering let go and the wheels straight, the car went on turning by itself for most of a second | What it turns beyond what the hands ask is taken off it (`STOPS_TURNING`), unless the nose is coming back in line |
+
+The numbers are in [bench.md](bench.md#friction).
 
 The pattern is the one [other games were seen to use](research/real-places-and-games.md#1-drifting-on-a-mountain-road): one clear trigger, then a state of its own in which the steering places the car and does not spin it.
 

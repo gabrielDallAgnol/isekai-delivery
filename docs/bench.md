@@ -102,6 +102,23 @@ The same day the owner asked for a slide that can be thrown to the other side wi
 
 Every part and ECU preset can do both: 0.87 to 0.95 s across, 1.76 to 1.84 s round, 65 to 73% of the speed left. The other handling numbers, the lap times and the job times did not move. `tap.js` does both in the game too, by keys and by thumb, at three speeds.
 
+### Friction
+
+The owner felt "too little friction". Three tests were added (`after turn`, `bites`, `costs`), and what was changed is in [town.md](town.md#friction).
+
+| The car as found | Before | Now |
+|---|---|---|
+| What the tyres take off, side on | 0.29 g | 0.61 g |
+| What two seconds of a slide at 80 km/h cost | 0.06 g | 0.13 g |
+| Speed after the slide of `-- cars` | 69 km/h | 57 km/h |
+| How much further its way turns once the steering is let go, on grip | 25° | 17° |
+| Most the tail steps out on its own | 10° | 7° |
+| Turned by one tap of a key | 7.2° | 6.7° |
+| Speed left after going right round at 65 km/h | 73% | 40% |
+| The pass, the bench's own driver | 69.2 s | 68.3 s |
+
+The job times moved by a tenth or two of a second and the marks are still the fair ones.
+
 ## Empty ground
 
 The owner: "for the tests is better if you use a clean environment with no assets". `?flat` (`src/labs/flatLab.ts`) is that: the game's own car, hands, camera and dial on a chequered plain, with a car made of boxes that draws its line on the ground, a row of posts to weave through and a ring of them to slide round. Nothing is loaded, so it opens at once and a run of `tap.js` takes a second or two. The driving is tried and tested there. The built world is for what only it can say: walls, crowds, the jobs, and `bench_check.js`, which asks whether the two agree.
