@@ -7,7 +7,7 @@ export class Load {
   private group = new THREE.Group();
   private rests: number;
 
-  constructor(looks: Looks) {
+  constructor(private looks: Looks) {
     const { body } = looks;
     const wood = toonMaterial({ color: 0xb58a55, rimStrength: 0.1 });
     const rope = toonMaterial({ color: 0xe2d3a8, rimStrength: 0 });
@@ -42,6 +42,7 @@ export class Load {
   }
   show(on: boolean): void {
     this.group.visible = on;
+    this.looks.carry(on);
     this.slip(0);
   }
   /** How far it has worked loose on its ropes, 0 to 1. */

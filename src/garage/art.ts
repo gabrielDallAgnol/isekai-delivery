@@ -2,6 +2,7 @@ import { clearPaper, findPaper } from '../labs/house/pictures';
 import { decorSheet, partSheet, RIMS, wheelSheet, wheelSheet2 } from './drawn';
 import { DECOR, DECOR_SHEETS, KINDS, type DecorName, type DecorSheet, type KindName } from './goods';
 import { PICTURE } from './place';
+import { FRAMES } from './skin';
 
 /**
  * The garage's pictures (docs/garage.md): the room, and sheets of things on white. Each is looked for in
@@ -10,9 +11,12 @@ import { PICTURE } from './place';
  * paper is taken off, and each drawing goes to the cell of the grid its middle lies in, trimmed to itself, so drawings
  * need not stand exactly in line.
  */
-export type Slot = 'room' | 'wheels' | 'wheels_2' | 'parts' | DecorSheet;
-export const SLOTS: Slot[] = ['room', 'wheels', 'wheels_2', 'parts', ...DECOR_SHEETS];
-const GRID: Record<Exclude<Slot, 'room'>, [number, number]> = { wheels: [3, 2], wheels_2: [3, 3], parts: [4, 2], decor: [3, 3], small: [3, 3], large: [3, 3], walls: [3, 3], doors: [3, 2], tables: [3, 2] };
+export type Slot = 'room' | 'wheels' | 'wheels_2' | 'parts' | 'icons' | 'frames' | DecorSheet;
+export const SLOTS: Slot[] = ['room', 'wheels', 'wheels_2', 'parts', 'icons', 'frames', ...DECOR_SHEETS];
+/** The things on the page's shelf, in the order they stand on their sheet. (The fifth, the car, is always a photograph of the player's own.) */
+export const ICONS = ['jobs', 'parts', 'ecu', 'room'] as const;
+export type IconName = (typeof ICONS)[number];
+const GRID: Record<Exclude<Slot, 'room'>, [number, number]> = { wheels: [3, 2], wheels_2: [3, 3], parts: [4, 2], icons: [2, 2], frames: [3, 2], decor: [3, 3], small: [3, 3], large: [3, 3], walls: [3, 3], doors: [3, 2], tables: [3, 2] };
 
 export interface Art {
   /** The room as painted, or null: then the stand-in is drawn. */
@@ -21,6 +25,9 @@ export interface Art {
   parts: Map<KindName, HTMLCanvasElement>;
   /** Every decoration that there is a picture of. */
   decor: Map<DecorName, HTMLCanvasElement>;
+  /** For the page itself (ui.ts, skin.ts): empty until they are drawn, and then used in place of what is made in code. */
+  icons: Map<IconName, HTMLCanvasElement>;
+  frames: Map<string, HTMLCanvasElement>;
   /** What each slot came from, and what is wrong with it if anything is. */
   says: Record<Slot, string>;
 }
@@ -209,12 +216,12 @@ export async function toCanvas(blob: Blob): Promise<HTMLCanvasElement> {
 
 /** Everything ready to use. `given` are pictures dropped on the page, which go before those in the folder. */
 export async function loadArt(given: Partial<Record<Slot, HTMLCanvasElement>> = {}): Promise<Art> {
-  const [painted, wheels, wheels2, parts, ...sheets] = await Promise.all(SLOTS.map(async (slot) => given[slot] ?? (await find(slot))));
+  const [painted, wheels, wheels2, parts, icons, frames, ...sheets] = await Promise.all(SLOTS.map(async (slot) => given[slot] ?? (await find(slot))));
   const says = {} as Art['says'];
   const cut = <T extends string>(slot: Exclude<Slot, 'room'>, drawn: HTMLCanvasElement | null, standIn: (() => HTMLCanvasElement) | null, names: T[], make = (c: HTMLCanvasElement) => c): Map<T, HTMLCanvasElement> => {
     const out = new Map<T, HTMLCanvasElement>();
     // (A rim's gaps are drawn dark, and a picture for the door or the turntable may have a white moon in it.)
-    const holes = slot === 'parts' || slot === 'decor' || slot === 'small' || slot === 'large' || slot === 'walls';
+    const holes = slot === 'parts' || slot === 'icons' || slot === 'decor' || slot === 'small' || slot === 'large' || slot === 'walls';
     const fill = (sheet: HTMLCanvasElement) => cutSheet(sheet, ...GRID[slot], holes).forEach((piece, i) => piece && names[i] && !out.has(names[i]) && out.set(names[i], make(piece)));
     if (drawn) fill(drawn);
     const missing = names.filter((name) => !out.has(name));
@@ -235,6 +242,8 @@ export async function loadArt(given: Partial<Record<Slot, HTMLCanvasElement>> = 
   return {
     room,
     wheels: new Map([...cut('wheels', wheels, wheelSheet, RIMS.slice(0, 6), squared), ...cut('wheels_2', wheels2, wheelSheet2, RIMS.slice(6), squared)]),
+    icons: cut('icons', icons, null, [...ICONS]),
+    frames: cut('frames', frames, null, [...FRAMES]),
     parts: cut('parts', parts, partSheet, KINDS.map((k) => k.name)),
     decor: new Map(DECOR_SHEETS.flatMap((slot, i) => [...cut(slot, sheets[i], slot === 'decor' ? decorSheet : null, DECOR.filter((d) => d.sheet === slot).map((d) => d.name), slot === 'tables' ? squared : slot === 'doors' ? slatted : small)])),
     says,

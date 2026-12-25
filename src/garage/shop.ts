@@ -10,7 +10,7 @@ import { key, owns, type Save } from './save';
 export type Shelf = LookName | 'kit';
 export type TabName = 'body' | 'paint' | 'wheels' | 'extras' | 'glow' | 'stance';
 export const TABS: Array<{ name: TabName; title: string; shelves: Shelf[] }> = [
-  { name: 'body', title: 'Body', shelves: ['kit', 'front', 'sides', 'rear', 'arches', 'bonnet'] },
+  { name: 'body', title: 'Body', shelves: ['kit', 'top', 'front', 'sides', 'rear', 'arches', 'bonnet'] },
   { name: 'paint', title: 'Paint', shelves: ['paint', 'finish', 'split', 'paint2'] },
   { name: 'wheels', title: 'Wheels', shelves: ['wheel', 'metal', 'size', 'tyre'] },
   { name: 'extras', title: 'Extras', shelves: ['wing', 'roof', 'exhaust', 'lamps'] },
@@ -33,7 +33,8 @@ export const SHELVES: Record<Shelf, { title: string; as: 'photo' | 'dab' | 'rim'
   size: { title: 'Size', as: 'photo' },
   tyre: { title: 'Tyre wall', as: 'photo' },
   wing: { title: 'Wing', as: 'photo' },
-  roof: { title: 'Roof', as: 'photo' },
+  top: { title: 'Open top', as: 'photo' },
+  roof: { title: 'On the roof', as: 'photo' },
   exhaust: { title: 'Exhaust', as: 'photo' },
   lamps: { title: 'Lamps', as: 'photo' },
   neon: { title: 'Colour', as: 'dab' },
@@ -62,6 +63,7 @@ export function basket(save: Save, wears: Wears): { things: Array<{ look: LookNa
 /** Where the photographer stands for each. (Studio, Pose: 0 is dead ahead of the nose; metres are the car's own, nose -z.) */
 export const POSES: Partial<Record<Shelf, Pose>> = {
   kit: { at: [0, 0.6, 0], wide: 4.5, round: 38, up: 14 },
+  top: { at: [0, 0.7, 0.1], wide: 4.3, round: 140, up: 24 },
   front: { at: [0, 0.48, -1.5], wide: 2.7, round: 32, up: 10 },
   sides: { at: [0, 0.42, 0], wide: 3.4, round: 62, up: 8 },
   rear: { at: [0, 0.52, 1.5], wide: 2.7, round: 212, up: 10 },
@@ -76,10 +78,3 @@ export const POSES: Partial<Record<Shelf, Pose>> = {
   exhaust: { at: [0, 0.42, 1.8], wide: 2.2, round: 198, up: 6 },
   lamps: { at: [0, 0.72, -1.6], wide: 2.3, round: 26, up: 14 },
 };
-
-/** Which way the car turns on the turntable to show it (0: its tail to the eye; half a turn: its nose). */
-const NOSE = Math.PI - 0.62;
-const TAIL = 0.62;
-const SIDE = Math.PI / 2 + 0.42;
-export const turnedFor = (tab: TabName, shelf: Shelf): number =>
-  tab === 'wheels' || tab === 'glow' || tab === 'stance' || shelf === 'sides' ? SIDE : shelf === 'arches' ? SIDE + 0.3 : shelf === 'rear' || shelf === 'wing' || shelf === 'exhaust' ? TAIL : NOSE;

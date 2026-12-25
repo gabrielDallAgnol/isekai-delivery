@@ -5,6 +5,7 @@ import type { Car } from './car';
 import { carNamed, type CarName, type CarSpec } from './cars';
 import { bolt, SHAPED, type Stuff } from './kit';
 import { measure, type Shape } from './measure';
+import { cutPanels, type Panels } from './panels';
 import { BARE, LEVEL, optionNamed, type LookName, type Stance, type Wears } from './wardrobe';
 
 /**
@@ -28,6 +29,12 @@ export interface Looks {
   readonly shape: Shape;
   /** The body, which leans on its springs. */
   readonly body: THREE.Object3D;
+  /** Something is roped to the roof, or no longer is: with something to carry, an open car's roof is put back on. */
+  carry(something: boolean): void;
+  /** Take the front left wheel off (0 on, 1 standing beside the car), to show the brake and the spring behind it, at these stages. `down` is how far the floor is below where the car would have it. */
+  wheelOff(by: number, brakes: number, springs: number, down: number): void;
+  /** Its doors, bonnet, boot and roof, if this car opens and was asked to (panels.ts). */
+  readonly panels: Panels | null;
   /** Put all of it on at once. `rim` is the chosen rim's drawing, or null for the wheels the car came with. */
   wear(wears: Wears, stance: Stance, rim: HTMLCanvasElement | null): void;
   /** Move whatever moves (the under-glow), and say how strongly it shows: 0 in full sun, 1 in the dark. */
@@ -94,7 +101,7 @@ const FINISH: Record<string, { glint: number; flake: number; pearl: number }> = 
 /** How far a rim reaches from the wheel's middle, metres; the tyre's outside never changes. */
 const RIMS: Record<string, number> = { small: 0.232, middle: 0.268, large: 0.298 };
 
-export function dress(car: Car, name: CarName = 'coupe'): Looks {
+export function dress(car: Car, name: CarName = 'coupe', opens = false): Looks {
   const spec = carNamed(name);
   const body = car.group.getObjectByName('body') ?? car.group;
   const root = body.parent ?? car.group;
@@ -166,6 +173,10 @@ export function dress(car: Car, name: CarName = 'coupe'): Looks {
   };
   coat.customProgramCacheKey = () => 'coat';
 
+  // ---- Cut so that it opens. (After the paint, which the pieces share; only the shell the lines were measured on.)
+  const shell = body.children.find((c) => (c as THREE.Mesh).isMesh && !c.userData.ink) as THREE.Mesh | undefined;
+  const panels = opens && spec.cuts && car.which === 'generated' && shell?.geometry.index ? cutPanels(body, shell, shape, spec.cuts, ownWing) : null;
+
   // ---- The wing that is part of the body: which of the body's faces it is, so it can be left out.
   const wings: Array<{ mesh: THREE.Mesh; all: THREE.BufferAttribute; without: THREE.BufferAttribute }> = [];
   body.traverse((obj) => {
@@ -211,7 +222,9 @@ export function dress(car: Car, name: CarName = 'coupe'): Looks {
     const was = worn.get(look);
     if (was === now) return;
     was?.removeFromParent();
-    if (now) body.add(now), worn.set(look, now);
+    // (What sits on a panel moves with it.)
+    const on = panels && (look === 'bonnet' || look === 'lamps' ? panels.on.bonnet : look === 'wing' ? panels.on.boot : look === 'roof' ? panels.on.roof : null);
+    if (now) (on || body).add(now), worn.set(look, now);
     else worn.delete(look);
   };
 
@@ -358,11 +371,64 @@ export function dress(car: Car, name: CarName = 'coupe'): Looks {
   tubes.traverse((o) => (o.userData.bolted = true));
   body.add(tubes);
 
+  // ---- Behind a wheel: a disc, a caliper and a spring for each stage of each, on the front left corner.
+  const cornerAt = Math.max(0, wheels.findIndex((w) => w.name === 'Wheel_FL'));
+  const corner = new THREE.Group();
+  corner.visible = false;
+  corner.position.set(spots[cornerAt].x - 0.02, spots[cornerAt].y, spots[cornerAt].z);
+  stand.add(corner);
+  const tint = (color: number, rim = 0.15) => toonMaterial({ bare: true, color, rimStrength: rim });
+  const part = (into: THREE.Object3D, geometry: THREE.BufferGeometry, material: THREE.Material, x = 0, y = 0, z = 0): THREE.Mesh => {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(x, y, z);
+    mesh.userData.bolted = true;
+    addInk(mesh, 0.007).userData.bolted = true;
+    into.add(mesh);
+    return mesh;
+  };
+  const [disc, dull, bolts] = [tint(0xb9bec2, 0.25), tint(0x6f7479), tint(0xd8dadb)];
+  const brakeSets = ([[0.15, 0x6f7479, 0.1], [0.165, 0xc9a13a, 0.12], [0.18, 0xc9a13a, 0.15], [0.198, 0xc9402c, 0.19]] as const).map(([r, colour, long]) => {
+    const set = new THREE.Group();
+    corner.add(set);
+    part(set, new THREE.CylinderGeometry(r, r, 0.028, 36).rotateZ(Math.PI / 2), disc);
+    part(set, new THREE.CylinderGeometry(0.08, 0.08, 0.05, 24).rotateZ(Math.PI / 2), dull, 0.02);
+    for (let i = 0; i < 5; i++) part(set, new THREE.CylinderGeometry(0.009, 0.009, 0.04, 8).rotateZ(Math.PI / 2), bolts, 0.055, Math.cos(i * 1.2566) * 0.05, Math.sin(i * 1.2566) * 0.05);
+    // (Holes drilled through the better ones: dark dots, in two rings.)
+    if (r > 0.17) for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; const mesh = new THREE.Mesh(new THREE.CircleGeometry(0.0075, 8).rotateY(Math.PI / 2), hollow); mesh.position.set(0.0155, Math.cos(a) * (i % 2 ? r - 0.03 : r - 0.062), Math.sin(a) * (i % 2 ? r - 0.03 : r - 0.062)); set.add(mesh); }
+    const grip = part(set, new THREE.BoxGeometry(0.085, long, 0.075), tint(colour), 0, 0.03, -(r - 0.02));
+    grip.rotation.x = 0.12;
+    if (r > 0.17) for (const y of [-0.04, 0.04]) part(grip, new THREE.CylinderGeometry(0.02, 0.02, 0.012, 14).rotateZ(Math.PI / 2), dull, 0.046, y, 0);
+    return set;
+  });
+  const springSets = ([[0x3a3a40, 5, 0.013], [0x3f6f8f, 5, 0.014], [0xd8a62f, 6, 0.015], [0xc9402c, 7, 0.016]] as const).map(([colour, turns, thick], i) => {
+    const set = new THREE.Group();
+    corner.add(set);
+    set.position.set(-0.1, 0.09, 0);
+    set.rotation.z = 0.1;
+    const coil = new THREE.CatmullRomCurve3(Array.from({ length: turns * 12 + 1 }, (_, n) => new THREE.Vector3(Math.cos((n / 12) * Math.PI * 2) * 0.062, 0.02 + (n / (turns * 12)) * 0.25, Math.sin((n / 12) * Math.PI * 2) * 0.062)));
+    part(set, new THREE.TubeGeometry(coil, turns * 24, thick, 8), tint(colour));
+    part(set, new THREE.CylinderGeometry(0.03, 0.03, 0.32, 16), i === 3 ? tint(0xd6a545, 0.3) : dull, 0, 0.1, 0);
+    part(set, new THREE.CylinderGeometry(0.075, 0.075, 0.018, 20), dull, 0, 0.005, 0);
+    return set;
+  });
+  part(corner, new THREE.CylinderGeometry(0.022, 0.022, 0.5, 10).rotateZ(Math.PI / 2), dull, -0.28, -0.04, 0);
+
+  // (And the dark of the arch, behind them.)
+  const arch = new THREE.Shape();
+  arch.absarc(0, 0, 0.335, -0.5, Math.PI + 0.5, false);
+  const dark = new THREE.Mesh(new THREE.ShapeGeometry(arch, 24).rotateY(Math.PI / 2), hollow);
+  dark.position.x = -0.163;
+  dark.userData.bolted = true;
+  corner.add(dark);
+
+  let open = false;
+  let carries = false;
   let lamps = 'own';
   const looks: Looks = {
     spec,
     shape,
     body,
+    panels,
     wear(wears, stance, rim) {
       const hex = optionNamed('paint', wears.paint)?.hex ?? 0xc94539;
       uniforms.uPainted.value = wears.paint === BARE.paint ? 0 : 1;
@@ -376,6 +442,7 @@ export function dress(car: Car, name: CarName = 'coupe'): Looks {
       for (const material of plain) material.color.set(hex);
       for (const look of SHAPED) put(look, wears[look]);
       for (const { mesh, all, without } of wings) mesh.geometry.setIndex(wears.wing === 'own' ? all : without);
+      if (panels) panels.topless = (open = wears.top === 'off' && wears.roof === 'none') && !carries;
       shoe(wears, stance, rim);
       // How it stands: up or down at each end, which tips it about its middle.
       const [front, rear] = [stance.front * 0.01, stance.rear * 0.01];
@@ -389,6 +456,22 @@ export function dress(car: Car, name: CarName = 'coupe'): Looks {
       }
       shine.uPulse.value = Math.max(0, ['steady', 'breathe', 'chase', 'flicker'].indexOf(wears.pulse));
       lamps = wears.lamps;
+    },
+    carry(something) {
+      carries = something;
+      if (panels) panels.topless = open && !carries;
+    },
+    wheelOff(by, brakes, springs, down) {
+      const wheel = wheels[cornerAt];
+      const eased = by * by * (3 - 2 * by);
+      // (Out along its bolts first, then down on the floor and back, out of the way.)
+      wheel.position.set(0.5 * Math.min(1, eased * 2) + 0.05 * eased, -down * eased, -0.95 * Math.max(0, eased * 2 - 1));
+      corner.visible = by > 0;
+      if (panels) panels.bared = by > 0;
+      if (by > 0) calipers[cornerAt].visible = false;
+      else calipers[cornerAt].visible = calipers[(cornerAt + 1) % 4].visible;
+      brakeSets.forEach((set, i) => (set.visible = i === brakes));
+      springSets.forEach((set, i) => (set.visible = i === springs));
     },
     glow(dt, strength) {
       shine.uTime.value += dt;

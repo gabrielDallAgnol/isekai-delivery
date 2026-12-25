@@ -1,10 +1,11 @@
-import type { Art } from './art';
+import type { Art, IconName } from './art';
 import { STANCE, STANCE_NAMES, STANDS, isFree, optionsOf, type LookName, type StanceName, type Wears } from '../car/wardrobe';
 import { DECOR, decorNamed, fittedFrom, HEAT, JOBS, KINDS, kindNamed, TROUBLE_DOCKS, yen, type DecorName, type Job, type JobName, type KindName } from './goods';
 import type { Free } from './home';
 import { SPOT_KINDS, SPOT_NAMES, SPOTS, type SpotName } from './place';
 import { owns, type Save } from './save';
 import { basket, counts, KIT_CHOICES, kitOf, kitWorn, SHELVES, TABS, type Shelf, type TabName } from './shop';
+import { layOutSkin } from './skin';
 import { bars, DIALS, PRESETS, same, setUp, type Dials } from './tuning';
 
 /**
@@ -30,6 +31,8 @@ export interface Showing {
   fit: { kind: KindName; stage: number; tight: number; turn: number } | null;
   /** How the car is handled: easy, or drift (src/car/handling.ts). */
   easy: boolean;
+  /** What of the car stands open, while it is being looked at and can be opened. */
+  swings: Record<'doors' | 'bonnet' | 'boot', boolean> | null;
   /** A paper with words on it: an errand offered in the street, the receipt at a door, the pay when it comes home. `face` is whose words they are: a picture, a name and where they are. */
   note: { title: string; rows: Array<[string, string]>; words: string; buttons: Array<[string, string]>; face?: { picture: string; called: string; at: string } } | null;
 }
@@ -52,6 +55,9 @@ export interface RoadView {
   other: number;
 }
 
+/** A picture with nothing in it, until there is one. */
+const NOTHING = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+
 /** Minutes and seconds, as a clock shows them. */
 export const clock = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 /** What a job pays and for what, in a line or two: on the job board before it is taken, and on an errand's card. */
@@ -63,126 +69,146 @@ export function paysFor(j: Job): string[] {
 }
 
 const CSS = `
-.g { --paper:#efe3c8; --edge:#cdb98d; --ink:#231a16; --soft:#6d5a4a; --red:#c8412f; --steel:#3f5f63; font:15px/1.35 "Avenir Next","Hiragino Sans","Noto Sans",ui-sans-serif,system-ui,sans-serif; color:var(--ink); }
+.g { --ink:#231a16; --soft:#6a5140; --red:#c8412f; --sign:"Dela Gothic One","Arial Black",sans-serif; --hand:"Yusei Magic","Comic Sans MS",cursive; font:500 15px/1.35 "Zen Maru Gothic","Hiragino Maru Gothic ProN",ui-rounded,ui-sans-serif,system-ui,sans-serif; color:var(--ink); }
 .g button { font:inherit; color:inherit; border:0; background:none; padding:0; margin:0; cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
 .g button:focus-visible { outline:3px solid #f2b13c; outline-offset:2px; }
 .g button:disabled { cursor:default; }
-.g .up { font-weight:800; letter-spacing:.07em; text-transform:uppercase; font-size:12px; }
-.g .num { font-variant-numeric:tabular-nums; font-weight:750; }
-#g-money { cursor:pointer; position:fixed; left:12px; top:calc(10px + env(safe-area-inset-top)); z-index:4; background:var(--paper); padding:7px 14px 7px 24px; border-radius:3px 6px 6px 3px; box-shadow:0 2px 0 rgba(0,0,0,.35); font-size:18px; transform:rotate(-1.2deg); }
-#g-money::before { content:""; position:absolute; left:9px; top:50%; width:7px; height:7px; margin-top:-4px; border-radius:50%; background:#2b2220; }
-#g-foot { position:fixed; left:0; right:0; bottom:0; z-index:4; padding:0 10px calc(12px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; gap:9px; align-items:center; pointer-events:none; }
+.g b { font-weight:900; }
+.g .num { font-variant-numeric:tabular-nums; }
+#g-money, #g-road .tin { border:1px solid transparent; border-image:var(--bi-tag); font-family:var(--sign); font-size:18px; line-height:1.2; padding:9px 16px 11px 31px; transform:rotate(-1.6deg); }
+#g-money { cursor:pointer; position:fixed; left:9px; top:calc(8px + env(safe-area-inset-top)); z-index:4; }
+#g-foot { position:fixed; left:0; right:0; bottom:0; z-index:4; display:flex; flex-direction:column; gap:7px; align-items:center; pointer-events:none; }
 #g-foot > * { pointer-events:auto; }
-#g-go { min-height:58px; width:min(100%,420px); background:var(--red)!important; color:#fff7e8!important; border-radius:10px; box-shadow:0 4px 0 #7e2417; font-size:19px!important; font-weight:800!important; }
-#g-go small { display:block; font-weight:500; font-size:12.5px; opacity:.92; }
-#g-go:active { transform:translateY(3px); box-shadow:0 1px 0 #7e2417; }
-#g-tabs { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; width:min(100%,430px); }
-#g-tabs button { min-height:50px; background:var(--paper); border-radius:8px; box-shadow:0 3px 0 rgba(0,0,0,.4); font-weight:750; }
-#g-tabs button:active { transform:translateY(2px); }
-#g-sheet { position:fixed; left:0; right:0; bottom:0; z-index:6; height:min(50vh,450px); background:var(--paper); border-top:5px solid var(--steel); box-shadow:0 -8px 24px rgba(0,0,0,.4); display:flex; flex-direction:column; }
-#g-sheet header { display:flex; align-items:center; gap:10px; padding:6px 6px 6px 16px; border-bottom:1.5px dashed var(--edge); }
-#g-sheet h2 { margin:0; flex:1; font-size:17px; font-weight:800; }
-#g-sheet .shut { width:46px; height:44px; font-size:26px; line-height:1; color:var(--soft); }
-#g-sheet .in { flex:1; overflow:auto; overscroll-behavior:contain; touch-action:pan-y; padding:12px 16px calc(16px + env(safe-area-inset-bottom)); }
+/* What is pressed to do a thing is a painted plate, bolted on. */
+.g .main, #g-go, .g .plain { border:1px solid transparent; font-family:var(--sign); line-height:1.15; text-align:center; }
+#g-go { border-image:var(--bi-red); color:#fff1d6; min-height:66px; width:min(calc(100% - 28px),380px); padding:9px 30px 13px; font-size:21px; letter-spacing:.02em; }
+#g-go small { display:block; font:500 13px/1.25 "Zen Maru Gothic",sans-serif; letter-spacing:0; margin-top:2px; }
+.g .main:active, #g-go:active, .g .plain:active, #g-tabs button:active .on-it, #g-swing button:active { transform:translateY(2px); }
+/* The shelf along the bottom of the page, with a real thing on it for each place to go. */
+#g-tabs { position:relative; display:grid; grid-template-columns:repeat(5,1fr); width:100%; max-width:560px; padding:0 8px calc(4px + env(safe-area-inset-bottom)); box-sizing:border-box; }
+#g-tabs::before { content:""; position:absolute; left:-6px; right:-6px; bottom:-10px; height:calc(56px + env(safe-area-inset-bottom)); border:1px solid transparent; border-image:var(--bi-board); }
+#g-tabs button { position:relative; min-height:100px; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; }
+#g-tabs .on-it { height:64px; width:100%; margin-bottom:-6px; display:flex; align-items:flex-end; justify-content:center; filter:drop-shadow(0 3px 0 rgba(35,22,14,.5)); } #g-tabs .on-it img { max-height:100%; max-width:94%; object-fit:contain; display:block; }
+#g-tabs .on-it.wide img { max-width:112%; }
+.g .tape { display:inline-block; border:1px solid transparent; border-image:var(--bi-tape); font-family:var(--hand); font-size:16px; line-height:1; padding:7px 15px 9px; }
+#g-tabs .tape { position:relative; margin-bottom:2px; } #g-tabs button:nth-child(odd) .tape { transform:rotate(-2deg); } #g-tabs button:nth-child(even) .tape { transform:rotate(1.4deg); }
+/* A paper: a board to carry it by along its top, and what it says under that. */
+#g-sheet { position:fixed; left:0; right:0; bottom:0; z-index:6; height:min(50vh,450px); background:var(--sk-paper) 0 0/300px 300px; box-shadow:0 -8px 22px rgba(20,12,8,.45); display:flex; flex-direction:column; }
+#g-sheet header { position:relative; z-index:1; flex:none; display:flex; align-items:center; gap:8px; margin:-6px -5px 0; padding:6px 10px 9px 28px; min-height:42px; border:1px solid transparent; border-image:var(--bi-board); color:#fff1d6; }
+#g-sheet h2 { margin:0; flex:1; font:400 19px/1.1 var(--sign); text-shadow:0 2px 0 rgba(35,26,22,.75); }
+#g-sheet .shut { flex:none; width:46px; height:44px; position:relative; font-size:0; }
+#g-sheet .shut::before { content:""; position:absolute; left:5px; top:4px; width:34px; height:34px; border-radius:50%; border:2px solid var(--ink); background:radial-gradient(circle at 36% 30%,#e06a50,#c8412f 45%,#8d2a1c); box-shadow:0 2px 0 rgba(35,26,22,.5); }
+#g-sheet .shut::after { content:"\\00d7"; position:absolute; left:7px; top:2px; width:34px; text-align:center; font:400 24px/38px var(--sign); color:#fff1d6; }
+#g-sheet .in { flex:1; overflow:auto; overscroll-behavior:contain; touch-action:pan-y; padding:12px 14px calc(16px + env(safe-area-inset-bottom)); }
 @media (min-aspect-ratio:1/1) {
-  #g-sheet { left:auto; top:0; width:min(390px,46vw); height:auto; border-top:0; border-left:5px solid var(--steel); }
-  #g-foot { flex-direction:row; justify-content:center; }
-  #g-go { width:240px; } #g-tabs { width:430px; }
+  #g-sheet { left:auto; top:0; width:min(390px,46vw); height:auto; box-shadow:-8px 0 22px rgba(20,12,8,.45); }
+  #g-sheet header { margin-top:-2px; }
+  #g-foot { flex-direction:row; justify-content:center; align-items:flex-end; gap:16px; }
+  #g-go { width:250px; margin-bottom:12px; } #g-tabs { width:470px; } #g-tabs::before { left:0; right:0; }
 }
-.g .main { display:block; width:100%; min-height:52px; margin-top:12px; border-radius:9px; background:var(--red); color:#fff7e8; font-weight:800; font-size:17px; box-shadow:0 3px 0 #7e2417; }
+.g .main { border-image:var(--bi-red); color:#fff1d6; display:block; width:100%; min-height:56px; margin-top:10px; padding:8px 26px 12px; font-size:17px; }
 .g .in > .main { position:sticky; bottom:0; }
-.g .main:disabled { background:#b9a88a; color:#54463a; box-shadow:none; }
-.g .plain { display:block; width:100%; min-height:46px; margin-top:8px; border-radius:9px; border:2px solid var(--steel); color:var(--steel); font-weight:750; }
+.g .main:disabled { border-image:var(--bi-steel); color:#23201d; font-size:14px; }
+.g .plain { border-image:var(--bi-cream); color:#2f4a4d; display:block; width:100%; min-height:54px; margin-top:6px; padding:8px 24px 12px; font-size:15px; }
 /* The computer. */
-#g-sheet.crt { background:#0c1f18; border-color:#d9cfae; color:#9ff2bb; font-family:ui-monospace,Menlo,Consolas,monospace; background-image:repeating-linear-gradient(0deg,rgba(0,0,0,.2) 0 2px,transparent 2px 4px); }
-.crt header { border-color:#2f6b4c!important; } .crt .shut { color:#9ff2bb!important; }
-.crt .job { display:block; width:100%; text-align:left; border:1.5px solid #2f6b4c; padding:11px 12px; margin-bottom:10px; }
-.crt .job.on { border-color:#9ff2bb; background:rgba(143,242,187,.1); }
-.crt .job b { font-size:15.5px; } .crt .tag { background:#9ff2bb; color:#0c1f18; padding:1px 7px; font-weight:800; margin-right:8px; font-size:13px; }
-.crt .job p { margin:6px 0 7px; color:#79c795; font-size:13px; line-height:1.4; }
+#g-sheet.crt { background:none; box-shadow:none; border:1px solid transparent; border-image:var(--bi-bezel); padding:24px 25px 27px; box-sizing:border-box; color:#9ff2bb; font-family:ui-monospace,Menlo,Consolas,monospace; height:min(56vh,490px); }
+#g-sheet.crt .in { padding:10px 8px 8px; margin:0 -2px; background-image:repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 2px,transparent 2px 4px); }
+#g-sheet.crt header { border-image:none; margin:0; padding:0 0 0 8px; border-bottom:1.5px dashed #2f6b4c; color:#9ff2bb; } #g-sheet.crt h2 { font:700 17px/1 ui-monospace,Menlo,Consolas,monospace; text-shadow:0 0 9px rgba(120,240,170,.6); }
+#g-sheet.crt .shut::before { border-radius:4px; background:none; border-color:#2f6b4c; box-shadow:none; } #g-sheet.crt .shut::after { color:#9ff2bb; font-family:ui-monospace,Menlo,Consolas,monospace; }
+@media (min-aspect-ratio:1/1) { #g-sheet.crt { height:auto; } }
+.crt .job { display:block; width:100%; text-align:left; border:1.5px solid #2f6b4c!important; padding:11px 12px!important; margin-bottom:10px!important; }
+.crt .job.on { border-color:#9ff2bb!important; background:rgba(143,242,187,.12); }
+.crt .job b { font-size:15.5px; font-weight:700; } .crt .tag { background:#9ff2bb; color:#0c1f18; padding:1px 7px; font-weight:800; margin-right:8px; font-size:13px; }
+.crt .job p { margin:6px 0 7px; color:#8bdcaa; font-size:13px; line-height:1.4; }
 .crt .pay { display:flex; justify-content:space-between; gap:10px; font-size:13px; } .crt .pays { display:block; font-size:13px; } .crt .pays span { display:block; }
-.crt .foot { color:#79c795; font-size:12.5px; margin:2px 0 0; }
-/* Parts. */
-.g .rack { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; } .g .rack.four { grid-template-columns:repeat(4,1fr); gap:7px; }
-.g .thing { position:relative; min-height:96px; padding:6px 4px 7px; border-radius:7px; background:#e3d3ae; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:3px; font-size:12.5px; line-height:1.15; font-weight:650; text-align:center; }
-.g .thing img { height:52px; max-width:86%; object-fit:contain; }
-.g .thing em { font-style:normal; font-weight:750; font-size:12px; color:var(--soft); font-variant-numeric:tabular-nums; }
-.g .thing.on { box-shadow:inset 0 0 0 3px var(--red); } .g .thing.on em { color:var(--red); }
+.crt .foot { color:#8bdcaa; font-size:12.5px; margin:2px 0 0; }
+/* Things for sale: each on a card of its own, and a ring in red pencil round the one that is chosen. */
+.g .rack { display:grid; grid-template-columns:repeat(3,1fr); gap:7px; } .g .rack.four { grid-template-columns:repeat(4,1fr); gap:5px; }
+.g .thing { position:relative; min-height:100px; padding:9px 7px 11px; border:1px solid transparent; border-image:var(--bi-card); display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:3px; font-family:var(--hand); font-size:13.5px; line-height:1.12; text-align:center; }
+.g .thing img { height:54px; max-width:92%; object-fit:contain; }
+.g .thing em { font:900 12px/1.2 "Zen Maru Gothic",sans-serif; color:var(--soft); font-variant-numeric:tabular-nums; }
+.g .thing.on::after, .g .stage.on::after, #g-swing .on::after { content:""; position:absolute; inset:-4px; border:1px solid transparent; border-image:var(--bi-ring); pointer-events:none; } .g .thing.on em { color:#a92f1f; }
 .g .thing.far { opacity:.62; }
-.g .part { display:grid; grid-template-columns:84px 1fr; gap:14px; align-items:center; margin-bottom:10px; } .g .part img { width:84px; height:84px; object-fit:contain; } .g .part .bars { margin:0; }
-.g .row { display:flex; gap:8px; overflow-x:auto; touch-action:pan-x; margin:0 -16px; padding:0 16px 4px; } .g .row .thing { flex:none; width:94px; }
+.g .part { display:grid; grid-template-columns:84px 1fr; gap:14px; align-items:center; margin-bottom:10px; } .g .part img { width:84px; height:84px; object-fit:contain; filter:drop-shadow(0 3px 0 rgba(35,26,22,.3)); } .g .part .bars { margin:0; }
 .g .asis { width:44px; height:44px; margin-bottom:4px; border-radius:50%; border:9px solid #37343a; background:radial-gradient(circle,#8b9095 0 18%,#c9cdcf 20% 100%); box-sizing:border-box; }
 /* Bolting on. */
 .g .bolts { display:flex; gap:16px; align-items:center; justify-content:center; }
 #g-hold { flex:none; width:190px; height:190px; border-radius:50%; touch-action:none; user-select:none; -webkit-user-select:none; }
 #g-hold svg { width:100%; height:100%; display:block; pointer-events:none; }
-.g .bolts div { max-width:170px; }
-/* The car's looks. */
-.g .seg { display:flex; gap:6px; margin-bottom:12px; } .g .seg button { flex:1; min-height:44px; border-radius:7px; background:#e3d3ae; font-weight:700; } .g .seg .on { background:var(--steel); color:#fff7e8; }
-.g .paints { display:grid; grid-template-columns:repeat(6,1fr); gap:9px; } .g .paints button { aspect-ratio:1; min-height:44px; border-radius:50%; box-shadow:inset 0 0 0 2px rgba(35,26,22,.55), inset 9px 9px 0 -3px rgba(255,255,255,.22); position:relative; }
-.g .paints .on { outline:3.5px solid var(--red); outline-offset:2.5px; } .g .paints .new::after { content:""; position:absolute; right:0; bottom:0; width:13px; height:13px; border-radius:50%; background:var(--paper); border:2px solid var(--ink); }
-.g .line { display:flex; justify-content:space-between; gap:10px; margin:12px 0 0; align-items:baseline; }
-.g .chips { display:flex; gap:7px; overflow-x:auto; touch-action:pan-x; margin:0 -16px 12px; padding:0 16px 3px; scrollbar-width:none; } .g .chips::-webkit-scrollbar { display:none; } .g .chips button { flex:none; min-height:44px; padding:0 13px; border-radius:22px; background:#e3d3ae; font-weight:700; font-size:13.5px; } .g .chips .on { background:var(--steel); color:#fff7e8; } .g .where button { background:none; box-shadow:inset 0 0 0 2px #d3c092; } .g .where .on { background:#d3c092; color:var(--ink); }
-#g-sheet header.tabs { padding:0 2px 0 6px; gap:0; border-bottom:2px solid var(--steel); }
-#g-sheet header.tabs nav { flex:1; display:flex; justify-content:space-between; overflow-x:auto; scrollbar-width:none; }
+.g .bolts div { max-width:170px; } #g-turns { font:400 19px/1.1 var(--sign); margin:0 0 8px; }
+/* Paints: each a tin with its lid off, seen from above. */
+.g .paints { display:grid; grid-template-columns:repeat(6,1fr); gap:12px 11px; padding:3px 3px 6px; } .g .paints button { aspect-ratio:1; min-height:42px; border-radius:50%; position:relative; border:2px solid var(--ink); box-shadow:0 0 0 3.5px #b9b4a6,0 0 0 5.5px var(--ink),2px 6px 0 4px rgba(35,26,22,.28),inset 0 5px 0 rgba(20,12,8,.28),inset 9px 13px 0 -8px rgba(255,255,255,.4); }
+.g .paints .on::before { content:""; position:absolute; inset:-13px; border:1px solid transparent; border-image:var(--bi-ring); } .g .paints .new::after { content:""; position:absolute; right:-5px; bottom:-5px; width:13px; height:13px; border-radius:50%; background:#f7efda; border:2px solid var(--ink); }
+.g .line { display:flex; justify-content:space-between; gap:10px; margin:14px 0 0; align-items:baseline; } .g .line b { font:400 18px/1.2 var(--hand); }
+/* What is chosen between is written on strips of tape. */
+.g .chips { display:flex; gap:5px; overflow-x:auto; touch-action:pan-x; margin:-3px -14px 9px; padding:3px 14px; scrollbar-width:none; } .g .chips::-webkit-scrollbar { display:none; }
+.g .chips button, .g .seg button, .g .own button, #g-sheet header.tabs nav button { flex:none; min-height:44px; padding:4px 15px 7px; border:1px solid transparent; border-image:var(--bi-tape); font-family:var(--hand); font-size:15.5px; line-height:1; }
+.g .chips .on, .g .seg .on, .g .own .on, #g-sheet header.tabs nav .on { border-image:var(--bi-tape_red); color:#fff1d6; }
+.g .where button { opacity:.86; } .g .where .on { opacity:1; }
+.g .seg { display:flex; gap:5px; margin-bottom:12px; } .g .seg button { flex:1; padding:4px 8px 7px; }
+#g-sheet header.tabs { padding:2px 4px 5px 10px; gap:2px; }
+#g-sheet header.tabs nav { flex:1; display:flex; justify-content:space-between; gap:1px; overflow-x:auto; scrollbar-width:none; }
 #g-sheet header.tabs nav::-webkit-scrollbar { display:none; }
-#g-sheet header.tabs nav button { flex:1 0 auto; min-height:48px; padding:3px 7px 0; font-weight:750; font-size:14.5px; color:var(--soft); border-bottom:4px solid transparent; }
-#g-sheet header.tabs nav .on { color:var(--ink); border-color:var(--red); }
-.g .shots { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; } .g .shots .thing { padding:0 0 7px; justify-content:flex-start; overflow:hidden; }
-.g .shots .thing img { width:100%; max-width:none; height:auto; aspect-ratio:4/3; object-fit:cover; background:#d8c69c; display:block; } .g .shots .thing.on::after { content:""; position:absolute; inset:0; border:3px solid var(--red); border-radius:7px; pointer-events:none; }
-.g .buy { flex:none; padding:9px 16px calc(12px + env(safe-area-inset-bottom)); background:var(--paper); border-top:1.5px dashed var(--edge); display:flex; gap:8px; align-items:stretch; }
-.g .buy .main, .g .buy .plain { margin:0; } .g .buy .plain { width:auto; padding:0 13px; flex:none; }
+#g-sheet header.tabs nav button { flex:1 0 auto; padding:3px 8px 6px; font-size:14.5px; color:var(--ink); } #g-sheet header.tabs nav .on { color:#fff1d6; }
+.g .shots { display:grid; grid-template-columns:repeat(3,1fr); gap:7px; } .g .shots .thing { justify-content:flex-start; padding:7px 7px 10px; }
+.g .shots .thing img { width:100%; max-width:none; height:auto; aspect-ratio:4/3; object-fit:cover; background:#d8c69c; display:block; box-shadow:0 0 0 1.5px var(--ink); margin-bottom:2px; }
+.g .buy { position:relative; flex:none; margin:0 -5px -6px; padding:7px 14px calc(13px + env(safe-area-inset-bottom)); border:1px solid transparent; border-image:var(--bi-board); display:flex; gap:7px; align-items:stretch; }
+.g .buy .main, .g .buy .plain { margin:0; } .g .buy .plain { width:auto; padding:8px 20px 12px; flex:none; }
 /* Upgrades. */
-.g .pips { display:flex; gap:3px; justify-content:center; } .g .pips i { width:15px; height:6px; border-radius:2px; background:#c4b083; } .g .pips i.mine { background:#8f9a9a; } .g .pips i.on { background:var(--red); }
-.g .stage { display:grid; grid-template-columns:1fr auto; gap:2px 12px; width:100%; min-height:56px; text-align:left; padding:8px 12px!important; margin-bottom:7px!important; border-radius:8px; background:#e3d3ae!important; } .g .stage.on { box-shadow:inset 0 0 0 3px var(--red); }
-.g .stage span { color:var(--soft); font-size:13px; } .g .stage em { font-style:normal; font-weight:750; grid-row:1/3; grid-column:2; align-self:center; font-size:13.5px; }
-.g .bars { display:grid; grid-template-columns:auto 1fr; gap:4px 10px; align-items:center; font-size:12.5px; font-weight:700; margin:0 0 12px; }
+.g .pips { display:flex; gap:3px; justify-content:center; } .g .pips i { width:14px; height:7px; border-radius:2px; border:1.5px solid var(--ink); box-sizing:border-box; background:#d9c79c; } .g .pips i.mine { background:#8f9a9a; } .g .pips i.on { background:var(--red); }
+.g .stage { position:relative; display:grid; grid-template-columns:1fr auto; gap:1px 12px; width:100%; min-height:60px; text-align:left; padding:9px 15px 12px!important; margin-bottom:5px!important; border:1px solid transparent!important; border-image:var(--bi-card)!important; }
+.g .stage b { font:400 16.5px/1.2 var(--hand); } .g .stage span { color:var(--soft); font-size:13px; line-height:1.25; } .g .stage em { font:900 13.5px/1 "Zen Maru Gothic",sans-serif; grid-row:1/3; grid-column:2; align-self:center; }
+.g .bars { display:grid; grid-template-columns:auto 1fr; gap:4px 10px; align-items:center; font-size:12.5px; font-weight:900; margin:0 0 12px; }
 .g .bars.two { grid-template-columns:auto 1fr auto 1fr; }
-.g .bars i { display:block; position:relative; height:10px; border-radius:3px; background:#cdbb90; overflow:hidden; } .g .bars i b, .g .bars i u { position:absolute; left:0; top:0; bottom:0; background:var(--steel); } .g .bars i u { background:#5f9a6d; } .g .bars i.less u { background:#d08a72; }
-.g .bars i::after { content:""; position:absolute; top:0; bottom:0; left:40%; width:2px; background:rgba(35,26,22,.5); }
-/* The ECU. */
-#g-sheet.ecu { background:#23272b; border-color:#7d8a8e; color:#e9e4d4; --soft:#a9b0ae; --edge:#4a5257; } .ecu .shut { color:#e9e4d4!important; }
-.ecu .chips button, .ecu .seg button { background:#3a4146; } .ecu .chips .on, .ecu .seg .on { background:#f2b13c; color:#231a16; } .ecu .bars i { background:#3a4146; } .ecu .bars i b { background:#f2b13c; } .ecu .bars i::after { background:rgba(255,255,255,.45); }
-.ecu .main { background:#f2b13c; color:#231a16; box-shadow:0 3px 0 #98681a; } .ecu .plain { border-color:#7d8a8e; color:#e9e4d4; } .ecu .says { color:#c9cbc2; margin:-3px 0 12px; font-size:13.5px; }
-.g h3 { margin:16px 0 2px; font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--soft); }
-.g .dial { display:block; padding:7px 0 5px; } .g .dial.idle { opacity:.45; } .g .dial .t { display:flex; justify-content:space-between; font-weight:700; font-size:14.5px; } .g .dial output { font-variant-numeric:tabular-nums; min-width:2.6em; text-align:right; }
-.g .dial .e { display:flex; justify-content:space-between; font-size:12px; color:var(--soft); }
+.g .bars i { display:block; position:relative; height:11px; border-radius:2px; border:1.5px solid var(--ink); box-sizing:border-box; background:#cdbb90; overflow:hidden; } .g .bars i b, .g .bars i u { position:absolute; left:0; top:0; bottom:0; background:#3f5f63; } .g .bars i u { background:#5f9a6d; } .g .bars i.less u { background:#d0705a; }
+.g .bars i::after { content:""; position:absolute; top:0; bottom:0; left:40%; width:2px; background:rgba(35,26,22,.55); }
+/* The ECU: a steel box with its lid off. */
+#g-sheet.ecu { --soft:#c6ccc2; background:none; border:1px solid transparent; border-image:var(--bi-box); padding:21px 21px 20px; box-sizing:border-box; color:#ece6d4; } #g-sheet.ecu .in { padding:10px 10px 12px; } #g-sheet.ecu .in, #g-sheet.ecu header { background:rgba(14,20,19,.56); } #g-sheet.ecu header { border-image:none; margin:0; padding:0 0 0 10px; border-bottom:2px solid rgba(8,10,10,.8); } #g-sheet.ecu .chips { margin:-3px -10px 9px; padding:3px 10px; }
+.ecu .chips button, .ecu .seg button, .ecu .own button { border-image:var(--bi-label); color:#ece6d4; } .ecu .chips .on, .ecu .seg .on, .ecu .own .on { border-image:var(--bi-label_on)!important; color:#231a16!important; } .ecu .bars i { background:#1a2122; border-color:#0a0d0d; } .ecu .bars i b { background:#f2b13c; } .ecu .bars i::after { background:rgba(255,255,255,.45); }
+.ecu .says { color:#d3d4c8; margin:-1px 0 12px; font-size:13.5px; }
+.g h3 { margin:16px 0 2px; font:400 15px/1.2 var(--sign); color:var(--soft); }
+.g .dial { display:block; padding:7px 0 5px; } .g .dial.idle { opacity:.45; } .g .dial .t { display:flex; justify-content:space-between; font-weight:900; font-size:14.5px; } .g .dial output { font-variant-numeric:tabular-nums; min-width:2.6em; text-align:right; }
+.g .dial .e { display:flex; justify-content:space-between; font-size:12.5px; color:var(--soft); }
 .g .dial input { -webkit-appearance:none; appearance:none; width:100%; height:40px; margin:0; background:none; touch-action:pan-y; display:block; cursor:pointer; }
-.g .dial input::-webkit-slider-runnable-track { height:10px; border-radius:5px; background:linear-gradient(90deg,transparent calc(var(--o) - 1.5px),var(--mark) calc(var(--o) - 1.5px) calc(var(--o) + 1.5px),transparent calc(var(--o) + 1.5px)),var(--track); }
-.g .dial input::-moz-range-track { height:10px; border-radius:5px; background:linear-gradient(90deg,transparent calc(var(--o) - 1.5px),var(--mark) calc(var(--o) - 1.5px) calc(var(--o) + 1.5px),transparent calc(var(--o) + 1.5px)),var(--track); }
-.g .dial input::-webkit-slider-thumb { -webkit-appearance:none; width:28px; height:28px; margin-top:-9px; border-radius:7px; background:var(--thumb); border:3px solid #14110f; }
-.g .dial input::-moz-range-thumb { width:22px; height:22px; border-radius:7px; background:var(--thumb); border:3px solid #14110f; }
-.g { --track:#cdbb90; --mark:#231a16; --thumb:#c8412f; } #g-sheet.ecu { --track:#3a4146; --mark:#e9e4d4; --thumb:#f2b13c; }
-.g .own { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; } .g .own div { display:flex; flex-direction:column; gap:6px; } .g .own button { min-height:44px; border-radius:8px; background:#3a4146; font-weight:700; font-size:13.5px; } .g .own button.on { background:#f2b13c; color:#231a16; } .g .own button:disabled { opacity:.5; }
-.g table { width:100%; border-collapse:collapse; } .g td { padding:7px 0; border-bottom:1.5px dashed var(--edge); } .g td:last-child { text-align:right; font-weight:750; font-variant-numeric:tabular-nums; } .g tr:last-child td { font-size:19px; font-weight:800; border-bottom:0; }
+.g .dial input::-webkit-slider-runnable-track { height:9px; border-radius:3px; box-shadow:0 0 0 1.8px #14110f; background:linear-gradient(90deg,transparent calc(var(--o) - 1.5px),var(--mark) calc(var(--o) - 1.5px) calc(var(--o) + 1.5px),transparent calc(var(--o) + 1.5px)),var(--track); }
+.g .dial input::-moz-range-track { height:9px; border-radius:3px; box-shadow:0 0 0 1.8px #14110f; background:linear-gradient(90deg,transparent calc(var(--o) - 1.5px),var(--mark) calc(var(--o) - 1.5px) calc(var(--o) + 1.5px),transparent calc(var(--o) + 1.5px)),var(--track); }
+.g .dial input::-webkit-slider-thumb { -webkit-appearance:none; width:28px; height:32px; margin-top:-12px; border-radius:5px; background:linear-gradient(90deg,transparent 45%,#fff1d6 45% 55%,transparent 55%),linear-gradient(180deg,rgba(255,255,255,.35),transparent 35% 70%,rgba(20,10,8,.35)),var(--thumb); border:2px solid #14110f; box-shadow:0 2px 0 rgba(20,10,8,.45); }
+.g .dial input::-moz-range-thumb { width:24px; height:28px; border-radius:5px; background:linear-gradient(90deg,transparent 45%,#fff1d6 45% 55%,transparent 55%),var(--thumb); border:2px solid #14110f; }
+.g { --track:#cdbb90; --mark:#231a16; --thumb:#c8412f; } #g-sheet.ecu { --track:#1a2122; --mark:#e9e4d4; --thumb:#d9972c; }
+.g .own { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; } .g .own div { display:flex; flex-direction:column; gap:4px; } .g .own button { padding:3px 6px 6px; font-size:14px; } .g .own button:disabled { opacity:.5; }
+.g table { width:100%; border-collapse:collapse; } .g td { padding:7px 0; border-bottom:1.5px dashed #b79f6e; } .g td:last-child { text-align:right; font-weight:900; font-variant-numeric:tabular-nums; } .g tr:last-child td { font-size:18px; font-weight:900; border-bottom:0; }
+/* The car's own doors and lids: three small photographs over the paper's edge. */
+#g-swing { position:absolute; right:7px; bottom:calc(100% + 11px); display:flex; gap:6px; }
+#g-swing button { position:relative; width:70px; height:62px; border:1px solid transparent; border-image:var(--bi-card); display:flex; flex-direction:column; align-items:center; justify-content:flex-end; padding:5px 4px 9px; font:400 13.5px/1 var(--hand); } #g-swing img { height:31px; max-width:58px; object-fit:contain; margin-bottom:2px; }
+@media (min-aspect-ratio:1/1) { #g-swing { right:calc(100% + 12px); bottom:12px; } }
 /* On the road. */
-#g-road { position:fixed; left:10px; right:10px; top:calc(10px + env(safe-area-inset-top)); z-index:4; display:flex; align-items:flex-start; justify-content:space-between; gap:8px; pointer-events:none; }
-#g-road .left { display:flex; flex-direction:column; align-items:flex-start; gap:7px; min-width:0; }
-#g-road .tin { position:relative; background:var(--paper); padding:5px 12px 5px 22px; border-radius:3px 6px 6px 3px; box-shadow:0 2px 0 rgba(0,0,0,.35); font-size:16px; transform:rotate(-1.2deg); }
-#g-road .tin::before { content:""; position:absolute; left:8px; top:50%; width:7px; height:7px; margin-top:-4px; border-radius:50%; background:#2b2220; }
+#g-road { position:fixed; left:8px; right:8px; top:calc(8px + env(safe-area-inset-top)); z-index:4; display:flex; align-items:flex-start; justify-content:space-between; gap:8px; pointer-events:none; }
+#g-road .left { display:flex; flex-direction:column; align-items:flex-start; gap:5px; min-width:0; }
+#g-road .tin { position:relative; font-size:16px; padding:8px 14px 10px 29px; }
 #g-road .tin small { font-size:12.5px; color:#2f6a4c; margin-left:7px; }
-#g-road .slip { background:var(--paper); border-radius:5px; padding:7px 11px 8px; box-shadow:0 2px 0 rgba(0,0,0,.35); width:204px; max-width:calc(100vw - 118px); box-sizing:border-box; }
-#g-road .slip .tag { display:inline-block; background:var(--ink); color:var(--paper); font-weight:800; font-size:10.5px; letter-spacing:.07em; padding:2px 6px; border-radius:2px; vertical-align:2px; margin-right:6px; }
-#g-road .slip b { font-size:14.5px; line-height:1.2; } #g-road .slip .who { font-size:12.5px; color:var(--soft); line-height:1.25; margin:1px 0 0; }
-#g-road .meter { height:9px; background:#c9b78f; border-radius:3px; margin:6px 0 0; overflow:hidden; } #g-road .meter i { display:block; height:100%; background:#2f6a4c; }
-#g-road .row { display:flex; justify-content:space-between; align-items:baseline; gap:8px; font-size:12.5px; margin-top:4px; }
+#g-road .slip { border:1px solid transparent; border-image:var(--bi-card); padding:9px 13px 13px; width:208px; max-width:calc(100vw - 118px); box-sizing:border-box; }
+#g-road .slip .tag { display:inline-block; background:var(--ink); color:#fff1d6; font-weight:900; font-size:10.5px; letter-spacing:.05em; padding:2px 6px; border-radius:2px; vertical-align:2px; margin-right:6px; }
+#g-road .slip b { font:400 16px/1.2 var(--hand); } #g-road .slip .who { font-size:12.5px; color:var(--soft); line-height:1.25; margin:1px 0 0; }
+#g-road .meter { height:10px; background:#c9b78f; border:1.5px solid var(--ink); box-sizing:border-box; border-radius:2px; margin:6px 0 0; overflow:hidden; } #g-road .meter i { display:block; height:100%; background:#2f6a4c; }
+#g-road .row { display:flex; justify-content:space-between; align-items:baseline; gap:8px; font-size:12.5px; margin-top:4px; } #g-road .row .num { font-weight:900; }
 #g-road .marks { display:flex; gap:5px; align-items:center; margin-top:7px; } #g-road .marks i { width:11px; height:11px; transform:rotate(45deg); border:2px solid var(--ink); margin-right:3px; } #g-road .marks i.on { background:var(--red); border-color:var(--red); } #g-road .marks i.now { background:#f2b13c; }
 #g-road .marks.few i { width:8px; height:8px; border-width:1.5px; }
-#g-road .time { font-size:25px; font-weight:800; font-variant-numeric:tabular-nums; line-height:1; margin-top:6px; } #g-road .time small { display:block; font-size:12px; font-weight:700; margin-top:4px; color:var(--soft); }
-#g-road .side { display:flex; flex-direction:column; gap:7px; pointer-events:auto; } #g-road .side button { min-height:44px; min-width:76px; padding:0 12px; border-radius:7px; background:rgba(28,22,24,.72); color:#fff7e8; font-weight:700; font-size:13.5px; }
+#g-road .time { font:400 24px/1 var(--sign); font-variant-numeric:tabular-nums; margin-top:6px; } #g-road .time small { display:block; font:900 12px/1.2 "Zen Maru Gothic",sans-serif; margin-top:4px; color:var(--soft); }
+#g-road .side { display:flex; flex-direction:column; gap:3px; pointer-events:auto; } #g-road .side button, #g-stay { min-height:46px; min-width:82px; padding:4px 15px 8px; border:1px solid transparent; border-image:var(--bi-tape); font:400 14.5px/1 var(--hand); }
+#g-stay { position:fixed; right:10px; top:calc(8px + env(safe-area-inset-top)); }
 #g-road #trouble { margin:1px 0 0 2px; }
 /* Whose words a paper's are. */
-.g .face { display:flex; gap:12px; align-items:center; margin:0 0 9px; } .g .face img { width:62px; height:62px; flex:none; border-radius:7px; border:2.5px solid var(--ink); background:#e3d3ae; object-fit:cover; }
-.g .face b { display:block; font-size:16.5px; } .g .face span { color:var(--soft); font-size:13px; line-height:1.25; display:block; }
+.g .face { display:flex; gap:12px; align-items:center; margin:0 0 9px; } .g .face img { width:62px; height:62px; flex:none; border:2px solid var(--ink); box-shadow:0 0 0 4px #f7efda,0 0 0 5.5px var(--ink); margin:5px; background:#e3d3ae; object-fit:cover; }
+.g .face b { display:block; font:400 18px/1.2 var(--hand); } .g .face span { color:var(--soft); font-size:13px; line-height:1.25; display:block; }
 .g .said { margin:0 0 9px; font-size:15.5px; line-height:1.4; }
 #g-sheet.note { height:auto; max-height:min(58vh,500px); }
 @media (max-height:699px) { #g-sheet.note { max-height:min(78vh,500px); } }
 /* A card's buttons stand under the part that scrolls, as what is to be paid does: on a short page they were over its words, or out of sight. */
 #g-sheet.note .buy { flex-direction:column; }
 @media (min-aspect-ratio:1/1) { #g-sheet.note { max-height:none; } #g-sheet.note .buy { flex-direction:row; } }
-#g-toast { position:fixed; left:50%; top:max(22%, calc(168px + env(safe-area-inset-top))); transform:translateX(-50%); z-index:5; background:var(--ink); color:#fff2d8; font-weight:750; font-size:17px; padding:9px 18px; border-radius:5px; white-space:nowrap; max-width:92vw; overflow:hidden; text-overflow:ellipsis; pointer-events:none; }
-#g-toast.good { background:var(--red); }
-#g-hint { background:rgba(28,22,24,.78); color:#fff2d8; border-radius:6px; padding:7px 13px; font-size:14px; text-align:center; pointer-events:none!important; }
+#g-toast { position:fixed; left:50%; top:max(22%, calc(168px + env(safe-area-inset-top))); transform:translateX(-50%); z-index:5; border:1px solid transparent; border-image:var(--bi-brush); color:#fff1d6; font:400 19px/1.2 var(--hand); padding:11px 32px 13px; white-space:nowrap; max-width:92vw; box-sizing:border-box; overflow:hidden; text-overflow:ellipsis; pointer-events:none; }
+#g-toast.good { border-image:var(--bi-brush_red); }
+#g-hint { border:1px solid transparent; border-image:var(--bi-tape); font:400 15px/1.2 var(--hand); padding:8px 20px 10px; text-align:center; pointer-events:none!important; }
 #g-black { position:fixed; inset:0; background:#000; z-index:3; pointer-events:none; display:none; }
 body.at-home #pedals { display:none!important; }
 `;
@@ -207,6 +233,8 @@ export class Ui {
   private toastFor = 0;
   private roadSaid = '';
   private turned: SVGElement | null = null;
+  /** Small pictures that are not on a sheet, or not yet: the car itself, the computer. */
+  private icons = new Map<string, string>();
 
   constructor(
     private art: Art,
@@ -215,6 +243,7 @@ export class Ui {
     /** A photograph of a thing on this car: at once if there is one, or nothing now and `developed` later. */
     private photo: (shelf: Shelf, option: string) => string
   ) {
+    layOutSkin(this.art.frames);
     const style = document.createElement('style');
     style.textContent = CSS;
     document.head.appendChild(style);
@@ -306,12 +335,34 @@ export class Ui {
     return url;
   }
 
+  /** One of the page's own small pictures. What has been drawn for it goes before anything made here. */
+  private icon(name: string): string {
+    const drawn = this.art.icons.get(name as IconName);
+    if (drawn && !this.icons.has(name)) this.setIcon(name, drawn);
+    return `<img data-icon="${name}" src="${this.icons.get(name) ?? NOTHING}" alt="">`;
+  }
+  /** Give it one (the car as it now is, photographed), unless it has been drawn. */
+  setIcon(name: string, from: HTMLCanvasElement): void {
+    const drawn = this.art.icons.get(name as IconName);
+    const of = drawn ?? from;
+    const small = document.createElement('canvas');
+    const scale = Math.min(1, 220 / Math.max(of.width, of.height));
+    small.width = Math.max(1, Math.round(of.width * scale));
+    small.height = Math.max(1, Math.round(of.height * scale));
+    small.getContext('2d')!.drawImage(of, 0, 0, small.width, small.height);
+    const url = small.toDataURL();
+    this.icons.set(name, url);
+    this.root.querySelectorAll<HTMLImageElement>(`img[data-icon="${name}"]`).forEach((img) => (img.src = url));
+  }
+
   /** What part of the page is left for the picture. */
   free(open: boolean): Free {
     const all = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
     if (!open || this.sheet.style.display === 'none') return all;
     const at = this.sheet.getBoundingClientRect();
-    return innerWidth >= innerHeight ? { ...all, right: at.left } : { ...all, top: 0, bottom: at.top };
+    // (The photographs of its doors stand over the paper's edge.)
+    const over = this.sheet.querySelector('#g-swing') ? 44 : 0;
+    return innerWidth >= innerHeight ? { ...all, right: at.left } : { ...all, top: 0, bottom: at.top - over };
   }
 
   veil(dark: number): void {
@@ -339,9 +390,9 @@ export class Ui {
     this.foot.style.display = s.panel ? 'none' : 'flex';
     if (home) {
       this.foot.innerHTML = `${hint ? `<div id="g-hint">${hint}</div>` : ''}<button id="g-go" data-act="out">Drive out<small>${job ? `${job.load || job.title}, to ${job.to.split(',')[0]}` : 'No load: the open valley'}</small></button>
-      <div id="g-tabs">${[['jobs', 'Jobs'], ['parts', 'Parts'], ['ecu', 'ECU'], ['car', 'Car'], ['room', 'Room']].map(([k, t]) => `<button data-act="open" data-with="${k}">${t}</button>`).join('')}</div>`;
+      <div id="g-tabs">${[['jobs', 'Jobs'], ['parts', 'Parts'], ['ecu', 'ECU'], ['car', 'Car'], ['room', 'Room']].map(([k, t]) => `<button data-act="open" data-with="${k}"><span class="on-it ${k === 'car' ? 'wide' : ''}">${this.icon(k)}</span><span class="tape">${t}</span></button>`).join('')}</div>`;
     } else this.foot.innerHTML = mode === 'leaving' ? `<div id="g-hint" style="position:fixed;left:50%;top:calc(66px + env(safe-area-inset-top));transform:translateX(-50%);white-space:nowrap">${hint}</div>` : '';
-    if (mode === 'leaving') this.foot.insertAdjacentHTML('beforeend', `<button data-act="stay" class="up" style="position:fixed;right:12px;top:calc(10px + env(safe-area-inset-top));min-height:44px;padding:0 14px;border-radius:7px;background:rgba(28,22,24,.72);color:#fff7e8">Stay</button>`);
+    if (mode === 'leaving') this.foot.insertAdjacentHTML('beforeend', `<button data-act="stay" id="g-stay">Stay</button>`);
 
     const { sheet } = this;
     const page = `${s.panel}/${s.panel === 'car' ? s.shelf + s.tab : s.panel === 'room' ? SPOTS[s.spot].kind : s.kind ?? ''}`;
@@ -354,7 +405,7 @@ export class Ui {
     if (!s.panel) return;
     const [title, body] = this.panel(save, s);
     const tabs = s.panel === 'car' ? `<nav>${TABS.map((t) => `<button class="${t.name === s.tab ? 'on' : ''}" data-act="tab" data-with="${t.name}">${t.title}</button>`).join('')}</nav>` : '';
-    sheet.innerHTML = `<header class="${tabs ? 'tabs' : ''}">${tabs || `<h2>${title}</h2>`}${s.panel === 'note' ? '' : '<button class="shut" data-act="close" aria-label="Close">×</button>'}</header><div class="in">${body}</div>`;
+    sheet.innerHTML = `<header class="${tabs ? 'tabs' : ''}">${tabs || `<h2>${title}</h2>`}${s.panel === 'note' ? '' : '<button class="shut" data-act="close" aria-label="Close">×</button>'}</header><div class="in">${body}</div>${s.swings ? `<div id="g-swing">${(['doors', 'bonnet', 'boot'] as const).map((n) => `<button class="${s.swings![n] ? 'on' : ''}" data-act="swing" data-with="${n}" aria-pressed="${s.swings![n]}" aria-label="${s.swings![n] ? 'Shut' : 'Open'} the ${n}">${this.icon(n)}${n[0].toUpperCase()}${n.slice(1)}</button>`).join('')}</div>` : ''}`;
     // (What is to be paid stands under the part that scrolls, always in reach.)
     const buy = sheet.querySelector('.buy');
     if (buy) sheet.append(buy);
@@ -485,7 +536,7 @@ export class Ui {
       }).join('');
       return [
         s.fit.stage ? kind.stages[s.fit.stage - 1].title : kind.stock,
-        `<div class="bolts"><button id="g-hold" aria-label="Hold to tighten"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="94" fill="#8f9a9a" stroke="#231a16" stroke-width="4"/><circle cx="100" cy="100" r="84" fill="#aab2b0" stroke="#231a16" stroke-opacity=".35" stroke-width="2"/><circle cx="100" cy="100" r="17" fill="#6b7473" stroke="#231a16" stroke-width="3"/>${nuts}</svg></button><div><p style="margin:0 0 6px;font-weight:800;font-size:18px" id="g-turns"></p><p style="margin:0;color:var(--soft)">Press and hold until it bites, then let go for the next.</p></div></div>`,
+        `<div class="bolts"><button id="g-hold" aria-label="Hold to tighten"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="94" fill="#8f9a9a" stroke="#231a16" stroke-width="4"/><circle cx="100" cy="100" r="84" fill="#aab2b0" stroke="#231a16" stroke-opacity=".35" stroke-width="2"/><circle cx="100" cy="100" r="17" fill="#6b7473" stroke="#231a16" stroke-width="3"/>${nuts}</svg></button><div><p id="g-turns"></p><p style="margin:0;color:var(--soft)">Press and hold until it bites, then let go for the next.</p></div></div>`,
       ];
     }
     if (s.panel === 'car') return ['The car', this.carPanel(save, s)];
@@ -533,7 +584,7 @@ export class Ui {
     const shelves = tab.shelves.filter((shelf) => shelf === 'kit' || counts(s.wears, shelf));
     const shelf = shelves.includes(s.shelf) ? s.shelf : shelves[0];
     const chips = shelves.length > 1 ? `<div class="chips">${shelves.map((x) => `<button class="${x === shelf ? 'on' : ''}" data-act="shelf" data-with="${x}">${SHELVES[x].title}</button>`).join('')}</div>` : '';
-    const photo = (option: string) => `<img data-photo="${shelf}/${option}" src="${this.photo(shelf, option) || 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='}" alt="">`;
+    const photo = (option: string) => `<img data-photo="${shelf}/${option}" src="${this.photo(shelf, option) || NOTHING}" alt="">`;
     if (shelf === 'kit') {
       const worn = kitWorn(s.wears);
       return `${chips}<div class="shots">${KIT_CHOICES.map((k) => {
