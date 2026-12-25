@@ -8,7 +8,8 @@ export const LOAD_BACK = -0.33;
 /** How high the roof is where a load stands on it, in the body's own metres: found by looking straight down on it, whatever car this is. */
 export function roofHeight(body: THREE.Object3D): number {
   body.updateWorldMatrix(true, true);
-  const from = body.localToWorld(new THREE.Vector3(0, 4, LOAD_BACK));
+  // (Beside the middle: a car of panels is two halves, and a line exactly down the seam falls through between them now and then.)
+  const from = body.localToWorld(new THREE.Vector3(0.04, 4, LOAD_BACK));
   const hit = new THREE.Raycaster(from, new THREE.Vector3(0, -1, 0)).intersectObject(body, true)[0];
   return hit ? body.worldToLocal(hit.point.clone()).y : 1.2;
 }

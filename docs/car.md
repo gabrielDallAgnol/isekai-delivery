@@ -179,6 +179,33 @@ It is read from no file. The body is one smooth surface made of a few curves tra
 
 **What is next**: the owner likes the shape, Street and Broad. They look at Pass, Trail and Smith's; then the old wings, exhausts and bonnets made anew; a second car.
 
+### The car on the road
+
+The garage needs a car whose every part can be opened, taken off or looked at closely, and pays for it with some hundred things to draw. On the road nothing of her opens and the camera is never nearer than a few metres. So she is drawn there as another car, laid together from the first (`src/car/roadCar.ts`): the painted panels, all flat colours, all ink, the lines of the joints, one wheel drawn in four places, and the lamps, which are left as they are because they lift. The garage's own meshes are taken out of the tree while she is out, and put back when she comes home.
+
+It is made from whatever is on her: `looks.wear` first, then `car.road.on()`, which reads her and lays her together if anything has changed since. Nothing about a new part, paint or wheel has to be said to it. What needs care is a new KIND of thing:
+
+- What is put on the body while she is out, as a load is, needs `userData[RIDES] = true`. Without it, it is there, but goes with the garage's things if it was there before.
+- What moves against the body on the road has to be left alone like the lamps (`leftAlone`), or it stands still.
+- A flat colour made by `toonMaterial` joins the others. A paint with a shader of its own stays a mesh of its own.
+
+She has fewer faces there too (`src/car/thin.ts`): corners are left out wherever the shape stays within 2 mm (`LIGHTER` in `maker/sheet.ts`), her joints' lines within 0.4 mm. Her shadow is thrown by a coarser list of faces, within 2 cm, that lies behind the ink's own in one mesh. For it every joint is closed first, or an evening sun finds its way through.
+
+| Set of parts | In the garage's meshes | On the road |
+|---|---|---|
+| as found | 104 calls, 119,000 triangles | 10 and 54,000 |
+| `broad` | 68 and 125,000 | 13 and 51,000 |
+| `trail` | 76 and 140,000 | 12 and 57,000 |
+| `smith` with everything | 87 and 145,000 | 15 and 62,000 |
+| `sport` | 70 and 124,000 | 15 and 51,000 |
+| roof off | 181 and 148,000 | 13 and 68,000 |
+
+Those count her shadow, which is 2 of the calls and 8,000 to 12,000 of the triangles (it was 41,000 for the car as found). With the lamps up it is one call and 3,000 triangles more.
+
+**The same car.** `scripts/runs/road_car.js` dresses her in the garage, drives her out, compares the two dot by dot from the road's own camera, and looks whether the garage's car is as it was when she is home. Of 329,160 dots, 200 to 1,000 differ by more than 8 of 255 behind her, and at most 17 by more than 64: single dots along the outlines and the joints, and the soft edge of the shadow. From three metres off, at the front wheel, where the road's camera never is, it is up to 1,400 and 50.
+
+A change of parts costs about 0.4 seconds of work (on a machine without a graphics chip). The garage does it 2.5 ms a frame once the valley is made (`lay` in `src/labs/garageLab.ts`), and only what is left of it is done as she drives out.
+
 ### The new sheet's prompts
 
 Attach `art/reference/car/sheet.jpg`. Two images, the second asked for in the same chat as the first.

@@ -1,7 +1,7 @@
-import { atOnce, type Steps } from '../steps';
+import type { Steps } from '../steps';
 
 /**
- * Fewer faces for a shape that is only seen as an edge or as a shadow: places are left out one after another wherever the
+ * Fewer faces for a shape that is only seen from some way off, as an edge, or as a shadow: places are left out one after another wherever the
  * shape stays within a hair of what it was. What comes back is a new list of faces over the same corners, so several
  * lists can share one set of them, and nothing about a corner changes.
  *
@@ -19,10 +19,7 @@ export interface Thinned {
   least?: number;
 }
 
-/** `at` are the corners' places, `faces` the ways they look (any length), `index` which three make a face. */
-export const thin = (...of: Parameters<typeof thinning>): Uint32Array => atOnce(thinning(...of));
-
-/** The same, a little at a time. */
+/** `at` are the corners' places, `faces` the ways they look (any length), `index` which three make a face. Some tenths of a second for the whole car: a little at a time. */
 export function* thinning(at: ArrayLike<number>, faces: ArrayLike<number>, index: ArrayLike<number>, { within, alike, shut, least = 0 }: Thinned): Steps<Uint32Array> {
   const many = at.length / 3;
   let tri = Uint32Array.from(index);
