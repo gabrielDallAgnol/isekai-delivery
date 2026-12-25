@@ -258,7 +258,10 @@ export function makeCarLamps(ground: (x: number, z: number) => number = () => 0)
         at.copy(TAIL[i]).applyMatrix4(car.matrixWorld);
         places.setXYZW(i, at.x, at.y, at.z, 0.62 + 0.5 * braked);
         tints.setXYZW(i, 1, 0.07, 0.03, Math.max(0.5 * dusk, 0.25 * braked) + 0.7 * braked * (0.4 + 0.6 * night));
-        at.copy(HEAD[i]).applyMatrix4(car.matrixWorld);
+        at.copy(HEAD[i]);
+        const up = car.userData.lampAt as readonly [number, number, number] | undefined;
+        if (up) at.set(Math.sign(at.x) * up[0], up[1], -up[2] - 0.05);
+        at.applyMatrix4(car.matrixWorld);
         places.setXYZW(2 + i, at.x, at.y, at.z, 0.95);
         tints.setXYZW(2 + i, colour.r, colour.g, colour.b, 0.9 * dusk);
       }

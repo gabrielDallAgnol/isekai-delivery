@@ -253,7 +253,7 @@ export function dress(car: Car, name: CarName = 'coupe', opens = false): Looks {
   const worn = new Map<LookName, THREE.Group>();
   const put = (look: LookName, option: string): void => {
     // (A car made of panels has these cut to fit it, or goes without: none of the old ones is hung on it.)
-    if (made && ['front', 'sides', 'rear', 'arches'].includes(look)) return;
+    if (made && ['front', 'sides', 'rear', 'arches', 'lamps'].includes(look)) return;
     const id = `${look}/${option}${fits ? fitsBeside(look, cut) : ''}`;
     if (!shapes.has(id)) {
       const bits = (fits && fit(look, option, shape, cut)) || bolt(look, option, shape, spec);
@@ -498,7 +498,9 @@ export function dress(car: Car, name: CarName = 'coupe', opens = false): Looks {
         for (const geometry of shells) move(geometry);
         drawLines(cut);
       }
-      made?.wear({ wing: wears.wing === 'own' ? 'own' : 'none', exhaust: wears.exhaust === 'own' ? 'own' : 'none' });
+      made?.wear({ wing: wears.wing === 'own' ? 'own' : 'none', exhaust: wears.exhaust === 'own' ? 'own' : 'none', lamps: wears.lamps });
+      // (Where the light on the road's side of things comes from: the lamps, when they are up.)
+      if (made) car.group.userData.lampAt = wears.lamps === 'own' ? undefined : made.lampAt;
       for (const look of SHAPED) put(look, wears[look]);
       for (const { mesh, all, without } of wings) mesh.geometry.setIndex(wears.wing === 'own' ? all : without);
       if (panels) panels.topless = (open = wears.top === 'off' && wears.roof === 'none') && !carries;

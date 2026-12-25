@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { addInk, inkMaterial, toonMaterial } from '../../look/toon';
 import { lineMaterial, TOUGE_LINE, tougeMade } from '../touge';
-import { fixed, OWN, PIECES, type Piece, type Pieces, type Slot } from './coupe';
+import { fixed, LAMP_UP, MORE, OWN, PIECES, type Piece, type Pieces, type Slot } from './coupe';
 import { Sheet } from './sheet';
 
 /**
@@ -13,7 +13,9 @@ import { Sheet } from './sheet';
 export interface Made {
   /** The whole car, shut. Its ink and its lines hang on it. */
   whole: THREE.Mesh;
-  /** The parts to wear in each slot: its own where nothing is said, `none` for an empty slot. */
+  /** Its left head lamp when that is up, in the body's metres. */
+  lampAt: readonly [number, number, number];
+  /** The parts to wear in each slot, by name: its own where nothing is said or there is none of that name, `none` for an empty slot. */
   wear(parts: Partial<Record<Slot, string>>): void;
   /** One piece by itself, kept up to date as other parts are worn. `then` is called with its shape, and the thickness of its edges, each time those are new. */
   piece(name: Piece, then: (geometry: THREE.BufferGeometry, edges: THREE.BufferGeometry) => void): THREE.Mesh;
@@ -67,12 +69,16 @@ export function makeCoupe(): Made {
   whole.name = 'made';
   const made: Made = {
     whole,
+    lampAt: LAMP_UP,
     wear(asked) {
-      const ids = SLOTS.map((slot) => `${slot}/${asked[slot] ?? 'own'}`);
+      const ids = SLOTS.map((slot) => {
+        const id = asked[slot] ?? 'own';
+        return `${slot}/${id === 'none' || MORE[slot]?.[id] ? id : 'own'}`;
+      });
       if (ids.join() === as) return;
       as = ids.join();
       worn = [parts('fixed', fixed)];
-      SLOTS.forEach((slot, i) => ids[i].endsWith('/none') || worn.push(parts(`${slot}/own`, OWN[slot])));
+      SLOTS.forEach((slot, i) => ids[i].endsWith('/none') || worn.push(parts(ids[i], MORE[slot]?.[ids[i].split('/')[1]] ?? OWN[slot])));
       shown.forEach(refresh);
     },
     piece(name, then) {

@@ -105,6 +105,8 @@ export const STUFF = {
   steel: stuff(0x9ba0a4),
   lens: stuff(0xc9ccca),
   lensCore: stuff(0xf1f1ec),
+  yellow: stuff(0xe9ae35),
+  yellowCore: stuff(0xffdc7c),
   /** The dark red glass over the tail lamps. */
   lamp: stuff(0x5e1512, 0.22),
   red: stuff(0xa3191b),
@@ -290,6 +292,28 @@ export class Sheet {
     all(this.lineAt, other.lineAt);
     all(this.lineOut, other.lineOut);
     all(this.lineIndex, other.lineIndex, line);
+  }
+  /** The same, turned or moved on the left side of the car, and its mirror image on the right. */
+  turned(by: THREE.Matrix4): Sheet {
+    const out = new Sheet();
+    out.add(this);
+    const other = new THREE.Matrix4().makeScale(-1, 1, 1);
+    const right = other.clone().multiply(by).multiply(other);
+    const v = new THREE.Vector3();
+    const move = (list: number[], at: number[], way: boolean): number[] => {
+      const moved: number[] = [];
+      for (let i = 0; i < list.length; i += 3) {
+        const m = at[i] < 0 ? right : by;
+        v.set(list[i], list[i + 1], list[i + 2]);
+        if (way) v.transformDirection(m).multiplyScalar(Math.hypot(list[i], list[i + 1], list[i + 2]));
+        else v.applyMatrix4(m);
+        moved.push(v.x, v.y, v.z);
+      }
+      return moved;
+    };
+    [out.face, out.swell, out.at] = [move(out.face, out.at, true), move(out.swell, out.at, true), move(out.at, out.at, false)];
+    [out.lineOut, out.lineAt, out.edges] = [move(out.lineOut, out.lineAt, true), move(out.lineAt, out.lineAt, false), move(out.edges, out.edges, false)];
+    return out;
   }
   skinGeometry(): THREE.BufferGeometry {
     const g = new THREE.BufferGeometry();

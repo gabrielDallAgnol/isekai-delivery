@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { curve, ease, facing, together, within, type Skin, type V3 } from './skin';
+import { curve, ease, facing, settle, together, within, type Skin, type V3 } from './skin';
 import { back, beside, chain, from, joint, round, seen, Sheet, STUFF, VIEWS, type Path, type Side, type Stuff } from './sheet';
 
 /**
@@ -188,6 +188,7 @@ const closed = (path: Path): Path => [...path, path[0]];
 const ring = (view: (x: number, y: number) => V3, x: number, y: number, r: number, many = 28): Path => Array.from({ length: many }, (_, i) => { const a = (i / many) * Math.PI * 2; return view(x + Math.cos(a) * r, y + Math.sin(a) * r); });
 
 /** An edge turned in, so that it has thickness: a strip going `by` from it, which looks `way`. */
+const drop = (path: Path, deep: number): Path => path.map((p) => { const n = facing(SKIN, p); return [p[0] - n[0] * deep, p[1] - n[1] * deep, p[2] - n[2] * deep]; });
 function turnIn(sheet: Sheet, path: Path, by: V3, way: V3, as: Stuff = STUFF.dark, sides?: Side[]): void {
   sheet.strip(path, path.map((p): V3 => [Math.max(0, p[0] + by[0]), p[1] + by[1], p[2] + by[2]]), { skin: SKIN, as, sides }, () => way, 1, true);
 }
@@ -263,14 +264,11 @@ export function fixed({ shell, left, right, leftGlass, rightGlass, boot, roof }:
 }
 
 /** The parts that can be changed, as the car came with them. Each takes its place between the same joints. */
-export type Slot = 'bonnet' | 'arches' | 'sides' | 'front' | 'rear' | 'wing' | 'exhaust' | 'mirrors';
+export type Slot = 'bonnet' | 'arches' | 'sides' | 'front' | 'rear' | 'wing' | 'exhaust' | 'mirrors' | 'lamps';
 export const OWN: Record<Slot, (into: Pieces) => void> = {
   bonnet({ bonnet }) {
-    const lid = chain(lidTop, lidOut, lidFoot);
     bonnet.panel(chain(noseLine, lidTop, bonnetSide, back(bonnetBack)), VIEWS.top, paint);
-    bonnet.panel(lid, VIEWS.front, { ...paint, inlaid: true });
     bonnet.line(noseLine, SKIN, INK.joint);
-    bonnet.line(lid, SKIN, INK.bold);
     bonnet.line(bonnetSide, SKIN, INK.joint);
     bonnet.line(bonnetBack, SKIN, INK.bold);
   },
@@ -306,7 +304,6 @@ export const OWN: Record<Slot, (into: Pieces) => void> = {
     const slot = on(F(0.575, 0.38), F(0.65, 0.384), F(0.69, 0.38), F(0.702, 0.36), F(0.69, 0.32), F(0.662, 0.288), F(0.62, 0.274), F(0.575, 0.272), F(0.572, 0.326), F(0.575, 0.38));
     shell.panel(chain(noseLine, back(lidFoot), wingDrop, wingFoot, side, back(chin), back(mouth)), LOOK.nose, turning, [pocket]);
     const sunk = { skin: SKIN, deep: 0.03 };
-    const drop = (path: Path, deep: number): Path => path.map((p) => { const n = facing(SKIN, p); return [p[0] - n[0] * deep, p[1] - n[1] * deep, p[2] - n[2] * deep]; });
     for (const [edge, inner] of [[mouth, throat], [pocket, pocket]] as Array<[Path, Path]>) {
       const to = edge === inner ? drop(inner, sunk.deep) : drop(resample(inner, edge.length), sunk.deep);
       const middle: V3 = edge === mouth ? [0, 0.32, 2.1] : [0.57, 0.32, 2.0];
@@ -355,6 +352,12 @@ export const OWN: Record<Slot, (into: Pieces) => void> = {
   mirrors(into) {
     mirror(into);
   },
+  /** The lamps' lids belong to the body: they stay where they are when the bonnet opens. */
+  lamps({ shell }) {
+    shell.panel(LID, VIEWS.front, paint);
+    shell.line(LID, SKIN, INK.bold);
+    bucket(shell);
+  },
   wing({ boot }) {
     wing(boot);
   },
@@ -366,6 +369,88 @@ export const OWN: Record<Slot, (into: Pieces) => void> = {
       shell.solid(new THREE.CircleGeometry(0.033, 24).rotateY(Math.PI).translate(x, y, z - 0.112), STUFF.dark);
     }
     shell.solid(new THREE.CapsuleGeometry(0.085, 0.16, 6, 16).rotateZ(Math.PI / 2).scale(1, 0.8, 1.9).translate(-0.5, 0.25, -1.86), STUFF.under);
+  },
+};
+
+// ---- The lamps that lift. The lid itself tips up on a hinge at its back edge, and under it hangs a black housing with the lamp in it.
+const LID = chain(lidTop, lidOut, lidFoot);
+const LID_MIDDLE: V3 = [0.565, 0.7, 1.95];
+const HINGE = { y: 0.75, z: 1.8 };
+/** How far up they go. */
+const RISE = { up: 25, sleepy: 13 };
+/** Where the lamp is when it is up, in the body's metres (its left one). */
+export const LAMP_UP: V3 = [0.56, 0.68, 2.08];
+const tip = (degrees: number): THREE.Matrix4 =>
+  new THREE.Matrix4().makeTranslation(0, HINGE.y, HINGE.z).multiply(new THREE.Matrix4().makeRotationX((-degrees * Math.PI) / 180)).multiply(new THREE.Matrix4().makeTranslation(0, -HINGE.y, -HINGE.z));
+/** Drawn in toward the middle of the lid by a part of the way, still on the skin. */
+const drawnIn = (path: Path, by: number): Path => path.map((p) => settle(SKIN, [p[0] + (LID_MIDDLE[0] - p[0]) * by, p[1] + (LID_MIDDLE[1] - p[1]) * by, p[2] + (LID_MIDDLE[2] - p[2]) * by]));
+const lowered = (path: Path, by: number): Path => path.map(([x, y, z]) => [x, y - by, z]);
+/** A wall between two paths, that looks away from the middle of the lid (1) or toward it (-1). */
+function wall(sheet: Sheet, one: Path, two: Path, as: Stuff, out: 1 | -1, ink = false): void {
+  const looks = one.map((p, i): V3 => {
+    const [a, b] = [one[Math.max(0, i - 1)], one[Math.min(one.length - 1, i + 1)]];
+    const along = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    const down = new THREE.Vector3(two[i][0] - p[0], two[i][1] - p[1], two[i][2] - p[2]);
+    const n = along.cross(down).normalize();
+    const away = n.x * (p[0] - LID_MIDDLE[0]) + n.z * (p[2] - LID_MIDDLE[2]) >= 0 ? out : -out;
+    return [n.x * away, n.y * away, n.z * away];
+  });
+  sheet.strip(one, two, { skin: SKIN, as }, (t) => looks[Math.round(t * (one.length - 1))], 1, ink);
+}
+/** The side of the lamp's box that shows when the bonnet is open. */
+function bucket(sheet: Sheet): void {
+  wall(sheet, lidTop, lowered(lidTop, 0.2), STUFF.paint, 1);
+}
+/** The lamps up, `degrees` of the way. */
+function popUp({ shell }: Pieces, degrees: number, glass: Stuff, core: Stuff): void {
+  // The hole the lid leaves, and the dark in it.
+  const sunk = drop(LID, 0.07);
+  shell.line(LID, SKIN, INK.bold);
+  wall(shell, LID, sunk, STUFF.dark, -1);
+  shell.panel(LID, VIEWS.front, { skin: SKIN, as: STUFF.dark, deep: 0.07 });
+  bucket(shell);
+  // The lid and what hangs under it, made as it is when it is right up.
+  const up = tip(RISE.up);
+  const raised = (path: Path): Path => path.map((p) => new THREE.Vector3(...p).applyMatrix4(up).toArray() as V3);
+  const lid = new Sheet();
+  lid.panel(LID, VIEWS.front, { ...paint, inlaid: true });
+  lid.line(LID, SKIN, INK.bold);
+  const pod = lid.turned(up);
+  const side = chain(lidTop, lidOut);
+  wall(pod, raised(side), lowered(drawnIn(side, 0.05), 0.14), STUFF.paint, 1, true);
+  // The black face, set back a little under the lid's front edge: more if it is not right up, or it would come through the nose.
+  const set = degrees === RISE.up ? 0.022 : 0.05;
+  const top = raised(drawnIn(lidFoot, 0.06)).map(([x, y, z]): V3 => [x, y - 0.008, z - set]);
+  const foot = lowered(drawnIn(lidFoot, 0.1), 0.14).map(([x, y, z]): V3 => [x, y, z - set + 0.022]);
+  pod.strip(raised(lidFoot), top, { skin: SKIN, as: STUFF.dark }, () => [0, -1, 0]);
+  wall(pod, top, foot, STUFF.dark, 1);
+  // The lamp: a bright frame, and the glass in it.
+  const yaw = 0.3;
+  const looks = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+  const [w, h] = [0.094, 0.05];
+  const middle = new THREE.Vector3(...LAMP_UP);
+  const out = Math.max(...[...top, ...foot].filter((p) => Math.abs(p[0] - middle.x) < w).map((p) => looks.dot(new THREE.Vector3(...p).sub(middle))));
+  middle.addScaledVector(looks, out + 0.004);
+  const lay = (half: number, high: number, r: number, deep: number, thick = 0): THREE.BufferGeometry => {
+    const flat = new THREE.Shape();
+    flat.moveTo(-half + r, -high).lineTo(half - r, -high).quadraticCurveTo(half, -high, half, -high + r).lineTo(half, high - r).quadraticCurveTo(half, high, half - r, high).lineTo(-half + r, high).quadraticCurveTo(-half, high, -half, high - r).lineTo(-half, -high + r).quadraticCurveTo(-half, -high, -half + r, -high);
+    const g = thick ? new THREE.ExtrudeGeometry(flat, { depth: thick, bevelEnabled: false, curveSegments: 5 }) : new THREE.ShapeGeometry(flat, 5);
+    return g.translate(0, 0, deep).rotateY(yaw).translate(middle.x, middle.y, middle.z);
+  };
+  for (const s of [false, true]) {
+    pod.solid(lay(w, h, 0.02, -0.02, 0.028), STUFF.steel, s);
+    pod.solid(lay(w - 0.007, h - 0.007, 0.015, 0.0095), STUFF.dark, s);
+    pod.solid(lay(w - 0.011, h - 0.011, 0.012, 0.011), glass, s);
+    pod.solid(lay(0.034, h - 0.018, 0.026, 0.0125), core, s);
+  }
+  shell.add(degrees === RISE.up ? pod : pod.turned(tip(degrees - RISE.up)));
+}
+/** What else there is to put in a slot, by the name it has in the garage. */
+export const MORE: Partial<Record<Slot, Record<string, (into: Pieces) => void>>> = {
+  lamps: {
+    up: (into) => popUp(into, RISE.up, STUFF.lens, STUFF.lensCore),
+    sleepy: (into) => popUp(into, RISE.sleepy, STUFF.lens, STUFF.lensCore),
+    yellow: (into) => popUp(into, RISE.up, STUFF.yellow, STUFF.yellowCore),
   },
 };
 

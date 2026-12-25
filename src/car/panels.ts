@@ -431,8 +431,10 @@ export function cutPanels(body: THREE.Object3D, whole: THREE.Mesh, shape: Shape,
   }
   round(bay, 0.055, 0.56, [0.34, 0.58, 1.34], 'steel', 'z');
   for (const [x, r] of [[0, 0.085], [0.1, 0.05], [-0.11, 0.05]]) round(bay, r, 0.035, [x, 0.5 + (x ? 0.1 : 0), 1.7], 'black', 'z');
-  block(bay, [0.98, 0.3, 0.06], [0, 0.55, 1.92], 'black');
-  block(bay, [1.0, 0.035, 0.085], [0, 0.71, 1.92], 'steel');
+  // (On the car made of panels it ends between the lamps, whose lids stay on the body.)
+  const across = made ? 0.8 : 0.98;
+  block(bay, [across, 0.3, 0.06], [0, 0.55, 1.92], 'black');
+  block(bay, [across + 0.02, 0.035, 0.085], [0, 0.71, 1.92], 'steel');
   block(bay, [0.2, 0.18, 0.15], [0.47, 0.64, 1.02], 'black');
   for (const x of [0.42, 0.52]) round(bay, 0.013, 0.02, [x, 0.74, 1.02], 'brass', 'y', 0.003);
   const plainBox = block(bay, [0.22, 0.2, 0.26], [-0.45, 0.6, 1.62], 'black');

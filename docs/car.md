@@ -140,11 +140,13 @@ It is read from no file. The body is one smooth surface made of a few curves tra
 | This car: its curves, its joints, its fixed body (`fixed`) and the parts it came with (`OWN`) | `src/car/maker/coupe.ts` |
 | Putting it together, the pieces that open, and its wheels | `src/car/maker/made.ts` |
 
-**Slots.** Bonnet, arches, sides, front, rear, wing, exhaust, mirrors. What the car came with is only the first choice in each. A part takes the place of what was there, so nothing is hidden under anything. A part's edges are the car's named joints; a wide arch is a whole panel cut from a surface that swells between them (`skinOf`), and only a true cut gets lines of its own.
+**Slots.** Bonnet, arches, sides, front, rear, wing, exhaust, mirrors, lamps. What the car came with is only the first choice in each; the others are in `MORE`. A part takes the place of what was there, so nothing is hidden under anything. A part's edges are the car's named joints; a wide arch is a whole panel cut from a surface that swells between them (`skinOf`), and only a true cut gets lines of its own.
 
 **Another car** is another file like `coupe.ts`: its curves and joints from its own drawing, and the same slots.
 
-**What is there and what is not.** Doors, bonnet and boot open, the roof comes off, and paint, patterns, wheels, stance and lamps work. There are no kits for it yet: the garage leaves those rows out (`UNMADE` in `src/garage/shop.ts`). Wings, exhausts, bonnets and raised lamps are still the old ones, set on it by measure, until they are made anew. The sheet has no view from above, so how the bonnet and roof curve across is an estimate. It is about 79,000 triangles to draw with its ink (43,000 for the usual car, 59,000 for the first trial), and has not been timed on a phone.
+**The lamps that lift** are made as the owner's two photos of a real car show them (how it works is borrowed, not its shape). The lids belong to the body, so they stay when the bonnet opens. Up, the painted lid itself tips on a hinge at its back edge, and a black housing with a square lamp hangs under it (`popUp` in `coupe.ts`; how far is `RISE`). At night the glow is put where the lamp is.
+
+**What is there and what is not.** Doors, bonnet and boot open, the roof comes off, and paint, patterns, wheels, stance and lamps work. There are no kits for it yet: the garage leaves those rows out (`UNMADE` in `src/garage/shop.ts`). Wings, exhausts and bonnets are still the old ones, set on it by measure, until they are made anew. The sheet has no view from above, so how the bonnet and roof curve across is an estimate. It is about 79,000 triangles to draw with its ink (43,000 for the usual car, 59,000 for the first trial), and has not been timed on a phone.
 
 **What is next**: the owner says whether the shape is right. Then two very different kits, Street and Broad, to prove the slots; then Pass, Trail and Smith's; then a second car. It becomes the usual car when the owner prefers it.
 
