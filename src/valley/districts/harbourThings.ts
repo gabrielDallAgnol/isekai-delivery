@@ -1,10 +1,9 @@
 import * as THREE from 'three';
 import type { TownBuilder } from '../../town/builder';
-import { bale, INDIGO, MADDER, MOSS, within } from '../../town/props';
-import { cedarBall } from '../dressHousesKinds';
+import { bale, INDIGO, MADDER, MOSS, PERSIMMON, within } from '../../town/props';
 import type { Stood } from '../dressStreetGround';
 import { bar, block, BOLD, DARK, disc, dyed, lend, lid, LINE, PALE, ROPE, round, sheet, slight, STRAW, tiled, TIMBER, turned, WOOD } from '../dressStreetShapes';
-import { lampion, UNDYED } from '../dressStreetThings';
+import { clothLine, lampion, onCanes, UNDYED } from '../dressStreetThings';
 
 /**
  * What only the harbour has: the goods by which its nine streets are told apart, and what stands under the willows of the
@@ -143,14 +142,26 @@ export function hungNet(b: TownBuilder, at: THREE.Matrix4, wide: number, dye: nu
 
 // ---- Sake Street.
 
+const CEDAR = 0x6b7a3c;
+/** One such ball, hanging from its place. */
+const cedar1 = () =>
+  lend('great cedar ball', () => {
+    const twigs = new THREE.IcosahedronGeometry(0.56, 1);
+    twigs.setAttribute('normal', twigs.getAttribute('position').clone());
+    twigs.normalizeNormals();
+    return twigs.translate(0, -0.83, 0);
+  });
 /** What a brewer hangs out when the new sake is ready: a ball of cedar as large as a cask, on an arm from a tall post (about 90). */
 function cedarSign(b: TownBuilder, at: THREE.Matrix4): void {
   b.things.part('post', at, 3.6);
   b.add(block(0.18, 3.9, 0.18), TIMBER(b), at, LINE);
   b.add(block(0.14, 0.14, 1.5, 0, 3.55, 0.6), TIMBER(b), at, LINE);
   b.add(bar([0, 2.9, 0.05], [0, 3.55, 0.75], 0.09), TIMBER(b), at);
-  const ball = at.clone().multiply(new THREE.Matrix4().makeTranslation(0, 3.6, 1.1)).multiply(new THREE.Matrix4().makeScale(1.7, 1.7, 1.7));
-  cedarBall(b, ball);
+  // (Rounder than the ones that hang at doors, since a car goes by right under it, and of last winter's green.)
+  slight(b, bar([0, 3.1, 1.1], [0, 3.55, 1.1], 0.05, 3), ROPE(b), at);
+  b.things.part('lantern', within(at, 0, 1.1, 0, 3.1), 2, 0);
+  b.add(cedar1().translate(0, 3.45, 1.1), b.flat(CEDAR, 0.12, 0.05), at, LINE);
+  b.add(round(0.62, 0.1, 0.34, 6, 3.1).translate(0, 0, 1.1), STRAW(b), at, LINE);
 }
 
 // ---- Barrel Street.
@@ -209,9 +220,89 @@ export function pilotPoles(b: TownBuilder, at: THREE.Matrix4, highs: number[], d
   });
 }
 
+// ---- Over the streets: what a street is known by, strung across it where it is read from a hundred metres off. Its foot is higher than any load.
+
+const MIDDLE = 5.9;
+const across = (b: TownBuilder, at: THREE.Matrix4, half: number) => b.add(bar([-half - 0.15, MIDDLE, 0], [half + 0.15, MIDDLE, 0], 0.13, 5), WOOD(b), at, LINE);
+
+/** Hanks of new rope on a cane. */
+function hanksOver(b: TownBuilder, at: THREE.Matrix4, half: number): void {
+  across(b, at, half);
+  const ring = () => lend('hank', () => new THREE.TorusGeometry(0.5, 0.15, 5, 9).scale(0.78, 1.1, 1).translate(0, -0.52, 0));
+  for (let i = 0; i < 5; i++) {
+    const here = within(at, (i - 2) * (half / 2.8), 0, 0.25 * ((i % 2) - 0.5), MIDDLE);
+    b.things.part('bale', within(here, 0, 0, 0, -1));
+    b.add(ring(), STRAW(b), here, LINE);
+    dyed(b, block(0.2, 0.16, 0.4, 0, -1.12, 0), MOSS, here, LINE);
+  }
+}
+/** A sail drawn up wet to its yard: lengths of a dye and of undyed cloth, gathered into a belly. */
+function sailOver(b: TownBuilder, at: THREE.Matrix4, half: number): void {
+  across(b, at, half);
+  const n = 7;
+  const each = (half * 1.72) / n;
+  for (let i = 0; i < n; i++) {
+    const here = within(at, (i - 3) * each, 0, 0, MIDDLE);
+    const dye = i % 2 ? INDIGO : UNDYED;
+    b.things.part('curtain', here, each, 1.5, dye, 0);
+    const long = 1.05 + 0.12 * Math.sin(i * 2);
+    dyed(b, sheet(each - 0.02, long, 0, 0).rotateX(-0.22), dye, here);
+    dyed(b, turned([[0.02, -each / 2], [0.2, -each * 0.3], [0.2, each * 0.3], [0.02, each / 2]], 5).rotateZ(Math.PI / 2).translate(0, -long, 0.22), dye, here, LINE);
+  }
+}
+/** An iron anchor for a sign, between two persimmon cloths. */
+function anchorOver(b: TownBuilder, at: THREE.Matrix4, half: number): void {
+  across(b, at, half);
+  anchor(b, within(at, 0, 0, 0.6, MIDDLE - 1.75), 1.5, 0);
+  for (const s of [-1, 1])
+    for (const k of [0, 1]) {
+      const here = within(at, s * (1.55 + k * 1.15), 0, 0, MIDDLE);
+      b.things.part('curtain', here, 1.1, 1.2, PERSIMMON, 0);
+      dyed(b, sheet(1.1, k ? 0.85 : 1.15, 0, 0), k ? UNDYED : PERSIMMON, here);
+    }
+}
+/** Tea chests' papers, hung up to dry: short cloths of moss and madder. */
+function papersOver(b: TownBuilder, at: THREE.Matrix4, half: number): void {
+  clothLine(b, at, half, MIDDLE, MIDDLE, [MOSS, UNDYED, MADDER, UNDYED, MOSS, UNDYED, MADDER], 1.2, 0.25);
+  b.things.part('curtain', within(at, 0, 0, 0, MIDDLE), half * 1.7, 1.2, MOSS, 0);
+}
+/** A net drawn up over the street to dry, with its floats along its foot. */
+function netOver(b: TownBuilder, at: THREE.Matrix4, half: number): void {
+  b.things.part('curtain', within(at, 0, 0, 0, MIDDLE), half * 1.8, 1.4, PERSIMMON, 0);
+  const n = 12;
+  const on = (i: number, j: number) => {
+    const t = i / n;
+    const dip = 4 * t * (1 - t);
+    return [(t - 0.5) * 2 * half, MIDDLE - 0.35 * dip - (j / 3) * (0.35 + 0.95 * dip), 0.12 * j];
+  };
+  const cord = b.cloth(PERSIMMON);
+  for (let j = 0; j <= 3; j++) for (let i = 0; i < n; i += 2) b.add(bar(on(i, j), on(i + 2, j), j % 3 ? 0.045 : 0.09, 3), cord, at, 0, false, false);
+  for (let i = 1; i < n; i++) b.add(bar(on(i, 0), on(i, 3), 0.045, 3), cord, at, 0, false, false);
+  for (let i = 1; i < n; i++) {
+    const [x, y, z] = on(i, 3);
+    dyed(b, lend('net float', () => new THREE.OctahedronGeometry(0.15)).translate(x, y - 0.05, z), i % 2 ? INDIGO : UNDYED, at, LINE);
+  }
+}
+/** Balls of cedar on a cane, a lantern on either side of each. */
+function cedarOver(b: TownBuilder, at: THREE.Matrix4, half: number): void {
+  across(b, at, half);
+  for (const x of [-0.5, 0.5]) {
+    const here = within(at, x * half, 0, 0, MIDDLE);
+    b.things.part('lantern', here, 2, 0);
+    b.add(cedar1(), b.flat(CEDAR, 0.12, 0.05), here, LINE);
+    b.add(round(0.62, 0.1, 0.34, 6, -0.42), STRAW(b), here, LINE);
+  }
+  for (const x of [-0.8, 0, 0.8]) lampion(b, within(at, x * half, 0, 0, MIDDLE), 2, LINE);
+}
+
+const OVER = { hanks: hanksOver, sail: sailOver, anchor: anchorOver, papers: papersOver, net: netOver, cedar: cedarOver };
+export type Overhead = keyof typeof OVER;
+/** One of them, on two canes `half` metres to either side of the street's middle: they give way, and all of it comes down. */
+export const over = (what: Overhead, half: number): Stood[] => [{ make: (b, at) => onCanes(b, at, half, MIDDLE, () => OVER[what](b, at, half)), weighs: what === 'net' ? 420 : 520, itself: true, feet: [[-half, 0, 0.15], [half, 0, 0.15]] }];
+
 // ---- Under the willows.
 
-/** A young willow in a great tub: a green shower taller than a house's door, which a car goes through like a curtain (about 250). */
+/** A young willow in a great tub: a green shower taller than a house's door, which a car goes through like a curtain (about 900). */
 export function tubWillow(b: TownBuilder, at: THREE.Matrix4): void {
   b.things.part('tub', at);
   b.things.part('pine', within(at, 0, 0, 0, 0.6));
@@ -222,23 +313,35 @@ export function tubWillow(b: TownBuilder, at: THREE.Matrix4): void {
   b.add(lid(0.75, 9, 0.64), DARK(b), at, 0, false);
   b.add(bar([0, 0.5, 0], [0.25, 2.3, 0.1], 0.3, 5, 0.22), TIMBER(b), at, LINE);
   b.add(bar([0.25, 2.25, 0.1], [-0.05, 4.2, 0], 0.22, 5, 0.1), TIMBER(b), at, LINE);
-  const fall = (name: string, sides: number, out: number, top: number, low: number) =>
+  // Its strands: each goes up out of the crown, over, and hangs to a point, some of them nearly to the tub.
+  const strands = (name: string, many: number, out: number, top: number, from: number) =>
     lend(name, () => {
-      const crown = new THREE.LatheGeometry([[out, low], [out * 1.02, low + (top - low) * 0.45], [out * 0.8, low + (top - low) * 0.8], [out * 0.35, top - 0.08], [0.02, top]].map(([r, y]) => new THREE.Vector2(r, y)), sides);
-      const p = crown.getAttribute('position');
-      // (Every second strand is longer, and they do not hang in a ring.)
-      for (let i = 0; i < p.count; i++) {
-        const k = Math.floor(i / 5) % sides;
-        const share = Math.max(0, 1 - (p.getY(i) - low) / (top - low));
-        const wide = 1 + share * (0.16 * Math.sin(k * 2.4) + (k % 2 ? -0.13 : 0.05));
-        p.setXYZ(i, p.getX(i) * wide, p.getY(i) + (i % 5 === 0 ? (k % 2 ? 0.85 : -0.15 + 0.3 * Math.sin(k * 1.7)) : 0), p.getZ(i) * wide);
+      const [pos, index]: [number[], number[]] = [[], []];
+      for (let i = 0; i < many; i++) {
+        const turn = ((i + from) / many) * Math.PI * 2;
+        const long = 1.35 + 0.5 * Math.sin(i * 2.4 + from * 5);
+        const far = out * (1 + 0.14 * Math.sin(i * 1.9));
+        // [out from the middle, height, half its width]
+        const rings = [[0.02, top, 0.2], [far * 0.6, top - 0.2, 0.46], [far, top - 0.9, 0.4], [far * 1.06, top - 2, 0.24], [far * 1.02, long, 0.02]];
+        const first = pos.length / 3;
+        for (const [r, y, w] of rings)
+          for (const [a, b] of [[-w, 0], [0, 0.16], [w, 0], [0, -0.16]]) pos.push(Math.cos(turn) * (r + b) - Math.sin(turn) * a, y + (r < far * 0.7 ? b : 0), Math.sin(turn) * (r + b) + Math.cos(turn) * a);
+        for (let k = 0; k + 1 < rings.length; k++)
+          for (let q = 0; q < 4; q++) {
+            const [a, b, c, d] = [first + k * 4 + q, first + k * 4 + ((q + 1) & 3), first + k * 4 + 4 + ((q + 1) & 3), first + k * 4 + 4 + q];
+            index.push(a, b, c, a, c, d);
+          }
       }
+      const crown = new THREE.BufferGeometry();
+      crown.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      crown.setAttribute('uv', new THREE.Float32BufferAttribute(new Array((pos.length / 3) * 2).fill(0), 2));
+      crown.setIndex(index);
       crown.computeVertexNormals();
       return crown;
     });
   const green = (tone: number) => b.leaves(tone, 0xb9a24a, 0.06);
-  b.add(fall('willow', 14, 1.55, 4.9, 1.45), green(0x86a04a), at, 0.04);
-  b.add(fall('willow over', 9, 0.95, 5.35, 3.1).translate(-0.35, 0, 0.3), green(0x9ab458), at, 0.04);
+  b.add(strands('willow', 13, 1.35, 4.75, 0), green(0x7d9a48), at);
+  b.add(strands('willow over', 9, 0.92, 5.2, 0.5), green(0x93ad58), at);
 }
 
 /** A frame of lanterns, two rows of them under a little roof, for the evening walk under the willows: `wide` metres, higher than a car's lamps reach (about 90 a lantern). */
@@ -274,5 +377,5 @@ export const cedar: Stood[] = [{ make: cedarSign, weighs: 100, feet: [[0, 0, 0.2
 export const barrelsUp = (rows: number[], dye: number): Stood[] => [{ make: (b, at) => barrelStack(b, at, rows, dye), weighs: 96 * rows.reduce((a, n) => a + n), feet: line(-0.46 * rows[0] + 0.5, 0.46 * rows[0] - 0.5, 0.52) }];
 export const crane = (dye: number): Stood[] => [{ make: (b, at) => hoist(b, at, dye), weighs: 420, feet: [[0, 0, 0.3], [-0.95, -0.15, 0.2], [0.95, -0.15, 0.2]] }];
 export const poles = (highs: number[], dye = INDIGO): Stood[] => [{ make: (b, at) => pilotPoles(b, at, highs, dye), weighs: 175 * highs.length, feet: highs.map((_, i) => [(i - (highs.length - 1) / 2) * 1.05, 0.22 * (i % 2), 0.26]) }];
-export const willow: Stood[] = [{ make: tubWillow, weighs: 330, feet: [[0, 0, 0.8]] }];
+export const willow: Stood[] = [{ make: tubWillow, weighs: 1000, feet: [[0, 0, 0.8]] }];
 export const lanterns = (wide: number, dye: number): Stood[] => [{ make: (b, at) => lanternFrame(b, at, wide, dye), weighs: 120 + 130 * Math.round(wide / 0.75), feet: line(-wide / 2 + 0.1, wide / 2 - 0.1, 0.4) }];

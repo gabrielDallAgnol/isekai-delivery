@@ -8,7 +8,7 @@ import { flatBoat } from '../dressStreetSquares';
 import { UNDYED } from '../dressStreetThings';
 import { diceAt } from '../housesPlan';
 import type { District } from './district';
-import { barrelsUp, cedar, chests, crane, irons, lanterns, net, poles, ropeRack, ropes, sail, willow } from './harbourThings';
+import { barrelsUp, cedar, chests, crane, irons, lanterns, net, over, poles, ropeRack, ropes, sail, willow, type Overhead } from './harbourThings';
 
 /**
  * The merchants' and craftsmen's east, Willow Boulevard, the canal, the harbour quarter, the great quay, Fan Island.
@@ -36,6 +36,8 @@ interface Lane {
   pieces: Piece[];
   /** What reaches half across it, and where: metres along it from where it begins. */
   across?: Array<[at: number, things: Reach]>;
+  /** What hangs over it, every so many metres, the first of them ten metres in: whoever turns into it sees at once which street it is. */
+  above?: [Overhead, every: number];
 }
 
 function* layLane(ground: StreetGround, lane: Lane): Steps<void> {
@@ -48,6 +50,17 @@ function* layLane(ground: StreetGround, lane: Lane): Steps<void> {
     yield;
     const way = ground.on(road, axis, at);
     if (way) reach(ground, way, n % 2 ? 1 : -1, things);
+  }
+  for (let at = 14; lane.above && at < to - 8; ) {
+    yield;
+    const way = ground.on(road, axis, at);
+    if (!way || ground.meets(road, way.x, way.z, 3) || across.some(([mid]) => Math.abs(mid - at) < 10)) {
+      at += 4;
+      continue;
+    }
+    // (As wide as the walls let it. Its two canes stand against them.)
+    const hung = [5.6, 5.3, 5, 4.7].some((half) => [1, -1].every((s) => ground.clear(way.x - way.dz * half * s, way.z + way.dx * half * s, 0.15)) && ground.stand(way.x, way.z, facing(way.dx, way.dz), over(lane.above![0], half)));
+    at += hung ? lane.above[1] : 3;
   }
   let [side, k] = [1, 0];
   for (let at = lane.from ?? 10; at < to - 8; ) {
@@ -86,16 +99,16 @@ const RINGED: Reach = [...put(poles([4.6, 5.2, 4.4, 5]), -2.3), ...put(ropes([2,
 const SAILS = (dye: number): Reach => put(sail(3.8, dye), -2.5);
 
 const LANES: Lane[] = [
-  { name: 'Rope Street', every: 21, pieces: [[ropeRack(5), 0.62], [ropes([3, 2]), 0.62], [ropes([2, 1]), 0.62], [ropeRack(4), 0.62], [tall(INDIGO), 0.3], [ropes([3, 2, 1]), 0.62]] },
-  { name: 'Sail Street', every: 24, across: [[78, SAILS(INDIGO)], [163, SAILS(INDIGO)], [270, SAILS(INDIGO)], [371, SAILS(INDIGO)]], pieces: [[sail(5, INDIGO), 0.45], [ropes([2, 1]), 0.62], [sail(4.2, INDIGO), 0.45], [basketPile([3, 2]), 0.45], [sail(5.8, INDIGO), 0.45]] },
-  { name: 'Anchor Street', every: 23, pieces: [[irons(3), 0.75], [ropes([2, 1]), 0.62], [irons(2), 0.75], [tall(PERSIMMON), 0.3], [irons(3), 0.75], [trunks, 0.8]] },
-  { name: 'Tea Ship Street', every: 22, pieces: [[chests([4, 3, 2]), 0.5], [chests([3, 2]), 0.5], [cart('crates'), 0.8], [chests([4, 3]), 0.5], [chests([3, 2, 1]), 0.5]] },
-  { name: 'Net Street', every: 22, pieces: [[net(5, PERSIMMON), 0.45], [basketPile([4, 3]), 0.45], [net(4.2, PERSIMMON), 0.45], [net(5.6, PERSIMMON), 0.45], [basketPile([3, 2, 1]), 0.45]] },
+  { name: 'Rope Street', above: ['hanks', 52], every: 14, pieces: [[ropeRack(5), 0.62], [ropes([3, 2]), 0.62], [ropes([2, 1]), 0.62], [ropeRack(4), 0.62], [tall(MOSS), 0.3], [ropes([3, 2, 1]), 0.62], [ropeRack(5), 0.62], [ropes([3, 2]), 0.62], [tall(MOSS), 0.3]] },
+  { name: 'Sail Street', above: ['sail', 62], every: 16, across: [[78, SAILS(INDIGO)], [163, SAILS(INDIGO)], [270, SAILS(INDIGO)], [371, SAILS(INDIGO)]], pieces: [[sail(5, INDIGO), 0.45], [ropes([2, 1]), 0.62], [sail(4.2, INDIGO), 0.45], [basketPile([3, 2]), 0.45], [sail(5.8, INDIGO), 0.45]] },
+  { name: 'Anchor Street', above: ['anchor', 52], every: 15, pieces: [[irons(3), 0.75], [ropes([2, 1]), 0.62], [irons(2), 0.75], [tall(PERSIMMON), 0.3], [irons(3), 0.75], [tall(PERSIMMON), 0.3], [irons(2), 0.75], [ropes([3, 2]), 0.62]] },
+  { name: 'Tea Ship Street', above: ['papers', 52], every: 15, pieces: [[chests([4, 3, 2]), 0.5], [chests([3, 2]), 0.5], [tall(MOSS), 0.3], [chests([4, 3]), 0.5], [chests([3, 2, 1]), 0.5], [cart('crates'), 0.8], [tall(MOSS), 0.3]] },
+  { name: 'Net Street', above: ['net', 50], every: 16, pieces: [[net(5, PERSIMMON), 0.45], [basketPile([4, 3]), 0.45], [net(4.2, PERSIMMON), 0.45], [net(5.6, PERSIMMON), 0.45], [basketPile([3, 2, 1]), 0.45]] },
   // The four that cross them.
-  { name: 'Sake Street', every: 21, pieces: [[casks([4, 3, 2, 1]), 0.45], [cedar, 0.3], [casks([3, 2, 1]), 0.45], [casks([4, 3, 2]), 0.45], [cedar, 0.3]] },
-  { name: 'Barrel Street', every: 25, across: [[187, STACKED], [290, ROLLED], [393, STACKED], [495, ROLLED], [620, STACKED]], pieces: [[barrelsUp([5], PERSIMMON), 0.6], [barrelsUp([4, 3], PERSIMMON), 0.6], [barrelsUp([3, 2, 1], PERSIMMON), 0.6], [barrelsUp([6], PERSIMMON), 0.6], [tall(INDIGO), 0.3]] },
-  { name: 'Crane Street', every: 27, across: [[187, HOISTED], [290, CRATED], [393, HOISTED], [495, CRATED], [622, HOISTED]], pieces: [[bales([4, 3, 2]), 0.5], [crane(MOSS), 0.45], [bales([5, 4]), 0.5], [cart('bales'), 0.8], [crane(PERSIMMON), 0.45]] },
-  { name: 'Pilot Street', every: 26, across: [[187, RINGED], [290, RINGED], [393, RINGED], [495, RINGED], [598, RINGED]], pieces: [[poles([5.2, 4.6]), 0.4], [ropes([2, 1]), 0.62], [poles([4.8, 5.4, 4.6]), 0.4], [basketPile([3, 2]), 0.45]] },
+  { name: 'Sake Street', above: ['cedar', 52], every: 14, pieces: [[casks([4, 3, 2, 1]), 0.45], [cedar, 0.3], [casks([3, 2, 1]), 0.45], [casks([4, 3, 2]), 0.45], [cedar, 0.3]] },
+  { name: 'Barrel Street', every: 17, across: [[187, STACKED], [290, ROLLED], [393, STACKED], [495, ROLLED], [620, STACKED]], pieces: [[barrelsUp([5], PERSIMMON), 0.6], [barrelsUp([4, 3], PERSIMMON), 0.6], [barrelsUp([3, 2, 1], PERSIMMON), 0.6], [barrelsUp([6], PERSIMMON), 0.6], [tall(INDIGO), 0.3]] },
+  { name: 'Crane Street', every: 18, across: [[187, HOISTED], [290, CRATED], [393, HOISTED], [495, CRATED], [622, HOISTED]], pieces: [[bales([4, 3, 2]), 0.5], [crane(MOSS), 0.45], [bales([5, 4]), 0.5], [cart('bales'), 0.8], [crane(PERSIMMON), 0.45]] },
+  { name: 'Pilot Street', every: 17, across: [[187, RINGED], [290, RINGED], [393, RINGED], [495, RINGED], [598, RINGED]], pieces: [[poles([5.2, 4.6]), 0.4], [ropes([2, 1]), 0.62], [poles([4.8, 5.4, 4.6]), 0.4], [basketPile([3, 2]), 0.45]] },
 ];
 
 /** Where the five meet the four. */
@@ -199,8 +212,8 @@ function* layEast(ground: StreetGround): Steps<void> {
   yield* layRow(ground, { name: 'Long Street', axis: 'x', from: 500, to: 842, every: 22, over: 'lanterns', overEvery: 44, narrows: [[590, -1, [...put(cart('bales'), -0.6), ...put(bales([4, 3, 2]), -3.4, 0.4), ...put(tall(INDIGO), 0.7, -0.6)]], [710, 1, [...put(trunks, -0.95, 0.2), ...put(trunks, -4.7, -0.2), ...put(tall(INDIGO), 0.6, -0.7)]]], pieces: [[cart('bales'), 0.8], [trunks, 0.8], [casks([4, 3, 2]), 0.45], [stallOf('pots', INDIGO, MOSS), 1], [basketPile([4, 3, 2]), 0.45], [bales([5, 4, 3]), 0.5]] });
   yield* layRow(ground, { name: 'Paper Street', axis: 'x', from: 440, to: 806, every: 27, over: 'lanterns', overEvery: 40, pieces: [[boards, 0.95], [parasols, 0.8], [basketPile([3, 2, 1]), 0.45], [boards, 0.95], [water, 0.6]] });
   for (const name of ['Eel Street', 'Reed Street', 'Ferry Street']) yield* layLane(ground, { name, every: 20, pieces: BETWEEN });
-  yield* layLane(ground, { name: 'The diagonal', from: 200, every: 34, pieces: [[bales([4, 3, 2]), 0.5], [casks([3, 2]), 0.45], [cart('bales'), 0.8], [chests([3, 2]), 0.5]] });
-  yield* layLane(ground, { name: 'Blossom Street', every: 36, pieces: [[pine, 0.55], [casks([3, 2]), 0.45], [seat, 0.6]] });
+  yield* layLane(ground, { name: 'The diagonal', from: 200, every: 22, pieces: [[bales([4, 3, 2]), 0.5], [casks([3, 2]), 0.45], [cart('bales'), 0.8], [chests([3, 2]), 0.5]] });
+  yield* layLane(ground, { name: 'Blossom Street', every: 24, pieces: [[pine, 0.55], [casks([3, 2]), 0.45], [seat, 0.6]] });
   // The rice market, beside the canal: three great walls of bales with ways between them, and a line of lanterns over all.
   for (const [x, z, turn] of [[486, -655, 0.1], [492, -667, -0.15], [485, -680, 0.05]]) {
     yield;
