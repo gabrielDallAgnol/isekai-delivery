@@ -275,8 +275,8 @@ export function* boatSlip(k: Kit, _far: boolean, site: Site): Generator<void> {
 /** A heap of new salt, higher than a man. */
 function saltHeap(k: Kit, x: number, z: number, r: number, h: number): void {
   const y = k.floor(x, z);
-  k.rod(SALT, r, r * 0.42, h * 0.72, x, y - 0.15, z, 10, false);
-  k.rod(SALT, r * 0.42, 0.02, h * 0.28, x, y + h * 0.72 - 0.15, z, 10, false);
+  // (Round over the top, as anything lies that was poured.)
+  for (const [from, to, low, high] of [[1, 0.86, 0, 0.36], [0.86, 0.54, 0.36, 0.76], [0.54, 0.02, 0.76, 1]]) k.rod(SALT, r * from, r * to, h * (high - low), x, y + h * low - 0.15, z, 10, false);
 }
 /** The yard of the salt makers: a boiling house of thatch, open to the lane, its white heaps under it and before it, and pans of sea water drying on the ground. The lane is toward +z. */
 export function* saltYard(k: Kit): Generator<void> {
@@ -286,13 +286,13 @@ export function* saltYard(k: Kit): Generator<void> {
     k.gable({ w: 5, d: 4, y: 3, rise: 3.3, sag: 0.15, cols: 5, rows: 2, thick: 0.45, inset: 1 }, THATCH, DRIFT);
     k.paperLantern(1.8, 1.5, 2.9, 0.34, 1, 8);
   });
-  for (const [x, z, r, h] of [[-6.2, -1.2, 1.5, 2], [-2.8, -1.6, 1.6, 2.2]]) saltHeap(k, x, z, r, h), k.stopPost(x, z, r * 0.8);
+  for (const [x, z, r, h] of [[-6.2, -1.2, 1.6, 1.7], [-2.8, -1.6, 1.7, 1.9]]) saltHeap(k, x, z, r, h), k.stopPost(x, z, r * 0.8);
   yield;
   // Two great heaps in the open, white from as far as the ring road; and before them the pans: low frames of board with the
   // sea standing in them, one of them white already.
-  for (const [x, z, r, h] of [[3.2, -2.6, 1.9, 2.7], [7, -2.4, 1.7, 2.3]]) saltHeap(k, x, z, r, h), k.stopPost(x, z, r * 0.8);
-  k.beam(C.timberPale, [4.6, k.floor(4.6, -0.6), -0.6], [3.4, k.floor(3.2, -2.6) + 3, -1.9], 0.08, 0.08);
-  k.box(C.timberPale, 1, 0.12, 0.16, 3.4, k.floor(3.2, -2.6) + 2.95, -1.9);
+  for (const [x, z, r, h] of [[3.2, -2.6, 2.1, 2.3], [7.1, -2.4, 1.9, 1.9]]) saltHeap(k, x, z, r, h), k.stopPost(x, z, r * 0.8);
+  k.beam(C.timberPale, [4.6, k.floor(4.6, -0.6), -0.6], [3.4, k.floor(3.2, -2.6) + 2.5, -1.7], 0.08, 0.08);
+  k.box(C.timberPale, 1, 0.12, 0.16, 3.4, k.floor(3.2, -2.6) + 2.45, -1.7);
   for (const [n, x, z] of [[0, 3.6, 1.9], [2, 6.9, 1.9]]) {
     const y = k.floor(x, z);
     k.box(DRIFT, 3, 0.34, 2.9, x, y - 0.1, z);

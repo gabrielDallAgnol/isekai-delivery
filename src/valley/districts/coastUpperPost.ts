@@ -1,8 +1,8 @@
 import type { Steps } from '../../steps';
 import { INDIGO, MADDER, PERSIMMON } from '../../town/props';
 import type { StreetGround } from '../dressStreetGround';
-import { bales, basketPile, cart, casks, curtain, mark, put, stack, trunks } from '../dressStreetGroups';
-import { reach, type Piece, type Reach } from '../dressStreetRows';
+import { bales, basketPile, cart, casks, curtain, mark, put, stack, trunks, type Reach } from '../dressStreetGroups';
+import { reach, type Piece } from '../dressStreetRows';
 import { UNDYED } from '../dressStreetThings';
 
 /**

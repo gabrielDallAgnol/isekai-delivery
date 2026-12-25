@@ -3,7 +3,7 @@ import type { TownBuilder } from '../../town/builder';
 import { PERSIMMON, tub, within } from '../../town/props';
 import type { Stood } from '../dressStreetGround';
 import type { Over } from '../dressStreetRows';
-import { bar, block, dyed, heap, lend, LINE, PALE, ROPE, round, sheet, slight, TIMBER, WOOD } from '../dressStreetShapes';
+import { bar, block, dyed, heap, lend, LINE, PALE, ROPE, sheet, slight, TIMBER, turned, WOOD } from '../dressStreetShapes';
 import { lampion } from '../dressStreetThings';
 
 /**
@@ -19,7 +19,7 @@ const NET = 0x4d5a5c;
 /** An opened squid as it hangs from its line: a broad body with two fins at the top, and its arms below. 0.62 wide, 1.05 long. */
 function squid(b: TownBuilder, at: THREE.Matrix4, x: number, top: number, dark: boolean, size = 1): void {
   const geo = lend('squid on a line', () => {
-    const shape = new THREE.Shape([[0, 0], [0.31, -0.24], [0.17, -0.3], [0.19, -0.66], [0.23, -1.05], [0.1, -0.78], [0, -1.02], [-0.1, -0.78], [-0.23, -1.05], [-0.19, -0.66], [-0.17, -0.3], [-0.31, -0.24]].map(([px, py]) => new THREE.Vector2(px, py)));
+    const shape = new THREE.Shape([[0.05, 0], [0.2, -0.07], [0.31, -0.2], [0.19, -0.33], [0.23, -0.52], [0.17, -0.7], [0.25, -1.04], [0.09, -0.79], [0, -1.08], [-0.09, -0.79], [-0.25, -1.04], [-0.17, -0.7], [-0.23, -0.52], [-0.19, -0.33], [-0.31, -0.2], [-0.2, -0.07], [-0.05, 0]].map(([px, py]) => new THREE.Vector2(px, py)));
     return new THREE.ShapeGeometry(shape);
   });
   dyed(b, geo.scale(size, size, 1).translate(x, top, 0), dark ? SQUID_DARK : SQUID, at);
@@ -60,12 +60,12 @@ export const squidRack: Stood[] = [{ make: (b, at) => squidFrame(b, at, 3), weig
 function saltHeap(b: TownBuilder, at: THREE.Matrix4, radius: number, high: number): void {
   b.things.part('stack', at, radius, high);
   b.add(block(radius * 2.1, 0.08, radius * 2.1, 0, 0), WOOD(b), at, LINE);
-  dyed(b, round(radius * 0.4, radius * 0.96, high * 0.7, 9, 0.06), SALT, at, LINE);
-  dyed(b, heap(radius * 0.4, high * 0.3, 9, 0.06 + high * 0.7), SALT, at);
+  // (Round over the top, as anything lies that was poured: a pointed one is a tent.)
+  dyed(b, turned([[radius * 0.98, 0.06], [radius * 0.84, high * 0.38], [radius * 0.52, high * 0.78], [0.02, high]], 9), SALT, at, LINE);
   b.add(bar([radius * 0.9, 0.1, radius * 0.8], [radius * 0.1, high * 1.15, radius * 0.25], 0.05, 3), WOOD(b), at);
   b.add(block(0.62, 0.09, 0.12, radius * 0.1, high * 1.12, radius * 0.25), WOOD(b), at);
 }
-export const saltPile = (radius = 0.95, high = 1.35): Stood[] => [{ make: (b, at) => saltHeap(b, at, radius, high), weighs: 96, feet: [[0, 0, radius * 0.85]] }];
+export const saltPile = (radius = 1, high = 1.1): Stood[] => [{ make: (b, at) => saltHeap(b, at, radius, high), weighs: 96, feet: [[0, 0, radius * 0.85]] }];
 
 /** Tubs: one with salt in it, two with the catch. */
 function tubsOf(b: TownBuilder, at: THREE.Matrix4): void {

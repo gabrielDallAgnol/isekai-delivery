@@ -3,8 +3,8 @@ import { bucket, INDIGO, PERSIMMON, tub } from '../../town/props';
 import { barrels, lamps, wood, WEIGHS, type QuarterStories, type Story, type Told } from '../dressHousesFront';
 import { longCloths } from '../dressHousesKinds';
 import type { StreetGround } from '../dressStreetGround';
-import { basketPile, bales, casks, cart, fish, lamp, mark, put, stack, trunks } from '../dressStreetGroups';
-import { hang, layRow, reach, type Piece, type Reach, type RowStreet } from '../dressStreetRows';
+import { bales, basketPile, cart, fish, mark, put, stack, trunks, type Reach } from '../dressStreetGroups';
+import { hang, layRow, reach, type Piece, type RowStreet } from '../dressStreetRows';
 import { fishRack, UNDYED } from '../dressStreetThings';
 import { eaveSquid, lampOnCane, netRack, oars, saltPile, SQUID_LINES, squidRack, tubs } from './coastThings';
 import type { District } from './district';
@@ -64,7 +64,7 @@ const COVE: QuarterStories = { fronts: { boards: FISHERS, plain: FISHERS }, side
 /** Fish Market Street: where the catch is sold, dried and salted. */
 const MARKET: RowStreet = {
   name: 'Fish Market Street', axis: 'z', from: -57, to: 148, every: 20, over: SQUID_LINES, overEvery: 23,
-  pieces: [[saltPile(), 0.85], [fish, 0.55], [tubs, 0.45], [squidRack, 0.6], [saltPile(0.85, 1.2), 0.75], [basketPile([3, 2, 1]), 0.45]],
+  pieces: [[saltPile(), 0.85], [fish, 0.55], [tubs, 0.45], [squidRack, 0.6], [saltPile(0.85, 0.95), 0.75], [basketPile([3, 2, 1]), 0.45]],
 };
 /** Boat House Lane: nets and squid, further apart the further one is from the market. */
 const LANE: Piece[] = [[netRack, 0.45], [tubs, 0.45], [squidRack, 0.6], [basketPile([3, 2]), 0.45], [fish, 0.55]];
