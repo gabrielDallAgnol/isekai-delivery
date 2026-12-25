@@ -1,5 +1,6 @@
 import { KEEP } from '../map/valley';
 import { CLEARINGS } from './districts/clearings';
+import { YARD_TREES } from './districts/templesClearings';
 import { gateSites, landmarkSites } from './landmarksSites';
 import type { ValleyLand, ValleyRoad } from './valleyLand';
 import { ON_BRIDGE, ROAD_REACH } from './valleyLand';
@@ -505,9 +506,19 @@ export class WoodsPlan {
       yield;
       this.banks(x0, z0);
       this.mouths(sx, sz);
+      this.yards(x0, z0);
       yield;
     }
     return this.sorted(x0, z0);
+  }
+
+  /** The trees behind the walls of the temple quarter, each in its own place (districts/templesClearings.ts). */
+  private yards(x0: number, z0: number): void {
+    for (const [trees, kind] of [[YARD_TREES.cherry, CHERRY], [YARD_TREES.maple, MAPLE], [YARD_TREES.pine, PINE]] as const)
+      for (const [x, z, size] of trees) {
+        if (x < x0 || x >= x0 + SQUARE || z < z0 || z >= z0 + SQUARE) continue;
+        this.tree(kind, x, z, this.land.height(x, z), chance(Math.round(x), Math.round(z), 9), size);
+      }
   }
 
   /** Trees where the land says wood, thinner at its edges; and one by itself here and there where it does not. */

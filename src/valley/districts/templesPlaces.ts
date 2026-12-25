@@ -26,8 +26,8 @@ const BEAT = 18;
 export const LANE_OFF = 4.35;
 /** Where a lane has not become itself yet, or is it no more: metres from its two ends. */
 const LANE_ENDS = 14;
-/** Moss Lane begins between craftsmen, who have their own things at the door. */
-const FIRST: Partial<Record<Lane, number>> = { 'Moss Lane': 122 };
+/** Moss Lane begins between craftsmen, who have their own things at the door; and Bell Lane in another district, as far as Temple Street. */
+const FIRST: Partial<Record<Lane, number>> = { 'Moss Lane': 122, 'Bell Lane': 142 };
 
 const roadOf = (land: ValleyLand, name: string): ValleyRoad => {
   const road = land.roads.find((each) => each.name === name);

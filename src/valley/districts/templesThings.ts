@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { TownBuilder } from '../../town/builder';
 import { INDIGO, MADDER, MOSS, PERSIMMON, within, type Circle } from '../../town/props';
-import { bar, block, DARK, disc, dyed, heap, lid, LINE, lit, PALE, ROPE, round, sheet, slight, STONE, TIMBER, turned, WOOD } from '../dressStreetShapes';
+import { bar, block, DARK, disc, dyed, heap, lid, LINE, lit, PALE, ROPE, round, sheet, slight, STONE, STRAW, TIMBER, turned, WOOD } from '../dressStreetShapes';
 import { lampion } from '../dressStreetThings';
 import type { Stood } from '../dressStreetGround';
 
@@ -152,3 +152,28 @@ export const ropeOfLanterns = (far: number, count: number, dye: number): Stood[]
   },
 ];
 export const FESTIVE = [PERSIMMON, INDIGO, MADDER, MOSS];
+
+// ---- Bowyers' Street, whose north end is in this district: these are its trade's, and break.
+
+/** Bamboo staves laid over two trestles to be bent, a bundle of them standing in a tub at the end (about 260). */
+function staves(b: TownBuilder, at: THREE.Matrix4): void {
+  b.things.part('bench', at, 0);
+  for (const s of [-1, 1]) {
+    b.add(block(0.1, 0.1, 0.95, s * 0.8, 0.92, 0), TIMBER(b), at, LINE);
+    for (const lean of [-1, 1]) b.add(bar([s * 0.8, 0, lean * 0.46], [s * 0.8, 0.94, lean * 0.12], 0.09), TIMBER(b), at, LINE);
+  }
+  b.things.part('firewood', within(at, 0, 0, 0, 1), 2.8, 0.4);
+  for (let i = 0; i < 6; i++) b.add(bar([-1.7 + (i % 3) * 0.12, 1.04 + (i > 3 ? 0.08 : 0), -0.36 + (i > 3 ? i - 4 : i) * 0.2], [1.65 - (i % 2) * 0.2, 1.06 + (i > 3 ? 0.08 : 0), -0.33 + (i > 3 ? i - 4 : i) * 0.2], 0.075, 4), i % 2 ? STRAW(b) : WOOD(b), at, LINE);
+}
+/** A round straw target on its easel, three dark rings on it, as high as a man (about 170). */
+function target(b: TownBuilder, at: THREE.Matrix4): void {
+  b.things.part('stack', at, 0.7, 1.2);
+  b.things.part('post', at, 1.9);
+  for (const s of [-1, 1]) b.add(bar([s * 0.75, 0, 0.12], [s * 0.18, 2.1, -0.12], 0.1), TIMBER(b), at, LINE);
+  b.add(bar([0, 0, -0.95], [0, 1.95, -0.16], 0.1), TIMBER(b), at, LINE);
+  const face = new THREE.Matrix4().multiplyMatrices(within(at, 0, 0.12, 0, 1.25), new THREE.Matrix4().makeRotationX(-0.12));
+  b.add(turned([[0.72, -0.12], [0.78, 0], [0.72, 0.12]], 12).rotateX(Math.PI / 2), STRAW(b), face, LINE);
+  [[0.7, PALE(b)], [0.55, DARK(b)], [0.42, PALE(b)], [0.29, DARK(b)], [0.17, PALE(b)]].forEach(([r, paint], i) => b.add(disc(r as number, 12).translate(0, 0, 0.125 + i * 0.006), paint as THREE.Material, face, 0, false));
+}
+export const STAVES: Stood[] = [{ make: staves, weighs: 260, feet: [[-0.9, 0, 0.5], [0, 0, 0.45], [0.9, 0, 0.5]] }];
+export const TARGET: Stood[] = [{ make: target, weighs: 200, feet: [[0, -0.1, 0.6]] }];
