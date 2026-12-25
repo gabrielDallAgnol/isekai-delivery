@@ -3,6 +3,7 @@ import type { Block, LabDrive } from '../car/labDrive';
 import type { Steps } from '../steps';
 import type { TownBuilder } from '../town/builder';
 import type { Circle } from '../town/props';
+import type { Stories } from './dressHousesFront';
 import type { Lot } from './housesPlan';
 import type { ValleyPart } from './part';
 import type { ValleyLand } from './valleyLand';
@@ -16,8 +17,9 @@ import type { ValleyLand } from './valleyLand';
  * changes its colour as a street comes near; things are only added to it, and what is added is small.
  *
  * Three kinds of file take part:
- *   - whoever has something to stand somewhere says so as a list of ITEMS: a place, and how to build it
- *     (dressHouses.ts, dressStreet.ts). A list is made once, at the start, and must be quick: places, no shapes.
+ *   - whoever has something to stand somewhere says so as a list of ITEMS: a place, and how to build it. The list of the
+ *     houses is made in dressHouses.ts, that of the streets by the DISTRICTS (districts/, docs/valley-districts.md), a
+ *     district's when the car comes toward it. It must be quick: places, no shapes.
  *   - dress.ts keeps the items by CELLS of ground, builds a cell when the car comes near and lets go of it behind,
  *     a little in each frame, and joins a cell into as few meshes as can be (dressKit.ts).
  *   - what in it can break is marked as it is in the town (town/things.ts), and breaks as it does there
@@ -37,6 +39,8 @@ export interface DressItem {
   z: number;
   /** About how many triangles it comes to, its ink lines counted: for sharing out the work. */
   weighs: number;
+  /** It is meant to stand in the way of a car (`StreetGround.stand`): for whoever looks for what does and should not. */
+  inTheWay?: boolean;
   /**
    * Build it, in the world's own metres. Whatever is pushed on `solid` stops the car (until it breaks, if it is part of a
    * thing that can). It is given a TownBuilder in type; only what `Maker` lists may be used.
@@ -46,8 +50,11 @@ export interface DressItem {
 
 export interface DressAsks {
   land: ValleyLand;
+  /** The houses it is about: a district's own, or all there are for whoever only has to keep off them. */
   lots: Lot[];
   light: boolean;
+  /** What the houses here have at their doors. */
+  stories: Stories;
 }
 export type MakeItems = (asks: DressAsks) => Steps<DressItem[]>;
 

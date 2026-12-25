@@ -28,7 +28,7 @@ const rgb = (r: number, g: number, b: number): string => {
 };
 const f = (n: number): string => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 
-/** What is laid on the ground along the great avenue, at no cost but the shader's: where its bridge's planks begin and end, the middle of the market, the way over Castle Square to the castle's bridge, and the great pines there (dressStreetPlaces.ts). */
+/** What is laid on the ground along the great avenue, at no cost but the shader's: where its bridge's planks begin and end, the middle of the market, the way over Castle Square to the castle's bridge, and the great pines there (districts/stretch.ts). */
 const [MARKET, CASTLE] = ['Bridge Square', 'Castle Square'].map((title) => SQUARES.find((square) => square.title === title)!);
 const DECK = { from: -373.8, to: -469.3 };
 const GATE = { x: -22, z: -768 };

@@ -28,4 +28,6 @@ There is a test bench that drives the game's real cars with no world built. Use 
 
 `npm run build` checks the types and builds. The game's whole loop is played by the line at the top of `scripts/runs/loop.js`, and the way out of the garage is timed by `scripts/runs/way.js`. The town of before (`?world=town`) has its own: `scripts/runs/world.js`.
 
+What stands at the doors and in the streets belongs to a district with a file of its own: [docs/valley-districts.md](docs/valley-districts.md) says how one is dressed. After a change to one: the line at the top of `scripts/runs/valley_district.js`.
+
 Whatever is made for the valley is made in steps of a few milliseconds (`src/valley/pace.ts`), because it is made behind the garage while somebody is using it: `npm run play -- "?valley&quality=low&pace=4" run=scripts/runs/valley_same.js` says how long the longest step of each part is.

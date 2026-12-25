@@ -4,6 +4,7 @@ import { drawSheet, GRASSES, placeGrass, strokes, strokesPicture } from './woods
 import { cardShape, makeFar, manyCards } from './woodsFar';
 import { BAMBOO, bareTree, buildKinds, BUSH, FENCE, KINDS, MILE, PLUME, POST, RICE, ROCK, STONE, SWATHE, TEA, TREES, TUFT } from './woodsKinds';
 import { BARKS, cardMaterial, LOSES_LEAVES, nearMaterial, turnLeaves, woodsUniforms } from './woodsLook';
+import { DISTRICTS } from './districts';
 import { PATCHES, SQUARE, STRIDE, WoodsPlan, type Stood } from './woodsPlan';
 import { atPace } from './woodsSteps';
 
@@ -89,7 +90,7 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
       return Math.abs(dx * c - dz * s) < b.halfW + room && Math.abs(dx * s + dz * c) < b.halfD + room;
     });
   };
-  const plan = await atPace(pace, WoodsPlan.made(land, set.thick, taken));
+  const plan = await atPace(pace, WoodsPlan.made(land, set.thick, taken, DISTRICTS.flatMap(({ clearings }) => clearings ?? [])));
   turnLeaves();
   woodsUniforms.uWoodsFar.value = set.cards;
 

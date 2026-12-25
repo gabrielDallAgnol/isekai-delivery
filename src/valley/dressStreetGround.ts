@@ -2,12 +2,14 @@ import * as THREE from 'three';
 import type { Steps } from '../steps';
 import type { TownBuilder } from '../town/builder';
 import type { Circle } from '../town/props';
+import { farFrom, type Box } from './districts/district';
 import type { DressAsks, DressItem } from './dressing';
 import type { Lot } from './housesPlan';
 import { VALLEY_JOBS } from './jobsList';
 import { doorAt, HAND_OVER } from './jobsPlace';
 import { landmarkSites, type Site } from './landmarksSites';
 import { ON_BRIDGE, type ValleyRoad } from './valleyLand';
+import { wetAt } from './water';
 
 /**
  * Standing things on the streets' ground: what is asked before anything is stood somewhere, and how a list of places
@@ -29,7 +31,7 @@ export interface Stood {
   slight?: boolean;
   /** It puts its own circles down and says itself what in it breaks as one: a fence, a scaffold. Its feet are only asked about. */
   itself?: boolean;
-  /** How high it stands, in the world, if that is not on the ground: a boat on the water. */
+  /** How high it stands, in the world, if that is not on the ground: a boat on the water. (On a landmark: over the landmark's own floor.) */
   y?: number;
 }
 
@@ -44,8 +46,11 @@ export interface OnWay {
 /** Turned so that its front looks this way over the ground. */
 export const facing = (dx: number, dz: number): number => Math.atan2(dx, dz);
 
-/** The ground of the stretch: only the lots in it are kept. */
-const STRETCH = { x0: -480, x1: 480, z0: -860, z1: 180 };
+/** What a place along a road is given in: metres east (`x`), metres south (`z`), or metres along the road from where it begins (`s`). */
+export type Along = 'x' | 'z' | 's';
+
+/** Houses, landmarks and doors this far outside a district's ground are known to it too, metres: something at its edge may stand beside them. */
+const MARGIN = 60;
 const BOX = 16;
 /** The least there is between a thing and a house: a cat's way. */
 const CLEAR = 0.25;
@@ -58,18 +63,26 @@ export class StreetGround {
   private stood: Circle[] = [];
   private boxes = new Map<number, Lot[]>();
   private sites: Site[] = [];
-  /** The bridges of the stretch, a point every few metres: only near one is it asked whether a place is on its deck. */
+  /** The bridges here, a point every few metres: only near one is it asked whether a place is on its deck. */
   private decks: Array<[x: number, z: number, reach: number]> = [];
   /** Where a load is taken up or handed over: the car has to be able to stand there. */
   private stops: Array<{ x: number; z: number }> = [];
+  /** How far along each road its points are, for the roads that were asked about by that. */
+  private lengths = new Map<ValleyRoad, Float64Array>();
 
-  constructor(readonly asks: DressAsks) {}
+  /** `ground`: what the district covers (districts/district.ts). */
+  constructor(
+    readonly asks: DressAsks,
+    readonly ground: readonly Box[]
+  ) {}
   /** Learn what is there already, before the first thing stands. */
   *begin(): Steps<void> {
-    const { asks } = this;
+    const { asks, ground } = this;
+    const near = (x: number, z: number, most = MARGIN) => farFrom(ground, x, z) < most;
     const kept: Lot[] = [];
-    for (const lot of asks.lots) {
-      if (lot.x[0] < STRETCH.x0 || lot.x[0] > STRETCH.x1 || lot.z[0] < STRETCH.z0 || lot.z[0] > STRETCH.z1) continue;
+    for (const [n, lot] of asks.lots.entries()) {
+      if (n % 400 === 399) yield;
+      if (!near(lot.x[0], lot.z[0])) continue;
       kept.push(lot);
       for (let i = Math.floor(Math.min(...lot.x) / BOX); i <= Math.floor(Math.max(...lot.x) / BOX); i++)
         for (let j = Math.floor(Math.min(...lot.z) / BOX); j <= Math.floor(Math.max(...lot.z) / BOX); j++) {
@@ -78,11 +91,14 @@ export class StreetGround {
         }
     }
     yield;
-    this.sites = landmarkSites(asks.land).filter((s) => s.x > STRETCH.x0 && s.x < STRETCH.x1 && s.z > STRETCH.z0 && s.z < STRETCH.z1);
+    this.sites = landmarkSites(asks.land).filter((s) => near(s.x, s.z, MARGIN + Math.hypot(s.halfW, s.halfD)));
     yield;
-    for (const road of asks.land.roads)
-      for (let i = 0; i < road.x.length; i++) if (road.on[i] === ON_BRIDGE && Math.abs(road.x[i]) < STRETCH.x1 && road.z[i] > STRETCH.z0 && road.z[i] < STRETCH.z1) this.decks.push([road.x[i], road.z[i], road.width / 2 + 8]);
+    for (const road of asks.land.roads) {
+      for (let i = 0; i < road.x.length; i++) if (road.on[i] === ON_BRIDGE && near(road.x[i], road.z[i])) this.decks.push([road.x[i], road.z[i], road.width / 2 + 8]);
+      yield;
+    }
     for (const door of VALLEY_JOBS.flatMap((job) => [job.from, job.to])) {
+      if (!near(door.x, door.z, MARGIN / 2)) continue;
       yield;
       this.stops.push(doorAt(asks.land, kept, door));
     }
@@ -114,8 +130,8 @@ export class StreetGround {
     return those;
   }
 
-  /** Whether a circle of ground is nobody's: no house's, no landmark's, no bridge's, no short cut's, and no place where a car has to stop. */
-  free(x: number, z: number, radius: number): boolean {
+  /** Whether a circle of ground is nobody's: no house's, no landmark's (but the one it belongs to), no bridge's, no short cut's, and no place where a car has to stop. */
+  free(x: number, z: number, radius: number, but?: Site): boolean {
     const least = radius + CLEAR;
     for (const lot of this.near(x, z, least)) {
       // (Outside a four-cornered piece of ground is beyond one of its sides.)
@@ -128,6 +144,7 @@ export class StreetGround {
       if (out < least) return false;
     }
     for (const site of this.sites) {
+      if (site === but) continue;
       const [c, s, dx, dz] = [Math.cos(site.turn), Math.sin(site.turn), x - site.x, z - site.z];
       if (Math.abs(dx * c - dz * s) < site.halfW + least && Math.abs(dx * s + dz * c) < site.halfD + least) return false;
     }
@@ -142,11 +159,50 @@ export class StreetGround {
     return this.stood.every((foot) => Math.hypot(foot.x - x, foot.z - z) > foot.radius + radius) && this.free(x, z, radius);
   }
 
+  /** Whether a place is on dry land. */
+  dry(x: number, z: number): boolean {
+    return wetAt(this.asks.land, x, z, this.height(x, z)) === 0;
+  }
+
+  /** Whether another road than this one comes within so many metres of a place, its edge that is. */
+  meets(road: ValleyRoad, x: number, z: number, near: number): boolean {
+    const other = this.asks.land.roadAt(x, z, undefined, (each) => each !== road);
+    return other !== null && other.far < other.road.width / 2 + near;
+  }
+
   /**
    * Stand a piece: one item, of one thing or several. Each thing stands on its own ground, as high as the lowest of
    * its feet; one whose ground is taken, or too uneven, is left out. Whether anything of it stands.
+   *
+   * `inTheWay` says that it is meant to stand in the way of a car, nearer to the road's middle than anything else may (it
+   * reaches half across a street, or stands in the middle of a wide one): then it is not told of as a mistake.
    */
-  stand(x: number, z: number, turn: number, things: Stood[]): boolean {
+  stand(x: number, z: number, turn: number, things: Stood[], inTheWay = false): boolean {
+    return this.set(x, z, turn, things, inTheWay);
+  }
+
+  /**
+   * The same on a landmark, or at its foot: `x` and `z` of each thing are in the landmark's own place, its front toward +z,
+   * and `y` is over its floor. A thing with no `y` stands on the ground, and the landmark's own ground counts as free. What
+   * is near together is one call: it is seen, built and let go as one.
+   */
+  adorn(site: Site, things: Stood[]): boolean {
+    return this.set(site.x, site.z, site.turn, things.map((thing) => (thing.y === undefined ? thing : { ...thing, y: site.y + thing.y })), false, site);
+  }
+
+  /** Something that is made by itself, in the world's own metres: whoever puts it answers for its ground. */
+  put(item: DressItem): void {
+    this.items.push(item);
+  }
+
+  /** A landmark by its name; the second of several that share one is number 1. */
+  sight(name: string, nth = 0): Site {
+    const site = landmarkSites(this.asks.land).filter((each) => each.name === name)[nth];
+    if (!site) throw new Error(`There is no landmark called "${name}"${nth ? ` with number ${nth}` : ''}.`);
+    return site;
+  }
+
+  private set(x: number, z: number, turn: number, things: Stood[], inTheWay: boolean, site?: Site): boolean {
     const [c, s] = [Math.cos(turn), Math.sin(turn)];
     const put: Array<{ thing: Stood; at: THREE.Matrix4; feet: Circle[] }> = [];
     for (const thing of things) {
@@ -158,16 +214,18 @@ export class StreetGround {
       if (y === undefined) {
         const highs = feet.length ? feet.map((foot) => this.height(foot.x, foot.z)) : [this.height(px, pz)];
         y = Math.min(...highs);
-        if (Math.max(...highs) - y > UNEVEN || !feet.every((foot) => this.free(foot.x, foot.z, foot.radius))) continue;
+        if (Math.max(...highs) - y > UNEVEN || !feet.every((foot) => this.free(foot.x, foot.z, foot.radius, site))) continue;
       }
       put.push({ thing, at: new THREE.Matrix4().makeRotationY(all).setPosition(px, y, pz), feet });
     }
     if (!put.length) return false;
     for (const { feet } of put) this.stood.push(...feet);
+    // (A landmark may be two hundred metres wide: what stands on it is where it is, and not in its middle.)
+    const place = site ? put.reduce((sum, { at }) => ({ x: sum.x + at.elements[12] / put.length, z: sum.z + at.elements[14] / put.length }), { x: 0, z: 0 }) : { x, z };
     this.items.push({
-      x,
-      z,
+      ...place,
       weighs: put.reduce((sum, { thing }) => sum + thing.weighs, 0),
+      inTheWay,
       build(b, solid) {
         for (const { thing, at, feet } of put) {
           if (thing.itself) {
@@ -188,12 +246,31 @@ export class StreetGround {
   }
 
   road(name: string): ValleyRoad {
-    return this.asks.land.roads.find((road) => road.name === name)!;
+    const road = this.asks.land.roads.find((each) => each.name === name);
+    if (!road) throw new Error(`There is no road called "${name}".`);
+    return road;
   }
 
-  /** Where a road that runs from side to side of the map (`x`) or up and down it (`z`) is at so many metres east or south: heading that way. */
-  on(road: ValleyRoad, axis: 'x' | 'z', at: number): OnWay | null {
-    const along = road[axis];
+  /** How long a road is, metres. */
+  long(road: ValleyRoad): number {
+    return this.lengthsOf(road).at(-1)!;
+  }
+
+  private lengthsOf(road: ValleyRoad): Float64Array {
+    let far = this.lengths.get(road);
+    if (!far) {
+      this.lengths.set(road, (far = new Float64Array(road.x.length)));
+      for (let i = 1; i < far.length; i++) far[i] = far[i - 1] + Math.hypot(road.x[i] - road.x[i - 1], road.z[i] - road.z[i - 1]);
+    }
+    return far;
+  }
+
+  /**
+   * Where a road is at so many metres east or south, heading that way: for one that runs from side to side of the map (`x`)
+   * or up and down it (`z`). Or so many metres along it (`s`), heading for its end: for one that bends. Nothing on a bridge.
+   */
+  on(road: ValleyRoad, axis: Along, at: number): OnWay | null {
+    const along = axis === 's' ? this.lengthsOf(road) : road[axis];
     for (let i = 0; i + 1 < along.length; i++) {
       const [a, b] = [along[i], along[i + 1]];
       if (a === b || at < Math.min(a, b) || at > Math.max(a, b)) continue;
