@@ -557,10 +557,11 @@ Counted with `scripts/runs/look.js` and `&cost`, the car standing in the main st
 Pictures: `scratch/shots/look_<tag>_*.jpg`, taken with the look on and off, on the desktop page and on a phone's upright page. Looked at small.
 
 - **The night street from the car.** With the look off it is a dark blue town with small orange squares. With it on there is a moon over the hills, amber pools along both walkways, and the car's light on the road. It reads as a painted frame and not as a filter. The car is the clearest thing in it: ink outline, red lamps, the cone ahead. On the phone's upright page the bottom third of the picture is empty road.
-- **The car.** The cone is seen ahead of the car from behind and clearly from in front. Under the brake the tail lamps bloom red. The first gloss put jagged blotches on the tail panel seen from behind; the band is now kept off panels the eye looks at squarely. That last change was not looked at again in a picture.
+- **The car.** The cone is seen ahead of the car from behind and clearly from in front. Under the brake the tail lamps bloom red. The first gloss put jagged blotches on the tail panel seen from behind; the band is now kept off panels the eye looks at squarely, and the tail is clean again by night and in the evening (`look_on_1_night_street.jpg`, `town_3_street.jpg`).
 - **Speed by day.** At 17.8 m/s the ink lines stand at the top and sides and the middle is clean. The first blur doubled a tree at the edge like a ghost; it was halved.
 - **A slide at night.** Two red lines from the tail lamps, pale blue smoke in hard-edged puffs, the cone swinging across the walkway. The best frame of the night.
 - **The shake** was counted and not seen: 3 shakes in a run that broke 2 things and hit a house front, none with the look off.
+- **The garage's road** was run through the garage's loop with the shared lamps and no page errors, by day. Its night job was not looked at.
 - **The road at speed at night** can be read in the town, by the pools and the cone. On the pass above the town there are no lanterns, only the moon and the cone: that was not looked at with the cone.
 
 ### Not done, not right
