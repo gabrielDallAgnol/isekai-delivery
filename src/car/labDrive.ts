@@ -205,10 +205,14 @@ const BEND_FAST = 28;
 const TURNS_ALONG = 3.2;
 
 // ---- Nitro, in either handling.
-/** A full tank burns for this long, seconds; what it adds to the push (metres a second, each second) and to the top speed. */
-const NITRO_LASTS = 3;
-const NITRO_PUSH = 7;
-const NITRO_TOP = 1.28;
+/** A car's nitro: a full tank burns for this long, seconds; what it adds to the push (metres a second, each second); and what the top speed is multiplied by. */
+export interface Nitrous {
+  lasts: number;
+  shove: number;
+  reach: number;
+}
+/** What a car has when nobody says otherwise, as in the labs. In the game it is a part from the shop (garage/goods.ts), and a car without it has none. */
+export const NITROUS: Readonly<Nitrous> = { lasts: 3, shove: 7, reach: 1.28 };
 /** What fills it, a second: the tail out, going flat out, and only driving along. */
 const NITRO_SLIDING = 0.24;
 const NITRO_FAST = 0.05;
@@ -311,7 +315,8 @@ export class LabDrive {
   easy = true;
   /** In street handling: whether a slide has been started and is not over yet. */
   drifting = false;
-  /** What is left in the nitro tank, 0 to 1, and whether it is burning now. */
+  /** The nitro on the car, or null for none; what is left in its tank, 0 to 1; and whether it is burning now. */
+  nitrous: Readonly<Nitrous> | null = NITROUS;
   nitro = 0.6;
   burning = false;
   /** The gear it is in (0 is reverse), and how high the engine is turning, 0 to 1. */
@@ -516,9 +521,18 @@ export class LabDrive {
     this.revs += (wanted - this.revs) * Math.min(1, dt * (wanted > this.revs ? 14 : 9));
   }
 
+  /** What the garage has made of the car. A nitro that was not there before comes with its tank as full as any new car's. */
+  fit(tune: Tune, nitrous: Readonly<Nitrous> | null): void {
+    this.tune = { ...tune };
+    if (nitrous && !this.nitrous) this.nitro = 0.6;
+    if (!nitrous) this.nitro = 0;
+    this.nitrous = nitrous;
+  }
+
   /** The nitro tank: burnt down, or filled by the way the car is driven. */
   private fill(dt: number, out: number, going: number): void {
-    if (this.burning) this.nitro = Math.max(0, this.nitro - dt / NITRO_LASTS);
+    if (!this.nitrous) this.nitro = 0;
+    else if (this.burning) this.nitro = Math.max(0, this.nitro - dt / this.nitrous.lasts);
     else if (going > 6) this.nitro = Math.min(1, this.nitro + dt * (NITRO_ALWAYS + (out > 0.2 && this.sliding > 0.3 ? NITRO_SLIDING : 0) + (going > this.top * 0.8 ? NITRO_FAST : 0)));
   }
 
@@ -596,8 +610,8 @@ export class LabDrive {
     const power = wanted ? throttle : throttle * (1 - 0.92 * rolling * smooth(out, POWER_OFF_FROM, POWER_OFF_FULL)) * (1 - BEND_EASES * forBend);
     const engine = easy ? ENGINE * EASY_ENGINE : ENGINE;
     // (Nitro burns while it is asked for, there is some, and the car is under power.)
-    this.burning = !!input.nitro && this.nitro > (this.burning ? 0 : 0.04) && throttle > 0.3 && ahead > 1;
-    const top = this.top /* PARTS */ * (this.burning ? NITRO_TOP : 1);
+    this.burning = !!input.nitro && !!this.nitrous && this.nitro > (this.burning ? 0 : 0.04) && throttle > 0.3 && ahead > 1;
+    const top = this.top /* PARTS */ * (this.burning ? this.nitrous!.reach : 1);
     this.change(ahead, throttle, dt);
     const brakesFront = Math.min(0.95, (easy && !wanted ? EASY_BRAKES_FRONT : BRAKES_FRONT) * this.tune.balance) /* PARTS */;
     const brakes = BRAKES * (easy ? EASY_BRAKES : 1) * this.tune.brakes /* PARTS */;
@@ -609,7 +623,7 @@ export class LabDrive {
         const breath = 1 - (Math.max(0, ahead) / top) ** 3;
         const spun = Math.max(breath, SLIDE_PUSH * helped * asked);
         push += power * engine * (easy ? this.tune.push ** PARTS_PUSH : this.tune.push) /* PARTS */ * spun * (easy && this.changing > 0 ? CHANGE_PUSH : 1);
-        if (this.burning) push += power * NITRO_PUSH * breath;
+        if (this.burning) push += power * this.nitrous!.shove * breath;
         if (spun > breath) reaches = Math.max(0, breath) / spun;
       } else {
         // (Backing up, the throttle is the brake.)
@@ -698,7 +712,7 @@ export class LabDrive {
       // Carried through the slide: what the tyres scrub off along the way it is going is given back, up to a point.
       const going = Math.hypot(ahead, aside);
       const scrubbed = -(pushFore * ahead + pushSide * aside) / Math.max(going, 1);
-      const carry = Math.min(CARRY * throttle, Math.max(0, scrubbed + (going < top * 0.5 ? 0.5 : -1)) + (this.burning ? NITRO_PUSH * 0.6 : 0));
+      const carry = Math.min(CARRY * throttle, Math.max(0, scrubbed + (going < top * 0.5 ? 0.5 : -1)) + (this.burning ? this.nitrous!.shove * 0.6 : 0));
       const fore = (carry * dt) / Math.max(going, 1);
       ahead += ahead * fore;
       aside += aside * fore;

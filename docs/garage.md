@@ -116,6 +116,8 @@ Twenty-nine or thirty of the thirty townspeople a phone gets were out of doors a
 
 **Since the town was opened out and the car made quicker** ([town.md](town.md#street-handling)), the inn is 438 metres from the red gate. The same simple driver takes 31.2 s; one who goes at up to 26 m/s takes 21.6. So the marks for the hot buns are now 24, 32 and 42 seconds (they were 32, 40 and 52), and the simple driver gets the second. The hot dumplings' marks, which go by how far it is, were tightened in the same way. Nobody has tried either with a thumb.
 
+**Set by the test bench, 25 December 2026.** The buns' marks are now 16, 19 and 23 seconds and the dumplings' about 6, 7 and 9, which is 1.06, 1.2 and 1.5 times the best possible in the car as found ([bench.md](bench.md)). A steady driver gets the second mark for the buns, a quick one the first, and the simple driver above arrives with them cold: ¥4,000.
+
 **What it adds to a frame.** In the main street with a job on, on a phone's settings, one frame was 279 draw calls and about 464,000 triangles; with the kite and the senders' signs left out it was 276. So the kite and the signs add three draw calls and a handful of triangles, the ring one more, and nothing here adds a full-screen pass. The four people of this part are drawn with the town's people, in their draw calls. Nothing is made or thrown away while it runs; the page's words are touched only when they change. A desktop's settings were not counted.
 
 **The garage's checks.** `scripts/runs/garage.js` and `scripts/runs/garage_parts.js` were not changed and still pass: the first job still goes down the same road, now to the first door inside the town gate, 245 metres down it and not 220.
@@ -130,31 +132,44 @@ Twenty-nine or thirty of the thirty townspeople a phone gets were out of doors a
 
 ## Upgrades: better, plainly
 
-Eight kinds, three stages each, from ¥3,000 to ¥52,000; the best of everything comes to ¥289,000. Any stage can be bought at once. A part is still bolted on by hand: hold until a nut bites, let go, hold for the next.
+Nine kinds, three stages each, from ¥3,000 to ¥58,000; the best of everything comes to ¥347,000. Any stage can be bought at once. A part is still bolted on by hand: hold until a nut bites, let go, hold for the next.
 
 | Kind | Stages | What it gives |
 |---|---|---|
 | Tyres | Fresh road, soft-shouldered, pass-day | Grip at both ends, and a handbrake to match, so the best tyres still slide |
 | Engine | Intake and pipe, hot cams, built | Pull, and top speed |
-| Turbo | Small, middling, big | A shove that wakes after a moment |
+| Turbo | Small, middling, big | A shove that wakes after a moment, and a little top speed |
 | Brakes | Pads, discs, calipers | Stops shorter |
 | Suspension | Dampers, matched springs, coilovers | Flatter, and kinder to the load |
-| Differential | Tightened, plate, two-way | A deeper, steadier slide |
+| Differential | Tightened, plate, two-way | A deeper, steadier slide, and a better pull out of the bend |
 | Steering | Bushes, quick rack, rally rack | Answers sooner, turns further |
 | Weight | Back seat out, stripped, light panels | A little of everything |
+| Nitro | Small bottle, big bottle, twin bottles | The burst under the NITRO pedal. **The car as found has none** |
+
+**Nitro is bought (25 December 2026).** The owner: turbo "as in the other games should be something unlockable on the shop and has its levels", and of the two things that could mean, it is the NITRO pedal. Until a bottle is on the car there is no pedal, no bar on the dial, and the keys do nothing. A car saved before this has none either, until one is bought.
+
+| | Price | A full tank burns | Push while it burns | Top speed while it burns |
+|---|---|---|---|---|
+| Small bottle | ¥15,000 | 2.2 s | 5 m/s² | +18% |
+| Big bottle (what every car had before) | ¥32,000 | 3 s | 7 m/s² | +28% |
+| Twin bottles | ¥58,000 | 4 s | 9 m/s² | +38% |
+
+The bottle lies in the boot, which opens when nitro is chosen. Its place in the garage is the floor at the rack's left end, because the shelves are full. Its picture is a stand-in drawn in code until [prompt 9](#9-the-nitro-bottle) is drawn.
+
+**The differential and the turbo were made stronger the same day**, because the [test bench](bench.md) said that neither was worth its price. The three differentials now deepen a slide by 6, 10 and 14% (they were 2, 4 and 6), and the three turbos shorten 60 to 120 km/h by 18, 34 and 47% (9, 17 and 26).
 
 Measured on flat, open ground with the same hands on the same pedals:
 
 | | 10 to 18 m/s | Stops from 15 m/s | Nose comes round in 0.6 s | Slide with half the steering | Radius of a full slide | A knock reaching the load |
 |---|---|---|---|---|---|---|
 | **Street handling**, as it came | 1.0 s | 6.8 m | 30° | 17° | 12.1 m | 100% |
-| Everything at stage 1 | 0.8 s | 6.2 m | 33° | 18° | 11.5 m | 88% |
-| Everything at stage 2 | 0.7 s | 5.7 m | 37° | 19° | 10.8 m | 75% |
-| Everything at stage 3 | 0.6 s | 5.2 m | 40° | 20° | 10.3 m | 62% |
+| Everything at stage 1 | 0.8 s | 6.2 m | 33° | 20° | 11.3 m | 88% |
+| Everything at stage 2 | 0.6 s | 5.7 m | 37° | 22° | 10.6 m | 75% |
+| Everything at stage 3 | 0.5 s | 5.1 m | 41° | 25° | 9.7 m | 62% |
 | **Drift handling**, as it came | 1.7 s | 13.2 m | 18° | 22° | 8.2 m | 100% |
-| Everything at stage 3 | 1.0 s | 10.3 m | 24° | 25° | 3.6 m | 62% |
+| Everything at stage 3 | 1.0 s | 10.1 m | 25° | 31° | 3.7 m | 62% |
 
-- In drift handling, full steering in the best car winds the slide up very tight and slow (3.6 m). Less steering, or the ECU's "On rails" (11.2 m), opens it out.
+- In drift handling, full steering in the best car winds the slide up very tight and slow (3.7 m). Less steering, or the ECU's "On rails" (11.2 m), opens it out.
 - (With the easy handling, before [street handling](town.md#street-handling) took its place.) A clumsy driver written in code (`novice.js`) reached the foot of the pass in the best car at every pace, sooner than in the plain one in all four runs, and hit more things in three of them.
 - The first set of brakes did nothing at all when measured, because the tyres let go first. Brakes now bring a little grip as well.
 
@@ -174,13 +189,13 @@ What the presets do to the best car, in street handling:
 
 | Preset | Slide with half the steering | Radius of a full slide | 10 to 18 m/s | A knock reaching the load |
 |---|---|---|---|---|
-| Workshop | 20° | 10.3 m | 0.6 s | 62% |
-| On rails | 15° | 14.3 m | 0.6 s | 76% |
-| Sideways | 24° | 10.3 m | 0.6 s | 62% |
-| Long slide | 28° | 9.5 m | 0.6 s | 50% |
-| Carrying eggs | 19° | 9.7 m | 0.6 s | 37% |
-| Hairpins | 22° | 10.0 m | 0.6 s | 94% |
-| Wet night | 16° | 10.4 m | 0.7 s | 50% |
+| Workshop | 25° | 9.7 m | 0.5 s | 62% |
+| On rails | 19° | 11.7 m | 0.5 s | 76% |
+| Sideways | 31° | 9.7 m | 0.5 s | 62% |
+| Long slide | 36° | 9.3 m | 0.5 s | 50% |
+| Carrying eggs | 25° | 9.4 m | 0.6 s | 37% |
+| Hairpins | 27° | 9.2 m | 0.5 s | 94% |
+| Wet night | 21° | 9.9 m | 0.6 s | 50% |
 
 ### The one change to `src/car/labDrive.ts`
 
@@ -197,7 +212,7 @@ Marked `PARTS` wherever it is. An exported `Tune` (twelve numbers) and `STOCK` (
 | `brakes`, `balance` | `BRAKES`, and the front wheels' share of them (never above 0.95) |
 | `handbrake` | `HANDBRAKE` |
 
-(In street handling a part's push counts for less, to the power of 0.65, and its top speed for more, 1.5: there is grip to spare there, and road to use it on.) Nothing else in that file was touched at the time. With `STOCK` the car drives as it does on `main`: `scripts/runs/drift.js` (with `&handling=drift`) and `scripts/runs/novice.js` (easy handling) were run on both before and after that change and printed the same, to the last figure. The turbo is not in the drive: `src/garage/turbo.ts` changes `tune.push` as it wakes.
+(In street handling a part's push counts for less, to the power of 0.65, and its top speed for more, 1.5: there is grip to spare there, and road to use it on.) Nothing else in that file was touched at the time. With `STOCK` the car drives as it does on `main`: `scripts/runs/drift.js` (with `&handling=drift`) and `scripts/runs/novice.js` (easy handling) were run on both before and after that change and printed the same, to the last figure. The turbo is not in the drive: `src/garage/turbo.ts` changes `tune.push` as it wakes. The nitro is beside `tune`: `nitrous` says how long, how hard and how fast, or that there is none, and `fit` sets both.
 
 ## The car's looks
 
@@ -258,6 +273,7 @@ The owner asked "that when selecting a part that we can have to focusing of the 
 | Weight | The doors open: the seats, and later racing seats and bars |
 | Steering | The front wheels turned |
 | Differential | The tail, on the jack. The part itself is out of sight under the car |
+| Nitro | The boot open, and the bottles of the stage being looked at across it |
 | Body, paint, wheels, extras, glow | Each its own side of the car, close |
 
 **Doors, bonnet and boot** open by tapping them on the car, or all together with "Open her up". What he opens himself stays open while he looks round the car, and all of it is shut before he drives. **The open top** is a look, under Roof, for ¥18,000. The roof goes back on while something is roped to it, and while a roof piece is worn.
@@ -275,7 +291,7 @@ So there is one bar along the bottom, and it only says where you are and what ca
 | How deep | What is on the page |
 |---|---|
 | **Home** | Three words, **Computer**, **Car**, **Garage**, each with the owner's small drawing, and **Drive** |
-| **The car, or the room, from afar** | The bar gives way to the picture. On the car, eight marks with a thin line to a name, as on a workshop drawing; three sides to turn between (**Looks**, **Parts**, **ECU**). In the room, fifteen round marks, one on every place that takes something. A black dot: something of his is there. A red one: something is being tried there |
+| **The car, or the room, from afar** | The bar gives way to the picture. On the car, eight marks (nine for its parts) with a thin line to a name, as on a workshop drawing; three sides to turn between (**Looks**, **Parts**, **ECU**). In the room, fifteen round marks, one on every place that takes something. A black dot: something of his is there. A red one: something is being tried there |
 | **One thing** | The eye goes in to it, and the bar becomes a single row of choices. Touching one tries it on at once. Two or more rows (a wheel's rim, metal, size and tyre) are words to turn between, never a second page |
 | **Checkout** | One receipt for the car and the room together: each thing with its picture, where it goes, its price and a cross to leave it out; the total, and what is left in the tin |
 
@@ -434,7 +450,7 @@ Still to be settled by the owner:
 - Where the car is cut, its edges are a little ragged close up, and its glass is painted on: an open door's window is dark, and the cabin cannot be seen through it.
 - The red-sun turntable top reads as the old war flag, and the car on the rain poster looks like a real maker's. Both want drawing again before anyone else plays.
 - The cut edges of the body show where the car's own wing comes off and where a bumper meets it, close up. The model was not made to be taken apart.
-- The best of everything takes about eighteen deliveries. The looks are on top of that.
+- The best of everything takes about twenty-two deliveries. The looks are on top of that.
 - No sound at all. A ratchet, a roller door and a bell would do more than any picture.
 - The car in the garage is lit by one plain light, whatever the painting's light does. That may need tuning once the painting is there.
 - "Go home" on the road asks nothing first. The job is kept, but the run is lost.
@@ -452,6 +468,7 @@ Still to be settled by the owner:
 | `small.jpg`, `large.jpg`, `walls.jpg`, `doors.jpg`, `tables.jpg` | 39 more decorations. **Drawn; made larger.** **No stand-ins:** what is on one of these comes into the shop when its sheet is there | 4 |
 | `rare.jpg` | Nine rare things for the computer's market. Not sold until they are drawn | [6](#6-the-computers-market-and-its-programs) |
 | `apps.jpg` | The computer's six programs. Small drawings made in code until then | 6 |
+| `nitro.jpg` | The nitro bottle, from six sides. A stand-in drawn in code until then. **The shop shows the first view; the others are for later uses** | [9](#9-the-nitro-bottle) |
 | `turns/sofa.jpg` and eight more | The nine big things, each from six sides. **Nothing in the game reads these yet:** the game will be made to use them when the first one is there | [8](#8-the-big-things-from-every-side) |
 
 `.png` and `.webp` work too. Save a picture there under that name and load the page again. Each works without the others. If something on a sheet is not found, the stand-in is used for that one thing.
@@ -816,6 +833,37 @@ EVERY SHEET
 - Landscape, 3:2, at the highest resolution you can make, at least 2304 x 1536.
 
 Draw SHEET 1 now.
+```
+
+### 9. The nitro bottle
+
+One sheet. Attach **the finished garage** (`public/art/garage/room.jpg`) and **the sheet of parts** (`public/art/garage/parts.jpg`). Landscape, 3:2, at least 2304 × 1536. Save it as `public/art/garage/nitro.jpg`.
+
+```text
+Draw ONE sheet with ONE car part on it, seen from SIX sides, for an anime-style game. The first attached picture is the garage it will stand in. The second shows the other eight parts, by the same painter. What you draw will be cut out and stood beside them, so it must look as if the SAME PAINTER painted it on the same day. Copy the style exactly:
+- Hand-drawn dark brown-black ink outlines, a little uneven, thicker outside and thin for the details inside.
+- Soft watercolour colour with visible brush texture, two or three shadow tones, and gentle warm lamplight from above.
+- Slightly faded, natural colours. Real wear: scratches, scuffs, a little rust, rubbed edges.
+- A real, believable object with real depth and many small true details. NOT a flat vector icon, NOT clip art, NOT a glossy 3D render, NOT a photograph.
+Do NOT draw the garage itself or any of the other parts.
+
+THE PART: a nitrous bottle for a car. An upright steel cylinder with a rounded shoulder, painted deep blue, the paint chipped to bare metal at its edges. A brass valve on top with a small red hand wheel, and a short braided steel hose curling down from the valve to the bottle's side. Two bright steel clamps round its body, joined to a small dark steel stand that it stands on. A plain cream paper label with one orange flame painted on it and nothing written. About 22 cm wide and 62 cm high.
+
+THE SIX VIEWS, three across and two down
+Top row: 1. exactly from the front, the label facing you. 2. turned halfway, so that the front and the side on YOUR LEFT are both seen. 3. turned halfway the other way, so that the front and the side on YOUR RIGHT are both seen.
+Bottom row: 4. exactly from the side that was on your left in view 2. 5. exactly from the back, the clamps' bolts showing. 6. exactly from the side that was on your right in view 3.
+
+ALL SIX VIEWS ARE THE SAME SINGLE BOTTLE
+- The same shape, proportions and colours. Every scratch, bolt and the hose are in the same place on it, seen or hidden as it turns.
+- The same size in every view, and all feet in a row on one level.
+- Seen from the height of a standing person's eyes, a few steps away, looking very slightly down. Upright lines stay upright.
+
+THE SHEET
+- Every view is whole, all in one piece, with one closed ink outline round it. It fills about three quarters of the height of its place. Wide empty white space between them: none touch, nothing is cut off.
+- Plain pure white background (#FFFFFF) and nothing else on it: no floor, no wall, no shadow under or behind anything, no frames, no grid lines, no arrows.
+- Pale things are cream or ivory, never pure white, and no white background shows through a gap between the hose and the bottle: fill it with a soft dark tone.
+- NO writing, letters, numbers, badges or logos anywhere, and no copy of any real maker's design.
+- Landscape, 3:2, at the highest resolution you can make, at least 2304 x 1536.
 ```
 
 ### Why the prompts say what they say

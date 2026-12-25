@@ -40,9 +40,9 @@ interface State {
 }
 const SAVE = 'isekai-bench';
 const TABS = [['drive', 'Drive'], ['parts', 'Parts'], ['missions', 'Missions']] as const;
-const WORDS: Record<keyof Tune | 'cargo' | 'idle' | 'full' | 'lag' | 'price', string> = {
+const WORDS: Record<keyof Tune | 'cargo' | 'idle' | 'full' | 'lag' | 'lasts' | 'shove' | 'reach' | 'price', string> = {
   front: 'Front grip', rear: 'Rear grip', push: 'Engine push', top: 'Top speed', coast: 'Engine braking', settles: 'How fast weight settles', hold: 'Depth of a slide', turnIn: 'How far it turns', quick: 'How fast it answers', brakes: 'Brakes', balance: 'Brake share, front', handbrake: 'Handbrake',
-  cargo: 'Knock reaching the load', idle: 'Push before boost', full: 'Push on full boost', lag: 'Seconds to wake', price: 'Price, yen',
+  cargo: 'Knock reaching the load', idle: 'Push before boost', full: 'Push on full boost', lag: 'Seconds to wake', lasts: 'Seconds a tank burns', shove: 'Push while it burns', reach: 'Top speed while it burns', price: 'Price, yen',
 };
 
 export function startBenchLab(): void {
@@ -69,12 +69,13 @@ export function startBenchLab(): void {
 
   // ---- The parts' numbers, as the game has them and as they are being tried.
   type Field = keyof typeof WORDS;
-  const place = (part: Stage, field: Field): Record<string, number> => (field === 'cargo' || field === 'price' ? part : field === 'idle' || field === 'full' || field === 'lag' ? part.boost! : part.tune) as unknown as Record<string, number>;
+  const place = (part: Stage, field: Field): Record<string, number> => (field === 'cargo' || field === 'price' ? part : field === 'idle' || field === 'full' || field === 'lag' ? part.boost! : field === 'lasts' || field === 'shove' || field === 'reach' ? part.nitro! : part.tune) as unknown as Record<string, number>;
   const fieldsOf = (kind: KindName): Field[] => {
     const out = new Set<Field>();
     for (const part of kindNamed(kind)!.stages) {
       for (const key of Object.keys(part.tune)) out.add(key as Field);
       if (part.boost) for (const key of ['idle', 'full', 'lag'] as const) out.add(key);
+      if (part.nitro) for (const key of ['lasts', 'shove', 'reach'] as const) out.add(key);
       if (part.cargo !== undefined) out.add('cargo');
     }
     return [...out, 'price'];
@@ -332,7 +333,7 @@ export function startBenchLab(): void {
       <div class="scroll"><div class="nums" style="min-width:420px"><span></span>${stages.map((v) => `<strong>${v}. ${safe(kind.stages[v - 1].title)}</strong>`).join('')}
       ${fieldsOf(s.kind).map((field) => `<span>${WORDS[field]}</span>${stages.map((v) => {
         const name = nameOf(s.kind, v, field);
-        return `<input type="number" id="n-${name.replace(/\./g, '-')}" data-n="${name}" step="${field === 'price' ? 1000 : 0.01}" min="${field === 'price' ? 0 : 0.05}" max="${field === 'price' ? 999000 : 5}" value="${s.tries[name] ?? theirs.get(name)}" aria-label="${WORDS[field]}, stage ${v}"${name in s.tries ? ' style="border-color:var(--magenta);border-width:2px"' : ''}>`;
+        return `<input type="number" id="n-${name.replace(/\./g, '-')}" data-n="${name}" step="${field === 'price' ? 1000 : 0.01}" min="${field === 'price' ? 0 : 0.05}" max="${field === 'price' ? 999000 : 20}" value="${s.tries[name] ?? theirs.get(name)}" aria-label="${WORDS[field]}, stage ${v}"${name in s.tries ? ' style="border-color:var(--magenta);border-width:2px"' : ''}>`;
       }).join('')}`).join('')}
       <span>${kindWords(s.kind).title}</span>${said('better', 1, '%')}<span>Rating it adds</span>${said('adds', 1, '')}</div></div>`;
   };
@@ -353,7 +354,7 @@ export function startBenchLab(): void {
     const worth = KINDS.map((k) => ({ k, v: parts!.without[k.name] })).sort((a, b) => b.v - a.v);
     const [first, last] = [worth[0], worth[worth.length - 1]];
     const most = Math.max(0.1, first.v);
-    inTab('parts', 'worth').innerHTML = `<h2>The ${first.k.title.toLowerCase()} gives the most, the ${last.k.title.toLowerCase()} the least</h2>
+    inTab('parts', 'worth').innerHTML = `<h2>Most comes from the ${first.k.title.toLowerCase()}, least from the ${last.k.title.toLowerCase()}</h2>
       <p>What the best car's rating of ${parts.best.rating.toFixed(1)} loses when one kind of part goes back to the way it was found. The car as found is ${parts.found.rated.rating.toFixed(1)}.</p>
       <div>${worth.map(({ k, v }) => `<div class="bar" data-note="Stage 3 costs ${yen(k.stages[2].price)}. For: ${kindWords(k.name).title.toLowerCase()}."><span>${k.title}</span><span><u style="width:${(Math.max(0, v) / most) * 100}%"></u></span><span>${plus(-v)}</span></div>`).join('')}</div>`;
     inTab('parts', 'all-parts').innerHTML = `<tr><th>Part</th><th>Price</th><th>Better at its job</th><th>Rating it adds</th><th>Rating for ¥10,000</th><th>Best car loses</th><th style="text-align:start">Look at</th></tr>${parts.rows.map((r) => `<tr class="${r.kind.name === s.kind ? 'pick' : ''}" data-note="${safe(kindWords(r.kind.name).title)}"><td>${r.kind.title} ${r.stage}</td><td>${yen(r.part.price)}</td><td>${plus(r.better)}%</td><td>${plus(r.adds)}</td><td>${((r.adds / r.part.price) * 1e4).toFixed(2)}</td><td>${r.stage === 3 ? '' : plus(-r.short)}</td><td class="odd" style="text-align:start">${r.odd.map(safe).join('. ')}</td></tr>`).join('')}`;

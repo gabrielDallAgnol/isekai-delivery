@@ -43,7 +43,8 @@ export class Rig {
     this.fitted = fittedOf(build);
     this.turbo = new Turbo(this.fitted);
     this.drive.easy = build.easy;
-    this.drive.tune = { ...this.fitted.tune };
+    this.drive.fit(this.fitted.tune, this.fitted.nitro);
+    this.drive.nitro = this.fitted.nitro ? 0.6 : 0;
   }
   step(asked: DriveInput): void {
     this.turbo.step(asked.throttle, this.drive.tune, STEP);

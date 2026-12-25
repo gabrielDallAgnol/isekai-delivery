@@ -20,7 +20,7 @@ export const MEASURES: Measure[] = [
   { name: 'to100', title: '0 to 100 km/h', unit: 's', better: -1, digits: 2, says: 'From rest, full throttle.' },
   { name: 'pull', title: '60 to 120 km/h', unit: 's', better: -1, digits: 2, says: 'Already rolling, the turbo asleep: the pull out of a bend.' },
   { name: 'top', title: 'Top speed', unit: 'km/h', better: 1, digits: 0, says: 'After 25 seconds flat out, no nitro.' },
-  { name: 'nitro', title: 'Top speed on nitro', unit: 'km/h', better: 1, digits: 0, says: 'A full tank, burnt from top speed.' },
+  { name: 'nitro', title: 'Top speed on nitro', unit: 'km/h', better: 1, digits: 0, says: 'A full tank, burnt from top speed. A car with no nitro has only its top speed.' },
   { name: 'stop', title: '100 km/h to rest', unit: 'm', better: -1, digits: 1, says: 'Full brakes.' },
   { name: 'slow', title: 'Cornering at 50 km/h', unit: 'g', better: 1, digits: 2, says: 'Full steering, speed held.' },
   { name: 'mid', title: 'Cornering at 80 km/h', unit: 'g', better: 1, digits: 2, says: 'Full steering, speed held.' },
@@ -123,7 +123,7 @@ export function measure(build: Build): Pad {
   out.top = from.drive.speed * KMH;
   from.drive.nitro = 1;
   out.nitro = 0;
-  from.hold({ throttle: 1, nitro: true }, 3, () => void (out.nitro = Math.max(out.nitro, from.drive.speed * KMH)));
+  from.hold({ throttle: 1, nitro: true }, from.fitted.nitro?.lasts ?? 0.1, () => void (out.nitro = Math.max(out.nitro, from.drive.speed * KMH)));
 
   const pulls = rolling(build, 60 / KMH);
   const took = pulls.hold({ throttle: 1 }, 25, () => pulls.drive.speed < 120 / KMH);

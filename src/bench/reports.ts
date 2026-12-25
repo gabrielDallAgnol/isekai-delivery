@@ -21,7 +21,7 @@ export function all<T>(work: Slowly<T>): T {
 /**
  * One number for how quick a car is, made the way the big games make theirs: the same driver takes it round the same
  * roads. The coupe as it was found is 100, and a car that gets round in nine tenths of its time is 111. He drives the
- * quick driver's way without nitro, which is the steadiest thing to measure by: the same car with its engine changed
+ * quick driver's way (with the nitro, if the car has any), which is the steadiest thing to measure by: the same car with its engine changed
  * by a thousandth gives the same number to about 0.1.
  */
 export interface Rated {
@@ -31,7 +31,7 @@ export interface Rated {
 }
 /** A difference smaller than this in the rating is the bench's own shake, and says nothing. */
 export const SHAKE = 0.2;
-const RATER = { ...skillNamed('quick'), nitro: false };
+const RATER = skillNamed('quick');
 let first: Record<string, number> | null = null;
 export const forgetRating = (): void => void (first = null);
 const rounds = (build: Build) => Object.fromEntries(RATED.map((road) => {
@@ -66,7 +66,7 @@ export function* carsReport(easy = true): Slowly<CarRow[]> {
 
 // ---- The parts.
 /** What each kind of part is bought for: the test it ought to do better in. */
-export const MEANT_FOR: Record<KindName, MeasureName> = { tyres: 'mid', engine: 'to100', turbo: 'pull', brakes: 'stop', springs: 'load', diff: 'angle', steering: 'answers', shell: 'to100' };
+export const MEANT_FOR: Record<KindName, MeasureName> = { tyres: 'mid', engine: 'to100', turbo: 'pull', brakes: 'stop', springs: 'load', diff: 'angle', steering: 'answers', shell: 'to100', nitro: 'nitro' };
 /** A part that betters its own test by less than this many per cent, and the car's times by next to nothing, is one a player would hardly notice. (A guess at what is noticed.) */
 const FELT = 6;
 export interface PartRow {

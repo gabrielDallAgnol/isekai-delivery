@@ -45,6 +45,13 @@ export class Input {
   /** True once a thumb has driven. */
   touching = false;
 
+  private has = true;
+  /** Whether the car has nitro: without it there is no pedal for it, and its keys do nothing. */
+  set nitrous(has: boolean) {
+    this.has = has;
+    this.pedals?.querySelector<HTMLElement>('[data-pedal=NITRO]')?.style.setProperty('display', has ? 'flex' : 'none');
+  }
+
   /** `until`: when it is aborted the keys and the pedals are let go of, for a page that drives only now and then. */
   constructor(private surface: HTMLElement, private until?: AbortSignal) {
     const signal = until;
@@ -154,6 +161,7 @@ export class Input {
     box.append(left, right);
     document.body.appendChild(box);
     this.pedals = box;
+    this.nitrous = this.has;
     // (A phone on its side has no height to spare: 92 px up, the handbrake lay over the buttons at the top right. On a
     // page wider than it is tall the pedals sit at the foot.)
     const sit = () => (box.style.bottom = innerWidth >= innerHeight ? '12px' : '92px');
@@ -216,6 +224,6 @@ export class Input {
     }
     const reset = this.resetAsked;
     this.resetAsked = false;
-    return { steer, throttle, brake, handbrake, nitro, reset, keys: keysSteer && !analogue };
+    return { steer, throttle, brake, handbrake, nitro: nitro && this.has, reset, keys: keysSteer && !analogue };
   }
 }

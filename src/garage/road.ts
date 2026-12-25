@@ -333,7 +333,7 @@ export class Road {
     const { gate, drive, world } = this;
     this.fitted = fitted;
     this.turbo = new Turbo(fitted);
-    drive.tune = { ...fitted.tune };
+    drive.fit(fitted.tune, fitted.nitro);
     world.scene.add(this.car.group);
     this.within.visible = false;
     const out = this.car.length / 2 + 0.4;
@@ -384,7 +384,7 @@ export class Road {
   retune(fitted: Fitted): void {
     this.fitted = fitted;
     this.turbo = new Turbo(fitted);
-    this.drive.tune = { ...fitted.tune };
+    this.drive.fit(fitted.tune, fitted.nitro);
     this.delivery.springs = fitted.cargo;
   }
   private settle(): void {

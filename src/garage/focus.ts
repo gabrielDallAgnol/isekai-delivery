@@ -35,6 +35,7 @@ export const PART_FOCUS: Record<KindName, Focus> = {
   diff: { at: [-0.3, 0.45, 1.5], wide: 2.3, turn: TAIL, jack: true },
   steering: { at: [-0.5, 0.45, -1.4], wide: 2, turn: NOSE + 0.1, steer: 0.5 },
   shell: { at: [-0.3, 0.72, 0.05], wide: 2.5, turn: SIDE - 0.35, opens: ['left', 'right'] },
+  nitro: { at: [0, 0.95, 1.75], wide: 2.2, turn: 0.3, opens: ['boot'] },
 };
 
 const WHOLE = 4.5;

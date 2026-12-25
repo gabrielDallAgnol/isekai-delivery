@@ -1,7 +1,7 @@
 import { Input } from '../../input';
 import { drive, lineOf, Outing, SKILLS, type SkillName, type Trace } from '../driver';
 import { KMH } from '../pad';
-import type { Build } from '../rig';
+import { fittedOf, type Build } from '../rig';
 import type { Route } from '../roads';
 import { colours, secs } from './look';
 import { drawMap } from './map';
@@ -27,6 +27,8 @@ export function driveIt(build: Build, route: Route, key: 'a' | 'b', best: number
   const canvas = box.querySelector('canvas')!;
   const stop = new AbortController();
   const input = new Input(canvas, stop.signal);
+  const burns = !!fittedOf(build).nitro;
+  input.nitrous = burns;
   const ink = colours();
   const times = Object.fromEntries(SKILLS.map((s) => [s.name, drive(build, route, s.name).seconds])) as Record<SkillName, number>;
   const ghost = drive(build, route, 'steady', true).trace;
@@ -44,7 +46,7 @@ export function driveIt(build: Build, route: Route, key: 'a' | 'b', best: number
     owed = 0;
     turn = outing.rig.drive.heading;
     box.querySelector<HTMLElement>('.end')!.hidden = true;
-    find('s').textContent = input.touching || matchMedia('(pointer: coarse)').matches ? 'Slide a thumb on the left to steer. The clock starts with GAS.' : 'Arrows or WASD, Space for the handbrake, Shift for nitro, R to start again. The clock starts with the throttle.';
+    find('s').textContent = input.touching || matchMedia('(pointer: coarse)').matches ? 'Slide a thumb on the left to steer. The clock starts with GAS.' : `Arrows or WASD, Space for the handbrake, ${burns ? 'Shift for nitro, ' : ''}R to start again. The clock starts with the throttle.`;
   };
   const close = () => {
     stop.abort();
@@ -89,7 +91,7 @@ export function driveIt(build: Build, route: Route, key: 'a' | 'b', best: number
       { key, now: me, trail: outing.trace.slice(-240) },
     ], ink);
     find('t').textContent = outing.seconds.toFixed(1);
-    find('v').textContent = `${Math.round(Math.abs(car.speed) * KMH)} km/h, ${Math.round(car.nitro * 100)}% nitro`;
+    find('v').textContent = `${Math.round(Math.abs(car.speed) * KMH)} km/h${burns ? `, ${Math.round(car.nitro * 100)}% nitro` : ''}`;
     if (going) find('s').textContent = 'The pale car is the steady driver.';
   };
   find('again').onclick = again;

@@ -329,12 +329,29 @@ function part(g: G, name: string): void {
 }
 export function partSheet(): HTMLCanvasElement {
   const { canvas, g } = onWhite(2800, 1400);
-  KINDS.forEach((p, i) => {
+  KINDS.slice(0, 8).forEach((p, i) => {
     g.save();
     g.translate(50 + (i % 4) * 700, 50 + Math.floor(i / 4) * 700);
     part(g, p.name);
     g.restore();
   });
+  return canvas;
+}
+
+/** The nitro bottle, with no paper round it, until its own sheet is drawn (docs/garage.md, prompt 9). */
+export function bottle(): HTMLCanvasElement {
+  const canvas = Object.assign(document.createElement('canvas'), { width: 700, height: 1100 });
+  const g = canvas.getContext('2d')!;
+  shape(g, '#59626b', rect(190, 960, 320, 60, 16), 9);
+  shape(g, '#2f6fb5', (c) => (c.moveTo(200, 980), c.lineTo(200, 360), c.bezierCurveTo(200, 250, 290, 230, 300, 190), c.lineTo(400, 190), c.bezierCurveTo(410, 230, 500, 250, 500, 360), c.lineTo(500, 980)), 11);
+  shape(g, 'rgba(255,255,255,0.3)', rect(232, 360, 34, 560, 16), 0);
+  shape(g, 'rgba(20,34,66,0.28)', rect(440, 340, 52, 630, 16), 0);
+  for (const y of [430, 850]) shape(g, '#c7ccd0', rect(188, y, 324, 44, 8), 8);
+  shape(g, '#e9dfc4', rect(276, 560, 160, 190, 10), 6);
+  shape(g, '#d6863a', poly(356, 580, 316, 664, 350, 664, 338, 732, 396, 640, 362, 640, 384, 580), 5);
+  shape(g, '#d6a545', rect(306, 130, 88, 66, 8), 9);
+  shape(g, '#d6a545', rect(390, 142, 90, 36, 8), 8);
+  shape(g, '#c94b39', rect(270, 76, 160, 50, 18), 9);
   return canvas;
 }
 

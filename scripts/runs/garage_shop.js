@@ -1,5 +1,5 @@
 // Every page in the garage, one each time this is run, so that the page can be saved between:
-//   npm run play -- "?garage&fresh&purse&quality=low&blind" size=390x844 $(for i in 01 02 03 04 05 06 07 08 09 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24; do echo run=scripts/runs/garage_shop.js screen=shop_$i; done)
+//   npm run play -- "?garage&fresh&purse&quality=low&blind" size=390x844 $(for i in 01 02 03 04 05 06 07 08 09 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25; do echo run=scripts/runs/garage_shop.js screen=shop_$i; done)
 // It picks things for the car and for the room, pays for them all on one receipt, and stops with an error if a sum, a basket or what is his afterwards is not what it should be.
 const settle = (seconds = 1.8) => {
   for (let i = 0; i < seconds * 60; i++) g.step(1 / 60, false);
@@ -22,9 +22,10 @@ const steps = [
   [async () => (await g.act('back'), await g.act('group', 'glow'), g.act('wear', 'neon:violet'))],
   [async () => (await g.act('back'), await g.act('group', 'stance'), g.act('stand', '2'))],
   [async () => g.act('open', 'stance')],
-  [async () => (await g.act('back'), g.act('side', 'parts')), () => must(g.state().pins === 8, 'eight pins for the parts')],
+  [async () => (await g.act('back'), g.act('side', 'parts')), () => must(g.state().pins === 9, 'nine pins for the parts')],
   [async () => (await g.act('kind', 'diff'), g.act('stage', '2'))],
   [async () => (await g.act('back'), await g.act('kind', 'turbo'), g.act('stage', '3'))],
+  [async () => (await g.act('back'), await g.act('kind', 'nitro'), g.act('stage', '1'))],
   [async () => g.act('side', 'feel')],
   [async () => g.act('open', 'ecu')],
   [async () => (await g.act('back'), await g.act('back'), g.act('open', 'room')), () => must(g.state().pins === 14, 'fourteen pins in the room')],
@@ -50,7 +51,7 @@ const steps = [
     async () => {
       await g.act('skip');
       const { fitted } = g.state().save.cars.coupe;
-      must(fitted.diff === 2 && fitted.turbo === 3, 'both parts should be on');
+      must(fitted.diff === 2 && fitted.turbo === 3 && fitted.nitro === 1, 'all three parts should be on');
       await g.act('back');
     },
   ],

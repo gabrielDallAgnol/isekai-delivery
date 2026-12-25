@@ -1,4 +1,4 @@
-import { STOCK, type Tune } from '../car/labDrive';
+import { STOCK, type Nitrous, type Tune } from '../car/labDrive';
 import type { GameName } from './games';
 import type { SpotKind, SpotName } from './place';
 
@@ -84,12 +84,12 @@ export const JOBS: Job[] = [
   { name: 'night', kind: 'careful', title: 'Lamp oil before the lamps go out', load: 'Six jars of oil', to: 'the watchman, at the inn on the square', door: { building: 'inn', square: true }, who: 'merchant', tag: 'NIGHT', asks: 'No light on the pass but yours, and it shows you one bend at a time. Through the town to the square.', pays: 16000, slide: 1200, tender: 1.15, hour: 'night', water: false, keepsake: 'lantern', thanks: 'Then the lamps stay lit, and I can see who is coming.' },
   { name: 'ford', kind: 'careful', title: 'Tofu for the tea house', load: 'A tub of tofu, in water', to: 'the girl at the tea house bench, on the square', door: { spot: 'seat' }, who: 'townswoman', tag: 'FORD', asks: 'Rain has put the stream over the road above the gate. Hit it fast and the tub goes over.', pays: 18000, slide: 1000, tender: 1.35, hour: 'dusk', water: true, keepsake: 'bowl', thanks: 'It is still shaking. So am I. Sit down, there is tea.' },
   { name: 'cloth', kind: 'sideways', title: 'Wet indigo for the cloth shop', load: 'A bolt of new-dyed cloth', to: 'the cloth seller, west along the cross street', door: { building: 'shop', nth: 9 }, who: 'merchant', tag: 'SIDEWAYS', asks: 'It left the vat this morning and must be dry by the shop. It dries in the wind, and the wind is best sideways.', pays: 3000, slide: 2500, most: 6, tender: 0.5, hour: 'day', water: false, keepsake: null, thanks: 'Dry as a bone, and it smells of your smoke. I shall charge more for it.' },
-  { name: 'hot', kind: 'clock', title: 'Hot buns for the inn', load: 'Two baskets of steamed buns', to: 'the cook at the inn, far end of the main street', door: { building: 'inn', nth: 0 }, who: 'townswoman', tag: 'HOT', asks: 'Out of the steamer as the door goes up. The guests are at table and the cook is watching the gate.', pays: 20000, slide: 0, tender: 0.6, hour: 'day', water: false, keepsake: null, marks: [24, 32, 42], thanks: 'Give them here. No, do not tell me how. I do not want to know how.' },
+  { name: 'hot', kind: 'clock', title: 'Hot buns for the inn', load: 'Two baskets of steamed buns', to: 'the cook at the inn, far end of the main street', door: { building: 'inn', nth: 0 }, who: 'townswoman', tag: 'HOT', asks: 'Out of the steamer as the door goes up. The guests are at table and the cook is watching the gate.', pays: 20000, slide: 0, tender: 0.6, hour: 'day', water: false, keepsake: null, marks: [16, 19, 23], thanks: 'Give them here. No, do not tell me how. I do not want to know how.' },
   { name: 'rival', kind: 'trouble', title: "The other brewer's stall", load: '', to: 'the stall of the brewer on the west side, just south of the crossing', door: { building: 'shop', nth: 2 }, who: 'merchant', tag: 'TROUBLE', asks: 'The brewer on the east side will pay to see the west side stall come down: its roof, its posts and its barrels. Nothing else. The watch will not like it.', pays: 15000, slide: 0, tender: 1, hour: 'day', water: false, keepsake: null },
 ];
 
 // ---- Upgrades --------------------------------------------------------------------------------------------------------
-export type KindName = 'tyres' | 'engine' | 'turbo' | 'brakes' | 'springs' | 'diff' | 'steering' | 'shell';
+export type KindName = 'tyres' | 'engine' | 'turbo' | 'brakes' | 'springs' | 'diff' | 'steering' | 'shell' | 'nitro';
 export interface Boost {
   /** The engine's push before it wakes and once it has, and the seconds it takes to wake. */
   idle: number;
@@ -106,6 +106,8 @@ export interface Stage {
   cargo?: number;
   roll?: number;
   boost?: Boost;
+  /** The burst under the NITRO pedal: without it a car has none. */
+  nitro?: Nitrous;
 }
 export interface Kind {
   name: KindName;
@@ -116,7 +118,7 @@ export interface Kind {
   bolts: number;
   stages: [Stage, Stage, Stage];
 }
-/** In the order they stand on the rack, four on the lower shelf and four on the upper, and are drawn on the sheet of parts. */
+/** In the order they stand on the rack, four on the lower shelf and four on the upper, and are drawn on the sheet of parts. The ninth has a sheet and a place of its own. */
 export const KINDS: Kind[] = [
   {
     name: 'tyres', title: 'Tyres', stock: 'The old road tyres', where: 'wheel', bolts: 5,
@@ -137,9 +139,9 @@ export const KINDS: Kind[] = [
   {
     name: 'turbo', title: 'Turbo', stock: 'No turbo', where: 'nose', bolts: 4,
     stages: [
-      { title: 'Small turbo', says: 'A nudge, and hardly a wait for it.', price: 14000, tune: {}, boost: { idle: 1, full: 1.2, lag: 0.45 } },
-      { title: 'Middling turbo', says: 'A proper shove out of the bend.', price: 28000, tune: {}, boost: { idle: 1, full: 1.4, lag: 0.55 } },
-      { title: 'Big turbo', says: 'The big shove. Set when it comes in with the ECU.', price: 52000, tune: {}, boost: { idle: 1, full: 1.65, lag: 0.65 } },
+      { title: 'Small turbo', says: 'A nudge, and hardly a wait for it.', price: 14000, tune: { top: 1.015 }, boost: { idle: 1, full: 1.3, lag: 0.4 } },
+      { title: 'Middling turbo', says: 'A proper shove out of the bend.', price: 28000, tune: { top: 1.03 }, boost: { idle: 1, full: 1.55, lag: 0.45 } },
+      { title: 'Big turbo', says: 'The big shove. Set when it comes in with the ECU.', price: 52000, tune: { top: 1.045 }, boost: { idle: 1, full: 1.85, lag: 0.55 } },
     ],
   },
   {
@@ -162,9 +164,9 @@ export const KINDS: Kind[] = [
   {
     name: 'diff', title: 'Differential', stock: 'The open differential', where: 'tail', bolts: 4,
     stages: [
-      { title: 'Tightened differential', says: 'Both rear wheels start to push together.', price: 8000, tune: { hold: 1.05, push: 1.02 } },
-      { title: 'Plate differential', says: 'A slide goes deeper and holds steadier.', price: 19000, tune: { hold: 1.1, push: 1.04 } },
-      { title: 'Two-way differential', says: 'Hold the slide as long as there is road.', price: 36000, tune: { hold: 1.15, push: 1.06 } },
+      { title: 'Tightened differential', says: 'Both rear wheels start to push together.', price: 8000, tune: { hold: 1.2, push: 1.04, rear: 1.01 } },
+      { title: 'Plate differential', says: 'A slide goes deeper and holds steadier.', price: 19000, tune: { hold: 1.3, push: 1.07, front: 1.01, rear: 1.01 } },
+      { title: 'Two-way differential', says: 'Hold the slide as long as there is road.', price: 36000, tune: { hold: 1.5, push: 1.1, front: 1.02, rear: 1.02 } },
     ],
   },
   {
@@ -183,6 +185,15 @@ export const KINDS: Kind[] = [
       { title: 'Light panels', says: 'As light as she will ever be.', price: 38000, tune: { push: 1.14, brakes: 1.1, quick: 1.16, front: 1.03, rear: 1.02 } },
     ],
   },
+  {
+    // (Everything else is always at work; this is a burst, filled by driving well. The middle one is what every car had before it was sold.)
+    name: 'nitro', title: 'Nitro', stock: 'No nitro', where: 'tail', bolts: 4,
+    stages: [
+      { title: 'Small bottle', says: 'A short burst when you ask for it. Drifting fills it.', price: 15000, tune: {}, nitro: { lasts: 2.2, shove: 5, reach: 1.18 } },
+      { title: 'Big bottle', says: 'Three seconds of being pushed by a giant.', price: 32000, tune: {}, nitro: { lasts: 3, shove: 7, reach: 1.28 } },
+      { title: 'Twin bottles', says: 'Four seconds. The valley goes narrow.', price: 58000, tune: {}, nitro: { lasts: 4, shove: 9, reach: 1.38 } },
+    ],
+  },
 ];
 export const kindNamed = (name: string | null | undefined): Kind | undefined => KINDS.find((k) => k.name === name);
 /** Which stage of each kind is on the car: 0, or nothing said, is what it came with. */
@@ -194,10 +205,11 @@ export interface Fitted {
   cargo: number;
   roll: number;
   boost: Boost | null;
+  nitro: Nitrous | null;
 }
 /** `own` is how the car itself drives (cars.ts, `tune`): the parts multiply that. */
 export function fittedFrom(stages: Stages, own: Partial<Tune> = {}): Fitted {
-  const out: Fitted = { tune: { ...STOCK, ...own }, cargo: 1, roll: 1, boost: null };
+  const out: Fitted = { tune: { ...STOCK, ...own }, cargo: 1, roll: 1, boost: null, nitro: null };
   for (const kind of KINDS) {
     const stage = kind.stages[(stages[kind.name] ?? 0) - 1];
     if (!stage) continue;
@@ -205,6 +217,7 @@ export function fittedFrom(stages: Stages, own: Partial<Tune> = {}): Fitted {
     out.cargo *= stage.cargo ?? 1;
     out.roll *= stage.roll ?? 1;
     out.boost = stage.boost ?? out.boost;
+    out.nitro = stage.nitro ?? out.nitro;
   }
   return out;
 }

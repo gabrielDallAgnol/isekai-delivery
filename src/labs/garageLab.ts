@@ -213,7 +213,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     if (looks.panels) for (const name of OPENS) looks.panels.want[name] = swung(name) ? 1 : 0;
     // A stage that is being tried is shown in its place, before it is bought.
     const seen_ = { ...mine().fitted, ...s.picks.parts, ...(s.fit ? { [s.fit.kind]: s.fit.stage } : {}) };
-    looks.panels?.fill({ engine: seen_.engine ?? 0, turbo: seen_.turbo ?? 0, springs: seen_.springs ?? 0, shell: seen_.shell ?? 0 });
+    looks.panels?.fill({ engine: seen_.engine ?? 0, turbo: seen_.turbo ?? 0, springs: seen_.springs ?? 0, shell: seen_.shell ?? 0, nitro: seen_.nitro ?? 0 });
     home.wheelOff = { want: on?.wheelOff ? 1 : 0, brakes: seen_.brakes ?? 0, springs: seen_.springs ?? 0 };
     home.steer = on?.steer ?? 0;
     home.jack = on?.jack ? 0.09 : 0;
@@ -265,7 +265,8 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     load.show(!!job()?.load);
     home.aim = 0;
     home.opens = true;
-    home.drive.tune = { ...driven().tune };
+    home.drive.fit(driven().tune, driven().nitro);
+    input.nitrous = !!driven().nitro;
     input.rest();
     paint();
   };

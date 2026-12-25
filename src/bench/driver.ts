@@ -84,13 +84,15 @@ function between(xs: number[], ys: number[], x: number): number {
   for (let i = 1; i < xs.length; i++) if (x <= xs[i]) return ys[i - 1] + ((ys[i] - ys[i - 1]) * (x - xs[i - 1])) / (xs[i] - xs[i - 1]);
   return ys[ys.length - 1];
 }
+/** The same for bends, which go on past the fastest speed it was tried at (nitro goes there): the tyres hold as hard, so a bend is as much wider as the speed squared. */
+const bending = (speeds: number[], bends: number[], speed: number): number => between(speeds, bends, speed) * Math.min(1, speeds[speeds.length - 1] / speed) ** 2;
 
 /** How far to turn the wheel for a bend at this speed. */
 function handFor(car: Knows, speed: number, bend: number): number {
   const wants = Math.abs(bend);
   let was = 0;
   for (let k = 1; k < HANDS.length; k++) {
-    const gives = between(car.speeds, car.hands.map((h) => h[k]), speed);
+    const gives = bending(car.speeds, car.hands.map((h) => h[k]), speed);
     if (gives >= wants) return Math.sign(bend) * (HANDS[k - 1] + ((HANDS[k] - HANDS[k - 1]) * (wants - was)) / Math.max(1e-9, gives - was));
     was = gives;
   }
@@ -172,10 +174,10 @@ function plan(route: Route, line: Line, build: Build, skill: Skill, pace: number
     let most = skill.most;
     // The fastest at which the car still holds this bend.
     let [low, high] = [3, Math.min(80, most)];
-    if (between(car.speeds, car.bends, high) * skill.corners * pace < bend) {
+    if (bending(car.speeds, car.bends, high) * skill.corners * pace < bend) {
       for (let k = 0; k < 18; k++) {
         const go = (low + high) / 2;
-        if (between(car.speeds, car.bends, go) * skill.corners * pace >= bend) low = go;
+        if (bending(car.speeds, car.bends, go) * skill.corners * pace >= bend) low = go;
         else high = go;
       }
       most = low;
@@ -187,7 +189,7 @@ function plan(route: Route, line: Line, build: Build, skill: Skill, pace: number
   if (route.stops) v[n - 1] = 0.4;
   for (let i = n - 2; i >= 0; i--) {
     // (A tyre that is cornering has less left to brake with.)
-    const used = Math.min(1, Math.abs(line.bend[i]) / Math.max(1e-6, between(car.speeds, car.bends, v[i + 1])));
+    const used = Math.min(1, Math.abs(line.bend[i]) / Math.max(1e-6, bending(car.speeds, car.bends, v[i + 1])));
     const hard = between(car.speeds, car.stops, v[i + 1]) * skill.brakes * Math.sqrt(Math.max(0.1, 1 - used * used));
     v[i] = Math.min(v[i], Math.sqrt(v[i + 1] ** 2 + 2 * hard * (line.s[i + 1] - line.s[i])));
   }
@@ -411,10 +413,10 @@ export function driverFor(build: Build, route: Route, skill: Skill, pace = 1): (
     // (In the ring, near enough stopped, anyone puts his foot on the brake and is done.)
     const there = route.stops && drive.speed < 6 && Math.hypot(line.x[last] - drive.x, line.z[last] - drive.z) < HAND_OVER - 0.5;
     const over = there ? 9 : drive.speed + drive.lean.fore * 9.81 * skill.late - Math.min(speeds[at], speeds[soon]);
-    let then = at;
-    while (then < last && line.s[then] - line.s[at] < v * 1.2) then++;
-    const open = Math.min(speeds[then], speeds[Math.min(last, Math.round((at + then) / 2))]) > drive.speed + 3;
-    queue.push({ steer: hand, throttle: over < 0 ? Math.min(1, 0.25 - over * 1.2) : 0, brake: over > 0.4 ? Math.min(1, over * 0.6) : 0, nitro: skill.nitro && open && Math.abs(hand) < 0.4 });
+    // (Nitro is for where nothing asks him to slow down for the next second or so.)
+    let open = true;
+    for (let i = at; open && i <= last && line.s[i] - line.s[at] < v * 1.2; i++) open = speeds[i] > drive.speed + 3;
+    queue.push({ steer: hand, throttle: over < 0 ? Math.min(1, 0.25 - over * 1.2) : 0, brake: over > 0.4 ? Math.min(1, over * 0.6) : 0, nitro: skill.nitro && open && Math.abs(hand) < 0.25 && Math.abs(here.left) < 0.8 });
     return Object.assign(asked, queue.length > wait ? queue.shift()! : { steer: 0, throttle: 1, brake: 0, nitro: false });
   };
 }
