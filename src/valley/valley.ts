@@ -15,6 +15,7 @@ import { Hours } from '../look/hour';
 import { seasonNow, SEASONS, turnTo, type Season } from '../look/season';
 import { addSky, AIR } from '../look/sky';
 import { swayTrees } from '../look/trees';
+import { inPieces } from '../steps';
 import { SIGHTS, VIEWS } from '../map/valley';
 import { Chase } from '../world/chase';
 import type { DressPart } from './dressing';
@@ -330,7 +331,10 @@ export async function openValley(asks: ValleyWants) {
   // for the first dust. So each thing is drawn once by itself, very small, in a corner that the page's own picture then
   // covers: whoever gives the pace gives it before he draws.
   await say('the paint');
-  await makeReady({ renderer, scene, camera: chase.camera, car: asks.car.group, pace, other: asks.door, evening: (on, then) => {
+  // (Of the car only what is seen of it on the road: the rest of it stays in the garage.)
+  pace.who = 'the car for the road';
+  if (car.road) await inPieces(car.road.make(), pace);
+  await makeReady({ renderer, scene, camera: chase.camera, car: car.road?.show() ?? car.group, pace, other: asks.door, evening: (on, then) => {
     // (The air is one for the whole page, so it is put back before the garage is drawn.)
     hours.set(on);
     daylight.follow(drive.x, drive.z, drive.y);
@@ -554,6 +558,7 @@ export async function openValley(asks: ValleyWants) {
 
   return {
     scene,
+    car,
     land,
     parts,
     drive,
@@ -635,6 +640,7 @@ export async function openValley(asks: ValleyWants) {
       turnTo(season, 1);
       hours.set(hour);
       scene.add(car.group);
+      car.road?.on();
       const [sin, cos] = [Math.sin(gate.heading), Math.cos(gate.heading)];
       put(gate.x - sin * ahead + cos * aside, gate.z - cos * ahead - sin * aside, gate.heading);
       drive.speed = speed;
@@ -650,6 +656,7 @@ export async function openValley(asks: ValleyWants) {
       hud(false);
       // (Home now: it is not to be seen from there through the door.)
       scene.remove(car.group);
+      car.road?.off();
       hours.set(0);
       renderer.info.autoReset = true;
     },

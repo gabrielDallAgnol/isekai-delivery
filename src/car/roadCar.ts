@@ -1,0 +1,454 @@
+import * as THREE from 'three';
+import { breathe } from '../look/air';
+import { toonMaterial } from '../look/toon';
+import { atOnce, type Steps } from '../steps';
+import type { Made } from './maker/made';
+import { thinning, type Thinned } from './thin';
+
+/**
+ * The car as it is driven. In the garage it is a hundred things that can each be opened, taken off or looked at from a
+ * hand's breadth away, and every one of them is asked for by itself in every frame. On the road nothing of it opens, and
+ * the camera is never nearer than a few metres. So for the road what stands still against something else is laid together
+ * with it, by its paint, and has no more faces than can be told apart from there:
+ *
+ *   on the body    the painted panels with their colours; what is one flat colour; what shines by itself; the ink round
+ *                  all of it, which also casts its shadow; and the lines of the joints
+ *   the wheels     all four at once, and their ink: one wheel, drawn in four places
+ *   the lamps      as they are, for they lift and go down
+ *
+ * The garage's own car is not changed by this. Its things are taken out of the tree while the car is on the road, where
+ * they cost nothing at all, and are put back in the same places when it comes home. What the car wears is read off it
+ * each time it goes out, so whatever was bolted on, sprayed or let down is there.
+ */
+export interface RoadCar {
+  /** Drive it: from now on this is what is seen. */
+  on(): void;
+  /** Home: the whole car again. */
+  off(): void;
+  readonly out: boolean;
+  /** Whatever takes long about it, a little at a time, for the car as it now stands: it need not be done, but then `on` takes that much longer. Nothing to do if it has been done. */
+  make(): Steps<void>;
+  /** All that is drawn of it, by itself: for being handed to the graphics chip before it is first seen (valley/ready.ts). */
+  show(): THREE.Object3D;
+  /** Once a frame, after its wheels have been turned. */
+  update(): void;
+}
+
+/** What is left alone on the body: a load, which comes and goes while the car is on the road. */
+export const RIDES = 'rides';
+/** How far a shape bolted on may leave its own, metres, and how alike its corners stay: its ink and its shadow (maker/sheet.ts has the car's own). */
+const INK = { within: 0.0015, alike: 0.8 };
+const SHADE = { within: 0.02, alike: -1, shut: true, least: 0.05 };
+/** What is seen of a wheel through its spokes ends at a dark disc, this far in from its middle. */
+const DISC = -0.02;
+/** A thing without ink that is no larger casts no shadow that could be seen, metres. */
+const SMALL = 0.2;
+
+type Toon = THREE.MeshToonMaterial & { userData: { uniforms?: Record<string, THREE.IUniform> } };
+/** One flat colour, lit as everything is, and nothing more: those can all be one paint. */
+const isFlat = (paint: THREE.Material): paint is Toon => {
+  const { isMeshToonMaterial, map, userData, emissive } = paint as Toon;
+  const u = userData.uniforms;
+  return isMeshToonMaterial && !map && !!u && !Object.keys(paint.defines ?? {}).some((d) => d !== 'TOON') && paint.customProgramCacheKey() === 'toon-round' && emissive.getHex() === 0 && !u.uGlint.value && !u.uSnows.value && !u.uTurns.value && !u.uThrough.value;
+};
+const isInk = (paint: THREE.Material): boolean => paint.userData.thick !== undefined && !(paint as THREE.MeshBasicMaterial).map;
+const isLit = (paint: THREE.Material): paint is THREE.MeshBasicMaterial => (paint as THREE.MeshBasicMaterial).isMeshBasicMaterial && !isInk(paint) && !(paint as THREE.MeshBasicMaterial).map && !paint.polygonOffset && !paint.transparent;
+
+/** Each corner says its own colour, how strong the light along its edge is, whether it is seen from behind as well, and whether it wears the picture (a rim's drawing). */
+function flatPaint(): THREE.MeshToonMaterial {
+  const white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+  white.needsUpdate = true;
+  const paint = toonMaterial({ bare: true, map: white, alphaTest: 0.5, side: THREE.DoubleSide });
+  paint.vertexColors = true;
+  const inner = paint.onBeforeCompile;
+  paint.onBeforeCompile = (shader, renderer) => {
+    inner.call(paint, shader, renderer);
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aSays;\nvarying vec3 vSays;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSays = aSays;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('uniform float uRimStrength;', 'varying vec3 vSays;\n#define uRimStrength vSays.x')
+      .replace('uniform float uEdge;', '#define uEdge step(0.0001, vSays.x)')
+      .replace('void main() {', 'void main() {\n  if (!gl_FrontFacing && vSays.y < 0.5) discard;')
+      .replace('#include <map_fragment>', 'diffuseColor *= mix(vec4(1.0), texture2D(map, vMapUv), vSays.z);');
+  };
+  paint.customProgramCacheKey = () => 'road-flat';
+  return paint;
+}
+/** The ink of all of it: the way a corner is moved out for its line is as long as that line is thick. */
+function inkPaint(): THREE.MeshBasicMaterial {
+  const paint = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, shadowSide: THREE.BackSide });
+  paint.onBeforeCompile = (shader) => {
+    breathe(shader);
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+      #ifdef USE_INSTANCING
+        float inkDist = length((modelViewMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz);
+      #else
+        float inkDist = length((modelViewMatrix * vec4(transformed, 1.0)).xyz);
+      #endif
+      transformed += normal * clamp(inkDist / 3.8, 0.22, 1.0);`
+    );
+  };
+  paint.customProgramCacheKey = () => 'road-ink';
+  return paint;
+}
+
+/** Shapes laid together: only the corners that are used are taken over. */
+class Gather {
+  private lists: Record<string, number[]> = {};
+  readonly index: number[] = [];
+  /** Faces that are only drawn into the shadow, over the same corners. */
+  readonly shade: number[] = [];
+  private count = 0;
+  constructor(private sizes: Record<string, number>) {
+    for (const name of Object.keys(sizes)) this.lists[name] = [];
+  }
+  /** Begin on another shape: gives back what takes over one corner of it, and says which it is here. */
+  corners(take: (from: number, put: (name: string, ...values: number[]) => void) => void): (from: number) => number {
+    const known = new Map<number, number>();
+    return (from) => {
+      const had = known.get(from);
+      if (had !== undefined) return had;
+      known.set(from, this.count);
+      take(from, (name, ...values) => void this.lists[name].push(...values));
+      return this.count++;
+    };
+  }
+  get empty(): boolean {
+    return !this.index.length;
+  }
+  shape(): THREE.BufferGeometry {
+    const shape = new THREE.BufferGeometry();
+    for (const [name, size] of Object.entries(this.sizes)) shape.setAttribute(name, new THREE.Float32BufferAttribute(this.lists[name], size));
+    shape.setIndex([...this.index, ...this.shade]);
+    shape.setDrawRange(0, this.index.length);
+    return shape;
+  }
+}
+
+/** Draw a mesh's own faces, and into the shadow those laid behind them. */
+function shaded(mesh: THREE.Mesh): void {
+  let many = 0;
+  mesh.onBeforeShadow = (_renderer, _object, _camera, _sun, shape) => {
+    many = shape.drawRange.count;
+    shape.setDrawRange(many, shape.index!.count - many);
+  };
+  mesh.onAfterShadow = (_renderer, _object, _camera, _sun, shape) => shape.setDrawRange(0, many);
+}
+
+interface Seen { mesh: THREE.Mesh; at: THREE.Matrix4 }
+/** What is drawn of a thing, and where it is in it. */
+function seenIn(top: THREE.Object3D, but: (o: THREE.Object3D) => boolean): Seen[] {
+  const found: Seen[] = [];
+  const go = (o: THREE.Object3D, at: THREE.Matrix4): void => {
+    if ((o as THREE.Mesh).isMesh) found.push({ mesh: o as THREE.Mesh, at });
+    for (const child of o.children) {
+      if (!child.visible || but(child)) continue;
+      child.updateMatrix();
+      go(child, at.clone().multiply(child.matrix));
+    }
+  };
+  go(top, new THREE.Matrix4());
+  return found;
+}
+
+export function makeRoadCar(root: THREE.Object3D, body: THREE.Object3D, wheels: THREE.Object3D[], made: Made): RoadCar {
+  const paints = { flat: flatPaint(), ink: inkPaint(), lit: new THREE.MeshBasicMaterial({ vertexColors: true }) };
+  /** All of it that is on the body, and the wheels, which stand in the car's frame and not in the body's. */
+  const onBody = new THREE.Group();
+  onBody.name = 'driven';
+  const mesh = (name: string, paint: THREE.Material): THREE.Mesh => {
+    const one = new THREE.Mesh(new THREE.BufferGeometry(), paint);
+    one.name = name;
+    one.visible = false;
+    one.matrixAutoUpdate = false;
+    return one;
+  };
+  const four = (name: string, paint: THREE.Material): THREE.InstancedMesh => {
+    const all = new THREE.InstancedMesh(new THREE.BufferGeometry(), paint, 4);
+    all.name = name;
+    all.matrixAutoUpdate = false;
+    // (They are always in sight, and three would ask each time.)
+    all.frustumCulled = false;
+    return all;
+  };
+  const flat = mesh('road_flat', paints.flat);
+  const lit = mesh('road_lit', paints.lit);
+  const ink = mesh('road_ink', paints.ink);
+  ink.renderOrder = -1;
+  ink.castShadow = true;
+  shaded(ink);
+  onBody.add(flat, lit, ink);
+  /** One mesh for each paint that is not one of those three: the car's own, the joints' ink, what is sprayed, the tubes of the under-glow. */
+  const others = new Map<THREE.Material, THREE.Mesh>();
+  const wheel = four('road_wheels', paints.flat);
+  const wheelInk = four('road_wheels_ink', paints.ink);
+  wheelInk.renderOrder = -1;
+  wheelInk.castShadow = true;
+  shaded(wheelInk);
+  wheelInk.instanceMatrix = wheel.instanceMatrix;
+  wheel.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  const brakes = mesh('road_brakes', paints.flat);
+  const inFrame = new THREE.Group();
+  inFrame.name = 'driven_wheels';
+  inFrame.add(wheel, wheelInk, brakes);
+
+  const v = new THREE.Vector3();
+  const colour = new THREE.Color();
+  const FLAT = { position: 3, normal: 3, uv: 2, color: 3, aSays: 3 };
+  const INKED = { position: 3, normal: 3, color: 3 };
+  const bare = { position: 3, color: 3 };
+  const facesOf = (shape: THREE.BufferGeometry): ArrayLike<number> => shape.index?.array ?? Array.from({ length: shape.getAttribute('position').count }, (_, i) => i);
+  /** Take a flat thing over. `hides`: whether a face can never be seen, by where it is and how it looks. */
+  const addFlat = (to: Gather, { mesh: { geometry, material }, at }: Seen, hides?: (n: THREE.Vector3, x: number, r: number) => boolean): void => {
+    const paint = material as Toon;
+    const [p, n, uv] = ['position', 'normal', 'uv'].map((name) => geometry.getAttribute(name));
+    const turned = new THREE.Matrix3().getNormalMatrix(at);
+    // (What is only seen from behind is turned over.)
+    const back = paint.side === THREE.BackSide ? -1 : 1;
+    const wears = paint.map ? 1 : 0;
+    const corner = to.corners((i, put) => {
+      put('position', ...v.fromBufferAttribute(p, i).applyMatrix4(at).toArray());
+      put('normal', ...v.fromBufferAttribute(n, i).applyMatrix3(turned).normalize().multiplyScalar(back).toArray());
+      put('uv', uv ? uv.getX(i) : 0, uv ? uv.getY(i) : 0);
+      put('color', paint.color.r, paint.color.g, paint.color.b);
+      put('aSays', paint.userData.uniforms!.uRimStrength.value as number, paint.side === THREE.DoubleSide ? 1 : 0, wears);
+    });
+    const index = made.lighter(geometry)?.skin ?? facesOf(geometry);
+    const [a, b, c, face] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Triangle()];
+    for (let i = 0; i < index.length; i += 3) {
+      if (hides) {
+        face.set(a.fromBufferAttribute(p, index[i]).applyMatrix4(at), b.fromBufferAttribute(p, index[i + 1]).applyMatrix4(at), c.fromBufferAttribute(p, index[i + 2]).applyMatrix4(at));
+        const inmost = Math.min(a.x, b.x, c.x);
+        if (hides(face.getNormal(v), inmost, Math.max(Math.hypot(a.y, a.z), Math.hypot(b.y, b.z), Math.hypot(c.y, c.z)))) continue;
+      }
+      const f = [corner(index[i]), corner(index[i + 1]), corner(index[i + 2])];
+      to.index.push(...(back < 0 ? [f[0], f[2], f[1]] : f));
+    }
+  };
+  /** The faces of a bolted-on shape as ink and as shadow, worked out once for each shape. */
+  const eased = new WeakMap<THREE.BufferGeometry, { ink?: ArrayLike<number>; shade?: ArrayLike<number> }>();
+  const ease = (shape: THREE.BufferGeometry) => {
+    const had = eased.get(shape) ?? eased.set(shape, {}).get(shape)!;
+    const as = (how: Thinned) => thinning(shape.getAttribute('position').array, shape.getAttribute('normal').array, facesOf(shape), how);
+    return {
+      *ink(): Steps<ArrayLike<number>> {
+        return (had.ink ??= yield* as(INK));
+      },
+      *shade(): Steps<ArrayLike<number>> {
+        return (had.shade ??= yield* as(SHADE));
+      },
+    };
+  };
+  /** A shadow is cast by the side of a face that looks away from the sun, as three does it; by either, where the paint has two sides. */
+  const casts = (to: Gather, corner: (i: number) => number, shade: ArrayLike<number>, paint: THREE.Material): void => {
+    for (let i = 0; i < shade.length; i += 3) {
+      const [a, b, c] = [corner(shade[i]), corner(shade[i + 1]), corner(shade[i + 2])];
+      if (paint.side !== THREE.BackSide) to.shade.push(a, b, c);
+      if (paint.side !== THREE.FrontSide) to.shade.push(a, c, b);
+    }
+  };
+  /** Take over the ink round a thing, and the thing itself as what casts the shadow: a line (toon.ts, `addInk`) has the same corners as what it is drawn round, but not always the same faces. */
+  const addInk = (to: Gather, { mesh: line, at }: Seen, ink_: ArrayLike<number>, shade: ArrayLike<number>, of: THREE.Material): void => {
+    const paint = line.material as THREE.MeshBasicMaterial;
+    const thick = paint.userData.thick as number;
+    const [p, n] = ['position', 'normal'].map((name) => line.geometry.getAttribute(name));
+    const turned = new THREE.Matrix3().getNormalMatrix(at);
+    const corner = to.corners((i, put) => {
+      put('position', ...v.fromBufferAttribute(p, i).applyMatrix4(at).toArray());
+      put('normal', ...v.fromBufferAttribute(n, i).applyMatrix3(turned).setLength(thick).toArray());
+      put('color', paint.color.r, paint.color.g, paint.color.b);
+    });
+    for (let i = 0; i < ink_.length; i++) to.index.push(corner(ink_[i]));
+    casts(to, corner, shade, of);
+  };
+  /** What casts a shadow and has no ink. */
+  const addShade = function* (to: Gather, { mesh: { geometry, material }, at }: Seen): Steps<void> {
+    const p = geometry.getAttribute('position');
+    const corner = to.corners((i, put) => (put('position', ...v.fromBufferAttribute(p, i).applyMatrix4(at).toArray()), put('normal', 0, 0, 0), put('color', 0, 0, 0)));
+    casts(to, corner, yield* ease(geometry).shade(), material as THREE.Material);
+  };
+  /** Things of one paint, whose shapes may each have some corners' numbers that others have not. */
+  const together = (things: Seen[]): THREE.BufferGeometry => {
+    const sizes: Record<string, number> = {};
+    for (const { mesh: { geometry } } of things) for (const [name, { itemSize }] of Object.entries(geometry.attributes)) sizes[name] = itemSize;
+    const all = new Gather(sizes);
+    for (const { mesh: { geometry }, at } of things) {
+      const from = Object.entries(sizes).map(([name, size]) => ({ name, size, attribute: geometry.getAttribute(name) as THREE.BufferAttribute | undefined }));
+      const turned = new THREE.Matrix3().getNormalMatrix(at);
+      const corner = all.corners((i, put) => {
+        for (const { name, size, attribute } of from) {
+          if (!attribute) put(name, ...new Array<number>(size).fill(0));
+          else if (name === 'position') put(name, ...v.fromBufferAttribute(attribute, i).applyMatrix4(at).toArray());
+          else if (name === 'normal') put(name, ...v.fromBufferAttribute(attribute, i).applyMatrix3(turned).normalize().toArray());
+          else for (let k = 0; k < size; k++) put(name, attribute.getComponent(i, k));
+        }
+      });
+      const index = made.lighter(geometry)?.[geometry.getAttribute('aOut') ? 'line' : 'skin'] ?? facesOf(geometry);
+      for (let i = 0; i < index.length; i++) all.index.push(corner(index[i]));
+    }
+    return all.shape();
+  };
+  const wearing = (one: THREE.Mesh, shape: Gather | THREE.BufferGeometry | null): void => {
+    const now = shape instanceof Gather ? (shape.empty ? null : shape.shape()) : shape;
+    one.visible = !!now;
+    if (!now) return;
+    one.geometry.dispose();
+    one.geometry = now;
+  };
+
+  const leftAlone = (o: THREE.Object3D): boolean => o === made.lamps || !!o.userData[RIDES] || o === onBody || o === inFrame;
+  /** The one of a wheel's sets of parts that is on it now. */
+  const worn = (of: THREE.Object3D): THREE.Object3D => of.children.find((c) => c.visible) ?? of;
+  const things = (): { body: Seen[]; wheel: Seen[]; brakes: Seen[] } => ({
+    body: seenIn(body, leftAlone),
+    wheel: seenIn(worn(wheels[0]), () => false),
+    // (Beside each wheel hangs what does not turn with it.)
+    brakes: wheels.flatMap((w) => (w.parent === root ? [] : (w.parent!.updateMatrix(), seenIn(w.parent!, (o) => o === w)).map(({ mesh: m, at }) => ({ mesh: m, at: at.premultiply(w.parent!.matrix) })))),
+  });
+  /** What it was last made from: made again only if that is another car. */
+  let as = '';
+  const signed = (all: ReturnType<typeof things>): string =>
+    [all.body, all.wheel, all.brakes].map((list) => list.map(({ mesh: m, at }) => {
+      const paint = m.material as Toon;
+      return [m.geometry.uuid, paint.uuid, paint.color?.getHex(), paint.map?.uuid, at.elements.map((n) => n.toFixed(4))].join();
+    }).join(';')).join('|');
+
+  let turn = 0;
+  /** Read the car off as it now stands, and lay it together. (Whoever begins on it anew leaves what was begun before undone.) */
+  const build = function* (): Steps<void> {
+    const mine = ++turn;
+    const all = things();
+    const now = signed(all);
+    if (now === as) return;
+    yield* made.lighten();
+    const flats = new Gather(FLAT);
+    const lights = new Gather(bare);
+    const lines = new Gather(INKED);
+    const byPaint = new Map<THREE.Material, Seen[]>();
+    const inks = new Map(all.body.filter(({ mesh: m }) => isInk(m.material as THREE.Material)).map((s) => [s.mesh.parent!, s]));
+    for (const thing of all.body) {
+      const { mesh: m, at } = thing;
+      const paint = m.material as THREE.Material;
+      if (isInk(paint)) continue;
+      if (isFlat(paint)) addFlat(flats, thing);
+      else if (isLit(paint)) {
+        const p = m.geometry.getAttribute('position');
+        const corner = lights.corners((i, put) => (put('position', ...v.fromBufferAttribute(p, i).applyMatrix4(at).toArray()), put('color', ...colour.copy(paint.color).toArray())));
+        for (const i of Array.from(facesOf(m.geometry))) lights.index.push(corner(i));
+      } else (byPaint.get(paint) ?? byPaint.set(paint, []).get(paint)!).push(thing);
+      const line = inks.get(m);
+      if (line) {
+        const [inked, shade] = [made.lighter(m.geometry)?.ink ?? (yield* ease(line.mesh.geometry).ink()), m.castShadow ? yield* ease(m.geometry).shade() : []];
+        addInk(lines, line, inked, shade, paint);
+      } else if (m.castShadow) yield* addShade(lines, thing);
+      yield;
+    }
+    const painted = new Map<THREE.Material, THREE.BufferGeometry>();
+    for (const [paint, list] of byPaint) {
+      painted.set(paint, together(list));
+      yield;
+    }
+
+    // ---- One wheel, its outer side to +x: what lies behind its spokes and in front of its dark disc is not seen from within.
+    const turns = new Gather(FLAT);
+    const turnsInk = new Gather(INKED);
+    let picture: THREE.Texture | null = null;
+    const hidden = (n: THREE.Vector3, x: number, r: number) => n.x < -0.5 && x > DISC && r < 0.3;
+    for (const thing of all.wheel) {
+      const { mesh: m } = thing;
+      const paint = m.material as Toon;
+      if (isInk(paint)) {
+        const of = m.parent as THREE.Mesh;
+        const [inked, shade] = [yield* ease(m.geometry).ink(), of.castShadow ? yield* ease(of.geometry).shade() : []];
+        addInk(turnsInk, thing, inked, shade, of.material as THREE.Material);
+        continue;
+      }
+      if (paint.map) picture = paint.map;
+      addFlat(turns, thing, hidden);
+      // (Its dark disc has no ink, but no light falls through it.)
+      if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+      if (m.castShadow && !m.children.length && m.geometry.boundingSphere!.radius > SMALL) yield* addShade(turnsInk, thing);
+      yield;
+    }
+    const hangs = new Gather(FLAT);
+    for (const thing of all.brakes) addFlat(hangs, thing);
+
+    // ---- All of it is there: now it is put on, at once.
+    if (mine !== turn) return;
+    as = now;
+    for (const one of others.values()) one.visible = false;
+    for (const [paint, shape] of painted) {
+      let one = others.get(paint);
+      if (!one) others.set(paint, (one = mesh('road_paint', paint))), onBody.add(one);
+      one.renderOrder = byPaint.get(paint)![0].mesh.renderOrder;
+      wearing(one, shape);
+    }
+    if (picture) paints.flat.map = picture;
+    for (const [one, shape] of [[flat, flats], [lit, lights], [ink, lines], [wheel, turns], [wheelInk, turnsInk], [brakes, hangs]] as const) wearing(one, shape);
+  };
+
+  let out = false;
+  const taken: Array<[THREE.Object3D, THREE.Object3D[]]> = [];
+  const take = (from: THREE.Object3D, but: (o: THREE.Object3D) => boolean): void => {
+    const all = [...from.children];
+    const go = all.filter((o) => !but(o));
+    if (!go.length) return;
+    taken.push([from, all]);
+    from.remove(...go);
+  };
+  const m = new THREE.Matrix4();
+  const update = (): void => {
+    if (!out) return;
+    wheels.forEach((w, i) => {
+      m.identity();
+      for (let o: THREE.Object3D | null = worn(w); o && o !== root; o = o.parent) o.updateMatrix(), m.premultiply(o.matrix);
+      wheel.setMatrixAt(i, m);
+    });
+    wheel.instanceMatrix.needsUpdate = true;
+    // (Shut, they lie within the shadow of the rest.)
+    made.lamps.castShadow = !!made.lampAt;
+  };
+  return {
+    get out() {
+      return out;
+    },
+    on() {
+      if (out) return;
+      atOnce(build());
+      const stand = body.parent!;
+      take(body, leftAlone);
+      if (stand !== root) take(stand, (o) => o === body);
+      for (const w of wheels) {
+        for (const set of w.children) take(set, () => false);
+        if (w.parent !== root) take(w.parent!, (o) => o === w);
+      }
+      body.add(onBody);
+      root.add(inFrame);
+      out = true;
+      update();
+    },
+    off() {
+      if (!out) return;
+      out = false;
+      onBody.removeFromParent();
+      inFrame.removeFromParent();
+      // (In the order they stood in, and with whatever has been put there meanwhile.)
+      for (const [from, all] of taken.splice(0)) {
+        const since = from.children.filter((o) => !all.includes(o));
+        from.add(...all, ...since);
+      }
+      made.lamps.castShadow = true;
+    },
+    *make() {
+      if (!out) yield* build();
+    },
+    show() {
+      const alone = new THREE.Group();
+      const lamps = made.lamps.clone();
+      alone.add(onBody, inFrame, lamps);
+      return alone;
+    },
+    update,
+  };
+}

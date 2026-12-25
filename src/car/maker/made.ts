@@ -1,9 +1,10 @@
 import * as THREE from 'three';
+import type { Steps } from '../../steps';
 import { addInk, inkMaterial, toonMaterial } from '../../look/toon';
 import { lineMaterial, TOUGE_LINE, tougeMade } from '../touge';
 import { bodyOf, fixed, lampAt, OWN, PIECES, popUp, RISE, roomFor, type Piece, type Pieces, type Slot } from './coupe';
 import { CHOICES } from './kits';
-import { Sheet } from './sheet';
+import { Sheet, type Lighter } from './sheet';
 
 /**
  * A car made of panels (skin.ts, sheet.ts, coupe.ts) and not read from a file. What is bolted to it is chosen slot by
@@ -30,6 +31,10 @@ export interface Made {
   wear(parts: Partial<Record<Slot, string>>): void;
   /** One piece by itself, kept up to date as other parts are worn. `then` is called with its shape, and the thickness of its edges, each time those are new. */
   piece(name: Piece, then: (geometry: THREE.BufferGeometry, edges: THREE.BufferGeometry) => void): THREE.Mesh;
+  /** Work out what `lighter` will be asked for, a little at a time. Nothing to do if that has been done. */
+  lighten(): Steps<void>;
+  /** The faces of the whole car or of a piece of it as it is driven, over the corners of that shape; or nothing, if it is not the car's own (sheet.ts). */
+  lighter(shape: THREE.BufferGeometry): Lighter | undefined;
 }
 
 /** (The lamps are not among them: they move, and are a mesh of their own.) */
@@ -148,6 +153,28 @@ export function makeCoupe(): Made {
       const { mesh } = show([name], then);
       mesh.userData.panel = name;
       return mesh;
+    },
+    *lighten() {
+      for (const each of worn)
+        for (const piece of PIECES) {
+          if (each[piece].isLighter) continue;
+          yield* each[piece].lighten();
+        }
+    },
+    lighter(shape) {
+      const which = shown.find(({ mesh, line }) => mesh.geometry === shape || line.geometry === shape);
+      if (!which) return undefined;
+      const all: Record<keyof Lighter, number[]> = { skin: [], ink: [], line: [] };
+      let [first, line] = [0, 0];
+      for (const each of worn)
+        for (const piece of which.of) {
+          const { [piece]: sheet } = each;
+          const light = sheet.lighter();
+          for (const list of ['skin', 'ink', 'line'] as const) for (let i = 0; i < light[list].length; i++) all[list].push(light[list][i] + (list === 'line' ? line : first));
+          first += sheet.corners;
+          line += sheet.lineCorners;
+        }
+      return all;
     },
   };
   made.wear({});

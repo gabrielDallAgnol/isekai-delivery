@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Looks } from '../car/looks';
+import { RIDES } from '../car/roadCar';
 import { addInk, toonMaterial } from '../look/toon';
 
 /** How far back on the roof a load sits, clear of whatever is on the roof's front edge. */
@@ -35,6 +36,7 @@ export class Load {
     this.rests = roofHeight(body) + 0.2;
     this.group.position.set(0, this.rests, LOAD_BACK);
     this.group.visible = false;
+    this.group.userData[RIDES] = true;
     body.add(this.group);
   }
   /** Lift it on to whatever the roof wears: a rack holds it a little higher. */
