@@ -12,7 +12,7 @@ import type { ValleyLand } from './valleyLand';
 // ---- The terraces.
 
 /** Grass on a bank, a colour that is right in every season but winter, which lays its own over it. */
-const GRASS = paint(0x9b9558);
+const GRASS = paint(0x938c54);
 const GRASS_LOW = paint(0x87814c);
 /** Field stones, browner than a castle's. */
 const STONES = [paint(0x8d8270, C.stone[3]), paint(0x7c7263, C.stone[3]), paint(0x968d7c, C.stone[3])];
@@ -189,6 +189,8 @@ export function* stageTemple(k: Kit, far: boolean): Generator<void> {
 const WET = paint(0x47484a);
 const CRAG = paint(0x5d5b57);
 const CRAG_PALE = paint(0x716e67);
+/** Earth that is seldom driven on: darker than a road's. */
+const WORN = paint(0x8a7656, 0.88);
 const MOSS = paint(0x4c5d36);
 const MOSS_DARK = paint(0x435434);
 /** Metres from its foot to its brow, half the width of the river at its lip, and the pool's own height in the world. */
@@ -258,7 +260,7 @@ export function* longFall(k: Kit, far: boolean, site: Site): Generator<void> {
     // And the roof over the way behind the water, dark.
     if (!far && Math.abs(((i + 0.5) / cols) * 2 - 1) < 0.32) {
       const [p, q] = [grid[i][0], grid[i + 1][0]];
-      k.quad([p[0], p[1] - 0.6, p[2] - 9], [q[0], q[1] - 0.6, q[2] - 9], q, p, C.basalt, 0.55);
+      k.plain(() => k.quad([p[0], p[1] - 1.4, p[2] - 9], [q[0], q[1] - 1.4, q[2] - 9], q, p, WET, 0.6 + 0.12 * chance(i, 12)));
     }
     if (i % 4 === 3) yield;
   }
@@ -281,7 +283,7 @@ export function* longFall(k: Kit, far: boolean, site: Site): Generator<void> {
       k.sheet([q[0] - wide, q[1], q[2]], [q[0] + wide, q[1], q[2]], [p[0] + wide * 0.7, p[1], p[2]], [p[0] - wide * 0.7, p[1], p[2]], C.fall, 0.96);
     }
   };
-  thread(9.6, 0.9, HIGH - 4, 1);
+  thread(9.6, 0.9, HIGH - 4, k.floor(9.6, -2.2) - 0.4);
   yield;
   // Pines along the brow, bent over the edge.
   for (const [x, high] of far ? [[-15, 12], [16, 11], [33, 12]] : [[-10, 9], [-17, 12], [-27, 10], [-38, 12], [11, 11], [19, 12], [30, 10], [41, 13]]) {
@@ -301,10 +303,15 @@ export function* longFall(k: Kit, far: boolean, site: Site): Generator<void> {
     return [x, Math.max(water + 0.12, k.floor(x, z)) + 0.4 * (1 - u * u) - 0.05, z];
   };
   for (let j = 0; j < 5; j++) for (let i = 0; i < 4; i++) k.quad(run(i / 2 - 1, (j + 1) / 5), run((i + 1) / 2 - 1, (j + 1) / 5), run((i + 1) / 2 - 1, j / 5), run(i / 2 - 1, j / 5), C.fall);
-  for (let i = 0; i < 15; i++) {
-    const a = (i / 15) * Math.PI * 2;
-    const [x, z] = [Math.sin(a) * (4.5 + 4 * chance(i, 1)), 11 + Math.cos(a) * 4.5];
-    k.pad(C.fall, C.fall, x, Math.max(water, k.floor(x, z)) + 0.2 + 2.6 * chance(i, 2) * Math.max(0, 1 - Math.abs(x) / 9), z, 1.6 + 1.5 * chance(i, 4), 1.2 + 1.6 * chance(i, 6), 6, i);
+  // (Low and broad, or the foam is a heap of snow: one row where the sheet meets the ground, the rest out in the pool.)
+  for (let i = 0; i < 9; i++) {
+    const [x, z] = [(i / 4 - 1) * 7.4, 7.6 - 4.6 * (i / 4 - 1) ** 2];
+    k.pad(C.fall, C.fall, x, k.floor(x, z) + 0.12, z, 1.15 + 0.4 * chance(i, 21), 0.75 + 0.5 * chance(i, 22), 7, i);
+  }
+  for (let i = 0; i < 13; i++) {
+    const a = (i / 13) * Math.PI * 2;
+    const [x, z] = [Math.sin(a) * (4 + 5 * chance(i, 1)), 13.5 + Math.cos(a) * 4.5];
+    k.pad(C.fall, C.fall, x, Math.max(water, k.floor(x, z)) + 0.1, z, 1.4 + 1.3 * chance(i, 4), 0.6 + 0.6 * chance(i, 6), 8, i);
   }
   for (const [x, z, r] of [[-12, 10, 2.8], [12.5, 11, 3], [-16, 13, 1.9], [15.5, 14, 1.8], [-9.6, 17, 1.5], [10.4, 17, 1.6], [-22, 9, 2.4], [21, 11, 2]]) k.rock(CRAG, x, k.floor(x, z) - 0.8, z, r, r * 1.1, r * 0.9, x + z, 6, 3, 0.35, MOSS), k.stopPost(x, z, r * 0.8);
   yield;
@@ -313,8 +320,9 @@ export function* longFall(k: Kit, far: boolean, site: Site): Generator<void> {
 
 /** The worn track to the fall: from the road beyond the bridge along the bank, in under the water and out at its other side. Everything here is in the world's own places. */
 function* trackBehindTheWater(k: Kit, site: Site): Generator<void> {
-  const way: Array<[number, number]> = [];
-  for (let x = -1452; x >= -1586; x -= 6) {
+  // (Off the road just beyond the end of the bridge's rail, and down.)
+  const way: Array<[number, number]> = [[-1447.5, -782], [-1452.5, -778.2], [-1458, -773.6], [-1463, -769.2], [-1468, -765.4]];
+  for (let x = -1474; x >= -1586; x -= 6) {
     // It keeps to one height, a little over the river; and rises to the road at its beginning.
     const y = 10.7 + Math.max(0, -1522 - x) * 0.03;
     let z = -738;
@@ -324,16 +332,24 @@ function* trackBehindTheWater(k: Kit, site: Site): Generator<void> {
     way.push([x, z + (site.z + 0.5 - z) * near * near * (3 - 2 * near)]);
   }
   k.stand(0, 0, 0);
+  /** A place so far to the left of the way at one of its points, on the ground: across the way there, so that its pieces meet. */
+  const at = (i: number, off: number, up: number): Point => {
+    const [[ax, az], [bx, bz]] = [way[Math.max(0, i - 1)], way[Math.min(way.length - 1, i + 1)]];
+    const long = Math.hypot(bx - ax, bz - az) || 1;
+    const [x, z] = [way[i][0] + ((bz - az) / long) * off, way[i][1] - ((bx - ax) / long) * off];
+    return [x, k.ground(x, z) + up, z];
+  };
   for (let i = 0; i + 1 < way.length; i++) {
-    const [[ax, az], [bx, bz]] = [way[i], way[i + 1]];
-    const at = (x: number, z: number, off: number, up: number): Point => [x, k.ground(x, z + off) + up, z + off];
-    // (Two ruts and the trodden earth they are in: it lies on the ground, as wide as the car and no wider.)
-    for (const [from, to, up, tone] of [[1.9, -1.9, 0.1, C.earth], [1.25, 0.6, 0.13, C.rut], [-0.6, -1.25, 0.13, C.rut]] as const)
-      k.plain(() => k.quad(at(bx, bz, from, up), at(ax, az, from, up), at(ax, az, to, up), at(bx, bz, to, up), tone, 0.95 + 0.1 * chance(i, 2)));
+    // (Trodden earth between the grass, as wide as the car, thinning out at both its ends, and in it two ruts.)
+    const wide = (n: number) => 1.55 * Math.min(1, 0.35 + n * 0.3, 0.35 + (way.length - 1 - n) * 0.3) + 0.25 * (chance(n, 41) - 0.5);
+    k.plain(() => {
+      k.quad(at(i, wide(i), 0.07), at(i, -wide(i), 0.07), at(i + 1, -wide(i + 1), 0.07), at(i + 1, wide(i + 1), 0.07), WORN, 0.96 + 0.08 * chance(i, 2));
+      if (i > 0 && i + 2 < way.length) for (const off of [0.75, -0.75]) k.quad(at(i, off + 0.22, 0.09), at(i, off - 0.22, 0.09), at(i + 1, off - 0.22, 0.09), at(i + 1, off + 0.22, 0.09), WORN, 0.82);
+    });
     if (i % 6 === 5) yield;
   }
   // The lanterns: one small where the track leaves the road, one tall under the cliff, and one behind the water itself.
-  for (const [n, side, high] of [[1, -3.2, 1.9], [15, -3.4, 3], [21, -3.2, 2.2]] as const) {
+  for (const [n, side, high] of [[1, -3.4, 1.9], [15, -3.4, 3], [20, -3.2, 2.2]] as const) {
     const [x, z] = way[Math.min(n, way.length - 1)];
     k.stoneLantern(x, k.ground(x, z + side) - 0.1, z + side, high);
   }
