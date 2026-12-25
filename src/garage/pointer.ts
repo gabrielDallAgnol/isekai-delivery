@@ -61,9 +61,11 @@ export class Pointer {
     const h = innerHeight;
     const upright = h > w;
     // The part of the page that is free for it.
-    const left = this.half + 8;
-    const right = w - this.half - 8;
-    const top = upright ? 232 : 150;
+    // (On a page wider than it is tall the paper and the trouble marks fill the left down to the car's height, and the
+    // buttons and the pedals the right: its part is the middle between them, from over the watch's words down.)
+    const left = upright ? this.half + 8 : 222 + this.half;
+    const right = upright ? w - this.half - 8 : Math.max(left, w - 220 - this.half);
+    const top = upright ? 232 : 110;
     const bottom = upright ? h - 306 : h - 130;
     const at = this.at.set(x, y, z).project(eye);
     const behind = at.z > 1;

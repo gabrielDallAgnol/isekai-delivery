@@ -453,6 +453,66 @@ To correct it: `Keep everything exactly the same, but take away whatever the sit
 - **No motion lines or sweat drops.** They would be cut out with the figure and stand in the air beside it.
 - **Light from the upper left** because that is where the game's sun stands by day, as for every other drawing.
 
+## The watch's two sheets
+
+25 December 2026. The owner drew the watchman and the rider on 24 December from the two prompts below, which until now were only in the conversation they were given in. Both sheets are in `public/art/people/` and are what the town's watch wears (`src/town/watchKinds.ts`, `src/town/watch.ts`). They are kept here so that either can be drawn again, or another rider drawn to match.
+
+### 9. The watchman
+
+The farmer's prompt (number 1 above), with Image 2 (the farmer's sheet) attached and its line added, and these three things changed. Saved as `public/art/people/watchman.png`.
+
+- **THE PERSON:** `A town watchman of about thirty-five, 1.7 m with his hat. A flat black lacquered hat, a dark indigo jacket with a plain white band on each sleeve, grey leggings. He carries a long plain wooden pole with a forked end, for holding people back. No sword drawn, no crest.`
+- **Pose 4:** `Blocking the way: feet wide, the pole held level across his body in both hands.`
+- **Poses 2 and 3:** "Walking" becomes "Running hard".
+
+### 10. The rider
+
+Three rows of four, not two rows of six: a horse is long, and is mostly seen going past. Saved as `public/art/people/rider.png`.
+
+```text
+Draw ONE character sheet of ONE mounted rider and his horse, for a game. Each figure will be cut out and stood in a 3D town as a flat card that faces the camera, so clean separate figures matter more than a beautiful composition.
+
+Image 1 (attached) is ONLY a style reference. Copy its style: hand-painted anime look, clean dark ink outlines, flat colour areas with one or two soft shadow tones, warm natural colours, low saturation. Do NOT draw the house.
+Image 2 (attached) is a person from the same game: copy its drawing style, its line and its proportions for the rider.
+
+THE RIDER AND HORSE
+An officer of the watch of a feudal Japanese post town, on horseback. A sturdy man of about forty in a flat black lacquered hat, a dark indigo jacket with a plain white band on each sleeve, wide grey trousers. In one hand he holds a long plain wooden pole with a forked end. The horse is a small, stocky Japanese horse, dark bay with a black mane and tail, with a simple saddle and red-brown tack. Horse and rider together are about 2.4 m tall and the horse is about 2.2 m long.
+
+THE SHEET: TWELVE FIGURES IN THREE ROWS OF FOUR
+Each figure is the rider ON the horse. Left to right in every row:
+1. Standing still.
+2. Galloping, legs gathered under the horse.
+3. Galloping, legs stretched out.
+4. Rearing up on its hind legs, the rider holding on.
+TOP ROW: seen exactly from the FRONT, coming straight at the viewer.
+MIDDLE ROW: seen exactly from BEHIND, going straight away.
+BOTTOM ROW: seen exactly from the SIDE, facing RIGHT.
+
+IT MUST HAVE
+- The same rider and the same horse in all twelve: same size, same colours, same tack.
+- All twelve at the same scale, the hooves of each row on one straight level line (except where a pose lifts them).
+- Clear empty white between every figure and between the rows. No figure touches or overlaps another.
+- Each figure complete, from the top of the hat to the hooves and the tip of the tail and pole. Nothing cut off.
+
+IT MUST NOT HAVE
+- A three-quarter view. Front, back and side are exact.
+- Any ground, dust, shadow on the ground, scenery or background.
+- Text, labels, numbers, arrows, borders, grid lines or pose names.
+- A drawn sword, a bow, armour, a banner, or any crest, writing or symbol.
+- Pure white on the figure.
+
+LAYOUT
+One square image, 2048 x 2048. Four figures evenly spaced across each row, three rows evenly spaced, wide empty white margins all round.
+
+RULES
+- Soft, even light from the front. No cast shadows.
+- Plain pure white background (#FFFFFF).
+
+Return one finished image.
+```
+
+To correct it: `Keep everything exactly the same, but make the horse and rider the same size in all twelve figures and move them apart so that none touches another.`
+
 ## For whoever builds the watch
 
 The guards on foot and the riders are to be drawn the same way. What is left for them, all on the lab's handle as `g.people` in a run file and returned by `makePeople` in `src/labs/townLab.ts`:

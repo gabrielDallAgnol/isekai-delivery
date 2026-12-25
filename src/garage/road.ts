@@ -11,6 +11,7 @@ import type { Season } from '../look/season';
 import { glossUniforms } from '../look/toon';
 import { mirrorWater } from '../look/water';
 import type { Thing } from '../town/things';
+import type { Watch } from '../town/watch';
 import { Chase } from '../world/chase';
 import { buildWorld, type World } from '../world/world';
 import { Delivery, type News } from './delivery';
@@ -97,6 +98,8 @@ export class Road {
   private tell = (news: News): void => void this.told.news.push(news);
   private heard = 0;
   private clock = 0;
+  /** Where the car's last small step left it. */
+  private stood = { x: 0, z: 0 };
 
   private constructor(
     readonly world: World,
@@ -126,6 +129,10 @@ export class Road {
     });
     const [a, b] = [points[gate + 1], points[gate - 1]];
     this.gate = { x: points[gate].x, z: points[gate].z, y: land.height(points[gate].x, points[gate].z), heading: Math.atan2(-(b.x - a.x), -(b.z - a.z)) };
+    // A car that is sent back (the watch's caught one) stands where a car comes out of the door: just below the
+    // gate, facing down the road. Above the gate is the garage's side of its own door, where nothing ever is.
+    const out = car.length / 2 + 0.4;
+    Object.assign(world.restartAt, { x: this.gate.x - Math.sin(this.gate.heading) * out, z: this.gate.z - Math.cos(this.gate.heading) * out, heading: this.gate.heading });
     this.dressUp();
 
     // ---- What a delivery needs to know of every small step the car takes. The world moves the car in steps of a
@@ -135,8 +142,13 @@ export class Road {
     const stepped = drive.step.bind(drive);
     drive.step = (asked: DriveInput, dt: number): void => {
       this.turbo.step(asked.throttle, drive.tune, dt);
+      // The car is not where its last step left it: it was put there, not driven (the watch takes a caught car up
+      // the pass). Being carried is not a knock to the load, and the road's line is looked along afresh from there.
+      if (Math.hypot(drive.x - this.stood.x, drive.z - this.stood.z) > 0.5) this.settle();
       const before = this.past();
       stepped(asked, dt);
+      this.stood.x = drive.x;
+      this.stood.z = drive.z;
       // The water drags: strongly at speed, hardly at all at a crawl.
       if (this.wet) drive.speed *= Math.exp(-dt * 0.09 * Math.abs(drive.speed));
       const { s: along, away } = this.nearest(drive.x, drive.z);
@@ -256,6 +268,8 @@ export class Road {
   }
   /** Put the air back as the garage's day has it. */
   leave(): void {
+    // (Whatever the watch had on the page, or was in the middle of, is over: nobody steps it once the road is left.)
+    this.world.part<Watch>('watch')?.leaveRoad();
     this.setHour('day');
     // (The shine on the paint is for the road: indoors the car is as the garage's picture has it.)
     glossUniforms.uGloss.value = 0;
@@ -375,6 +389,8 @@ export class Road {
   private settle(): void {
     const { drive, chase } = this;
     this.delivery.moved();
+    this.stood.x = drive.x;
+    this.stood.z = drive.z;
     this.along = this.nearest(drive.x, drive.z, true).s;
     chase.snap(drive.x, drive.z, drive.heading);
   }

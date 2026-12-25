@@ -795,6 +795,10 @@ export async function makeAnimals(world: World): Promise<Animals> {
   };
 
   // ---- A dog.
+  // Where the eye was and which way it looked when the figures were last shown: nothing, until they have been.
+  const eyeAt = { known: false, x: 0, z: 0, fx: 0, fz: 0 };
+  /** True of a place behind the eye, or too far from it for a dog to be drawn there. */
+  const unseen = (x: number, z: number): boolean => !eyeAt.known || (x - eyeAt.x) * eyeAt.fx + (z - eyeAt.z) * eyeAt.fz < 0 || Math.hypot(x - eyeAt.x, z - eyeAt.z) > 110;
   const dog = (d: Dog, dt: number): void => {
     const fig = d.fig;
     d.t += dt;
@@ -867,22 +871,14 @@ export async function makeAnimals(world: World): Promise<Animals> {
         d.t = 0;
       }
     } else if (d.doing === 'home') {
-      const dx = d.homeX - d.x;
-      const dz = d.homeZ - d.z;
-      const left = Math.hypot(dx, dz);
-      if (left < 2.4 * dt + 0.05) {
-        d.x = d.homeX;
-        d.z = d.homeZ;
-        d.doing = 'sit';
-        d.tired = 3;
-        fig.heading = d.homeHeading;
-      } else {
-        d.x += (dx / left) * 2.4 * dt;
-        d.z += (dz / left) * 2.4 * dt;
-        fig.heading = Math.atan2(-dx, -dz);
-        fig.pose = 'run';
-        fig.pace = 5;
+      // (Home is a straight line from here, through whatever stands on the walkway, so it does not walk it. It sits
+      // where it stopped until nobody is looking, is gone, and is next seen sitting at its door.)
+      if (unseen(d.x, d.z)) {
+        d.doing = 'gone';
+        d.t = 0;
+        return;
       }
+      fig.pose = 'sit';
     }
     // The car is coming at where it is (it is on the walkway): aside, toward the wall or away from the car's line.
     if (moving && far < 40 && way.inTheWay(d.x, d.z, 0.35, d.doing === 'sit' || d.doing === 'home')) {
@@ -928,6 +924,7 @@ export async function makeAnimals(world: World): Promise<Animals> {
   const show = (eye: THREE.Camera): void => {
     const e = eye.matrixWorld.elements;
     const [ex, ez] = [e[12], e[14]];
+    (eyeAt.known = true), (eyeAt.x = ex), (eyeAt.z = ez), (eyeAt.fx = -e[8]), (eyeAt.fz = -e[10]);
     let shown = 0;
     for (const t of travellers) {
       t.fig.shown = t.going !== 'gone' && Math.hypot(t.x - ex, t.z - ez) < (light ? 240 : 320);

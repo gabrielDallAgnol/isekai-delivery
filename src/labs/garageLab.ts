@@ -190,7 +190,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
   };
   /**
    * What the town's watch has fined the driver, if the watch is in the world: it is a part of the world named
-   * 'watch', built in its own file, and it says its fines as one number that only grows. Whatever is new of it is
+   * 'watch', built in its own file, and it says its fines as one sum in yen that only grows. Whatever is new of it is
    * paid on the way home: out of his pocket first, then out of the tin, and neither goes below nothing.
    */
   let finesPaid = 0;
@@ -209,8 +209,9 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
   };
   const goHome = () =>
     through(() => {
-      payFines();
+      // (The road is left before the fines are paid: leaving it finishes a catch that was under way, and that fine is paid with the rest.)
       road!.leave();
+      payFines();
       grade.set(INDOORS, INDOORS, 0);
       mode = 'home';
       s.panel = s.note = null;
@@ -558,6 +559,11 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
       if (told.home) goHome();
       // Somebody the car has stopped beside has something to send: their card comes up.
       if (senders.offer && !s.panel && !fade) offer(senders.offer);
+      // And an offer that has been withdrawn (the watch took the car from beside them) takes its card with it.
+      else if (!senders.offer && s.panel === 'note' && s.note?.buttons[0]?.[0] === 'take') {
+        s.panel = s.note = null;
+        paint();
+      }
       const job = delivery.job;
       view.money = save.money;
       view.carried = save.owed?.pay ?? 0;

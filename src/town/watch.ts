@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { TROUBLE_DOCKS, yen } from '../garage/goods';
 import { wantsTouch, type DriveInput } from '../input';
 import type { Part, World } from '../world/world';
 import { CAR_LONG, CAR_WIDE, FAST } from './carWay';
@@ -291,7 +292,7 @@ export interface Watch extends Part {
   /** How many have hold of the car. */
   readonly hooks: number;
   readonly sideways: boolean;
-  /** Times caught and times got away this visit, and the fines run up: a bare number, taken from nobody yet. */
+  /** Times caught and times got away this visit, and the fines run up, in yen: the watch takes them from nobody, and the garage's page pays them on the way home. */
   readonly caught: number;
   readonly escapes: number;
   readonly fines: number;
@@ -300,6 +301,8 @@ export interface Watch extends Part {
   stats: WatchStats;
   list(): Array<{ kind: string; state: string; x: number; z: number; speed: number; shown: boolean }>;
   state(): unknown;
+  /** The page is leaving the road (the garage's car goes home): a catch that is under way is finished at once, so that its fine is counted before anyone pays it, and nothing of the watch is left on the page. */
+  leaveRoad(): void;
   /** For run files. */
   test: {
     /** A real break of whatever is missing to bring the trouble to this much, at the car or the place given. */
@@ -350,7 +353,7 @@ export function makeWatch(world: World): Watch {
   const lines = (world.plan as { streets?: Array<{ along: 'z' | 'x'; at: number; from: number; to: number; width: number }> }).streets;
   if (!people || !lines?.length) {
     // No town with people in it, so nobody to keep its peace: a part that does nothing.
-    return { name: 'watch', there: false, out: false, riders: 0, hooks: 0, sideways: false, caught: 0, escapes: 0, fines: 0, happened, stats, list: () => [], state: () => ({ there: false }), test: { call() {}, line() {}, hook() {}, rider() {}, noCatch: false, rest: false, reset() {} } };
+    return { name: 'watch', there: false, out: false, riders: 0, hooks: 0, sideways: false, caught: 0, escapes: 0, fines: 0, happened, stats, list: () => [], state: () => ({ there: false }), leaveRoad() {}, test: { call() {}, line() {}, hook() {}, rider() {}, noCatch: false, rest: false, reset() {} } };
   }
 
   // ---- The streets, and where each is met by another: a stretch is the ground between two such places.
@@ -432,7 +435,14 @@ export function makeWatch(world: World): Watch {
   // ---- The page: a line of words, a card, and the dark. Touched only when something changes.
   const words = document.createElement('div');
   words.id = 'watch-words';
-  words.style.cssText = 'position:fixed;left:8px;right:8px;top:136px;text-align:center;pointer-events:none;z-index:4;display:none';
+  words.style.cssText = 'position:fixed;left:8px;right:8px;text-align:center;pointer-events:none;z-index:4;display:none';
+  // Where the line stands: 136 px down, which is nobody's on a page wider than it is tall. On a phone held upright
+  // that is the job's paper and its buttons (on the town's own page, the instructions), and everything from there
+  // down to the pedals is somebody's: the toast's, the pointer's, the car's. So there it stands at the foot of the
+  // page, under the pedals, which nothing else uses while the car is out.
+  const placing = document.createElement('style');
+  placing.textContent = '#watch-words{top:136px}@media (orientation:portrait) and (pointer:coarse){#watch-words{top:auto;bottom:calc(28px + env(safe-area-inset-bottom))}}';
+  document.head.appendChild(placing);
   const line = document.createElement('span');
   line.style.cssText = 'display:inline-block;padding:6px 12px;border-radius:8px;background:rgba(20,22,30,.78);color:#fff;font:600 14px/1.35 ui-sans-serif,system-ui,sans-serif';
   words.appendChild(line);
@@ -801,6 +811,8 @@ export function makeWatch(world: World): Watch {
           place(s, t, man.across * (STAND_OUT + far));
           if (!walled(atX, atZ, MAN_ROOM)) break;
         }
+        // (With a wall at each of those, or between one of them and his mark, he comes out where he stands: nobody starts inside a wall or runs out through one.)
+        if (walled(atX, atZ, MAN_ROOM) || !clearLine(atX, atZ, man.viaX, man.viaZ, MAN_ROOM)) place(s, t, man.across * STAND_OUT);
       } else {
         // He comes up the street that crosses here, from his own side if it reaches that far, and round the corner.
         place(s, node.t, man.across * STAND_OUT);
@@ -868,11 +880,35 @@ export function makeWatch(world: World): Watch {
     fines += fine;
     caught++;
   };
+  /**
+   * The fine, in yen: everything broken since the town was last calm (5 at least), at the price the garage's trouble
+   * job docks for a point of what was not asked for. Worked out here and nowhere else, so that the card and whoever
+   * takes the money name the same sum.
+   */
+  const fineNow = (): number => Math.max(5, Math.round(trouble.total)) * TROUBLE_DOCKS;
   const catchIt = (): void => {
     if (noCatch || caughtFor >= 0) return;
     caughtFor = 0;
-    fine = Math.max(5, Math.round(trouble.total));
+    fine = fineNow();
     carded = darkened = rodeHome = false;
+  };
+  /**
+   * The page is leaving the road, and after this nobody steps the watch: so whatever it would have done in its next
+   * few seconds is done now. A catch that is under way ends here, with its fine counted, and the card, the dark and
+   * the words come off the page.
+   */
+  const leaveRoad = (): void => {
+    if (caughtFor >= 0 && !rodeHome) {
+      rodeHome = true;
+      rideHome();
+      record('caught', fine);
+    }
+    caughtFor = -1;
+    dark.style.opacity = '0';
+    card.style.display = 'none';
+    words.style.display = 'none';
+    saying = '';
+    sayFor = cardFor = 0;
   };
 
   // ---- A watchman, for this frame.
@@ -1234,8 +1270,15 @@ export function makeWatch(world: World): Watch {
       }
       easeBeside(rider, ahead, left, dt, alongBy, 6);
       beside(rider.ca, rider.cl);
-      rider.x = atX;
-      rider.z = atZ;
+      if (inWall(atX, atZ, 0)) {
+        // A building stands where the car would carry him: he is not carried into it. The horse is pulled up where it is, and the car goes on without him.
+        rider.state = 'halt';
+        rider.t = 0;
+        rider.letGo = 0;
+      } else {
+        rider.x = atX;
+        rider.z = atZ;
+      }
       rider.heading = way.heading;
       rider.speed = way.speed;
       // (A car too fast for him leaves him behind, on its tracks again; so does one that has gone outside the town.)
@@ -1348,8 +1391,8 @@ export function makeWatch(world: World): Watch {
     // He pressed R while they were after him: that is giving himself up.
     if (gaveIn) {
       gaveIn = false;
-      fine = Math.max(5, Math.round(trouble.total));
-      showCard(`The watch has you.\nFine: ${fine}.`, 3);
+      fine = fineNow();
+      showCard(`The watch has you.\nFine: ${yen(fine)}.`, 3);
       rideHome();
       record('gave in', fine);
     }
@@ -1456,7 +1499,7 @@ export function makeWatch(world: World): Watch {
       if (caughtFor < HOME_AT) drive.drag += CAUGHT_DRAG;
       if (!carded && caughtFor >= CARD_AT) {
         carded = true;
-        showCard(`The watch has you.\nFine: ${fine}.`, 4.4);
+        showCard(`The watch has you.\nFine: ${yen(fine)}.`, 4.4);
       }
       if (!darkened && caughtFor >= DARK_AT) {
         darkened = true;
@@ -1555,6 +1598,7 @@ export function makeWatch(world: World): Watch {
       asked.steer = 0;
     },
     step,
+    leaveRoad,
     /** One who has hold of the car is turned by the eye, not by the car: a little toward the car for a man, so that his fork is on the car's side whichever way the street has bent, and a little away from it for a horse. */
     see(_dt: number, camera: THREE.PerspectiveCamera): void {
       eye = camera;

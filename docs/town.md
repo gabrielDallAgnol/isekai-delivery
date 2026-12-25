@@ -528,11 +528,11 @@ It is one file, `src/town/watch.ts`, and it is a part of the world (`world.add(m
 | Thrown off | A man goes 2.5 m out across the car's way of going at a leap's speed from the first moment, then shakes his fist for 1.6 s and runs back to his mark if it is within 30 m. A horse rears for 2.2 s, getting out from beside the car as it does. |
 | A car that will not move | Under 6 m/s for 2 s: the men at their marks run at it (5.5 m/s) and hook it where it stands. |
 | The rider | From three marks (30), one rider. He comes in on the car's own tracks 70 m back, out of sight, follows them at up to 1.05 times the car's top speed (8 m/s round a corner), leaves them for the car's rear quarter, rides up to its bonnet and hooks on there. He does not let go by himself. Outside the town he is held to 0.65 of the car's top speed, and 110 m out he pulls up and goes home. |
-| Caught | Three on, or two for 4 s. The watch takes the pedals (handbrake on), the card reads "The watch has you. Fine: N." with N everything broken since the town was last calm (5 at least), the page fades, the car is at the top of the pass and the town is calm. Nothing is mended. |
+| Caught | Three on, or two for 4 s. The watch takes the pedals (handbrake on), the card reads "The watch has you. Fine: ¥N." with N ¥500 for each point of everything broken since the town was last calm (5 points at least), the price the garage's trouble job docks for a point (`TROUBLE_DOCKS`, src/garage/goods.ts), the page fades, the car is at the top of the pass (on the garage's road, just below its red gate, where a car comes out of the door) and the town is calm. Nothing is mended. |
 | R | Pressed while they are out, it is giving himself up: the same fine, the same card. |
 | Getting away | Outside the town with no figure of the watch within 60 m for 6 s: "They have given up.", and the trouble is cut to 8. |
 | While they are out | The town is kept indoors (its unrest held at 2.9, asked once a second), and the trouble does not cool while any of them is within 60 m of the car. |
-| The fine | A number the watch keeps. No money is taken. `world.part('watch').fines` is the sum, and `.happened` the list of what happened, newest last (`out`, `rider`, `caught` or `gave in` with its fine, `escaped`, `stood down`), for whoever keeps the money. |
+| The fine | A sum in yen the watch keeps. The watch takes no money: the garage's page pays it on the way home (docs/garage.md), and on the town's own page there is none to take. `world.part('watch').fines` is the sum, and `.happened` the list of what happened, newest last (`out`, `rider`, `caught` or `gave in` with its fine, `escaped`, `stood down`), for whoever keeps the money. |
 
 Never hit, in three layers. No place the watch stands or rides is in the car's lane. Whoever is in the car's way gets out of it before it comes (the world's `way`, shared with the townspeople). And at the end of every frame whoever would be where the car is has been put out by its side; with a wall there, or the car sliding that way, he goes over it (1.5 m up, and is set down where he was) when the car is doing 3 m/s or more, and only under that is he gone in a puff of dust.
 
@@ -587,7 +587,7 @@ Each was taken as the brief recommended, for now.
 |---|---|---|
 | May the pole take speed, with a man or a rider hanging on the car until a slide throws him off? | Yes: 0.30 for each one on. | The watch only counts, and a bar fills. |
 | What is caught? | Three on, or two for 4 s. | 5 s, if 4 is too short for a thumb. Given the 1.3 s a slide takes with two on, try 5 first. |
-| The fine | A bare number: everything broken since the town was last calm, 5 at least. Kept by the watch, taken from nobody. | Its unit, and docking it from the day's pay, when there is pay. |
+| The fine | A sum in yen: ¥500 for each point of everything broken since the town was last calm, 5 points at least, which is what the garage's trouble job docks for a point. Kept by the watch, and paid on the garage's way home. | Another price for a point. |
 | "Home" after being caught | The top of the pass. | Just outside the nearest gate, if the 40 s drive back grates. |
 | R during a chase | Counts as being caught. | A free escape. |
 | Making fools of the watch raises the trouble | **Not built.** A man thrown off or a horse made to rear adds nothing. The critic's point was that it fines good sliding. | +1 a watchman and +2 a horse, capped so that it cannot bring the rider by itself. |
@@ -595,7 +595,7 @@ Each was taken as the brief recommended, for now.
 | The watch seen in a quiet town | Not built. | Six men at the ways in, an officer in the square. |
 | A rider behind cannot be seen on an upright phone, and there is no sound | Nothing yet: he is first seen beside the bonnet. | A small mirror strip at the top of the page, or hooves and the tok of a pole. |
 | The drift handling slides on any firm steering | Accepted: 20 degrees there in place of 8, and it is the easier chase. | Its own rule, once both have been tried. |
-| The words | "Hooked! Slide: DRIFT + steer" (on keys: "Space + steer"), "Two on! Slide or be stopped", "The watch has you. Fine: N.", "They have given up." | His to reword. |
+| The words | "Hooked! Slide: DRIFT + steer" (on keys: "Space + steer"), "Two on! Slide or be stopped", "The watch has you. Fine: ¥N.", "They have given up." | His to reword. |
 | One rider, not three | One, from three marks. | A second with him and a third from four marks, once one has been felt. |
 
 ### What nobody has felt, and what is not right
@@ -606,7 +606,7 @@ Each was taken as the brief recommended, for now.
 - The rearing is mostly off an upright phone's picture: the horse is left behind at the edge within a few frames (`watch_5_horse_rearing.jpg`).
 - Figures of the watch walk through posts, barrels and lantern stands now and then (37 frames in 120 s of the worst driving). They test their standing and landing places against them, not every step.
 - The townspeople do not see the watch and the watch does not see them: a rider can ride through a person hurrying home. The rider is not sent in until the street has emptied, or 12 s have gone by.
-- The words stand 136 px down the page, under the town page's buttons and the trouble marks. They were moved there after the last picture was taken (`watch_8_the_card_on_the_page.jpg` shows them over the buttons), and have not been looked at since.
+- The words stand 136 px down the page, under the town page's buttons and the trouble marks; on a phone held upright, where that is the job's paper and its buttons (on the town's own page, the instructions), they stand at the foot of the page, under the pedals. They were moved there after the last picture was taken (`watch_8_the_card_on_the_page.jpg` shows them over the buttons), and have not been looked at since.
 - Left out for now, in the order to take them up: the second and third riders; a rider coming from ahead and planting his horse across the road; the mirror strip; the watch's own additions to the trouble; the cartwheel (a thrown man leaps, he does not turn over); the pulse of the trouble marks while two are on; the count that calls them out for one more broom after a town has been wrecked.
 - Not proved by a run: the corner (whether a slid corner beats the poles and a lifted one does not), marks moving when the trouble moves to another street, a rider entering by himself at three marks (the rider part puts him on the tracks by hand), his pulling up 110 m out, what a frame costs with five shown, and anything at all in the drift handling.
 ## The rich look
@@ -686,7 +686,7 @@ One part of the world, `animals` (`src/town/animals.ts`; the kinds in `animalKin
 |---|---|---|
 | Hens, 70 or so in 17 flocks of three to six | A flock in each farm's yard, and five at the foot of a wall behind the streets, from the plan and the seed | Peck, look up, take a few steps. When the car is coming at the flock's ground they all go up together in a flutter (a hop of half a metre to a metre), come down a few metres clear, run on, wait, and drift back |
 | Pack horses and ox carts, eight in the town's valley | A few to each of the two old roads, about one to every 170 m; on the real pass, on its one road | Walk at 1.15 m/s along their own left edge, and round a bend along its outside edge, where a driver sees them soonest. When the car is coming they pull in to the edge (onto the verge outside the town), stand, and the man turns to look; then go on |
-| Dogs, two | A door on the main street with a clear stretch of walkway each way | Sits. When the car comes by it is up and barks where it stands until the car's middle has passed it, then runs behind it along the walkway, round whatever stands there, for thirty metres, stops, barks after it, and trots home |
+| Dogs, two | A door on the main street with a clear stretch of walkway each way | Sits. When the car comes by it is up and barks where it stands until the car's middle has passed it, then runs behind it along the walkway, round whatever stands there, for thirty metres, stops, barks after it, and sits there until nobody is looking: it is next seen sitting at its door |
 
 Nothing is hit. Each asks the world's own way of seeing the car (`world.way`): a hen with 0.2 m of room, a dog with 0.35, a horse or cart with 0.9 at both its ends and its middle. After everything has moved there is a last rule: whatever is still in the car's body is put out by the side it is on, or is gone in a puff of dust if a wall is in the way. Only those near the eye are shown, and never more than 40 on a phone.
 

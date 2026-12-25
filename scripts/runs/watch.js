@@ -101,7 +101,7 @@ const caughtPart = () => {
   frames(1.0);
   got['3.5 s after: metres from the top of the pass (wanted under 1)'] = r2(Math.hypot(drive.x - start.x, drive.z - start.z));
   got['heat, hooks, figures shown (wanted 0, 0, 0)'] = [r2(trouble.heat), W.hooks, states().length];
-  got['fines, caught (wanted 23, 1)'] = [W.fines, W.caught];
+  got['fines in yen, caught (wanted 11500, 1)'] = [W.fines, W.caught];
   got['what happened'] = W.state().happened;
   got['broken things unchanged'] = JSON.stringify(g.breaking.broken()) === broken;
   // Three at once.

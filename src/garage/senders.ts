@@ -346,7 +346,10 @@ export class Senders implements Part {
     const drive = world.drive;
     const unrest = world.people?.unrest ?? 0;
     this.uneasy = this.uneasy ? unrest > QUIET : unrest > UNEASY;
-    if (this.offer && (Math.abs(drive.speed) > STOPPED * 2 || this.busy)) this.offer = null;
+    // An offer is withdrawn when the car drives on, when a load is taken, and when the car is no longer beside
+    // whoever made it (the watch carries a caught car away without its speed ever rising).
+    const offers = this.offer && this.standers.find((each) => each.errand === this.offer);
+    if (this.offer && (Math.abs(drive.speed) > STOPPED * 2 || this.busy || !offers || Math.hypot(offers.x - drive.x, offers.z - drive.z) > BESIDE * 2.2)) this.offer = null;
     if (this.declined && Math.hypot(this.declined.x - drive.x, this.declined.z - drive.z) > BESIDE * 2.2) this.declined = null;
     for (const s of this.standers) {
       if (s.doing === 'gone') continue;
