@@ -13,7 +13,8 @@ import { LINEWORK_GLSL, lineworkSheet } from './linework';
  *   the glass   dark, with a slanting streak of sky
  *   the surface the lumps of the generated shape evened out of its light (its outline is left as it is)
  */
-export const tougeAsked = (): boolean => typeof location !== 'undefined' && new URLSearchParams(location.search).get('carlook') === 'touge';
+// (A build can be made to wear it by itself, for a host that keeps no switches: scripts/portable.mjs.)
+export const tougeAsked = (): boolean => typeof location !== 'undefined' && (new URLSearchParams(location.search).get('carlook') ?? import.meta.env.VITE_CARLOOK) === 'touge';
 
 export const TOUGE_LINE = { thick: 0.012, colour: 0x16090b };
 
