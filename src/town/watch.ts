@@ -804,6 +804,8 @@ export function makeWatch(world: World): Watch {
           place(s, t, man.across * (STAND_OUT + far));
           if (!walled(atX, atZ, MAN_ROOM)) break;
         }
+        // (With a wall at each of those, or between one of them and his mark, he comes out where he stands: nobody starts inside a wall or runs out through one.)
+        if (walled(atX, atZ, MAN_ROOM) || !clearLine(atX, atZ, man.viaX, man.viaZ, MAN_ROOM)) place(s, t, man.across * STAND_OUT);
       } else {
         // He comes up the street that crosses here, from his own side if it reaches that far, and round the corner.
         place(s, node.t, man.across * STAND_OUT);
@@ -1261,8 +1263,15 @@ export function makeWatch(world: World): Watch {
       }
       easeBeside(rider, ahead, left, dt, alongBy, 6);
       beside(rider.ca, rider.cl);
-      rider.x = atX;
-      rider.z = atZ;
+      if (inWall(atX, atZ, 0)) {
+        // A building stands where the car would carry him: he is not carried into it. The horse is pulled up where it is, and the car goes on without him.
+        rider.state = 'halt';
+        rider.t = 0;
+        rider.letGo = 0;
+      } else {
+        rider.x = atX;
+        rider.z = atZ;
+      }
       rider.heading = way.heading;
       rider.speed = way.speed;
       // (A car too fast for him leaves him behind, on its tracks again; so does one that has gone outside the town.)
