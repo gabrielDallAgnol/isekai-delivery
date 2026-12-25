@@ -132,7 +132,7 @@ const caughtPart = () => {
 const linePart = () => {
   const got = {};
   for (const heat of [16, 31]) {
-    for (const how of ['straight', 'slid', 'wide']) {
+    for (const how of ['straight', 'slid', 'slid early', 'wide']) {
       fresh(how === 'wide' ? 2.4 : 0, 110, 0);
       W.test.noCatch = true;
       W.test.line(0, 30, 0);
@@ -150,11 +150,13 @@ const linePart = () => {
       frames(16, () => {
         trouble.heat = heat;
         trouble.quiet = 0;
-        if (how === 'slid' && slidFrom < 0 && drive.z - 2.25 - 30 <= 0.6 * speed()) {
+        // (The slide the brief asked for: from 0.6 s before the nose reaches the line, for 0.5 s. And one begun in good time: from 1.3 s before, for 1 s.)
+        const early = how === 'slid early';
+        if ((how === 'slid' || early) && slidFrom < 0 && drive.z - 2.25 - 30 <= (early ? 1.3 : 0.6) * speed()) {
           slidFrom = t;
           keys('KeyW+KeyA+Space');
         }
-        if (how === 'slid' && slidFrom >= 0 && down.length === 3 && t - slidFrom >= 0.5) keys('KeyW');
+        if (slidFrom >= 0 && down.length === 3 && t - slidFrom >= (early ? 1 : 0.5)) keys('KeyW');
         if (!atLine && drive.z <= 30) atLine = speed();
         if (drive.z < 34) least = Math.min(least, speed());
         most = Math.max(most, W.hooks);
@@ -172,7 +174,7 @@ const linePart = () => {
       said['forced leaps'] = s.forcedLeaps;
       if (hookedAt >= 0) said['speed 3 s after the hook'] = r2(after);
       if (hookedAt >= 0) said['let go after (s)'] = letGoAt < 0 ? 'still on' : r2(letGoAt - hookedAt);
-      if (how === 'slid') said['least speed from the line on'] = r2(least);
+      if (how !== 'straight' && how !== 'wide') said['least speed from the line on'] = r2(least);
       said['nearest, before and after anyone moved'] = [s.nearest, s.nearestAfter, s.nearestWas];
       said['put out, over, hidden'] = [s.putOut, s.over, s.hidden];
       said['frames in a wall, in a post'] = [s.insideWalls, s.insidePosts];
@@ -396,6 +398,13 @@ const viewPart = async () => {
 const parts = { drag, caught: caughtPart, line: linePart, never: neverPart, away: awayPart, rider: riderPart, view: viewPart };
 const wanted = part ? part.split(',') : ['drag', 'caught', 'line', 'never', 'away', 'rider'];
 for (const name of wanted) if (!parts[name]) return `No such part: ${name}. There are: ${Object.keys(parts).join(', ')}.`;
-for (const name of wanted) out[name] = await parts[name]();
+for (const name of wanted) {
+  try {
+    out[name] = await parts[name]();
+  } catch (error) {
+    out[name] = `it threw: ${error?.stack ?? error}`;
+    keys('');
+  }
+}
 keys('');
 return out;
