@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { airUniforms } from '../look/air';
 import { toonMaterial } from '../look/toon';
-import { CELL, POSE_AT, POSES, type Pose, type Sheet } from './peopleSheet';
+import type { Sheet } from './peopleSheet';
 
 /**
  * Drawn figures standing in the world: every person in the town, and whoever else is drawn the same way (the watch).
@@ -9,7 +9,8 @@ import { CELL, POSE_AT, POSES, type Pose, type Sheet } from './peopleSheet';
  * A figure is a card that stands on its feet and turns about the upright to face the eye, wearing one drawing from
  * the sheet (peopleSheet.ts): the one for its pose, from the front if it is coming toward the eye and from behind
  * if it is going away, and the other way round (as in a mirror) if it is going to the eye's right, since the
- * drawings all look to the left.
+ * drawings all look to the left. A kind whose sheet has a third row is also seen from the side when it goes across
+ * the eye's view, which is what makes a horse or a cart a long thing going past and not a post.
  *
  * All the figures are one mesh and one thing to draw, and one more for their shadows. Nothing is made while it runs:
  * each frame the numbers of the figures that are shown are written into the same few arrays.
@@ -29,8 +30,9 @@ export interface Figure {
   lift: number;
   /** Which way it faces, counted as the car's heading is: 0 toward -z, growing to the left. */
   heading: number;
-  pose: Pose;
-  /** How fast its steps go, steps a second: only a walk uses it. */
+  /** One of its kind's poses, by name: a townsperson's are 'stand', 'walk', 'work', 'leap' and 'fist'. */
+  pose: string;
+  /** How fast its steps go, steps a second: only its kind's gait (a walk, a gallop) uses it. */
   pace: number;
   /** Its size against its kind's own: a child of a kind drawn grown is 0.7. */
   size: number;
@@ -45,12 +47,14 @@ interface Kept extends Figure {
   stride: number;
   back: boolean;
   flipped: boolean;
+  aside: boolean;
 }
 
-/** What is written for each figure: where (3) and how large; its drawing's place in the picture (4); how far it is rocked. */
+/** What is written for each figure: where (3) and how large; its drawing's place in the picture (4); its card's width, height and the ground's height in it, metres (3); how far it is rocked. */
 const VERTEX = /* glsl */ `
 attribute vec4 figAt;
 attribute vec4 figCell;
+attribute vec3 figCard;
 attribute float figRock;
 uniform vec3 uFigSun;
 `;
@@ -59,7 +63,7 @@ vec3 transformed;
 {
   // (The eye's own right, laid flat: in the sun's view of the world this turns the card to the sun, so its shadow is its whole outline.)
   vec3 figRight = normalize(vec3(viewMatrix[0][0], 0.0, viewMatrix[2][0]) + vec3(1e-5, 0.0, 0.0));
-  vec2 figOn = vec2(position.x * ${CELL.wide.toFixed(3)}, position.y * ${CELL.tall.toFixed(3)} - ${CELL.ground.toFixed(3)}) * figAt.w;
+  vec2 figOn = vec2(position.x * figCard.x, position.y * figCard.y - figCard.z) * figAt.w;
   float figCos = cos(figRock);
   float figSin = sin(figRock);
   figOn = vec2(figOn.x * figCos - figOn.y * figSin, figOn.x * figSin + figOn.y * figCos);
@@ -73,6 +77,9 @@ export class Figures {
   private at: THREE.InstancedBufferAttribute;
   private cell: THREE.InstancedBufferAttribute;
   private rock: THREE.InstancedBufferAttribute;
+  private card: THREE.InstancedBufferAttribute;
+  /** For each kind, each pose's column on its sheet by name. */
+  private columns: Array<Map<string, number>>;
   private shape: THREE.InstancedBufferGeometry;
   private facing = new THREE.Vector3(0, 1, 0);
   private right = new THREE.Vector3();
@@ -89,6 +96,9 @@ export class Figures {
     this.at = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4).setUsage(THREE.DynamicDrawUsage);
     this.cell = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4).setUsage(THREE.DynamicDrawUsage);
     this.rock = new THREE.InstancedBufferAttribute(new Float32Array(most), 1).setUsage(THREE.DynamicDrawUsage);
+    this.card = new THREE.InstancedBufferAttribute(new Float32Array(most * 3), 3).setUsage(THREE.DynamicDrawUsage);
+    this.columns = sheet.shapes.map((kind) => new Map(kind.poses.map((name, i) => [name, i])));
+    shape.setAttribute('figCard', this.card);
     shape.setAttribute('figAt', this.at);
     shape.setAttribute('figCell', this.cell);
     shape.setAttribute('figRock', this.rock);
@@ -113,7 +123,7 @@ export class Figures {
         '#include <shadowmap_vertex>',
         `#include <shadowmap_vertex>
         #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
-          vDirectionalShadowCoord[0] = directionalShadowMatrix[0] * vec4(figAt.xyz + vec3(0.0, 0.85 * figAt.w, 0.0) + uFigSun * 0.7, 1.0);
+          vDirectionalShadowCoord[0] = directionalShadowMatrix[0] * vec4(figAt.xyz + vec3(0.0, 0.4 * figCard.y * figAt.w, 0.0) + uFigSun * 0.7, 1.0);
         #endif`
       );
     };
@@ -141,7 +151,7 @@ export class Figures {
   /** A new figure of a kind, standing at the origin and not yet shown. */
   add(who: number | string): Figure {
     if (this.all.length >= this.most) throw new Error(`no room for more than ${this.most} figures`);
-    const figure: Kept = { who: typeof who === 'string' ? this.kind(who) : who, x: 0, z: 0, y: 0, lift: 0, heading: 0, pose: 'stand', pace: 2, size: 1, rock: 0, shown: false, stride: 0, back: false, flipped: false };
+    const figure: Kept = { who: typeof who === 'string' ? this.kind(who) : who, x: 0, z: 0, y: 0, lift: 0, heading: 0, pose: 'stand', pace: 2, size: 1, rock: 0, shown: false, stride: 0, back: false, flipped: false, aside: false };
     this.all.push(figure);
     return figure;
   }
@@ -167,11 +177,15 @@ export class Figures {
     const at = this.at.array as Float32Array;
     const cell = this.cell.array as Float32Array;
     const rock = this.rock.array as Float32Array;
+    const card = this.card.array as Float32Array;
     let n = 0;
     for (const f of this.all) {
-      if (f.pose === 'walk') f.stride += f.pace * dt;
+      const kind = this.sheet.shapes[f.who];
+      const walking = f.pose === kind.gaitName;
+      if (walking) f.stride += f.pace * dt;
       if (!f.shown) continue;
-      // Which way it faces against the way to the eye and the eye's right. Near edge-on it keeps the drawing it had.
+      // Which way it faces against the way to the eye and the eye's right. Near the edge between two drawings it
+      // keeps the one it had.
       const fx = -Math.sin(f.heading);
       const fz = -Math.cos(f.heading);
       const toEyeX = e[12] - f.x;
@@ -179,10 +193,20 @@ export class Figures {
       const toward = (fx * toEyeX + fz * toEyeZ) / (Math.hypot(toEyeX, toEyeZ) || 1);
       if (Math.abs(toward) > 0.12) f.back = toward < 0;
       const aside = fx * this.right.x + fz * this.right.z;
-      if (Math.abs(aside) > 0.12) f.flipped = aside > 0;
-      const drawing = (f.pose === 'walk' ? POSE_AT.walk + (Math.floor(f.stride) & 1) : POSE_AT[f.pose]) + (f.back ? POSES.length : 0);
+      let view = f.back ? 1 : 0;
+      if (kind.views === 3) {
+        // From the side while it goes across the view: more than about fifty degrees off coming or going.
+        if (Math.abs(toward) < (f.aside ? 0.7 : 0.58)) f.aside = true;
+        else f.aside = false;
+        if (f.aside) {
+          view = 2;
+          // (The side drawings look to the right.)
+          if (Math.abs(aside) > 0.12) f.flipped = aside < 0;
+        } else if (Math.abs(aside) > 0.12) f.flipped = aside > 0;
+      } else if (Math.abs(aside) > 0.12) f.flipped = aside > 0;
+      const column = walking ? kind.gait[Math.floor(f.stride) & 1] : (this.columns[f.who].get(f.pose) ?? 0);
       const where = this.sheet.cells[f.who];
-      const k = drawing * 4;
+      const k = (view * kind.poses.length + column) * 4;
       at[n * 4] = f.x;
       at[n * 4 + 1] = f.y + f.lift;
       at[n * 4 + 2] = f.z;
@@ -192,11 +216,14 @@ export class Figures {
       cell[n * 4 + 1] = where[k + 1];
       cell[n * 4 + 2] = f.flipped ? -where[k + 2] : where[k + 2];
       cell[n * 4 + 3] = where[k + 3];
+      card[n * 3] = kind.wide;
+      card[n * 3 + 1] = kind.tall;
+      card[n * 3 + 2] = kind.ground;
       rock[n] = f.rock;
       n++;
     }
     this.shape.instanceCount = n;
     this.mesh.visible = n > 0;
-    if (n) this.at.needsUpdate = this.cell.needsUpdate = this.rock.needsUpdate = true;
+    if (n) this.at.needsUpdate = this.cell.needsUpdate = this.rock.needsUpdate = this.card.needsUpdate = true;
   }
 }
