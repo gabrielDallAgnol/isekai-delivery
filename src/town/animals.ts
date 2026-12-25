@@ -216,7 +216,7 @@ export async function makeAnimals(world: World): Promise<Animals> {
     return false;
   };
 
-  const buildRoute = (road: { points: Array<{ x: number; z: number }>; width: number }): Route | null => {
+  const buildRoute = (road: { points: Array<{ x: number; z: number }>; width: number }, nth = 0): Route | null => {
     const xs: number[] = [];
     const zs: number[] = [];
     let carry = 0;
@@ -246,19 +246,21 @@ export async function makeAnimals(world: World): Promise<Animals> {
     // Traffic keeps to the open road, and comes and goes at the town's gate. In the town's own streets a cart is two
     // metres of a road five and a half metres wide between the channels: measured, it had to be shoved aside for the
     // car on two dozen frames of one minute, and could leave less than the car's width beside it. So a road's
-    // stretch for traffic is the longest run of it that is inside the land and not between the town's walkways.
+    // stretch for traffic is a run of it that is inside the land and not between the town's walkways: the longest,
+    // or with `nth` the next longest, which for a road through the town is its other side.
     let first = -1;
     let last = -1;
     let runFrom = -1;
+    const runs: Array<[number, number]> = [];
     for (let i = 0; i < n; i++) {
       const [x, z, nx, nz] = [xs[i], zs[i], route.tz[i], -route.tx[i]];
       const inTown = walks ? walks.kind(x, z) === 'road' : false;
       if (!inTown && x > lim.minX + 10 && x < lim.maxX - 10 && z > lim.minZ + 10 && z < lim.maxZ - 10) {
-        if (runFrom < 0) runFrom = i;
-        if (first < 0 || i - runFrom > last - first) {
-          first = runFrom;
-          last = i;
+        if (runFrom < 0) {
+          runFrom = i;
+          runs.push([i, i]);
         }
+        runs[runs.length - 1][1] = i;
       } else runFrom = -1;
       for (const side of [1, -1]) {
         let half = road.width / 2;
@@ -273,6 +275,8 @@ export async function makeAnimals(world: World): Promise<Animals> {
         (side > 0 ? route.vergeL : route.vergeR)[i] = verge;
       }
     }
+    runs.sort((a, b) => b[1] - b[0] - (a[1] - a[0]));
+    if (runs[nth]) [first, last] = runs[nth];
     if (first < 0 || last - first < 30) return null;
     route.from = first * STEP;
     route.to = last * STEP;
@@ -335,8 +339,10 @@ export async function makeAnimals(world: World): Promise<Animals> {
   for (const road of plan.roads) {
     // (The two old roads and a pass's own road: not the lanes behind the houses, which are too narrow to pass a cart in.)
     if (road.width < 6) continue;
-    const route = buildRoute(road);
-    if (route) routes.push(route);
+    for (const nth of [0, 1]) {
+      const route = buildRoute(road, nth);
+      if (route) routes.push(route);
+    }
   }
   /** A place along a road, read into `spot`. */
   const spot = { x: 0, z: 0, tx: 0, tz: 1, lane: 0, edgeL: 0, edgeR: 0, vergeL: 0, vergeR: 0 };

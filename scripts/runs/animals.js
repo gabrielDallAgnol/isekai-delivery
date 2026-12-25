@@ -99,7 +99,7 @@ if (only.includes('traffic')) {
   const cart = traffic.findIndex((t) => t.kind === 'oxcart' && t.route === 0);
   const horse = traffic.findIndex((t) => t.kind === 'packhorse' && t.route === 0);
   // (A straight stretch of the road down from the pass, in the town's valley; on a real pass, a third of the way down.)
-  const s0 = world.pass ? road.from + (road.to - road.from) * 0.3 : road.from + (96 + 288) + 30;
+  const s0 = world.pass ? road.from + (road.to - road.from) * 0.3 : road.from + (road.to - road.from) * 0.55;
   const pts = world.plan.roads[0].points;
   const along = (s) => {
     // The road's own line at so many metres along it.
