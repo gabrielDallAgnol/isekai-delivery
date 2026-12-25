@@ -1,0 +1,25 @@
+# For agents working on this repository
+
+What the game is and where everything lies: [README.md](README.md). Each part has its own page in `docs/`.
+
+## Measure the car, do not guess
+
+There is a test bench that drives the game's real cars with no world built. Use it before and after any change to how a car drives, what a part does, what a part costs, or what time a job allows, and say what the numbers were.
+
+| Question | Run |
+|---|---|
+| How fast is each car, found and with parts | `npm run bench -- cars` |
+| What is each part worth, and is one too weak | `npm run bench -- parts` |
+| How long does each job take, and which marks are fair | `npm run bench -- jobs` |
+| Look at it, compare two cars, try numbers, drive the road | `npm run dev`, then `/?bench` |
+| Does the bench still agree with the real game | the line at the top of `scripts/runs/bench_check.js` |
+| Street handling on open ground | `node --experimental-strip-types --no-warnings scripts/runs/street.mjs` |
+
+- How it measures, and what it cannot know: [docs/bench.md](docs/bench.md).
+- Parts and jobs are in `src/garage/goods.ts`, cars in `src/car/cars.ts`, how a car drives in `src/car/labDrive.ts`.
+- After a road, a building or a door has moved: `npm run bench -- roads`.
+- A new kind of part needs its test in `MEANT_FOR` (`src/bench/reports.ts`).
+
+## Before a change is done
+
+`npm run build` checks the types and builds. The game's whole loop is played by the line at the top of `scripts/runs/world.js`.
