@@ -4,7 +4,7 @@
 
 The owner played the first slice the same day and changed its direction: parts should simply be better, with "some kind of ECU configuration where you can fine-tune it" afterwards, "with some presets, but also you can customize every part of the handling"; the garage should be seen wider; and there should be "the most customizations we can make": wheels, neons, spoilers, body kits, heights, with more cars to come. This page describes what stands now. Where [docs/concept.md](concept.md) says that every fitting has a cost, the owner's newer word is the rule.
 
-The room, the parts and all 48 decorations are the owner's pictures; the wheels are stand-ins made in code until they are drawn: [the prompts](#the-prompts) are at the end.
+The room, the parts, all 48 decorations, and the page's signs and shelf are the owner's pictures; the wheels are stand-ins made in code until they are drawn: [the prompts](#the-prompts) are at the end.
 
 **25 December 2026, at night.** The owner asked for "an open world kind of", for "the deliveries, which means the races", and for "the NPCs there alive. And the interactions and everything". The other side of the roller door is now the whole valley with everyone in it, and this page is the game. [One world](#one-world-25-december-2026) says what changed; the loop, the jobs and the pay below are as they stand after it.
 
@@ -264,9 +264,9 @@ The owner asked "that when selecting a part that we can have to focusing of the 
 
 ## The page: signs, tape and tins (25 December 2026)
 
-The owner wrote: "The bubble buttons don't fit the stetics of the room and game." Everything laid over the picture is now made of what a garage has (`src/garage/skin.ts`): enamel plates bolted on for what is to be pressed, strips of tape for what is chosen between, cards with a ring of red pencil round the chosen one, a wooden board along the top of each paper, tins of paint seen from above, the old computer's own case for the jobs, and a steel box for the ECU. Along the bottom is a shelf with a real thing on it for each place to go: the computer is cut from the owner's painting, and the car is a photograph of the player's own.
+The owner wrote: "The bubble buttons don't fit the stetics of the room and game." Everything laid over the picture is now made of what a garage has (`src/garage/skin.ts`): enamel plates bolted on for what is to be pressed, strips of tape for what is chosen between, cards with a ring of red pencil round the chosen one, a wooden board along the top of each paper, tins of paint seen from above, the old computer's own case for the jobs, and a steel box for the ECU. Along the bottom is a shelf with a real thing on it for each place to go: a computer, a toolbox, the tuning box, a lantern with a small pine, and, for the car, a photograph of the player's own.
 
-**No picture is needed for it to work:** it is drawn in code. [Prompt 5](#5-the-signs-and-the-shelf) is for the owner's own, which take the place of the code's when they are there. The lettering is three free typefaces, credited in [credits.md](credits.md). The pointer and the pedals on the road still look as they did; the pedals belong to `src/input.ts`.
+**The board, the plates, the card, the steel box and four of the five things on the shelf are the owner's own drawings** ([prompt 5](#5-the-signs-and-the-shelf)), brought in the same day from the branch `art/garage-ui-sheets`. All ten were cut out in the right order. The card is given an ink line and a shadow in code, because it is nearly the colour of the paper it lies on. The tape, the price tag, the pencil ring, the brush strokes, the paint tins and the computer's case are still drawn in code; so is any of the ten if its sheet is taken away. The lettering is three free typefaces, credited in [credits.md](credits.md). The pointer and the pedals on the road still look as they did; the pedals belong to `src/input.ts`.
 
 ## The room
 
@@ -306,7 +306,7 @@ Still to be settled by the owner:
 
 **One world (25 December 2026, at night).** Seen, in pictures taken by a machine on an upright page: the job board with each job's kind and measure; the road's page at the red gate with the clock, the pointer and the pedals; the kite over the inn from 120 metres up the main street; the paper when a load is received, with the receiver's face and words; an errand's card with the sender's face; the page with an errand on the roof; the page with no job at all. Measured by the same run: the table under [One world](#one-world-25-december-2026). The garage's own loop, the town, the people and the breaking runs were run again afterwards and passed. **Not seen:** the careful, sideways and trouble jobs played through (they are scored by code that was read, not run tonight), the night and the ford in the new world, the watch's fines, and anything at all in the hands on a real phone.
 
-**The car that opens, and the new page (25 December 2026).** Seen, in pictures taken by a machine at 390 × 844: `scripts/runs/garage_open.js` (each of its six steps also stops with an error if the wrong thing stands open), the whole loop, and every paper of the shop. Seen as well: the eight parts close up, and four papers at 360 × 640 and at 844 × 390. Touches made by a script opened a door and the bonnet, and one on a wheel opened nothing. The two new sheets' places were tried with coloured shapes and took them. Only measured, on the machine that made the pictures and while it was busy with others: the cut takes about 0.6 seconds and the page's materials about 0.5, once, as the garage loads. **Nobody has tried** any of it on a real phone.
+**The car that opens, and the new page (25 December 2026).** Seen, in pictures taken by a machine at 390 × 844: `scripts/runs/garage_open.js` (each of its six steps also stops with an error if the wrong thing stands open), the whole loop, and every paper of the shop. Seen as well: the eight parts close up, and four papers at 360 × 640 and at 844 × 390. Touches made by a script opened a door and the bonnet, and one on a wheel opened nothing. Only measured, on the machine that made the pictures and while it was busy with others: the cut takes about 0.6 seconds and the page's materials about 0.5, once, as the garage loads. **Nobody has tried** any of it on a real phone.
 
 ## Known limits
 
@@ -329,7 +329,7 @@ Still to be settled by the owner:
 | `wheels_2.jpg` | Nine more rims | [3](#3-more-wheels) |
 | `parts.png` | Eight performance parts. **Drawn** | [4](#4-everything-that-stands-and-hangs-in-one-prompt) |
 | `decor.png` | The first nine decorations. **Drawn** | 4 |
-| `icons.png`, `frames.png` | The page's own signs, papers and shelf. Made in code until then | [5](#5-the-signs-and-the-shelf) |
+| `icons.png`, `frames.png` | The page's own signs, papers and shelf. **Drawn** | [5](#5-the-signs-and-the-shelf) |
 | `small.png`, `large.png`, `walls.png`, `doors.png`, `tables.png` | 39 more decorations. **Drawn.** **No stand-ins:** what is on one of these comes into the shop when its sheet is there | 4 |
 
 `.png` and `.webp` work too. Save a picture there under that name and load the page again. Each works without the others. If something on a sheet is not found, the stand-in is used for that one thing.

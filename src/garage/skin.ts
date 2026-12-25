@@ -423,6 +423,25 @@ const PIECES: Record<Piece, { draw: () => HTMLCanvasElement; cut: [number, numbe
   },
 };
 
+/** A painted card, with the ink line and the shadow that lift it off a paper of nearly its own colour. */
+function lifted(card: HTMLCanvasElement): HTMLCanvasElement {
+  const line = Math.max(1.5, card.width / 130);
+  const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(card.width + line * 4), height: Math.round(card.height + line * 6) });
+  const g = canvas.getContext('2d', { willReadFrequently: true })!;
+  const [x, y] = [line * 1.5, line * 1.5];
+  const cast = (dx: number, dy: number, colour: string) => {
+    g.shadowColor = colour;
+    g.shadowOffsetX = dx;
+    g.shadowOffsetY = dy;
+    g.drawImage(card, x, y);
+  };
+  cast(line, line * 3.2, 'rgba(35,26,22,.45)');
+  for (let a = 0; a < 8; a++) cast(Math.cos((a * Math.PI) / 4) * line, Math.sin((a * Math.PI) / 4) * line, INK);
+  g.shadowColor = 'transparent';
+  g.drawImage(card, x, y);
+  return canvas;
+}
+
 /** Put them where the page's style can use them: `class="sk-red"`, or `var(--sk-paper)`. */
 export function layOutSkin(painted: Map<string, HTMLCanvasElement>): void {
   const css = [
@@ -431,10 +450,10 @@ export function layOutSkin(painted: Map<string, HTMLCanvasElement>): void {
   const names: string[] = [];
   for (const [name, { draw, cut, at }] of Object.entries(PIECES)) {
     const given = painted.get(name);
-    const url = (given ?? draw()).toDataURL('image/webp', 0.9);
+    const url = (given ? (name === 'card' ? lifted(given) : given) : draw()).toDataURL('image/webp', 0.9);
     names.push(`--sk-${name}:url(${url});`);
     // (A painted one has its bolts in its outer fifth, whatever its shape.)
-    const [down, across] = given ? [0.24, 0.18] : cut;
+    const [down, across] = given ? [0.24, 0.135] : cut;
     if (at[0]) names.push(`--bi-${name}:var(--sk-${name}) ${(down * 100).toFixed(1)}% ${(across * 100).toFixed(1)}% fill / ${at[0]}px ${at[1]}px stretch;`);
   }
   const style = document.createElement('style');
