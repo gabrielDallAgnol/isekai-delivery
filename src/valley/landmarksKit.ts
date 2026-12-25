@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { skyUniforms } from '../look/sky';
 import { toonMaterial } from '../look/toon';
 import type { Block, Post } from '../car/labDrive';
 import { atOnce, type Work } from './paceWork';
@@ -11,7 +12,7 @@ import { LIT_PAPER } from '../town/lights';
  * neighbourhood is one thing to draw, whatever stands in it.
  *
  * Nothing has a picture on it: colour is by the corner. Its fourth number says what kind of surface it is: 1 is plain, 0 is
- * a lamp (paper that glows in the evening), a half is falling water, three quarters is leaves that turn in autumn, and nine
+ * a lamp (paper that glows in the evening), three tenths is still water, a half is falling water, three quarters is leaves that turn in autumn, and nine
  * tenths is beaten earth with its patches and pebbles (a little more: where wheels go, which shows in the snow too). A
  * hair under 1 are the three that are drawn on when they are near: STONEWORK, TIMBER and TILES.
  *
@@ -92,6 +93,13 @@ export const C = {
   water: paint(0x4f7f86),
   hot: paint(0x9fd0c6),
   fall: paint(0xe2eef0, 0.5),
+  /**
+   * Water that stands quite still and shallow, with the sky in it: a rice field, a pond. Its colour is not what is seen: its red says how thick
+   * rice stands in it, by the season (0 none, 1 no water to be seen).
+   */
+  still: paint(0x003040, 0.3),
+  stillYoung: paint(0x803040, 0.3),
+  stillThick: paint(0xff3040, 0.3),
   cloth: paint(0xb5392c),
   hollow: paint(0x1d1917),
 } as const;
@@ -720,6 +728,40 @@ const DRAWN = /* glsl */ `
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012, 0.009, 0.009), drawnInk);
   }
 #endif`;
+/** Still water: the sky in it with its clouds, plain and hard edged, and the rice that stands in it in rows. */
+const STILL = /* glsl */ `
+    vec3 stillAt = cameraPosition + vAirWay;
+    float stillFar = length(vAirWay);
+    vec3 stillWay = vAirWay / stillFar;
+    vec2 stillStir = vec2(skyNoise(stillAt.xz * 0.7 + uFlow * 0.13), skyNoise(stillAt.zx * 0.9 - uFlow * 0.11)) - 0.5;
+    vec3 stillBack = normalize(reflect(stillWay, normalize(vec3(stillStir.x * 0.035, 1.0, stillStir.y * 0.035))));
+    float stillUp = clamp(stillBack.y, 0.01, 1.0);
+    vec3 stillSky = mix(airAt(stillBack), uSkyHigh, pow(stillUp, 0.6));
+    stillSky = mix(stillSky, vec3(0.80, 0.36, 0.33), uGolden * (1.0 - uNight) * 0.5 * exp(-(stillUp - 0.3) * (stillUp - 0.3) / 0.035));
+    vec2 stillTo = stillBack.xz / (stillUp + 0.18) * 1.5 + uSkyTime * vec2(0.012, 0.007);
+    float stillCloud = 0.62 * skyNoise(stillTo) + 0.38 * skyNoise(stillTo * 2.3 + 7.0);
+    stillSky = mix(stillSky, mix(uCloud, uCloudLit, uGolden * (1.0 - 0.8 * uNight)) * mix(1.0, 0.22, uNight), 0.72 * smoothstep(0.53, 0.58, stillCloud) * smoothstep(0.02, 0.2, stillUp));
+    vec3 stillHour = mix(mix(vec3(1.0), vec3(1.15, 0.72, 0.80), uGolden), vec3(0.16, 0.24, 0.50), uNight);
+    float stillSquare = max(-stillWay.y, 0.0);
+    vec3 stillBody = mix(vec3(0.10, 0.12, 0.085), vec3(0.055, 0.085, 0.075), smoothstep(0.4, 0.6, skyNoise(stillAt.xz * 0.23))) * stillHour;
+    vec3 stillIs = mix(stillBody, stillSky * 0.88, 0.42 + 0.58 * pow(1.0 - stillSquare, 3.0));
+    // Rice: rows of tufts, for as far as they can be told apart, and beyond that so much of its colour as it covers.
+    float stillRice = step(0.12, vColor.r) * mix(0.42, 1.0, step(0.7, vColor.r));
+    if (stillRice > 0.0) {
+      vec2 stillRow = vec2(stillAt.x * 0.97 + stillAt.z * 0.24, stillAt.z * 0.97 - stillAt.x * 0.24) / vec2(0.62, 1.05);
+      stillRow.x += 0.5 * floor(stillRow.y);
+      float stillTell = 1.0 - smoothstep(0.25, 0.8, max(fwidth(stillRow.x), fwidth(stillRow.y)));
+      vec2 stillIn = (fract(stillRow) - 0.5) * vec2(1.0, 1.5);
+      float stillGrown = stillRice * (0.55 * uSeason.x + uSeason.y + uSeason.z + 0.22 * uSeason.w);
+      float stillTuft = 1.0 - smoothstep(0.02, 0.10, length(stillIn) - 0.62 * sqrt(stillGrown) * (0.75 + 0.5 * skyHash(floor(stillRow))));
+      float stillCover = clamp(mix(min(1.0, stillGrown * (1.0 + 0.9 * (1.0 - stillSquare))), stillTuft, stillTell), 0.0, 1.0);
+      vec3 stillLeaf = vec3(0.21, 0.33, 0.075) * uSeason.x + vec3(0.155, 0.27, 0.06) * uSeason.y + vec3(0.50, 0.325, 0.095) * uSeason.z + vec3(0.42, 0.36, 0.25) * uSeason.w;
+      stillLeaf *= stillHour * (0.80 + 0.4 * skyNoise(stillAt.xz * vec2(0.5, 1.7))) * mix(1.0, 0.72 + 0.5 * stillTuft, stillTell);
+      stillIs = mix(stillIs, stillLeaf, stillCover);
+    }
+    // In winter there is ice on it with snow blown over that in patches.
+    float stillSnow = uSeason.w * smoothstep(0.50, 0.53, 0.65 * skyNoise(stillAt.xz * 0.16 + 4.0) + 0.35 * skyNoise(stillAt.xz * 0.9));
+    outgoingLight = mix(stillIs, vec3(0.80, 0.85, 0.93) * mix(vec3(1.0), stillHour, max(uGolden * 0.7, uNight)), 0.9 * stillSnow);`;
 const LIFT = 0.17;
 /**
  * What the sun only grazes, or does not reach at all, is asked for no shadow: its own falls on it in thin stripes, and the
@@ -743,12 +785,14 @@ export function kitMaterial(beyond = 0): THREE.MeshToonMaterial {
   mat.onBeforeCompile = (shader, renderer) => {
     toon.call(mat, shader, renderer);
     shader.uniforms.uFlow = flow;
+    // (The sky as the still water has it. Its other numbers every material knows already.)
+    for (const name of ['uSkyHigh', 'uCloud', 'uCloudLit', 'uSkyTime'] as const) shader.uniforms[name] = skyUniforms[name];
     shader.vertexShader = shader.vertexShader
       .replace('void main() {', 'attribute vec4 aWay;\nattribute vec4 aFace;\nvarying vec4 vFace;\nvarying float vInked;\nvoid main() {\n  vFace = aFace;\n  vInked = aWay.w * 127.0;');
     // (How fast a face goes by from dot to dot is asked for every dot, or a phone may answer nonsense.)
     const step = '\n#ifdef USE_FOG\n  float drawnFar = length(vAirWay);\n  vec2 drawnStep = max(fwidth(vFace.xy), vec2(1e-5));\n  float drawnInk = 0.0;\n#endif';
     shader.fragmentShader = shader.fragmentShader
-      .replace('void main() {', `uniform float uFlow;\nvarying vec4 vFace;\nvarying float vInked;\nvoid main() {${step}${beyond ? `\n#ifdef USE_FOG\n  if (length(vAirWay) < ${beyond.toFixed(1)}) discard;\n#endif` : ''}`)
+      .replace('void main() {', `uniform float uFlow;\nuniform vec3 uSkyHigh;\nuniform vec3 uCloud;\nuniform vec3 uCloudLit;\nuniform float uSkyTime;\nvarying vec4 vFace;\nvarying float vInked;\nvoid main() {${step}${beyond ? `\n#ifdef USE_FOG\n  if (length(vAirWay) < ${beyond.toFixed(1)}) discard;\n#endif` : ''}`)
       .replace('#include <color_fragment>', '#include <color_fragment>\nif (vColor.a > 0.65 && vColor.a < 0.85) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.33, 0.056, 0.018) * (0.55 + 3.0 * vColor.g), uSeason.z);' + EARTH + DRAWN)
       // Lifted a little by its own colour, as the houses are: dark timber in the shade is still timber.
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif (vColor.a > 0.91 && vColor.a < 0.97) diffuseColor.rgb *= mix(vec3(1.0), vec3(0.70, 0.74, 0.80), uSeason.w);\ntotalEmissiveRadiance += diffuseColor.rgb * LIFT * (1.0 - 0.7 * uNight);'.replace('LIFT', LIFT.toFixed(2)))
@@ -760,7 +804,8 @@ export function kitMaterial(beyond = 0): THREE.MeshToonMaterial {
         /* glsl */ `
 #if defined( USE_COLOR_ALPHA ) && defined( USE_FOG )
   if (vColor.a < 0.25) outgoingLight = mix(outgoingLight, vColor.rgb * ${LIT_PAPER} * (1.0 - 0.6 * drawnInk), uLamp);
-  else if (vColor.a < 0.65) {
+  else if (vColor.a < 0.4) {${STILL}
+  } else if (vColor.a < 0.65) {
     vec3 fallAt = cameraPosition + vAirWay;
     float fallN = 0.6 * skyNoise(vec2((fallAt.x + fallAt.z * 0.6) * 0.9, fallAt.y * 0.09 + uFlow * 1.5)) + 0.4 * skyNoise(vec2((fallAt.x - fallAt.z * 0.4) * 2.7, fallAt.y * 0.22 + uFlow * 2.6));
     outgoingLight *= mix(vec3(0.60, 0.74, 0.80), vec3(1.12), smoothstep(0.38, 0.52, fallN));
