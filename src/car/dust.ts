@@ -18,6 +18,8 @@ export interface Dust {
   update(drive: LabDrive, dt: number, kicks?: number): void;
   /** One puff from something other than the wheels: where a thing was broken. `big` is how far across it ends, metres. */
   puff(x: number, y: number, z: number, big?: number): void;
+  /** A slide that is held makes thick smoke: 0 the dust as it always was .. 1 more puffs, bigger, that hang longer. (Set by the rich look.) */
+  thick: number;
 }
 
 /** Where the rear wheels are from the car's middle: back, and to each side. */
@@ -29,7 +31,7 @@ const FROM = 0.12;
 /** What is kept for each puff: where it is (3), how it is moving (3), its age, how long it lasts, how big it ends, and a number of its own. */
 const KEPT = 10;
 
-export function makeDust(most = 56): Dust {
+export function makeDust(most = 96): Dust {
   const square = new THREE.PlaneGeometry(1, 1);
   const shape = new THREE.InstancedBufferGeometry();
   shape.index = square.index;
@@ -134,7 +136,7 @@ export function makeDust(most = 56): Dust {
     before.known = true;
 
     if (wanted) {
-      owed += RATE * 2 * Math.min(1, (loose - FROM) / (0.7 - FROM)) * dt;
+      owed += RATE * 2 * (1 + 0.9 * dust.thick) * Math.min(1, (loose - FROM) / (0.7 - FROM)) * dt;
       const sin = Math.sin(drive.heading);
       const cos = Math.cos(drive.heading);
       while (owed >= 1) {
@@ -159,8 +161,8 @@ export function makeDust(most = 56): Dust {
         kept[k + 4] = 0.8 + chance() * 1.1;
         kept[k + 5] = vz * 0.16 + (chance() - 0.5) * 0.7;
         kept[k + 6] = 0;
-        kept[k + 7] = 0.75 + chance() * 0.45;
-        kept[k + 8] = 1.3 + chance() * chance() * 1.6;
+        kept[k + 7] = (0.75 + chance() * 0.45) * (1 + 0.5 * dust.thick);
+        kept[k + 8] = (1.3 + chance() * chance() * 1.6) * (1 + 0.75 * dust.thick);
         kept[k + 9] = chance();
       }
     }
@@ -204,5 +206,6 @@ export function makeDust(most = 56): Dust {
     kept.set([x, y, z, (chance() - 0.5) * 1.6, 0.7 + chance() * 1.2, (chance() - 0.5) * 1.6, 0, 0.8 + chance() * 0.5, big, chance()], at * KEPT);
   };
 
-  return { mesh, update, puff };
+  const dust: Dust = { mesh, update, puff, thick: 0 };
+  return dust;
 }

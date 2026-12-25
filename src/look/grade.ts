@@ -42,6 +42,8 @@ export class Grade {
   on = true;
   /** The glow can be left out by itself, for a phone that has no time for it. */
   glowing = true;
+  /** Speed, 0 to 1: the picture's edges run a little along the lines out from its middle and darken, and its middle is left alone. Costs nothing at 0. */
+  rush = 0;
   private quad: FullScreenQuad;
   private copy: THREE.FramebufferTexture | null = null;
   private size = new THREE.Vector2();
@@ -114,6 +116,7 @@ export class Grade {
         contrast: { value: 0 },
         corners: { value: 0 },
         night: { value: 0 },
+        rush: { value: 0 },
       },
       /* glsl */ `
       uniform sampler2D seen;
@@ -127,10 +130,21 @@ export class Grade {
       uniform float contrast;
       uniform float corners;
       uniform float night;
+      uniform float rush;
       varying vec2 vUv;
       const vec3 WEIGHT = vec3(0.2126, 0.7152, 0.0722);
       void main() {
         vec3 c = texture2D(seen, vUv).rgb;
+        if (rush > 0.0) {
+          // At speed the edges of the picture run outward: three more looks along the line from the middle, and none
+          // at all in the middle third, where the car and the road are.
+          vec2 out1 = vUv - 0.5;
+          float edge = rush * smoothstep(0.27, 0.52, length(out1));
+          if (edge > 0.0) {
+            out1 *= 0.022 * edge;
+            c = 0.25 * (c + texture2D(seen, vUv - out1).rgb + texture2D(seen, vUv - out1 * 2.0).rgb + texture2D(seen, vUv - out1 * 3.0).rgb);
+          }
+        }
         if (glow > 0.0) {
           vec3 more = texture2D(spill, vUv).rgb * 0.27;
           if (shafts > 0.0) {
@@ -160,7 +174,7 @@ export class Grade {
         c = mix(c, c * c * (3.0 - 2.0 * c), contrast);
         c = mix(vec3(dot(c, WEIGHT)), c, colour);
         vec2 off = (vUv - 0.5) * vec2(1.25, 1.0);
-        c *= 1.0 - corners * smoothstep(0.35, 0.85, length(off));
+        c *= 1.0 - (corners + 0.2 * rush) * smoothstep(0.35, 0.85, length(off));
         gl_FragColor = vec4(c, 1.0);
       }`
     );
@@ -236,6 +250,7 @@ export class Grade {
       }
     }
     u.seen.value = this.copy;
+    u.rush.value = this.rush;
     this.quad.material = this.look;
     // (The shader writes its numbers out as they are: the copied picture is already developed.)
     this.quad.render(renderer);

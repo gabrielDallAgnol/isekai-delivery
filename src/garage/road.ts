@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Car } from '../car/car';
 import { makeDust } from '../car/dust';
+import { braking, makeCarLamps, swinging } from '../car/lamps';
 import { LabDrive } from '../car/labDrive';
 import type { Looks } from '../car/looks';
 import { poseCar } from '../car/pose';
@@ -13,6 +14,7 @@ import { STORYBOOK_DAY, type Grade, type Look } from '../look/grade';
 import { buildGround } from '../look/ground';
 import { mountains } from '../look/horizon';
 import { Hours } from '../look/hour';
+import { glossUniforms } from '../look/toon';
 import { AIR, addSky, skyUniforms, type Sky } from '../look/sky';
 import { loadTrees, plantTrees, swayTrees, type TreeModels } from '../look/trees';
 import { mirrorWater, youngRice } from '../look/water';
@@ -73,7 +75,11 @@ export class Road {
   private gate = { x: 0, z: 0, y: 0, heading: 0 };
   private line: Array<{ x: number; z: number; s: number }> = [];
   private near = 0;
-  private lamps: THREE.SpotLight;
+  /** The car's lamps (car/lamps.ts), as the world's own road has them: the beam and its cone on the road, the glows, the tail's lines. */
+  private lamps = makeCarLamps((x, z) => this.plan.land.height(x, z));
+  /** How far the lamps are on at this job's hour, and how dark it is. */
+  private lit = 0;
+  private dark = 0;
   private stream!: THREE.Mesh;
   private ring!: THREE.Mesh;
   private within!: THREE.Mesh;
@@ -91,9 +97,7 @@ export class Road {
     this.daylight = addDaylight(this.world, light ? 34 : 46, light ? 1024 : 2048);
     this.hours = new Hours(this.daylight, grade, this.world.fog);
     this.drive = new LabDrive();
-    this.lamps = new THREE.SpotLight(0xffe6b0, 0, 70, 0.52, 0.75, 0.9);
-    this.lamps.visible = false;
-    this.world.add(this.lamps, this.lamps.target);
+    this.world.add(this.lamps.group);
   }
 
   /** Build the town and the pass. It takes a few seconds, and is done once, when the first load is taken. */
@@ -201,7 +205,10 @@ export class Road {
     const fog = this.world.fog as THREE.Fog;
     fog.near = night ? 24 : 70;
     fog.far = night ? 300 : 560;
-    this.lamps.visible = night;
+    this.lit = night ? 1 : hour === 'dusk' ? 0.6 : 0;
+    this.dark = night ? 1 : 0;
+    // (The shine on the paint is for the road: indoors the car is as the garage's picture has it.)
+    glossUniforms.uGloss.value = 1;
     if (!night) {
       airUniforms.uAirSun.value.set(0xffbe7c);
       airUniforms.uSunEdge.value.set(0xffb060);
@@ -228,6 +235,8 @@ export class Road {
   /** Put the air back as the garage's day has it. */
   leave(): void {
     this.setHour('day');
+    glossUniforms.uGloss.value = 0;
+    this.lamps.off();
     this.load.show(false);
   }
 
@@ -255,7 +264,7 @@ export class Road {
   private prepare(job: Job | null): void {
     this.setHour(job?.hour ?? 'day');
     this.shine = { day: 0.3, dusk: 0.65, night: 1.1 }[job?.hour ?? 'day'];
-    this.lamps.color.set(this.looks.lampColour());
+    this.lamps.colour.set(this.looks.lampColour());
     this.stream.visible = !!job?.water;
     this.ring.visible = !!job;
   }
@@ -394,14 +403,7 @@ export class Road {
     this.load.slip(1 - this.delivery.whole);
     this.ring.scale.setScalar(1 + 0.04 * Math.sin((this.clock += dt) * 4));
     swayTrees(dt);
-    if (this.lamps.visible) {
-      const sin = Math.sin(drive.heading);
-      const cos = Math.cos(drive.heading);
-      this.lamps.position.set(drive.x - sin * 1.9, drive.y + 0.85, drive.z - cos * 1.9);
-      const [x, z] = [drive.x - sin * 22, drive.z - cos * 22];
-      this.lamps.target.position.set(x, this.plan.land.height(x, z) + 0.1, z);
-      this.lamps.intensity = 150;
-    }
+    this.lamps.update(dt, car.group, this.lit, this.dark, braking(drive), swinging(drive));
     // ---- The camera that follows, as the town lab's does.
     let turn = drive.heading + drive.slip * 0.8 - this.behind;
     turn = Math.atan2(Math.sin(turn), Math.cos(turn));

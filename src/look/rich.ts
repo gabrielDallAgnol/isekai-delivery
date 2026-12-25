@@ -1,8 +1,10 @@
-import { makeCarLamps } from '../car/lamps';
+import * as THREE from 'three';
+import { braking, makeCarLamps, swinging } from '../car/lamps';
 import { makeTownLights, type Lamp, type TownLights } from '../town/lights';
 import type { Part, World } from '../world/world';
 import { airUniforms } from './air';
 import { skyUniforms } from './sky';
+import { makeSpeedLines } from './speed';
 import { glossUniforms } from './toon';
 
 /**
@@ -62,8 +64,27 @@ export function makeRichLook(world: World, asks: RichAsks = {}): RichLook {
   if (lights) scene.add(lights.pools, lights.smears);
 
   // ---- The car's own light (car/lamps.ts), and the shine on its paint (toon.ts).
-  const carLamps = makeCarLamps();
+  const carLamps = makeCarLamps(world.ground);
   scene.add(carLamps.group);
+
+  // ---- Speed (speed.ts, and the grade's `rush`): lines at the picture's edges, thick smoke in a held slide, the
+  // camera leaning into the slide, and one short shake when something is broken or the car is stopped hard.
+  const lines = makeSpeedLines();
+  scene.add(lines.mesh);
+  /** The pace at which the lines begin, and at which there are all of them, metres a second (the car's most is about 26). */
+  const FAIR = 11;
+  const FLAT_OUT = 22;
+  let rush = 0;
+  /** How long the slide has been held, seconds; how far the camera leans, radians; what is left of the shake, 1 to 0. */
+  let held = 0;
+  let leans = 0;
+  let shake = 0;
+  let shaken = 0;
+  let heard = world.trouble.total;
+  const was = { x: drive.x, z: drive.z, speed: 0 };
+  /** The camera as the page left it and as this left it, to take the lean off again if the page has not moved it. */
+  const pages = new THREE.Quaternion();
+  const mine = new THREE.Quaternion();
 
   const eased = (t: number) => t * t * (3 - 2 * t);
 
@@ -119,14 +140,49 @@ export function makeRichLook(world: World, asks: RichAsks = {}): RichLook {
       // The car. It is braking when it is losing speed faster than lifting off alone would lose it; its tail is
       // swinging when it is going somewhere other than where its nose points.
       const pace = Math.abs(drive.speed);
-      const brake = kinds.car && pace > 0.8 ? Math.min(1, Math.max(0, (-drive.lean.fore - 0.42) / 0.25)) : 0;
-      const swing = Math.min(1, Math.abs(drive.slip) / 0.3) * Math.min(1, pace / 6);
+      const brake = kinds.car ? braking(drive) : 0;
+      const swing = swinging(drive);
       glossUniforms.uGloss.value = kinds.car ? 1 : 0;
       carLamps.update(dt, world.car.group, kinds.car ? lit : 0, deep, brake, swing);
+
+      // Speed.
+      const fast = kinds.speed ? THREE.MathUtils.smoothstep(pace, FAIR, FLAT_OUT) : 0;
+      rush += (fast - rush) * Math.min(1, dt * 3);
+      world.grade.rush = rush < 0.01 ? 0 : rush;
+      held = drive.sliding > 0.5 && pace > 4 ? held + dt : Math.max(0, held - dt * 2);
+      world.dust.thick = kinds.speed ? THREE.MathUtils.smoothstep(held, 0.3, 1.0) : 0;
+      // Something was broken, or the car lost most of its speed in one frame against something that did not give.
+      // (Not when it has been picked up and put somewhere else.)
+      const moved = Math.hypot(drive.x - was.x, drive.z - was.z);
+      const stopped = dt > 0 && moved < 3 && Math.abs(was.speed) - pace > 5;
+      if (kinds.speed && dt > 0 && (world.trouble.total > heard || stopped) && shake < 0.3) shake = 1;
+      heard = world.trouble.total;
+      was.x = drive.x;
+      was.z = drive.z;
+      was.speed = drive.speed;
+    },
+
+    see(dt, eye) {
+      lines.update(dt, rush, airUniforms.uNight.value, eye.aspect);
+      // The camera leans into a slide, a degree or two, and shakes once, for a quarter of a second. Both are turns of
+      // the camera where it stands, taken off again before the next frame if the page has not placed it afresh.
+      if (eye.quaternion.equals(mine)) eye.quaternion.copy(pages);
+      pages.copy(eye.quaternion);
+      const into = kinds.speed ? -Math.max(-1, Math.min(1, drive.slip / 0.45)) * Math.min(1, Math.abs(drive.speed) / 8) * 0.03 : 0;
+      leans += (into - leans) * Math.min(1, dt * 4);
+      shake = Math.max(0, shake - dt / 0.26);
+      shaken += dt;
+      const jolt = shake * shake * 0.011;
+      if (Math.abs(leans) > 1e-4 || jolt > 0) {
+        eye.rotateZ(leans + jolt * Math.sin(shaken * 61));
+        eye.rotateX(jolt * 0.8 * Math.sin(shaken * 47 + 1));
+        eye.updateMatrixWorld();
+      }
+      mine.copy(eye.quaternion);
     },
 
     state() {
-      return { on: look.on, kinds: { ...kinds }, night, dark: +dark.toFixed(2), wet: +airUniforms.uWet.value.toFixed(2), lights: lights?.count ?? 0 };
+      return { on: look.on, kinds: { ...kinds }, night, dark: +dark.toFixed(2), wet: +airUniforms.uWet.value.toFixed(2), lights: lights?.count ?? 0, rush: +rush.toFixed(2), thick: +world.dust.thick.toFixed(2), lean: +((leans * 180) / Math.PI).toFixed(2), shake: +shake.toFixed(2) };
     },
   };
   return look;
