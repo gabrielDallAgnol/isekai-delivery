@@ -30,17 +30,28 @@ import { arrowsOf, boardOn, bowsOf, buttsOf, cone, drum, fire, fireBasket, mount
 const GROUND: Box[] = [[-720, -1400, -480, -480], [-480, -800, -440, -480], [-480, -1400, -200, -800], [-200, -1360, 200, -800], [200, -1280, 400, -800]];
 const mine = (x: number, z: number) => farFrom(GROUND, x, z) === 0;
 
+// ---- The three streets that break step.
+
+/** The step in each of the three streets: nothing stands along the walls there but what is meant to. */
+const STEPS: Array<[name: string, z: number]> = [['Spear Street', -830], ['Bow Street', -1080], ['Saddle Street', -1330]];
+const inStep = (x: number, z: number) => STEPS.some(([, at]) => Math.abs(x + 480) < 19 && z < at + 9 && z > at - 51);
+
 // ---- The gates.
 
 /** A gate's place is four metres wide, its door in the middle: what stands there stands at its posts. */
 const GATES: Told[] = [
-  [1, (f) => real(f) || (sand(f), stone(f), lamps(f, 1, 1.15))],
-  [1, (f) => real(f) || (sand(f), fires(f))],
-  [1, (f) => real(f) || (stone(f), lamps(f, 2, 1.15))],
+  [1, (f) => bare(f) || (sand(f), stone(f), lamps(f, 1, 1.15))],
+  [1, (f) => bare(f) || (sand(f), fires(f))],
+  [1, (f) => bare(f) || (stone(f), lamps(f, 2, 1.15))],
 ];
 type Front = Parameters<Told[1]>[0];
-/** The two gates that have a real one built round them (landmarksSamurai.ts) are dressed with that one, below. */
-const real = (f: Front): boolean => f.lot.eave > 4;
+/** Whether nothing stands before a gate: the two that have a real one built round them (landmarksSamurai.ts) are dressed with that one, below, and at the thrown corners there is straw between the gates and the car has to have the rest. */
+function bare(f: Front): boolean {
+  if (f.lot.eave > 4) return true;
+  if (!inStep((f.lot.x[0] + f.lot.x[1]) / 2, (f.lot.z[0] + f.lot.z[1]) / 2)) return false;
+  lamps(f, 2, 1.15);
+  return true;
+}
 function sand(f: Front): void {
   for (const s of [-1, 1]) f.stand(18, f.long / 2 + s * 1.62, 0.62, 0.44, (b, at) => sandCone(b, at, 1.15));
 }
@@ -79,10 +90,6 @@ interface Walled {
   known?: Piece[];
   every?: number;
 }
-/** The step in each of the three streets: nothing stands along the walls there but what is meant to. */
-const STEPS: Array<[name: string, z: number]> = [['Spear Street', -830], ['Bow Street', -1080], ['Saddle Street', -1330]];
-const inStep = (x: number, z: number) => STEPS.some(([, at]) => Math.abs(x + 480) < 19 && z < at + 9 && z > at - 51);
-
 const WALLED: Walled[] = [
   { name: 'Spear Street', axis: 's', from: 12, to: 250, every: 34, known: [[spearsOf(5), 0.5], [spearsOf(4, 3.6), 0.5]] },
   { name: 'Bow Street', axis: 's', from: 12, to: 250, every: 30, known: [[drum, 0.6], [arrowsOf([[-0.5, 0], [0.5, 0]]), 0.45], [bowsOf(4), 0.45]] },
@@ -151,14 +158,16 @@ function* laySteps(ground: StreetGround): Steps<void> {
     const road = ground.road(name);
     // The middle of each bend, and which way is out of it: the first turns to the north, the second to the east again.
     for (const [cx, cz, begins] of [[-490, z - 10, 0], [-470, z - 32, 180]])
-      for (const [turn, things] of round) {
-        yield;
-        const a = ((begins + turn) * Math.PI) / 180;
-        const [ox, oz] = [Math.cos(a), Math.sin(a)];
-        if (atGate(ground, { x: cx + ox * 10, z: cz + oz * 10, dx: -oz, dz: ox }, ox, oz, 3.6) || ground.meets(road, cx + ox * 15, cz + oz * 15, 2.5)) continue;
-        // As far out as the wall lets it, and never nearer to the middle of the street than anything may stand.
-        for (let off = 14.7; off > 10 + innerOf(road.width) + 0.5; off -= 0.12) if (ground.clear(cx + ox * off, cz + oz * off, 0.4) && ground.stand(cx + ox * off, cz + oz * off, facing(-ox, -oz), things)) break;
-      }
+      for (const [turn, things] of round)
+        // (Where a gate is in the way, a little to the one side of it or to the other.)
+        nudged: for (const nudge of [0, 5, -5, 9, -9]) {
+          yield;
+          const a = ((begins + turn + nudge) * Math.PI) / 180;
+          const [ox, oz] = [Math.cos(a), Math.sin(a)];
+          if (atGate(ground, { x: cx + ox * 10, z: cz + oz * 10, dx: -oz, dz: ox }, ox, oz, 2) || ground.meets(road, cx + ox * 15, cz + oz * 15, 2.5)) continue;
+          // As far out as the wall lets it, and never nearer to the middle of the street than anything may stand.
+          for (let off = 14.7; off > 10 + innerOf(road.width) + 0.5; off -= 0.12) if (ground.clear(cx + ox * off, cz + oz * off, 0.4) && ground.stand(cx + ox * off, cz + oz * off, facing(-ox, -oz), things)) break nudged;
+        }
   }
 }
 
@@ -167,9 +176,9 @@ function* layBowyers(ground: StreetGround): Steps<void> {
   const road = ground.road('Bowyers\' Street');
   const yard: Stood[][] = [
     // (Told as they lie from the left: -0.5 is half a metre short of the middle.)
-    [...put(stavesOf(3.4), -2.3, 0.3), ...put(arrowsOf([[-0.4, 0], [0.4, 0]]), -4.6, -0.6), ...put(mark(MADDER, UNDYED), -1, -0.9)],
-    [...put(targetOf(0.85, 1.6), -1.4), ...put(targetOf(0.85, 1.6), -3.3, -0.3), ...put(bales([2, 1]), -4.8, 0.3), ...put(mark(INDIGO, UNDYED), -2.4, -0.9)],
-    [...put(arrowsOf(), -1.7, 0.2), ...put(bowsOf(5), -3.9, -0.1), ...put(mark(MADDER, UNDYED), -1.2, -0.9)],
+    [...put(stavesOf(3.2), -2.2, 0.3), ...put(arrowsOf([[0, 0]]), -4.3, 0.1), ...put(mark(MADDER, UNDYED), -1, -0.9)],
+    [...put(targetOf(0.85, 1.6), -1.35), ...put(targetOf(0.85, 1.6), -3.1, -0.3), ...put(bales([2, 2, 1]), -4.15, 0.6), ...put(mark(INDIGO, UNDYED), -2.4, -0.9)],
+    [...put(arrowsOf(), -1.5, 0.2), ...put(bowsOf(4), -3.5, -0.1), ...put(mark(MADDER, UNDYED), -1.2, -0.9)],
   ];
   for (const [i, z] of [-770, -890, -1018, -1145, -1270, -1400].entries()) {
     yield;
@@ -222,9 +231,8 @@ function* layMoats(ground: StreetGround): Steps<void> {
     const far = Math.hypot(way.x - KEEP.x, way.z - KEEP.z);
     // (To the east craftsmen live on the water's side too, with lanterns of their own under their eaves.)
     const house = ground.front(way.x, way.z, (KEEP.x - way.x) / far, (KEEP.z - way.z) / far);
-    if (house && house.lot.kind !== 'wall') continue;
-    const off = far - outer.width / 2 - 0.35;
-    ground.stand(KEEP.x + ((way.x - KEEP.x) / far) * off, KEEP.z + ((way.z - KEEP.z) / far) * off, 0, lamp);
+    if (house && house.lot.kind !== 'wall' && house.lot.face !== 'nagaya') continue;
+    for (let off = far - outer.width / 2 - 0.4; off < far - outer.width / 2 + 0.7; off += 0.1) if (ground.stand(KEEP.x + ((way.x - KEEP.x) / far) * off, KEEP.z + ((way.z - KEEP.z) / far) * off, 0, lamp)) break;
   }
   // Four of stone on the outer side of Inner moat street, from the west gate's bridge to the mouth of the castle garden: whoever wonders what they lead to, finds it.
   for (const degrees of [15, 23, 31, 39]) {
