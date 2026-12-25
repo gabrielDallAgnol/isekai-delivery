@@ -22,6 +22,7 @@ import { takeApart } from '../town/bays';
 import { makeBreaking } from '../town/breaking';
 import { TownBuilder } from '../town/builder';
 import { buildPass, loadPass } from '../town/pass';
+import { makePeople } from '../town/people';
 import { makePieces } from '../town/pieces';
 import { buildTown } from '../town/plan';
 import { buildProving } from '../town/proving';
@@ -70,6 +71,10 @@ export interface WorldAsks {
   /** Whether it starts in the evening. */
   evening: boolean;
   season: Season;
+  /** How many townspeople, if not the usual number; 0 for none. */
+  people?: number | null;
+  /** Draw the people's stand-ins even where the owner has drawn their sheets. */
+  standIns?: boolean;
 }
 
 export type World = Awaited<ReturnType<typeof buildWorld>>;
@@ -139,6 +144,9 @@ export async function buildWorld(asks: WorldAsks) {
   /** How far the ground under a wheel stands above the land itself: a field's bank, and whatever a part adds. */
   const rises: Array<(x: number, z: number) => number> = [];
   if (fields) rises.push(fields.bump);
+  // (A walkway stands a little above the road: the car rides up onto it as it rides over a field's bank.)
+  const walks = plan.walks ?? null;
+  if (walks) rises.push(walks.rise);
   const rise = (x: number, z: number) => {
     let up = 0;
     for (const each of rises) up += each(x, z);
@@ -159,6 +167,11 @@ export async function buildWorld(asks: WorldAsks) {
   drive.bumps = rise;
   drive.easy = asks.easy;
   drive.place(plan.start.x, plan.start.z, plan.start.heading);
+
+  // The people of the town, on its walkways (town/people.ts). When there is trouble near them they go indoors.
+  const people = asks.people === 0 ? null : await makePeople(plan, { base, seed, light, count: asks.people || undefined, standIns: asks.standIns });
+  if (people) scene.add(people.mesh);
+  let heard = trouble.total;
 
   const parts: Part[] = [];
   const eased = () => hour * hour * (3 - 2 * hour);
@@ -185,6 +198,9 @@ export async function buildWorld(asks: WorldAsks) {
     pieces,
     dust,
     trouble,
+    /** The town's people and the cards they are drawn on (null where there is no town for them), and what they walk on. */
+    people,
+    walks,
     light,
     base,
     seed,
@@ -254,6 +270,15 @@ export async function buildWorld(asks: WorldAsks) {
       breaking.update(dt);
       pieces.update(dt);
       trouble.cool(dt);
+      // Whatever was added to the trouble since the last frame is told to the people near it: a pot is a start, a
+      // shop front brought down sends the street indoors.
+      if (people && trouble.total > heard) {
+        for (const spot of trouble.latest) {
+          if (spot.ago > dt + 1e-4) break;
+          if (spot.worth > 0) people.trouble(spot.x, spot.z, Math.min(1, 0.15 + spot.worth / 14));
+        }
+      }
+      heard = trouble.total;
       dust.update(drive, dt, deep ? -1 : seasonNow.w);
       tracks.update(drive);
       if (rice && field && Math.abs(drive.speed) > 0.3) {
@@ -281,6 +306,8 @@ export async function buildWorld(asks: WorldAsks) {
       for (const f of falling) f.update(dt, eye);
       daylight.follow(drive.x, drive.z, drive.y);
       for (const part of parts) part.see?.(dt, eye);
+      // (Last, so that a part which moves a figure of its own has moved it before the cards are laid out.)
+      people?.update(dt, drive, eye);
     },
 
     draw(renderer: THREE.WebGLRenderer, eye: THREE.PerspectiveCamera): void {
@@ -297,6 +324,7 @@ export async function buildWorld(asks: WorldAsks) {
         broken: breaking.broken(),
         torn: breaking.torn(),
         pieces: pieces.live(),
+        people: people ? { out: people.out, of: people.count, unrest: +people.unrest.toFixed(2) } : null,
         trouble: { heat: +trouble.heat.toFixed(2), marks: +trouble.marks.toFixed(2), total: trouble.total, latest: trouble.latest.map((spot) => ({ what: spot.what, x: +spot.x.toFixed(1), z: +spot.z.toFixed(1), worth: spot.worth, ago: +spot.ago.toFixed(1) })) },
         ...said,
       };

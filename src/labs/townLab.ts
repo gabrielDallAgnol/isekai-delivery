@@ -45,6 +45,9 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
     easy: chosenHandling(asks),
     evening: asks.get('hour') !== 'day',
     season: isSeason(wanted) ? wanted : 'summer',
+    // (`&people=0` leaves the townspeople out, `&people=40` says how many; `&standins` draws them in code.)
+    people: asks.has('people') ? Number(asks.get('people')) : null,
+    standIns: asks.has('standins'),
   });
   const { plan, land, drive, grade, pass, kit, town, breaking, pieces, trouble } = world;
   const chase = new Chase(world);
@@ -214,8 +217,11 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
     breaking,
     pieces,
     trouble,
+    /** The town's people, the cards they are drawn on, and what they stand on: for whoever builds on them, and for run files. */
+    people: world.people,
+    walks: world.walks,
     /** Where each thing stands in the yard of things to break, if the address asked for that (`&proving`). */
-    proving: world.proving?.spots ?? null,
+    proving: world.proving?.yard ?? null,
     /** Put the car somewhere, facing a way (degrees, 0 is north, growing to the left). */
     place: (x: number, z: number, degrees = 0) => {
       drive.place(x, z, THREE.MathUtils.degToRad(degrees));

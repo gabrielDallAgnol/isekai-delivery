@@ -14,10 +14,10 @@ import { bales, banner, barrel, bench, broom, bucket, casks, crates, dress, fenc
  * each small thing in a line, a shop with its goods under its lean-to to swing a tail along, a shed, and a second shop
  * to knock a post out of. It is also where anyone can go to see what a thing looks like broken.
  *
- * The car drives north in it (toward -z). `spots` says where everything is.
+ * The car drives north in it (toward -z). `yard` says where everything is.
  */
 export interface ProvingPlan extends TownPlan {
-  spots: {
+  yard: {
     /** The three rows of barrels: each runs north from `from` to `to` along its own x. */
     rows: Array<{ x: number; from: number; to: number; barrels: number }>;
     lantern: { x: number; z: number };
@@ -67,7 +67,7 @@ export function buildProving(builder: TownBuilder, cells = 256): ProvingPlan {
   stand(alone.x, alone.z, 0.34, (place) => barrel(builder, place));
 
   // ---- One of each, in a line.
-  const line: ProvingPlan['spots']['line'] = [];
+  const line: ProvingPlan['yard']['line'] = [];
   let z = 8;
   const next = (what: string, radius: number, make: (place: THREE.Matrix4) => void, turn = 0, slight = false, room = 4) => {
     stand(6, z, radius, make, turn, slight);
@@ -151,6 +151,6 @@ export function buildProving(builder: TownBuilder, cells = 256): ProvingPlan {
     middle,
     size,
     land,
-    spots: { rows, lantern, fence: across, alone, line, stall, shed, shop: { posts: facingPosts, paper } },
+    yard: { rows, lantern, fence: across, alone, line, stall, shed, shop: { posts: facingPosts, paper } },
   };
 }

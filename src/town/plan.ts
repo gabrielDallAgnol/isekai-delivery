@@ -6,6 +6,7 @@ import { widthOf, type BayAsk } from './bays';
 import type { BuildingSpec, Footprint, TownBuilder } from './builder';
 import { Land, winding } from './land';
 import { DYES, dress, farmyard, gate, handcart, noticeBoard, stoneLantern, teaSeat, townGround, watchTower, well, type Stack } from './props';
+import { layWalks, type Walks } from './walks';
 
 /**
  * The town: a post town on a highway, laid out once from a number, so it is the same town on every visit.
@@ -43,6 +44,10 @@ export interface TownPlan {
   size: number;
   /** The land's shape: flat under the town, hills round it, the roads cut into them. */
   land: Land;
+  /** The walkways along the two old roads and on the square (walks.ts), if the place has any. */
+  walks?: Walks;
+  /** Places in the square that people go to (people.ts): where each is, and which way it is turned. */
+  spots?: Record<string, { x: number; z: number; turn: number }>;
 }
 
 function seeded(seed: number): () => number {
@@ -117,6 +122,7 @@ export function buildTown(builder: TownBuilder, seed = 1603, most = 170, cells =
   const kit = builder.kit;
   const posts: TownPlan['posts'] = [];
   const yards: TownPlan['yards'] = [];
+  const spots: NonNullable<TownPlan['spots']> = {};
   const between = (a: number, b: number) => a + (b - a) * r();
   const here = new THREE.Matrix4();
   const at = (x: number, z: number, angle = 0) => here.makeRotationY(angle).setPosition(x, 0, z).clone();
@@ -221,6 +227,7 @@ export function buildTown(builder: TownBuilder, seed = 1603, most = 170, cells =
     const wx = (square.x0 + square.x1) / 2 - 4;
     const wz = (square.z0 + square.z1) / 2 + 6;
     well(builder, at(wx, wz, 0.3), posts);
+    spots.well = { x: wx, z: wz, turn: 0.3 };
   }
   // The watch tower: four tall legs, a floor with a rail, a ladder, a little roof and a bell.
   {
@@ -233,11 +240,13 @@ export function buildTown(builder: TownBuilder, seed = 1603, most = 170, cells =
     const bx = square.x1 - 11;
     const bz = (square.z0 + square.z1) / 2 + 4;
     builder.things.one(() => teaSeat(builder, at(bx, bz, 0.25), posts), { at: at(bx, bz, 0.25), radius: 1.1, claims: posts });
+    spots.seat = { x: bx, z: bz, turn: 0.25 };
   }
   // The board the town's notices hang on, turned to the crossing; a cart left standing before the inn; and a stone
   // lantern at each side of the way to the inn's door.
   {
     noticeBoard(builder, at(square.x0 + 3.2, square.z0 - 19, -Math.PI / 4), posts);
+    spots.board = { x: square.x0 + 3.2, z: square.z0 - 19, turn: -Math.PI / 4 };
     builder.things.one(() => handcart(builder, at(square.x1 - 9.5, square.z1 + 15.5, 2.3), 'crates', posts), { at: at(square.x1 - 9.5, square.z1 + 15.5, 2.3), radius: 1.2, claims: posts });
     const lz = square.z1 + widthOf(kit, inn.side) + 5.3;
     for (const s of [-1, 1]) stoneLantern(builder, at((square.x0 + square.x1) / 2 + 3 + s * 3.4, lz, 0), posts);
@@ -310,6 +319,12 @@ export function buildTown(builder: TownBuilder, seed = 1603, most = 170, cells =
     }
     farmyard(builder, m, w, stacks, ground);
   }
+
+  // ---- The walkways: along each side of the two old roads a stone-edged channel and a strip of flat stones, and
+  // paving before the houses on the square (walks.ts). Laid now that every house is standing, and before the things
+  // at their doors, which stand on it.
+  const walks = layWalks(builder, streets, STREET - 1, square, builder.footprints);
+  ground.rise = walks.rise;
 
   // ---- Things in the street: what stands at each door, under each eave and before each shop (props.ts). The dice
   // of the houses that trade are thrown here, one for one as they always were, so that everything laid out after
@@ -549,5 +564,7 @@ export function buildTown(builder: TownBuilder, seed = 1603, most = 170, cells =
     middle,
     size,
     land,
+    walks,
+    spots,
   };
 }

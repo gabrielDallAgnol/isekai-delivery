@@ -1,6 +1,6 @@
 // npm run play -- "?town&blind" run=scripts/runs/drift.js   The drive, measured: eight set manoeuvres driven through the lab's own keys (and once its thumb, for half lock), on open flat ground, and what the car did in each. Nothing is drawn, so it takes seconds. What each should come to is in docs/town.md, "The drive". (The pictures of a slide are scripts/runs/drift_shots.js.)
 const drive = g.drive;
-const town = { posts: drive.posts, blocks: drive.blocks, limits: drive.limits, ground: drive.ground };
+const town = { posts: drive.posts, blocks: drive.blocks, limits: drive.limits, ground: drive.ground, bumps: drive.bumps };
 const deg = (radians) => (radians * 180) / Math.PI;
 const round = (value, places = 1) => +value.toFixed(places);
 const key = (code, down) => window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, key: code }));
@@ -29,6 +29,8 @@ const open = () => {
   drive.blocks = [];
   drive.limits = null;
   drive.ground = null;
+  // (Nor the town's walkways, which stand a hand's width above its streets.)
+  drive.bumps = null;
   g.place(0, 0, 0);
   frames(0.2);
 };

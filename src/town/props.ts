@@ -900,6 +900,8 @@ export interface Ground {
   roofed(x: number, z: number, own?: Footprint): boolean;
   /** Take a circle of ground. A solid thing is added to what the car is kept out of. */
   take(x: number, z: number, radius: number, solid: boolean): void;
+  /** How high the ground stands above the land at a spot, where a walkway has been laid (walks.ts). */
+  rise?(x: number, z: number): number;
 }
 
 /**
@@ -984,7 +986,9 @@ export function dress(b: TownBuilder, at: THREE.Matrix4, f: Footprint, ground: G
    * nearer the street than its posts, and its box already keeps the car out.
    */
   const stand = (x: number, z: number, radius: number, make: (place: THREE.Matrix4) => void, turn = 0, out = 0): boolean => {
-    const place = within(home, x, z, turn);
+    // (On a walkway it stands on the stones, not in the earth under them.)
+    const foot = onGround(home, x, z);
+    const place = within(home, x, z, turn, ground.rise?.(foot.x, foot.z) ?? 0);
     // Whatever is stood is one thing that can break (things.ts), if it is of a kind that breaks. Under a lean-to it
     // has no circle of the plan's, so it is given its own, and it comes down with the lean-to; at a shed it goes
     // when the shed does.
