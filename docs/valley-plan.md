@@ -140,6 +140,8 @@ Shapes took 18 MB and pictures 47.5 MB. So the first of the three is passed on t
 
 ### 4. The rest of the city
 
+What each quarter and each piece of country gets, with places, is in [valley-brief.md](valley-brief.md), for this step and the next.
+
 One quarter at a time. Each gets one thing that no other has (canal, harbour, temples, storehouses, samurai walls), so that a player knows where they are without the map.
 
 ### 5. The country
