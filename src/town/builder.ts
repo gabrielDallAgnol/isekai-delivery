@@ -253,6 +253,8 @@ export class TownBuilder {
   readonly footprints: Footprint[] = [];
   /** What can be broken: which pieces are whose, and after `finish()` where each thing's corners are (things.ts). */
   readonly things = new Things();
+  /** Every lit lamp as it was made (props.ts, `lit`): where its paper is, how tall, and the thing it is part of. For whoever lays its light on the ground (lights.ts). */
+  readonly lamps: Array<{ x: number; y: number; z: number; size: number; thing: Thing | null }> = [];
   private boardTile: HTMLCanvasElement | null = null;
   private thatchMap: THREE.Texture | null = null;
   readonly plaster: number;
@@ -605,6 +607,7 @@ export class TownBuilder {
     this.pieces = [];
     this.inks.clear();
     group.userData.drawn = group.children.length;
+    group.userData.lamps = this.lamps;
     return group;
   }
 }

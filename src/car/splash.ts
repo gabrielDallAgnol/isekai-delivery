@@ -42,10 +42,10 @@ function many(most: number, names: Record<string, number>, shape = new THREE.Pla
   return { geometry, attributes };
 }
 
-/** The colours of broken water, by day and against an evening sky. */
+/** The colours of broken water, by day, against an evening sky, and by moonlight. */
 const WATER_WHITE = /* glsl */ `
-vec3 foamWhite() { return mix(vec3(0.96, 0.99, 1.0), vec3(1.0, 0.93, 0.86), uGolden); }
-vec3 foamShade() { return mix(vec3(0.58, 0.74, 0.88), vec3(0.72, 0.58, 0.78), uGolden); }
+vec3 foamWhite() { return mix(mix(vec3(0.96, 0.99, 1.0), vec3(1.0, 0.93, 0.86), uGolden), vec3(0.50, 0.60, 0.86), uNight); }
+vec3 foamShade() { return mix(mix(vec3(0.58, 0.74, 0.88), vec3(0.72, 0.58, 0.78), uGolden), vec3(0.22, 0.29, 0.52), uNight); }
 `;
 
 export function makeSplash(light: boolean): Splash {

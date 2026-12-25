@@ -21,6 +21,8 @@ export interface Look {
   corners: number;
   /** How much light spills from the brightest things: 0 none, and none of its work is done. */
   glow: number;
+  /** How far what no lamp lights loses its own colour and takes the night's blue: 0 (or left out) by day. */
+  night?: number;
 }
 export const STORYBOOK_DAY: Look = { dark: [0.01, 0.018, 0.045], light: [1.05, 1.02, 0.93], colour: 1.18, contrast: 0.24, corners: 0.18, glow: 0 };
 /** The golden evening: violet in the shade, amber in the light, and a glow. */
@@ -40,6 +42,8 @@ export class Grade {
   on = true;
   /** The glow can be left out by itself, for a phone that has no time for it. */
   glowing = true;
+  /** Speed, 0 to 1: the picture's edges run a little along the lines out from its middle and darken, and its middle is left alone. Costs nothing at 0. */
+  rush = 0;
   private quad: FullScreenQuad;
   private copy: THREE.FramebufferTexture | null = null;
   private size = new THREE.Vector2();
@@ -63,6 +67,9 @@ export class Grade {
         vec3 c = texture2D(seen, at).rgb;
         float most = max(c.r, max(c.g, c.b));
         float warm = clamp((c.r - c.b) * 1.6, 0.0, 1.0);
+        // (A light of one strong colour spills too, whatever the colour: the glow under the car.)
+        float least = min(c.r, min(c.g, c.b));
+        warm = max(warm, smoothstep(0.5, 0.8, (most - least) / max(most, 0.01)));
         return c * smoothstep(0.8, 1.0, most) * (0.25 + 0.75 * warm);
       }
       void main() {
@@ -108,6 +115,8 @@ export class Grade {
         colour: { value: 1 },
         contrast: { value: 0 },
         corners: { value: 0 },
+        night: { value: 0 },
+        rush: { value: 0 },
       },
       /* glsl */ `
       uniform sampler2D seen;
@@ -120,10 +129,22 @@ export class Grade {
       uniform float colour;
       uniform float contrast;
       uniform float corners;
+      uniform float night;
+      uniform float rush;
       varying vec2 vUv;
       const vec3 WEIGHT = vec3(0.2126, 0.7152, 0.0722);
       void main() {
         vec3 c = texture2D(seen, vUv).rgb;
+        if (rush > 0.0) {
+          // At speed the edges of the picture run outward: three more looks along the line from the middle, and none
+          // at all in the middle third, where the car and the road are.
+          vec2 out1 = vUv - 0.5;
+          float edge = rush * smoothstep(0.3, 0.56, length(out1));
+          if (edge > 0.0) {
+            out1 *= 0.011 * edge;
+            c = 0.25 * (c + texture2D(seen, vUv - out1).rgb + texture2D(seen, vUv - out1 * 2.0).rgb + texture2D(seen, vUv - out1 * 3.0).rgb);
+          }
+        }
         if (glow > 0.0) {
           vec3 more = texture2D(spill, vUv).rgb * 0.27;
           if (shafts > 0.0) {
@@ -137,6 +158,14 @@ export class Grade {
           more = clamp(more * glow, 0.0, 0.92);
           c = 1.0 - (1.0 - min(c, 1.0)) * (1.0 - more);
         }
+        if (night > 0.0) {
+          // By moonlight nothing keeps its own colour: grass, cloth and earth are all the night's blue, darker or
+          // lighter. What a lamp lights keeps it, and so does whatever is bright.
+          float lit = dot(c, WEIGHT);
+          float warm = clamp((c.r - c.b) * 2.6, 0.0, 1.0);
+          float keeps = max(smoothstep(0.34, 0.66, lit), warm * smoothstep(0.06, 0.3, lit));
+          c = mix(c, mix(c, vec3(0.50, 0.74, 1.45) * lit, night), 1.0 - keeps);
+        }
         float l = dot(c, WEIGHT);
         // (The dark is tinted where there is something to see in it: black stays black.)
         c += dark * smoothstep(0.015, 0.16, l) * (1.0 - smoothstep(0.2, 0.55, l));
@@ -145,7 +174,7 @@ export class Grade {
         c = mix(c, c * c * (3.0 - 2.0 * c), contrast);
         c = mix(vec3(dot(c, WEIGHT)), c, colour);
         vec2 off = (vUv - 0.5) * vec2(1.25, 1.0);
-        c *= 1.0 - corners * smoothstep(0.35, 0.85, length(off));
+        c *= 1.0 - (corners + 0.2 * rush) * smoothstep(0.35, 0.85, length(off));
         gl_FragColor = vec4(c, 1.0);
       }`
     );
@@ -160,6 +189,7 @@ export class Grade {
     (u.dark.value as THREE.Vector3).fromArray(from.dark.map((v, i) => mix(v, to.dark[i])));
     (u.light.value as THREE.Vector3).fromArray(from.light.map((v, i) => mix(v, to.light[i])));
     for (const key of ['colour', 'contrast', 'corners', 'glow'] as const) u[key].value = mix(from[key], to[key]);
+    u.night.value = mix(from.night ?? 0, to.night ?? 0);
     this.glow = u.glow.value as number;
   }
   private glow = 0;
@@ -220,6 +250,7 @@ export class Grade {
       }
     }
     u.seen.value = this.copy;
+    u.rush.value = this.rush;
     this.quad.material = this.look;
     // (The shader writes its numbers out as they are: the copied picture is already developed.)
     this.quad.render(renderer);

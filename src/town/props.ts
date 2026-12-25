@@ -137,8 +137,11 @@ function roped(b: TownBuilder, geo: THREE.BufferGeometry, at: THREE.Matrix4): vo
   b.add(geo, rope(b), at, 0, false, true);
 }
 
-/** Lit paper. */
+/** Lit paper. Where it is is kept, for the light it throws on the ground at night (lights.ts). */
 function lit(b: TownBuilder, geo: THREE.BufferGeometry, at: THREE.Matrix4, ink = 0): void {
+  geo.computeBoundingBox();
+  const mid = geo.boundingBox!.getCenter(new THREE.Vector3()).applyMatrix4(at);
+  b.lamps.push({ x: mid.x, y: mid.y, z: mid.z, size: geo.boundingBox!.max.y - geo.boundingBox!.min.y, thing: b.things.open });
   b.add(geo, b.glow(PAPER), at, ink, false, true);
 }
 

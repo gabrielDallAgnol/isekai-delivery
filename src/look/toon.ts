@@ -11,8 +11,19 @@ import { NOISE_PARS } from './sky';
 
 let sharedRamp: THREE.DataTexture | null = null;
 
-/** The four bands by day, and in the evening, when what is turned from a low sun is properly in shade. */
-const BANDS = { day: [108, 166, 222, 255], evening: [44, 84, 226, 255] };
+/**
+ * The shine on paint, for whatever has a `glint`: the car, and what is bolted to it. 0 is none, and the paint is as
+ * it always was. More than that and the paint takes a band of the sky's light where it looks at the low sky, lights
+ * that pass along it as the car passes what stands in the world, and a hard rim of light at its edges. All of it in
+ * flat tones with hard edges: a cel's shine, never a mirror. (Set by the rich look, look/rich.ts.)
+ */
+export const glossUniforms = { uGloss: { value: 0 } };
+
+/**
+ * The four bands by day, and in the evening, when what is turned from a low sun is properly in shade; and at night,
+ * when the moon is weak and the shade must not go to black.
+ */
+const BANDS = { day: [108, 166, 222, 255], evening: [44, 84, 226, 255], night: [70, 112, 214, 255] };
 
 /** Light in four bands, from deep shadow to full. The floor is lifted so a painted picture never crushes to black. */
 export function toonRamp(): THREE.DataTexture {
@@ -27,11 +38,14 @@ export function toonRamp(): THREE.DataTexture {
   return tex;
 }
 
-/** Move the bands between the day's (0) and the evening's (1). Every cel material shares them. */
-export function setBands(evening: number): void {
+/** Move the bands between the day's (0) and the evening's (1), and on from there to the night's. Every cel material shares them. */
+export function setBands(evening: number, night = 0): void {
   const tex = toonRamp();
   const data = tex.image.data as Uint8Array;
-  for (let i = 0; i < 4; i++) data.fill(Math.round(BANDS.day[i] + (BANDS.evening[i] - BANDS.day[i]) * evening), i * 4, i * 4 + 3);
+  for (let i = 0; i < 4; i++) {
+    const before = BANDS.day[i] + (BANDS.evening[i] - BANDS.day[i]) * evening;
+    data.fill(Math.round(before + (BANDS.night[i] - before) * night), i * 4, i * 4 + 3);
+  }
   tex.needsUpdate = true;
 }
 
@@ -135,6 +149,7 @@ export function toonMaterial(o: ToonOptions = {}): THREE.MeshToonMaterial {
     uTurns: { value: o.autumn === undefined ? 0 : 1 },
     uAutumnColour: { value: new THREE.Color(o.autumn ?? 0) },
     ...(o.lampMap ? { uLampMap: { value: o.lampMap } } : {}),
+    ...glossUniforms,
   };
   mat.userData.uniforms = uniforms;
   const flat = Boolean(o.facing);
@@ -146,7 +161,9 @@ export function toonMaterial(o: ToonOptions = {}): THREE.MeshToonMaterial {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <opaque_fragment>', flat ? '#include <opaque_fragment>' : `${EVENING}\n#include <opaque_fragment>`)
       .replace('#include <color_fragment>', flat ? '#include <color_fragment>' : WEATHERED)
-      .replace('#include <common>', '#include <common>\nuniform float uSnows;\nuniform float uTurns;\nuniform vec3 uAutumnColour;' + NOISE_PARS + '\nuniform vec3 uRimColor;\nuniform float uRimStrength;\nuniform float uGlint;\nuniform vec3 uFacing;\nuniform float uEdge;\nuniform float uThrough;\nuniform float uShadowed;\n#ifdef LAMP_MAP\n  uniform sampler2D uLampMap;\n#endif')
+      // (What a wall or a stone gives off of its own colour, to be read in the shade by day, would make it shine at night.)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= 1.0 - 0.7 * uNight;')
+      .replace('#include <common>', '#include <common>\nuniform float uSnows;\nuniform float uTurns;\nuniform vec3 uAutumnColour;' + NOISE_PARS + '\nuniform vec3 uRimColor;\nuniform float uRimStrength;\nuniform float uGlint;\nuniform float uGloss;\nuniform vec3 uFacing;\nuniform float uEdge;\nuniform float uThrough;\nuniform float uShadowed;\n#ifdef LAMP_MAP\n  uniform sampler2D uLampMap;\n#endif')
       .replace(
         '#include <normal_fragment_maps>',
         flat ? '#include <normal_fragment_maps>\nnormal = normalize((viewMatrix * vec4(uFacing, 0.0)).xyz);' : '#include <normal_fragment_maps>'
@@ -166,6 +183,24 @@ export function toonMaterial(o: ToonOptions = {}): THREE.MeshToonMaterial {
           float shine = 1.0 - smoothstep(0.9, 1.1, length(spot / vec2(0.19, 0.085)));
           shine = max(shine, 1.0 - smoothstep(0.85, 1.15, length((rimN.xy - vec2(-0.69, 0.33)) / 0.055)));
           gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0), shine * uGlint * step(0.0, rimN.z));
+          if (uGloss > 0.0) {
+            // What the paint looks at: where that is the low sky, it takes the sky's light, as a band with an edge.
+            mat3 glossWorld = transpose(mat3(viewMatrix));
+            vec3 glossAt = cameraPosition - glossWorld * vViewPosition;
+            vec3 glossSees = glossWorld * reflect(-rimV, rimN);
+            vec3 glossSky = mix(mix(vec3(0.84, 0.92, 1.0), vec3(1.0, 0.80, 0.52), uGolden), vec3(0.50, 0.68, 1.0), uNight);
+            // (Not on a panel the eye looks at squarely, the tail seen from behind: there every dent in it would show.)
+            float glossBand = smoothstep(0.05, 0.09, glossSees.y) * (1.0 - smoothstep(0.34, 0.40, glossSees.y)) * smoothstep(0.3, 0.55, 1.0 - max(dot(rimN, rimV), 0.0));
+            // Lights that stand in the world go along the paint as the car goes by them: lantern light at night.
+            // (Only along what faces up, the roof, the bonnet and the tops of the wings: on an upright panel they are a muddle.)
+            float glossPass = smoothstep(0.62, 0.70, sin(dot(glossAt.xz, vec2(0.83, 0.56)) * 1.15) * 0.5 + 0.5) * smoothstep(-0.12, -0.04, glossSees.y) * (1.0 - smoothstep(0.55, 0.65, glossSees.y)) * smoothstep(0.25, 0.6, (glossWorld * rimN).y);
+            vec3 glossLamp = mix(glossSky, vec3(1.0, 0.62, 0.26), uLamp * uNight);
+            float glossMost = uGloss * min(uGlint * 3.0, 1.0);
+            gl_FragColor.rgb = mix(gl_FragColor.rgb, glossSky, 0.30 * glossBand * glossMost);
+            gl_FragColor.rgb += glossLamp * 0.20 * glossPass * glossMost * (1.0 - 0.6 * glossBand);
+            // And an edge of light all round, harder than the soft rim everything has.
+            gl_FragColor.rgb += glossSky * 0.30 * smoothstep(0.74, 0.79, rimAmt) * glossMost;
+          }
         }
         #include <dithering_fragment>`
       );

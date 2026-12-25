@@ -100,6 +100,8 @@ export function makeFalling(most: number): Falling {
           }
           if (cut > 0.0) discard;
           c = mix(c, c * vec3(1.06, 0.86, 0.72), uGolden);
+          // (It has no light of its own: at night it is as blue as everything else.)
+          c *= mix(vec3(1.0), vec3(0.34, 0.44, 0.74), uNight);
           gl_FragColor = vec4(c, vSeen * 0.95);
           if (gl_FragColor.a < 0.02) discard;
         }`,

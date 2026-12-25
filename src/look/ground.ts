@@ -298,7 +298,7 @@ export function buildGround(plan: GroundPlan, seedStart = 7411): THREE.Group {
 }
 
 /** Snow has the light in it already: an evening sun does not have to be helped as it is on dark earth. */
-const GRAZED = '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 1.0 + 1.35 * uGolden * (1.0 - 0.45 * lyingSnow);';
+const GRAZED = '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 1.0 + 1.35 * uGolden * (1.0 - 0.45 * lyingSnow) * (1.0 - 0.7 * uNight);';
 
 /** The plain ground beyond the sheet, in its season. */
 function plainGround(mat: THREE.MeshLambertMaterial): THREE.MeshLambertMaterial {

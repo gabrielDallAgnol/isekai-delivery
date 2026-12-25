@@ -6,10 +6,9 @@ import type { Looks } from '../car/looks';
 import type { DriveInput } from '../input';
 import { pictureTexture } from '../labs/house/pictures';
 import { snapshot } from '../labs/house/standIns';
-import { airUniforms } from '../look/air';
-import type { Look } from '../look/grade';
+import type { RichLook } from '../look/rich';
 import type { Season } from '../look/season';
-import { skyUniforms } from '../look/sky';
+import { glossUniforms } from '../look/toon';
 import { mirrorWater } from '../look/water';
 import type { Thing } from '../town/things';
 import { Chase } from '../world/chase';
@@ -37,7 +36,6 @@ import { Turbo } from './turbo';
  * the one is a metre in front of the other, so the car comes out of the gate as it went in at the door, and the view
  * through the open door can be drawn from here.
  */
-const NIGHT_LOOK: Look = { dark: [0.008, 0.014, 0.05], light: [0.96, 1.0, 1.06], colour: 1.05, contrast: 0.2, corners: 0.34, glow: 0.85 };
 /** Where the stream crosses the road, and how wide it is. */
 const FORD = { z: 137, half: 3.6 };
 const GATE_HALF = 5.4;
@@ -91,7 +89,6 @@ export class Road {
   private spray = makeDust(40);
   private line: Array<{ x: number; z: number; s: number }> = [];
   private near = 0;
-  private lamps: THREE.SpotLight;
   private stream!: THREE.Mesh;
   private ring!: THREE.Mesh;
   private within!: THREE.Mesh;
@@ -111,9 +108,7 @@ export class Road {
     const { scene, plan, land } = world;
     const drive = (this.drive = world.drive);
     this.chase = new Chase(world);
-    this.lamps = new THREE.SpotLight(0xffe6b0, 0, 70, 0.52, 0.75, 0.9);
-    this.lamps.visible = false;
-    scene.add(this.lamps, this.lamps.target, this.spray.mesh);
+    scene.add(this.spray.mesh);
     this.senders = new Senders(world, { done: errands });
     world.add(this.senders);
     scene.add(this.kite.group, this.senders.group);
@@ -251,39 +246,19 @@ export class Road {
   // ---- The hour. The car is painted with the same air as everything else, so the day is put back when it goes home.
   private setHour(hour: Job['hour']): void {
     const { world } = this;
-    const night = (this.night = hour === 'night');
-    // (The world's own hours: the day, and its golden evening for dusk. A night is its evening with the light taken
-    // out of it, which the world does not have: that is done here, over the evening, and undone by the next hour set.)
-    world.setHour(0.5);
-    world.setHour(hour === 'day' ? 0 : 1);
-    const fog = world.scene.fog as THREE.Fog;
-    fog.far = night ? 300 : 560;
-    this.lamps.visible = night;
-    if (!night) {
-      airUniforms.uSunEdge.value.set(0xffb060);
-      return;
-    }
-    airUniforms.uSkyLow.value.set(0x1f2a4c);
-    airUniforms.uAirSun.value.set(0x2c3a66);
-    airUniforms.uSunEdge.value.set(0x5d78b8);
-    airUniforms.uGolden.value = 0.12;
-    airUniforms.uMist.value = 0.4;
-    fog.color.copy(airUniforms.uSkyLow.value);
-    skyUniforms.uSkyHigh.value.set(0x0a1026);
-    skyUniforms.uCloud.value.set(0x34406a);
-    skyUniforms.uOvercast.value = 0.2;
-    const moon = new THREE.Vector3(-0.35, 0.8, 0.45).normalize();
-    world.daylight.turn(moon);
-    world.daylight.sun.color.set(0x9db4ff);
-    world.daylight.sun.intensity = 0.55;
-    world.daylight.sky.color.set(0x6b7fc4);
-    world.daylight.sky.groundColor.set(0x1c2136);
-    world.daylight.sky.intensity = 0.62;
-    world.grade.set(NIGHT_LOOK, NIGHT_LOOK, 0);
+    this.night = hour === 'night';
+    // The day, the golden evening for dusk, and the night beyond it, which is the rich look's (look/rich.ts): its
+    // moon and stars, the town's lanterns, and the car's own lamps, which it lights by the hour. So the garage's
+    // road has no night and no lamps of its own any more.
+    const look = world.part<RichLook>('look');
+    if (look) look.setHour(hour === 'day' ? 0 : hour === 'dusk' ? 1 : 2);
+    else world.setHour(hour === 'day' ? 0 : 1);
   }
   /** Put the air back as the garage's day has it. */
   leave(): void {
     this.setHour('day');
+    // (The shine on the paint is for the road: indoors the car is as the garage's picture has it.)
+    glossUniforms.uGloss.value = 0;
     this.load.show(false);
   }
 
@@ -312,7 +287,7 @@ export class Road {
   private prepare(job: Job | null): void {
     this.setHour(job?.hour ?? 'day');
     this.shine = { day: 0.3, dusk: 0.65, night: 1.1 }[job?.hour ?? 'day'];
-    this.lamps.color.set(this.looks.lampColour());
+    this.world.part<RichLook>('look')?.lampColour.set(this.looks.lampColour());
     this.stream.visible = !!job?.water;
   }
 
@@ -477,14 +452,6 @@ export class Road {
     // A hurt load has slipped on its ropes.
     this.load.slip(1 - this.delivery.whole);
     this.ring.scale.setScalar(1 + 0.04 * Math.sin((this.clock += dt) * 4));
-    if (this.lamps.visible) {
-      const sin = Math.sin(drive.heading);
-      const cos = Math.cos(drive.heading);
-      this.lamps.position.set(drive.x - sin * 1.9, drive.y + 0.85, drive.z - cos * 1.9);
-      const [x, z] = [drive.x - sin * 22, drive.z - cos * 22];
-      this.lamps.target.position.set(x, world.land.height(x, z) + 0.1, z);
-      this.lamps.intensity = 150;
-    }
     // ---- The camera that follows: the world's own, a little wider while the turbo is awake.
     chase.update(dt);
     const zoom = 1 - 0.07 * this.turbo.awake;

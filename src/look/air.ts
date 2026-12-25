@@ -24,6 +24,12 @@ export const airUniforms = {
   uMist: { value: 0 },
   /** How far the lamps are lit: paper lanterns, and the paper screens with a lamp behind them. */
   uLamp: { value: 0 },
+  /** How far the evening has gone on into the night: 0 none. At 0 every formula gives back what it gave before there was a night. */
+  uNight: { value: 0 },
+  /** The way to the moon as it is seen in the sky. (What it lights by is `uSunWay`, which stands higher: hour.ts.) */
+  uMoonWay: { value: new THREE.Vector3(0.12, 0.19, -0.97).normalize() },
+  /** How wet the ground is: 0 dry .. 1 just rained on. Roads and paving take a sheen, and lamps lie along them. */
+  uWet: { value: 0 },
 };
 
 /** `airAt(way)`: the colour of the far air that way. Paler and warmer toward an evening sun. */
@@ -33,6 +39,8 @@ uniform float uGolden;
 uniform vec4 uSeason;
 uniform vec3 uSkyLow;
 uniform vec3 uAirSun;
+uniform float uNight;
+uniform vec3 uMoonWay;
 vec3 airAt(vec3 way) {
   float toward = 0.5 + 0.5 * dot(normalize(way.xz + vec2(1e-5)), normalize(uSunWay.xz + vec2(1e-5)));
   return mix(uSkyLow, uAirSun, uGolden * pow(toward, 3.0));
@@ -46,7 +54,7 @@ export function breathe(shader: { uniforms: Record<string, THREE.IUniform>; vert
     .replace('#include <fog_pars_vertex>', '#include <fog_pars_vertex>\n#ifdef USE_FOG\n  varying vec3 vAirWay;\n#endif')
     .replace('#include <fog_vertex>', '#include <fog_vertex>\n#ifdef USE_FOG\n  vAirWay = transpose(mat3(viewMatrix)) * mvPosition.xyz;\n#endif');
   shader.fragmentShader = shader.fragmentShader
-    .replace('#include <fog_pars_fragment>', `#include <fog_pars_fragment>\n${AIR_PARS}\nuniform vec3 uSunEdge;\nuniform float uMist;\nuniform float uLamp;\n#ifdef USE_FOG\n  varying vec3 vAirWay;\n#endif`)
+    .replace('#include <fog_pars_fragment>', `#include <fog_pars_fragment>\n${AIR_PARS}\nuniform vec3 uSunEdge;\nuniform float uMist;\nuniform float uLamp;\nuniform float uWet;\n#ifdef USE_FOG\n  varying vec3 vAirWay;\n#endif`)
     .replace('#include <fog_fragment>', fog);
 }
 
