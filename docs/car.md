@@ -68,7 +68,143 @@ Known limits of the generated car:
 - **The licence.** Hunyuan3D 2.0 and 2.1 say their licence does not apply in the European Union, the United Kingdom or South Korea ([research/reuse-from-evolution.md](research/reuse-from-evolution.md)). The owner has to check it covers him before this file ships in a game. The built car has no such question.
 - From above it is plain, as the built car is: there is no drawn view from above.
 
-## The prompt
+## Less of a cartoon (25 December 2026, a trial)
+
+The owner finds the car too cartoonish and named the racing anime Initial D as a place to start. What is taken from it is how a car is drawn and lit, not one of its cars: those are real makers' models, and this one stays an original design.
+
+**Why it looks like a cartoon**, from close-up pictures, the largest cause first:
+
+| Cause | Where it is | Can code mend it? |
+|---|---|---|
+| The sheet was asked for as a cartoon: "anime cel-shaded look, clean dark ink outlines". Its ink and shade are baked into the car's paint, and tear where two views meet (bumpers, number plate, mirrors, over the wheel arches) | The drawing | Yes, in the trial: the lines are drawn again as shapes. A sheet of clean line art would be truer |
+| The shape is soft all over: no crisp shoulder or panel edge, and the boot's edge is ragged when it opens | The generated shape | No: a new shape |
+| Glass, lamps and paint are one skin, so nothing is really glass or a lamp | How it is built | When it is rebuilt |
+| A thick black line all round | The game's look | Yes, in the trial |
+| One bright orange-red, lit almost evenly; its shine is spots, not what stands round it | The game's look | Yes, in the trial |
+
+**The trial.** Add `&carlook=touge` to any page's address (`?town&carlook=touge`, `?garage&carlook=touge`). Without the switch the car is drawn as it was.
+
+#### The line work
+
+The owner's word on the first trial: the lines of the design could not be seen properly, the paint went wrong once wheels and body kits were changed, and he wants a clean line design, like an anime. Both had one cause: the lines, the glass, the lamps and the red were one picture stretched over the body, so lines tore and blurred, and a new paint had to guess which parts of the picture were red. (The first trial made it worse: it faded the lines, and gave its deeper paint to the body and not to the kits.) So now:
+
+| What | How | Where |
+|---|---|---|
+| Lines, windows, lamps, plates, openings | Drawn as shapes, in metres read off the model sheet, each in one view only, so that none is drawn twice where views meet | `src/car/linework.ts` |
+| Paint | One plain colour under them; what is bolted on wears the very same | `src/car/touge.ts`, `src/car/looks.ts` |
+| Light | Flat tones with hard edges: sky above, land below, a streak on the glass. The lumps of the shape are evened out of it | `src/car/touge.ts` |
+
+To move a line, change its points in `linework.ts`: the sides are (z, y), the top (x, z), the ends (x, y).
+
+#### Kits that keep her shape
+
+The owner's word: a kit's lines "should follow the same junctions from the design unless is a clear recut on the car body and then it should apply the new body lines", the car must not "lose his shape", and the black line on the connections stays, as the style of the game. The reference given is the [body kits of Need for Speed: Most Wanted (2005)](https://nfs.fandom.com/wiki/Need_for_Speed:_Most_Wanted_(2005)/Body_Kits), the Audi TT's and the Lotus Elise's above all. What was read off their pictures (only how a kit sits on its car is borrowed, never a car or a kit of theirs):
+
+| There | Here |
+|---|---|
+| Cabin, lamps, bonnet and doors are never touched, however wild the kit | The same: a kit changes only bumpers, skirts and arches |
+| The mild kits only change what is inside a panel; the new bumper ends where the old one did | `JOINT` in `src/car/fitted.ts` is the design's own joints. A kit's panel begins on them, level with the body, and leaves its shape only below them |
+| The wide ones swell out of the body, and the door's line runs on over the bulge | Wide arches are the body itself, swollen (`reshape`). Its lines are looked up where a place was before it moved, so they bend with it |
+| Only a true cut has lines of its own: a tall mouth, a vent behind the door, slots behind the front wheel | Drawn in `linework.ts` with that kit alone (`NOSES`, `TAILS`, and the arches' vents in `drawSide`) |
+
+Every edge of a panel has its black line, laid by the shader from how far a place is from the edge (`aSeam`). The body behind a panel is drawn in, so nothing shows through at a joint.
+
+The bare car has it too: its own two bumpers and the edges of its arches are panels made the same way, with the design's own drawing on them. That takes the dents out of the number plates and bumpers and the rags out of the arches.
+
+**Every line is where the sheet has it.** The owner's word on the first version: "Can you see that the lines are the in the drawing not below?" It was right: the lids of the lamps had been placed by guess, 15 cm too far back, so the bonnet's edge passed well below them instead of through them; and the rear bumper began too far under the lamps. Now the lines of the nose and tail are read off the sheet's front and back views (`LID`, `NOSE_TOP`, `JOINT` in `fitted.ts`; the rest in `linework.ts`): the bonnet's edge runs into the lids and the lids hang a little below it, and the rear bumper begins close under the lamps. The lamps that lift, and the cut the bonnet opens along, follow the same lines.
+
+To check a line, photograph the car as the sheet draws it and lay one on the other: `g.photo({ at: [0, 0.7, -2.05], wide: 2.4, round: 0, up: 0, lens: 2.4 }, 960, 640)` in the garage (`at: [0, 0.7, 2.15], round: 180` for the back; `lens` is a very long lens, so there is no perspective). On the sheet the car is 1.40 m tall in every view, 393.6 pixels to the metre, with the ground at y 939 and the middle of the car at x 527 (front) and 1519.5 (back). Its front and back views are drawn 1.085 times too wide for the side view: divide widths by that.
+
+**No S-curves.** The generated body is right to a centimetre or two but wavy, and lines and edges laid on it waved with it. So the nose and tail are plain rounded outlines and the sides plain curves (`NOSE`, `TAIL`, `SIDE`), the body is moved on to them once (`makeFair`), and every panel is built on the same ones. A joint is a straight line or a single bend.
+
+To move a joint, change `JOINT`; how far a panel stands out, how low it hangs and what hangs on it is `MAKES` in the same file; how wide the arches are is `SWELLS`. This is for the generated body with the trial look; without the switch the kits are the old ones (`kit.ts`).
+
+What it cannot mend, because it is the generated body: the roof is wider than the sheet's and the mirrors are bigger and further out, the shade above the tail lamps and round the wing's feet is ragged, and the boot's edge is torn when it is open. The trial costs more to draw than the usual look: 59,000 triangles against 43,000 for the bare car, 87,000 against 48,000 with the Pass kit, outline included. It has not been timed on a phone.
+
+**What was next**, before the car made of panels (below) took its place:
+
+1. The owner says whether this is the way. If so it becomes the usual look, and the old paint and its picture go.
+2. The owner draws the new sheet below: clean line art, with the view from above the first one lacked.
+3. The body is rebuilt from it in code, with clean surfaces, and glass, lamps, mirrors, wing, doors, bonnet and boot as parts of their own. The kits are made to the body's measurements and to its joints: `JOINT` is then read off the new sheet. It also leaves behind the question of the generated shape's licence (above).
+
+### The car made of panels
+
+The owner's word: change the parts, so make the car without them; build it so that it scales; and make the kits from nothing for it, with nothing carried over from the old ones. Add `&carlook=made` to any page's address (`?garage&carlook=made`). Without it nothing changes.
+
+It is read from no file. The body is one smooth surface made of a few curves traced off the model sheet; every joint is a curve on that surface; a panel is what lies inside a ring of joints. Two panels that meet share the very same joint, so there is no gap, no overlap, and the black line on it is clean from every side.
+
+| What | Where |
+|---|---|
+| The surface: curves melted together, with no corner anywhere | `src/car/maker/skin.ts` |
+| Joints, panels, lines and the ink round them | `src/car/maker/sheet.ts` |
+| This car: its curves, its joints, its fixed body (`fixed`) and the parts it came with (`OWN`) | `src/car/maker/coupe.ts` |
+| Putting it together, the pieces that open, and its wheels | `src/car/maker/made.ts` |
+
+**Slots.** Bonnet, arches, sides, front, rear, wing, exhaust, mirrors, lamps. What the car came with is only the first choice in each; the others are in `MORE`. A part takes the place of what was there, so nothing is hidden under anything. A part's edges are the car's named joints; a wide arch is a whole panel cut from a surface that swells between them (`skinOf`), and only a true cut gets lines of its own.
+
+**Another car** is another file like `coupe.ts`: its curves and joints from its own drawing, and the same slots.
+
+**The lamps that lift** are made as the owner's two photos of a real car show them (how it works is borrowed, not its shape). The lids belong to the body, so they stay when the bonnet opens. Up, the painted lid itself tips on a hinge at its back edge, and a black housing with a square lamp hangs under it (`popUp` in `coupe.ts`; how far is `RISE`). The lamp is let into the housing and bends as it does (`lampPod`): a flat lamp stuck out of it at the corners. Shut lamps lift by themselves when the lights come on and go down after (`lights` in `made.ts`, called by `rich.ts` and by the garage), in a few held steps as they would be drawn (`LIFT`). The lamps are a small mesh of their own, so that nothing else is made again for it. At night the glow is put where the lamp is.
+
+**The stance.** Let down, the body comes over the wheels, so a wheel stands only as far out as the wing has room for (`roomFor`); lifted, it may stand out as far as it is asked to. The glow under the car lies a little over the ground, and is not laid over the tyres' feet (`uWheels` in `looks.ts`, which knows how each wheel leans and is steered).
+
+**The scoop** on the bonnet is the first bolt-on made anew for this car.
+
+**What is there and what is not.** Doors, bonnet and boot open, the roof comes off, and paint, patterns, wheels, stance and lamps work. There are no kits for it yet: the garage leaves those rows out (`UNMADE` in `src/garage/shop.ts`). Wings, exhausts and the other two bonnets are still the old ones, set on it by measure, until they are made anew. The sheet has no view from above, so how the bonnet and roof curve across is an estimate. It is about 79,000 triangles to draw with its ink (43,000 for the usual car, 59,000 for the first trial), and has not been timed on a phone.
+
+**What is next**: the owner says whether the shape is right. Then two very different kits, Street and Broad, to prove the slots; then Pass, Trail and Smith's; then a second car. It becomes the usual car when the owner prefers it.
+
+### The new sheet's prompts
+
+Attach `art/reference/car/sheet.jpg`. Two images, the second asked for in the same chat as the first.
+
+```text
+Draw a technical model sheet of ONE car, for a game. It will be turned into a 3D model, so accuracy and agreement between the views matter more than a beautiful composition.
+
+The attached picture shows the car's DESIGN only: keep its layout (long bonnet, fastback roof, closed pop-up headlamps, four round tail lamps, low wing on two posts, five-spoke wheels, twin exhaust on the right). Do NOT copy its drawing style. It is a cartoon, and this must not be.
+
+STYLE
+Clean anime LINE ART of a machine, as in the design sheets animators work from for a serious Japanese street-racing series of the 1990s. Real proportions and precise construction by someone who knows cars. NOT cute, NOT rounded like a toy, NOT chibi.
+- Every line is thin, crisp, unbroken and dark: a slightly heavier line round the outside of the car, a finer one for panel gaps (doors, bonnet, boot, bumpers, headlamp lids, fuel flap), windows, lamps and creases. No sketchy, doubled or fading lines, and no hatching.
+- Every line is a real edge or gap of the car. No lines for shine or shadow.
+- Flat, even colour between the lines: NO painted shadows, NO highlights, NO reflections, NO gradients. The game adds all light itself.
+
+THE CAR
+An original Japanese rear-wheel-drive sports coupe of about 1990, NOT a copy of any real car.
+- Low, lean and taut. A crisp shoulder line runs from the headlamp to the tail lamp, with a second, fainter crease low on the doors. Slightly flared wheel arches with a clean rolled edge.
+- Real size: 4.40 m long, 1.73 m wide without mirrors, 1.28 m tall, 2.55 m between the wheels' centres. Wheels with their tyres are 0.62 m across, with low tyres and little gap under the arch.
+- Slim roof pillars, thin black window rubbers, flush door handles, small door mirrors on the doors.
+- Body in one plain deep red all over. Glass one flat, nearly black blue-grey. Tyres dark grey. Wheels plain silver. Lamps clearly drawn, with their inner rings and lenses.
+- Ordinary road car with a small front lip and low side sills. No wide body kit, stripes, stickers, badges, letters or numbers. Blank number plates. Nobody inside.
+
+LAYOUT
+One square image, 4096 x 4096 (or the largest you can make), with exactly SIX drawings, in two columns and three rows: FIVE of the same car and ONE of its wheel:
+- Top left: LEFT side, nose pointing LEFT. Top right: RIGHT side, nose pointing RIGHT.
+- Middle left: straight from ABOVE, nose pointing LEFT. Middle right: one WHEEL alone, seen square from outside, large.
+- Bottom left: FRONT. Bottom right: BACK.
+The five drawings of the car are all at exactly the SAME scale: the side views and the view from above are equally long, and the front and back are as tall as the side views.
+
+RULES
+- Every view is flat and square on (orthographic): no perspective, no three-quarter view, no tilt.
+- Doors, bonnet, boot and headlamps closed. Front wheels straight.
+- Plain pure white background (#FFFFFF). NO ground, NO shadow under the car, NO divider lines, NO borders, NO text, NO labels. Nothing is cut off and nothing touches.
+
+Return one finished image.
+```
+
+Then, in the same chat:
+
+```text
+Now draw the SAME car, with nothing about it changed, as FOUR three-quarter views in one square image of the same size, two rows and two columns, all at one scale:
+- Top left: from the front left corner. Top right: from the front right corner.
+- Bottom left: from the back left corner. Bottom right: from the back right corner.
+The camera is at the height of the door handles, far away, so there is almost no perspective. Same clean line art, same flat even colour, no shadows, no reflections, plain white background, no text.
+Return one finished image.
+```
+
+For a squarer car, nearer the middle of the 1980s, add to the first: "Make the body boxier: flat panels, straight lines, a squarer cabin and a blunt nose."
+
+## The first sheet's prompt
 
 Attach the hero's style sheet (evolution's `public/assets/reference/outfits/hero_start/sheet.png`).
 

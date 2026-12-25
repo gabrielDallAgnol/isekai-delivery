@@ -12,18 +12,20 @@ import type { LookName } from './wardrobe';
  * A shape is made of bits, each in one stuff; bits of one stuff are welded into one mesh, so a whole kit is a handful
  * of things to draw.
  */
-export type Stuff = 'paint' | 'dark' | 'mesh' | 'iron' | 'brass' | 'wood' | 'steel' | 'pale' | 'red' | 'copper' | 'lens' | 'amber' | 'paper';
-type P = [number, number, number];
+export type Stuff = 'paint' | 'dark' | 'mesh' | 'iron' | 'brass' | 'wood' | 'steel' | 'pale' | 'red' | 'copper' | 'lens' | 'amber' | 'paper'
+  /** What is fitted into the car's own joints (fitted.ts): in the car's paint and lines, black, or iron. */
+  | 'skin' | 'darkskin' | 'ironskin';
+export type P = [number, number, number];
 /** A place on a path seen from above, and the way out from the car there. */
-interface Station { x: number; z: number; nx: number; nz: number }
+export interface Station { x: number; z: number; nx: number; nz: number }
 /** A cut through a shape: how far out and how high, from its top edge down round its outside and in underneath. */
 type Section = Array<[number, number]>;
 
 export class Bits {
   private made = new Map<Stuff, THREE.BufferGeometry[]>();
-  add(stuff: Stuff, geometry: THREE.BufferGeometry): void {
+  add(stuff: Stuff, geometry: THREE.BufferGeometry, whole = false): void {
     const g = geometry.index ? geometry.toNonIndexed() : geometry;
-    for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal') g.deleteAttribute(name);
+    if (!whole) for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal') g.deleteAttribute(name);
     this.made.set(stuff, [...(this.made.get(stuff) ?? []), g]);
   }
   /** Everything of one stuff as one shape. */
@@ -224,6 +226,40 @@ const plate = (b: Bits, path: Station[], out: number, y: number): void => {
 
 // ---- Bumpers.
 type Make = (b: Bits, s: Shape, spec: CarSpec) => void;
+/** The tubes and plates of the Trail kit, which stand clear of the body. */
+export const trailNose = (b: Bits, s: Shape, tucked = false): void => {
+  const z = s.front;
+  const c = s.chin;
+  // A plate that slopes back under the engine, with holes in it.
+  // (Tucked: its front edge starts from the foot of a bumper that comes lower.)
+  const [y, back, lean] = tucked ? [0.185, 0.19, -0.3] : [c + 0.03, 0.13, -0.42];
+  b.box('steel', 0.92, 0.022, 0.5, [0, y, z - back], [lean, 0, 0]);
+  for (const x of [-0.3, 0, 0.3]) b.box('dark', 0.16, 0.03, 0.1, [x, y + (tucked ? 0.031 : 0.045), z - back + 0.1], [lean, 0, 0]);
+  // The bar, and two big lamps on it.
+  const bar = (y: number, half: number, out: number): P[] => [[-half, y - 0.06, z - 0.2], [-half * 0.93, y, z + out * 0.6], [-half * 0.5, y, z + out], [half * 0.5, y, z + out], [half * 0.93, y, z + out * 0.6], [half, y - 0.06, z - 0.2]];
+  b.pipe('steel', bar(0.44, 0.66, 0.13), 0.024);
+  b.pipe('steel', bar(0.64, 0.5, 0.15), 0.024);
+  b.both((side) => {
+    b.bar('steel', [0.36 * side, 0.44, z + 0.13], [0.36 * side, 0.64, z + 0.15], 0.018);
+    b.bar('dark', [0.2 * side, 0.665, z + 0.08], [0.2 * side, 0.665, z + 0.17], 0.105, 0.115, 20);
+    b.bar('amber', [0.2 * side, 0.665, z + 0.16], [0.2 * side, 0.665, z + 0.184], 0.095, 0.09, 20);
+  });
+};
+export const trailTail = (b: Bits, s: Shape): void => {
+  const z = s.back;
+  b.pipe('steel', [[-0.7, 0.36, z + 0.25], [-0.64, 0.42, z - 0.06], [-0.3, 0.42, z - 0.12], [0.3, 0.42, z - 0.12], [0.64, 0.42, z - 0.06], [0.7, 0.36, z + 0.25]], 0.024);
+  b.box('red', 0.1, 0.09, 0.05, [0, 0.31, z - 0.09]);
+  // Flaps behind the wheels, in the red of the gate.
+  b.both((side) => b.box('red', 0.26, 0.3, 0.014, [side * (s.wheel.x + 0.02), 0.27, s.axles.rear - s.wheel.radius - 0.1], [0.12, 0, 0]));
+};
+/** Tubes along the sills, on brackets. */
+export const trailRails = (b: Bits, s: Shape): void => b.both((side) => {
+  const path = along(s, side);
+  const [a, z] = [path[0], path[path.length - 1]];
+  const x = side * (s.half + 0.07);
+  b.pipe('steel', [[a.x - side * 0.05, s.sill + 0.02, a.z], [x, s.sill, a.z - 0.12], [x, s.sill, z.z + 0.12], [z.x - side * 0.05, s.sill + 0.02, z.z]], 0.03);
+  for (const t of [0.3, 0.7]) b.bar('steel', [x, s.sill, a.z + (z.z - a.z) * t], [x - side * 0.16, s.sill + 0.03, a.z + (z.z - a.z) * t], 0.018);
+});
 const FRONT: Record<string, Make> = {
   street(b, s) {
     const c = s.chin;
@@ -268,19 +304,7 @@ const FRONT: Record<string, Make> = {
     const path = round(s, 1);
     const c = s.chin;
     b.run('dark', path, [[-0.1, 0.5], [0.035, 0.49], [0.05, 0.42], [0.05, 0.34], [0.01, 0.27], [-0.2, 0.25]]);
-    const z = s.front;
-    // A plate that slopes back under the engine, with holes in it.
-    b.box('steel', 0.92, 0.022, 0.5, [0, c + 0.03, z - 0.13], [-0.42, 0, 0]);
-    for (const x of [-0.3, 0, 0.3]) b.box('dark', 0.16, 0.03, 0.1, [x, c + 0.075, z - 0.03], [-0.42, 0, 0]);
-    // The bar, and two big lamps on it.
-    const bar = (y: number, half: number, out: number): P[] => [[-half, y - 0.06, z - 0.2], [-half * 0.93, y, z + out * 0.6], [-half * 0.5, y, z + out], [half * 0.5, y, z + out], [half * 0.93, y, z + out * 0.6], [half, y - 0.06, z - 0.2]];
-    b.pipe('steel', bar(0.44, 0.66, 0.13), 0.024);
-    b.pipe('steel', bar(0.64, 0.5, 0.15), 0.024);
-    b.both((side) => {
-      b.bar('steel', [0.36 * side, 0.44, z + 0.13], [0.36 * side, 0.64, z + 0.15], 0.018);
-      b.bar('dark', [0.2 * side, 0.665, z + 0.08], [0.2 * side, 0.665, z + 0.17], 0.105, 0.115, 20);
-      b.bar('amber', [0.2 * side, 0.665, z + 0.16], [0.2 * side, 0.665, z + 0.184], 0.095, 0.09, 20);
-    });
+    trailNose(b, s);
     plate(b, path, 0.075, 0.54);
   },
   smith(b, s) {
@@ -326,11 +350,7 @@ const REAR: Record<string, Make> = {
   trail(b, s) {
     const path = round(s, -1);
     b.run('dark', path, [[-0.1, 0.52], [0.03, 0.51], [0.045, 0.45], [0.045, 0.37], [0.0, 0.3], [-0.2, 0.28]]);
-    const z = s.back;
-    b.pipe('steel', [[-0.7, 0.36, z + 0.25], [-0.64, 0.42, z - 0.06], [-0.3, 0.42, z - 0.12], [0.3, 0.42, z - 0.12], [0.64, 0.42, z - 0.06], [0.7, 0.36, z + 0.25]], 0.024);
-    b.box('red', 0.1, 0.09, 0.05, [0, 0.31, z - 0.09]);
-    // Flaps behind the wheels, in the red of the gate.
-    b.both((side) => b.box('red', 0.26, 0.3, 0.014, [side * (s.wheel.x + 0.02), 0.27, s.axles.rear - s.wheel.radius - 0.1], [0.12, 0, 0]));
+    trailTail(b, s);
     plate(b, path, 0.05, 0.42);
   },
   smith(b, s) {
@@ -365,12 +385,9 @@ const SIDES: Record<string, Make> = {
     });
   },
   trail(b, s) {
+    trailRails(b, s);
     b.both((side) => {
       const path = along(s, side);
-      const [a, z] = [path[0], path[path.length - 1]];
-      const x = side * (s.half + 0.07);
-      b.pipe('steel', [[a.x - side * 0.05, s.sill + 0.02, a.z], [x, s.sill, a.z - 0.12], [x, s.sill, z.z + 0.12], [z.x - side * 0.05, s.sill + 0.02, z.z]], 0.03);
-      for (const t of [0.3, 0.7]) b.bar('steel', [x, s.sill, a.z + (z.z - a.z) * t], [x - side * 0.16, s.sill + 0.03, a.z + (z.z - a.z) * t], 0.018);
       b.run('dark', path, [[-0.04, s.sill + 0.12], [0.012, s.sill + 0.11], [0.012, s.sill - 0.02], [-0.1, s.sill - 0.02]]);
     });
   },

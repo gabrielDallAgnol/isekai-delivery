@@ -1,3 +1,4 @@
+import { tougeAsked } from '../car/touge';
 import * as THREE from 'three';
 import { loadCar, type Car } from '../car/car';
 import { makeDust } from '../car/dust';
@@ -113,6 +114,11 @@ export async function buildWorld(asks: WorldAsks) {
     // (The owner's roof tiles and roof boards, when he has drawn them: until then the roofs wear stand-ins. roofs.ts.)
     loadRoofArt(base, light),
   ]);
+  // (With the trial look a car that did not come through the garage is given its own clean bumpers and arches here: car/fitted.ts.)
+  if (car !== asks.car && car.which === 'generated' && tougeAsked()) {
+    const [{ dress }, { BARE, LEVEL }] = await Promise.all([import('../car/looks'), import('../car/wardrobe')]);
+    dress(car).wear({ ...BARE }, { ...LEVEL }, null);
+  }
   const walls = pictures.get('walls')?.walls;
   if (!walls?.front) throw new Error('the town needs the wall sheet (public/art/house/walls.jpg)');
   const kit = takeApart(walls.front, walls.side, 2.7);
