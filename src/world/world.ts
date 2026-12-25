@@ -189,6 +189,7 @@ export async function buildWorld(asks: WorldAsks) {
   /** Where the car is going, for whatever has to keep clear of it (town/carWay.ts): tracked once a frame. */
   const way = new CarWay();
   const eased = () => hour * hour * (3 - 2 * hour);
+  const restartAt = { x: plan.start.x, z: plan.start.z, heading: plan.start.heading };
 
   const world = {
     scene,
@@ -262,9 +263,11 @@ export async function buildWorld(asks: WorldAsks) {
       }
     },
 
+    /** Where `restart` puts the car: where the road begins, unless the page has a place of its own for that and sets it here (the garage's road: where its door lets out). */
+    restartAt,
     /** Put the car back where the road begins. */
     restart(): void {
-      drive.place(plan.start.x, plan.start.z, plan.start.heading);
+      drive.place(restartAt.x, restartAt.z, restartAt.heading);
     },
     /** Whether a place is road, walkway or neither, where the town knows; 'none' elsewhere. */
     where: (x: number, z: number) => people?.where(x, z) ?? 'none',

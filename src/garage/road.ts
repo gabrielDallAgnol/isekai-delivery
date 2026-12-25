@@ -129,6 +129,10 @@ export class Road {
     });
     const [a, b] = [points[gate + 1], points[gate - 1]];
     this.gate = { x: points[gate].x, z: points[gate].z, y: land.height(points[gate].x, points[gate].z), heading: Math.atan2(-(b.x - a.x), -(b.z - a.z)) };
+    // A car that is sent back (the watch's caught one) stands where a car comes out of the door: just below the
+    // gate, facing down the road. Above the gate is the garage's side of its own door, where nothing ever is.
+    const out = car.length / 2 + 0.4;
+    Object.assign(world.restartAt, { x: this.gate.x - Math.sin(this.gate.heading) * out, z: this.gate.z - Math.cos(this.gate.heading) * out, heading: this.gate.heading });
     this.dressUp();
 
     // ---- What a delivery needs to know of every small step the car takes. The world moves the car in steps of a
