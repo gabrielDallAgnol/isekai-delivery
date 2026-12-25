@@ -1,6 +1,6 @@
 # The car
 
-24 December 2026. What exists of the game's car so far: a drawn model sheet, and two cars made from it, both painted with the sheet and both with wheels that steer and spin. One has a body shaped by an image-to-3D service (`generated`); the other a body shaped in code from the drawings alone (`built`). The labs drive the generated one; `&car=built` in a lab's address shows the other, and `&car=standin` a free stand-in ([credits.md](credits.md)).
+25 December 2026. What exists of the game's car so far: a drawn model sheet, and three cars made from it. The game drives the third, [the car made of panels](#the-car-made-of-panels). The two before it are painted with the sheet itself: one has a body shaped by an image-to-3D service (`generated`), the other a body shaped in code from the drawings alone (`built`). `&car=generated` or `&car=built` in a page's address shows them, and `&car=standin` a free stand-in ([credits.md](credits.md)).
 
 The owner wants a car in the family of the great Japanese sports coupes of the 1990s. It is an original design that belongs to that family and copies none of them: no maker's badge or name, and no one real car's set of features. A near copy of one real model in a public game is a risk the game does not need ([research/assets-cars.md](research/assets-cars.md)).
 
@@ -82,7 +82,7 @@ The owner finds the car too cartoonish and named the racing anime Initial D as a
 | A thick black line all round | The game's look | Yes, in the trial |
 | One bright orange-red, lit almost evenly; its shine is spots, not what stands round it | The game's look | Yes, in the trial |
 
-**The trial.** Add `&carlook=touge` to any page's address (`?town&carlook=touge`, `?garage&carlook=touge`). Without the switch the car is drawn as it was.
+**The trial.** Add `&carlook=touge` to any page's address (`?town&carlook=touge`, `?garage&carlook=touge`). It has since given way to the car made of panels, below.
 
 #### The line work
 
@@ -129,7 +129,7 @@ What it cannot mend, because it is the generated body: the roof is wider than th
 
 ### The car made of panels
 
-The owner's word: change the parts, so make the car without them; build it so that it scales; and make the kits from nothing for it, with nothing carried over from the old ones. Add `&carlook=made` to any page's address (`?garage&carlook=made`). Without it nothing changes.
+The owner's word: change the parts, so make the car without them; build it so that it scales; and make the kits from nothing for it, with nothing carried over from the old ones. **It is the game's car since 25 December 2026** (the owner's word). `&carlook=plain` in any page's address shows the generated car as it was before, `&carlook=touge` the first trial above; `&car=generated`, `built` or `standin` means that one, plain (`carLook` in `src/car/touge.ts`).
 
 It is read from no file. The body is one smooth surface made of a few curves traced off the model sheet; every joint is a curve on that surface; a panel is what lies inside a ring of joints. Two panels that meet share the very same joint, so there is no gap, no overlap, and the black line on it is clean from every side.
 
@@ -151,6 +151,8 @@ It is read from no file. The body is one smooth surface made of a few curves tra
 
 **The kits** are drawn from nothing on the car's own joints. The cabin, glass, doors, lamps and bonnet are never touched.
 
+**No line along the side.** The skirt and the wings meet at the height of the old crease, and that joint is not inked: the owner wants the side as one smooth panel, on every kit. Where a wing swells, its edge is one unbroken line from the bumper's foot over the wheel to the skirt (`swell`, `EDGE`), and the bumper's joint stops at it. Because that joint has no ink to hide a crack, a joint on a swelling has a place every half centimetre (`lay` in `bodyOf`).
+
 | Kit | What it does | New lines on the body |
 |---|---|---|
 | Street | Wider mouth and lamp slots in the same bumper, an opening with fins under the tail, and a painted lip hung all the way round | None: only the lip's own joint |
@@ -163,9 +165,9 @@ It is read from no file. The body is one smooth surface made of a few curves tra
 
 **The scoop** on the bonnet is the first bolt-on made anew for this car.
 
-**What is there and what is not.** Doors, bonnet and boot open, the roof comes off, and paint, patterns, wheels, stance and lamps work. Of the kits Street and Broad are made; the garage does not show the other three on this car. Wings, exhausts and the other two bonnets are still the old ones, set on it by measure, until they are made anew. The sheet has no view from above, so how the bonnet and roof curve across is an estimate. With its ink it is about 78,000 triangles to draw, 81,000 with Street and 92,000 with Broad (43,000 for the usual car, 59,000 for the first trial), and has not been timed on a phone.
+**What is there and what is not.** Doors, bonnet and boot open, the roof comes off, and paint, patterns, wheels, stance and lamps work. Of the kits Street and Broad are made; the garage does not sell the other three on this car, and a car saved with one of them on opens as it came (`fitting` in `src/garage/shop.ts`; what was bought stays bought). Wings, exhausts and the other two bonnets are still the old ones, set on it by measure, until they are made anew. The sheet has no view from above, so how the bonnet and roof curve across is an estimate. With its ink it is about 78,000 triangles to draw, 81,000 with Street and 92,000 with Broad (43,000 for the generated car, 59,000 for the first trial), and has not been timed on a phone.
 
-**What is next**: the owner has said the shape is right. They look at Street and Broad; then Pass, Trail and Smith's; then a second car. It becomes the usual car when the owner prefers it.
+**What is next**: the owner likes the shape, Street and Broad. Then a super sport; Pass, Trail and Smith's; the old wings, exhausts and bonnets made anew; a second car.
 
 ### The new sheet's prompts
 

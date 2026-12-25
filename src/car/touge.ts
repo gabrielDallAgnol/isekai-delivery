@@ -14,11 +14,19 @@ import { LINEWORK_GLSL, lineworkSheet } from './linework';
  *   the glass   dark, with a slanting streak of sky
  *   the surface the lumps of the generated shape evened out of its light (its outline is left as it is)
  */
-// (A build can be made to wear it by itself, for a host that keeps no switches: scripts/portable.mjs.)
-export const tougeAsked = (): boolean => typeof location !== 'undefined' && (new URLSearchParams(location.search).get('carlook') ?? import.meta.env.VITE_CARLOOK) === 'touge';
-
-/** The car that is made of panels (car/maker), in place of the one read from a file. */
-export const madeAsked = (): boolean => typeof location !== 'undefined' && (new URLSearchParams(location.search).get('carlook') ?? import.meta.env.VITE_CARLOOK) === 'made';
+/**
+ * Which car is drawn: the one made of panels (car/maker), unless `&carlook=` says otherwise. `plain` is the generated
+ * car as it was before, `touge` the trial below. An address that names a car read from a file (`&car=generated`) means
+ * that one, plain. (A build can be given another by itself, for a host that keeps no switches: scripts/portable.mjs.)
+ */
+const carLook = (): string => {
+  if (typeof location === 'undefined') return 'plain';
+  const asks = new URLSearchParams(location.search);
+  const car = asks.get('car');
+  return asks.get('carlook') ?? (car && car !== 'made' ? 'plain' : import.meta.env.VITE_CARLOOK || 'made');
+};
+export const tougeAsked = (): boolean => carLook() === 'touge';
+export const madeAsked = (): boolean => carLook() === 'made';
 
 export const TOUGE_LINE = { thick: 0.012, colour: 0x16090b };
 

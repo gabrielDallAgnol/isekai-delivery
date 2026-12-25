@@ -23,7 +23,7 @@ import { Pointer } from '../garage/pointer';
 import { Road } from '../garage/road';
 import { garageView } from '../garage/room';
 import { fresh, owns, readSave, writeSave, type CarSave, type Save } from '../garage/save';
-import { basket, GROUPS, kitOf, PART_PINS, POSES, shelvesOf, wornLines, type GroupName, type Shelf } from '../garage/shop';
+import { basket, fitting, GROUPS, kitOf, PART_PINS, POSES, shelvesOf, wornLines, type GroupName, type Shelf } from '../garage/shop';
 import { Studio } from '../garage/studio';
 import { bars, DIALS, dialNamed, OWN_SETUPS, PRESETS, setUp, tidy } from '../garage/tuning';
 import { Turbo } from '../garage/turbo';
@@ -75,6 +75,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
   const mine = (): CarSave => save.cars[save.car]!;
   /** A build made to be tried out can fill the tin for nothing. */
   const trial = asks.has('purse') || !!import.meta.env.VITE_LAB;
+  for (const car of Object.values(save.cars)) if (car) fitting(car.wears);
   const s: Showing = { panel: null, side: 'looks', group: null, shelf: 'paint', kind: null, app: null, peek: null, place: null, spot: 'poster', wears: { ...mine().wears }, picks: { parts: {}, hung: {} }, leaving: false, opens: false, fit: null, easy: chosenHandling(asks), trial, note: null };
 
   // ---- What the car wears: what is saved, or what is being tried on.

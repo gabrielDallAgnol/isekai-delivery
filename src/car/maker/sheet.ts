@@ -162,7 +162,8 @@ export class Sheet {
     const out = [0, 1, 2].reduce((sum, k) => sum + n[k] * (this.face[a * 3 + k] + this.face[b * 3 + k] + this.face[c * 3 + k]), 0);
     const face = out >= 0 ? [a, b, c] : [a, c, b];
     this.index.push(...face);
-    if (ink) this.inked.push(...face);
+    // (A sliver that stands on its edge has no ink: moved out, it would come up through the panel beside it as a scratch.)
+    if (ink && Math.abs(out) > 1.8 * Math.hypot(...n)) this.inked.push(...face);
   }
   /** A panel: what lies inside a ring, less what lies inside each of `holes`. */
   panel(ring: Path, view: View, { skin, as, sides = [1, -1], deep = 0, cell = [0.06, 0.035], inlaid = false }: Laid, holes: Path[] = []): void {
