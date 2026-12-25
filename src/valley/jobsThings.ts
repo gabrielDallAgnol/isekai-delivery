@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { RIDES } from '../car/roadCar';
 import { LOAD_BACK, roofHeight } from '../garage/load';
 import { addInk, toonMaterial } from '../look/toon';
 import { RING, type DoorPlace } from './jobsPlace';
@@ -218,6 +219,8 @@ export class JobThings {
       this.roof ??= roofHeight(this.body);
       mesh = new THREE.Mesh(mergeGeometries(shapes()), this.paint);
       addInk(mesh, 0.016);
+      // (It rides on the car, whatever else of it is changed for the road.)
+      mesh.userData[RIDES] = true;
       this.body.add(mesh);
       this.loads.set(job, mesh);
     }

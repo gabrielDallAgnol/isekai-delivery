@@ -4,6 +4,7 @@ import { loadModelIfThere } from '../look/model';
 import { addInk, toonMaterial } from '../look/toon';
 import { loadStandInCar, type StandInCar } from './standInCar';
 import type { Made } from './maker/made';
+import type { RoadCar } from './roadCar';
 import { atRest, evenNormals, madeAsked, TOUGE_LINE, tougeAsked, tougeBody, trimRim } from './touge';
 
 /**
@@ -18,7 +19,7 @@ import { atRest, evenNormals, madeAsked, TOUGE_LINE, tougeAsked, tougeBody, trim
  * their paint: the drawings are their colours, lines and glass.
  * Their wheels are real, and turn.
  */
-export type Car = StandInCar & { which: 'generated' | 'built' | 'standin' | 'made'; made?: Made };
+export type Car = StandInCar & { which: 'generated' | 'built' | 'standin' | 'made'; made?: Made; road?: RoadCar };
 
 const WHEEL_RADIUS_FALLBACK = 0.36;
 const FILES = { generated: 'car_generated.glb', built: 'car.glb' } as const;
@@ -110,7 +111,7 @@ function drawnCar(gltf: GLTF): StandInCar {
 
 /** The car made of panels. Its code is only fetched if it is asked for. */
 async function madeCar(): Promise<Car> {
-  const [{ makeCoupe, makeWheels }, { LAMP }] = await Promise.all([import('./maker/made'), import('./maker/coupe')]);
+  const [{ makeCoupe, makeWheels }, { LAMP }, { makeRoadCar }] = await Promise.all([import('./maker/made'), import('./maker/coupe'), import('./roadCar')]);
   const made = makeCoupe();
   lightTail(made.whole.material as THREE.Material, false, LAMP);
   const [root, body] = [new THREE.Group(), new THREE.Group()];
@@ -122,7 +123,9 @@ async function madeCar(): Promise<Car> {
   // (Its light starts in front of its nose: from inside, it lit the nose itself.)
   car.group.userData.beamFrom = -2.3;
   Object.defineProperty(car.group.userData, 'lampAt', { enumerable: true, get: () => made.lampAt });
-  return { ...car, which: 'made', made };
+  // (The same car as it is driven, in few pieces: roadCar.ts. Whoever drives it says so.)
+  const road = makeRoadCar(root, body, wheels, made);
+  return { ...car, which: 'made', made, road, setWheels: (steer, rolledBy) => (car.setWheels(steer, rolledBy), road.update()) };
 }
 
 /** A body and four wheels, as something that can be driven. */

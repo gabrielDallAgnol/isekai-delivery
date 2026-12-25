@@ -26,7 +26,7 @@ There is a test bench that drives the game's real cars with no world built. Use 
 
 ## Before a change is done
 
-`npm run build` checks the types and builds. The game's whole loop is played by the line at the top of `scripts/runs/loop.js`, and the way out of the garage is timed by `scripts/runs/way.js`. The town of before (`?world=town`) has its own: `scripts/runs/world.js`.
+`npm run build` checks the types and builds. The game's whole loop is played by the line at the top of `scripts/runs/loop.js`, and the way out of the garage is timed by `scripts/runs/way.js`. The town of before (`?world=town`) has its own: `scripts/runs/world.js`. The car is drawn on the road from other meshes than in the garage ([docs/car.md](docs/car.md#the-car-on-the-road)): after a new part, paint or wheel, or anything new that is put on her, `scripts/runs/road_car.js` says whether the two still look the same.
 
 What stands at the doors and in the streets belongs to a district with a file of its own: [docs/valley-districts.md](docs/valley-districts.md) says how one is dressed. After a change to one: the line at the top of `scripts/runs/valley_district.js`.
 

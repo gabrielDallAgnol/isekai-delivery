@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { weldedNormals } from '../../look/toon';
+import { atOnce, type Steps } from '../../steps';
+import { straighter, thinning } from '../thin';
 import { facing, meet, settle, type Skin, type V3 } from './skin';
 
 /**
@@ -131,6 +133,18 @@ export interface Laid {
   /** Its edge is not one that can be seen by opening something. */
   inlaid?: boolean;
 }
+
+/**
+ * The same faces for a car that is driven, over the same corners: as many as can be told apart from the camera behind it,
+ * which is never nearer than a few metres. On the road a dot of the picture is 5 mm of the car at the least.
+ */
+export interface Lighter {
+  skin: ArrayLike<number>;
+  ink: ArrayLike<number>;
+  /** The lines along its joints, over their own corners. */
+  line: ArrayLike<number>;
+}
+export const LIGHTER = { skin: { within: 0.002, alike: 0.9995 }, ink: { within: 0.002, alike: 0.9 }, line: 0.0004 };
 
 /** What has been cut so far, laid together: panels, and the lines along their joints. */
 export class Sheet {
@@ -296,6 +310,26 @@ export class Sheet {
     all(this.lineAt, other.lineAt);
     all(this.lineOut, other.lineOut);
     all(this.lineIndex, other.lineIndex, line);
+  }
+  /** How many corners it has. */
+  get corners(): number {
+    return this.at.length / 3;
+  }
+  get lineCorners(): number {
+    return this.lineAt.length / 3;
+  }
+  private light: Lighter | null = null;
+  /** Whether that has been worked out. */
+  get isLighter(): boolean {
+    return !!this.light || !this.index.length;
+  }
+  /** Its faces for the road, worked out once: some milliseconds. (It is asked of a sheet that nothing is added to any more.) */
+  lighter(): Lighter {
+    return (this.light ??= atOnce(this.lighten()));
+  }
+  /** The same, a little at a time. */
+  *lighten(): Steps<Lighter> {
+    return (this.light ??= { skin: yield* thinning(this.at, this.face, this.index, LIGHTER.skin), ink: yield* thinning(this.at, this.swell, this.inked, LIGHTER.ink), line: straighter(this.lineAt, this.lineOut, this.lineIndex, LIGHTER.line) });
   }
   /** The same, turned or moved on the left side of the car, and its mirror image on the right. */
   turned(by: THREE.Matrix4): Sheet {

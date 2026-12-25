@@ -89,6 +89,7 @@ export async function startValleyLab(asks: URLSearchParams): Promise<void> {
     say: saying,
   });
   valley.scene.add(car.group);
+  car.road?.on();
   pace.hurry();
 
   let manual = false;

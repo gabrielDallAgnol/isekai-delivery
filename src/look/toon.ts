@@ -237,6 +237,7 @@ export function inkMaterial(thickness = 0.024, color: THREE.ColorRepresentation 
     }
   };
   mat.customProgramCacheKey = () => `ink-${alphaCut ? 'cut' : 'solid'}`;
+  mat.userData.thick = thickness;
   return mat;
 }
 

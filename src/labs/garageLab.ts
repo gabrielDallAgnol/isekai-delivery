@@ -6,6 +6,7 @@ import { chosenHandling, chosenSpins, setHandling, type Handling } from '../car/
 import { LabDrive, STOCK } from '../car/labDrive';
 import { dress } from '../car/looks';
 import { OPENS, type Opens } from '../car/panels';
+import type { Steps } from '../steps';
 import { cutSheet, loadArt } from '../garage/art';
 import { findPrice, isApp, isWall, newFinds, WALLS } from '../garage/computer';
 import { GAMES, type GameName } from '../garage/games';
@@ -982,9 +983,25 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
   // What is made of the valley behind the garage is made before the garage is drawn, frame by frame: some of it is drawn
   // small in a corner of the picture, and must be covered again before anybody sees it (valley/ready.ts).
   let made = performance.now();
+  // The car as it is driven (car/roadCar.ts) is laid together here too, after each change to it, a little in each frame:
+  // all at once, as he drives out, it would be a third of a second in which nothing moves.
+  let laid: Steps<void> | null = null;
+  let look = 0;
+  const lay = (now: number) => {
+    if (!car.road || !way!.ready || OPENS.some((name) => looks.panels?.want[name])) return;
+    if (!laid) {
+      if (now < look) return;
+      laid = car.road.make();
+    }
+    const until = performance.now() + (mode === 'leaving' ? 6 : 2.5);
+    do {
+      if (laid.next().done) [laid, look] = [null, now + 400];
+    } while (laid && performance.now() < until);
+  };
   const make = (now: number) => {
     requestAnimationFrame(make);
     if (mode === 'road') return;
+    lay(now);
     way!.going = mode === 'leaving' && !way!.ready;
     way!.give(now - made, !!thumb || holding || wanted.length > 0);
     made = now;

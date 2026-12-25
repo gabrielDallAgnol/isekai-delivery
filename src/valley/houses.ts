@@ -22,7 +22,9 @@ import { inPieces, type Steps } from '../steps';
  *
  * A block behind a hill is not drawn at all (housesHidden.ts). And for the shadows, which reach a few steps round the
  * car, a block's houses lie in its list by CELLS of 60 m, in an order in which neighbours are mostly near each other: one
- * run of the list then holds all that can throw a shadow into the picture, and little else.
+ * run of the list then holds all that can throw a shadow into the picture, and little else. In the same way the picture
+ * itself is given only the run between the first and the last cell of a block that can be seen in it: driving down a
+ * street, half of the houses three would draw stand beside the picture or behind the eye.
  */
 const BLOCK = 500;
 const SQUARE = BLOCK / 2;
@@ -51,6 +53,9 @@ interface Block {
 interface Cell {
   from: number;
   count: number;
+  /** And its small pieces, further on in the list. */
+  nearFrom: number;
+  nearCount: number;
   /** Its middle, and half its size. */
   middle: THREE.Vector3;
   half: THREE.Vector3;
@@ -95,7 +100,7 @@ export async function makeHouses({ land, base, light, obstacles, pace }: ValleyA
     for (let k = 0; k < 4; k++) {
       const first = pieces.near.length;
       for (const those of lotsOf.slice(k * IN, (k + 1) * IN)) {
-        const [from, corners] = [pieces.far.length, pieces.corners];
+        const [from, nearFrom, corners] = [pieces.far.length, pieces.near.length, pieces.corners];
         for (const lot of those) {
           if (!pieces.full) addLot(pieces, lot);
           if (pace.due) await pace.rest();
@@ -103,7 +108,7 @@ export async function makeHouses({ land, base, light, obstacles, pace }: ValleyA
         if (pieces.corners === corners) continue;
         box.makeEmpty();
         for (let i = corners; i < pieces.corners; i++) box.expandByPoint(corner.fromArray(pieces.position, i * 3));
-        cells.push({ from, count: pieces.far.length - from, middle: box.getCenter(new THREE.Vector3()), half: box.getSize(new THREE.Vector3()).multiplyScalar(0.5) });
+        cells.push({ from, count: pieces.far.length - from, nearFrom, nearCount: pieces.near.length - nearFrom, middle: box.getCenter(new THREE.Vector3()), half: box.getSize(new THREE.Vector3()).multiplyScalar(0.5) });
         const { x, z } = cells[cells.length - 1].middle;
         for (const cx of [Math.floor((x - x0) / NET), Math.ceil((x - x0) / NET)])
           for (const cz of [Math.floor((z - z0) / NET), Math.ceil((z - z0) / NET)]) tops.set(cx * 8 + cz, [x0 + cx * NET, Math.max(box.max.y, tops.get(cx * 8 + cz)?.[1] ?? -Infinity), z0 + cz * NET]);
@@ -113,6 +118,7 @@ export async function makeHouses({ land, base, light, obstacles, pace }: ValleyA
     }
     const far = pieces.far.length;
     for (const square of squares) square.from += far;
+    for (const cell of cells) cell.nearFrom += far;
     const geometry = await inPieces(geometryOf(pieces), pace);
     bytes += geometry.userData.bytes;
     const mesh: Block['mesh'] = new THREE.Mesh(geometry, paint);
@@ -124,6 +130,7 @@ export async function makeHouses({ land, base, light, obstacles, pace }: ValleyA
     const block = { mesh, far, squares, cells };
     blocks.push(block);
     shadeNear(block);
+    drawSeen(block);
     hidden.watch([...tops.values()].flat(), (is) => (mesh.visible = !is));
     if (pace.due) await pace.rest();
   }
@@ -210,6 +217,39 @@ function shadeNear({ mesh, cells }: Block): void {
     geometry.setDrawRange(from, to - from);
   };
   mesh.onAfterShadow = (_renderer, _object, _camera, _sun, geometry) => geometry.setDrawRange(was.start, was.count);
+}
+
+/** What can be seen in the picture that is being drawn: worked out once for each. */
+const seen = { picture: -1, camera: null as THREE.Camera | null, frustum: new THREE.Frustum(), by: new THREE.Matrix4(), box: new THREE.Box3() };
+/** For the picture, the run of each part of a block's list that holds every cell which can be seen in it. */
+function drawSeen({ mesh, cells }: Block): void {
+  const was = { start: 0, count: 0 };
+  mesh.onBeforeRender = (renderer, _scene, camera, geometry, _material, group) => {
+    Object.assign(was, geometry.drawRange);
+    // (All of it is wanted when it is handed to the graphics chip: ready.ts.)
+    if (!mesh.frustumCulled) return;
+    const { frustum, by, box } = seen;
+    if (seen.picture !== renderer.info.render.frame || seen.camera !== camera) {
+      (seen.picture = renderer.info.render.frame), (seen.camera = camera);
+      frustum.setFromProjectionMatrix(by.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth);
+    }
+    const part = (group as unknown as { start: number; count: number } | null) ?? was;
+    const [first, end] = [part.start, part.start + part.count];
+    let [from, to] = [Infinity, -1];
+    for (const { from: far, count, nearFrom, nearCount, middle, half } of cells) {
+      const a = far >= first && far < end ? far : nearCount && nearFrom >= first && nearFrom < end ? nearFrom : -1;
+      if (a < 0) continue;
+      box.min.copy(middle).sub(half);
+      box.max.copy(middle).add(half);
+      if (!frustum.intersectsBox(box)) continue;
+      const b = nearCount && nearFrom >= first && nearFrom < end ? nearFrom + nearCount : far + count;
+      if (a < from) from = a;
+      if (b > to) to = b;
+    }
+    // (With less than nothing in it, a run is not even asked for.)
+    geometry.setDrawRange(to < 0 ? 0 : from, to < 0 ? -1 : to - from);
+  };
+  mesh.onAfterRender = (_renderer, _scene, _camera, geometry) => geometry.setDrawRange(was.start, was.count);
 }
 
 function* geometryOf(pieces: Pieces): Steps<THREE.BufferGeometry> {
