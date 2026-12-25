@@ -212,6 +212,8 @@ const SWING_FADES = 5;
 const LEANS_FROM = (45 * Math.PI) / 180;
 const LEANS_MOST = (62 * Math.PI) / 180;
 const LEANS = 12;
+/** With that taken away (`spins`) the tail is lost when it is this far out and the steering still held in: the car spins, until the steering is let go or turned the other way in time, or it has been round once. */
+const LOST_FROM = (65 * Math.PI) / 180;
 /**
  * The slide goes on until the driver has clearly done with it, and not at the first correction: the steering let go,
  * or the throttle lifted, each for this long (seconds). Or the car is slow. Held right over the other way for longer
@@ -393,6 +395,10 @@ export class LabDrive {
    * drift tuning, in which firm steering with the throttle down is enough.
    */
   easy = true;
+  /** A try-out, in street handling: nothing leans on the tail far out, so steering held in for too long spins the car. */
+  spins = false;
+  /** It has spun so, and has not yet been round past where it could be caught. */
+  private lost = false;
   /** In street handling: whether a slide has been started and is not over yet. */
   drifting = false;
   /** And whether the tail is free, the handbrake having been held: the car may turn right round. */
@@ -641,22 +647,24 @@ export class LabDrive {
   private turnRound(handbrake: number, hand: number, pedal: number, going: number, over: number, turning: number, dt: number): number {
     const held = handbrake > 0.2;
     if (!this.round) {
-      if (!held || this.pulled <= FREE_AFTER || Math.abs(hand) < 0.3 || going < FREE_ABOVE) return turning;
+      this.lost = this.spins && !held && this.latched && this.kicking <= 0 && Math.abs(over) > LOST_FROM && hand * this.slideWay > 0.3 && going > FREE_ABOVE;
+      if (!this.lost && (!held || this.pulled <= FREE_AFTER || Math.abs(hand) < 0.3 || going < FREE_ABOVE)) return turning;
       this.round = true;
     }
     const out = Math.abs(over);
     const to = Math.abs(hand) > 0.2 ? Math.sign(hand) : 0;
+    if (out > CATCHES || hand * this.slideWay <= 0.3) this.lost = false;
     let want = turning * Math.exp(-ROUND_DIES * dt);
     let comes = Infinity;
-    if (held) {
+    if (held || this.lost) {
       if (to) [want, comes] = [-to * ROUND * Math.min(1, Math.abs(hand) * 1.2) * smooth(going, ROUND_FADES[0], ROUND_FADES[1]), ROUND_COMES * this.tune.handbrake /* PARTS */];
     } else if (pedal > 0.2) {
       comes = ROUND_CAUGHT;
       if (out < CATCHES) want = Math.max(-ROUND, Math.min(ROUND, CLOSES * 1.3 * (over - to * EASY_HELD)));
       else want = (to ? -to : turning < 0 ? -1 : 1) * ROUND;
     }
-    if (going < ROUND_ENDS || (!held && out < CAUGHT)) {
-      this.round = false;
+    if (going < ROUND_ENDS || (!held && !this.lost && out < CAUGHT)) {
+      this.round = this.lost = false;
       this.kicking = this.loose = this.against = this.lifting = 0;
       this.crossing = false;
       this.latched = pedal > 0.2 && going > SLIDES_ABOVE;
@@ -754,7 +762,7 @@ export class LabDrive {
     // (What the kick swings it to; and with no slide asked for, a hard bend may hang the tail out a little.)
     /** The tail is out and the hands have it: nothing holds it at an angle. */
     const free = this.latched && !round && this.kicking <= 0;
-    const leansFrom = Math.min(LEANS_MOST, LEANS_FROM * this.tune.hold /* PARTS */);
+    const leansFrom = this.spins ? Math.PI : Math.min(LEANS_MOST, LEANS_FROM * this.tune.hold /* PARTS */);
     const deep = this.latched ? (-way === this.slideWay ? EASY_HELD : -EASY_HELD) : EASY_HANGS * Math.max(0, into);
     const settle = easy ? this.tune.hold /* PARTS */ * deep : this.tune.hold /* PARTS */ * asked * (powered * (HELD + SWING * into) + deeper + (1 - powered) * LIFTED * Math.max(0, Math.sign(into)));
     const caught = free ? smooth(out, leansFrom + 0.25, leansFrom + 0.6) : smooth(out - deeper, CATCH_FROM, CATCH_FULL);

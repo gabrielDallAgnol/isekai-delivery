@@ -48,6 +48,8 @@ export interface Showing {
   fit: { kind: KindName; stage: number; tight: number; turn: number; more: number } | null;
   /** How the car is handled: easy, or drift (src/car/handling.ts). */
   easy: boolean;
+  /** And whether street handling is without its limit. */
+  spins: boolean;
   /** A build made to be tried out: the tin can be filled for nothing. */
   trial: boolean;
   /** A paper with words on it: an errand offered in the street, the receipt at a door, the pay when it comes home. `face` is whose words they are: a picture, a name and where they are. */
@@ -615,8 +617,8 @@ export class Ui {
       return [
         'ECU',
         `<div id="g-setups">${this.setupsHead(save)}</div>
-        <div class="tabs"><button class="${s.easy ? 'on' : ''}" data-act="handling" data-with="easy" aria-pressed="${s.easy}">Street handling</button><button class="${s.easy ? '' : 'on'}" data-act="handling" data-with="drift" aria-pressed="${!s.easy}">Drift handling</button></div>
-        <p class="says">${s.easy ? 'Fast, and she holds her line. Tap the handbrake in a bend and she drifts for as long as you steer; steer across and she swings to the other side. Hold it and she goes right round.' : 'No help: firm steering with the throttle down is enough to slide.'}</p>
+        <div class="tabs"><button class="${s.easy && !s.spins ? 'on' : ''}" data-act="handling" data-with="easy" aria-pressed="${s.easy && !s.spins}">Street handling</button><button class="${s.spins ? 'on' : ''}" data-act="handling" data-with="free" aria-pressed="${s.spins}">Street, no limit</button><button class="${s.easy ? '' : 'on'}" data-act="handling" data-with="drift" aria-pressed="${!s.easy}">Drift handling</button></div>
+        <p class="says">${s.spins ? 'A try-out. As street handling, but nothing holds the tail back: keep the steering right over in a drift and she spins. Let go or steer the other way in time to save her.' : s.easy ? 'Fast, and she holds her line. Tap the handbrake in a bend and she drifts for as long as you steer; steer across and she swings to the other side. Hold it and she goes right round.' : 'No help: firm steering with the throttle down is enough to slide.'}</p>
         ${DIALS.map((d) => {
           const head = d.group === group ? '' : `<h3>${(group = d.group)}</h3>`;
           const idle = !!d.needs && !mine.fitted[d.needs];

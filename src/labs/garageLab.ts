@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { loadCar } from '../car/car';
 import { carNamed } from '../car/cars';
 import { makeDial } from '../car/dial';
-import { chosenHandling, setHandling } from '../car/handling';
+import { chosenHandling, chosenSpins, setHandling, type Handling } from '../car/handling';
 import { LabDrive, STOCK } from '../car/labDrive';
 import { dress } from '../car/looks';
 import { OPENS, type Opens } from '../car/panels';
@@ -76,7 +76,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
   /** A build made to be tried out can fill the tin for nothing. */
   const trial = asks.has('purse') || !!import.meta.env.VITE_LAB;
   for (const car of Object.values(save.cars)) if (car) fitting(car.wears);
-  const s: Showing = { panel: null, side: 'looks', group: null, shelf: 'paint', kind: null, app: null, peek: null, place: null, spot: 'poster', wears: { ...mine().wears }, picks: { parts: {}, hung: {} }, leaving: false, opens: false, fit: null, easy: chosenHandling(asks), trial, note: null };
+  const s: Showing = { panel: null, side: 'looks', group: null, shelf: 'paint', kind: null, app: null, peek: null, place: null, spot: 'poster', wears: { ...mine().wears }, picks: { parts: {}, hung: {} }, leaving: false, opens: false, fit: null, easy: chosenHandling(asks), spins: chosenSpins(asks), trial, note: null };
 
   // ---- What the car wears: what is saved, or what is being tried on.
   const rimOf = (wears: Wears) => (wears.wheel === 'own' ? null : (art.wheels.get(wears.wheel) ?? null));
@@ -488,9 +488,10 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
       wear();
     } else if (what === 'handling') {
       // (The same choice as the town's own button, and remembered with it.)
-      setHandling(home.drive, with_ !== 'drift');
+      setHandling(home.drive, with_ as Handling);
       s.easy = home.drive.easy;
-      if (road) road.drive.easy = s.easy;
+      s.spins = home.drive.spins;
+      if (road) [road.drive.easy, road.drive.spins] = [s.easy, s.spins];
     } else if (what === 'dial' || what === 'stance') {
       // (Under the thumb: nothing is drawn again but what it changes. It is kept when the thumb lets go.)
       const [name, to] = with_.split(':');
@@ -824,7 +825,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
           size.set(0, 0);
           home.driving = false;
           home.opens = false;
-          road!.drive.easy = s.easy;
+          [road!.drive.easy, road!.drive.spins] = [s.easy, s.spins];
           road!.enter(job(), driven(), x - (DOOR.left + DOOR.right) / 2, speed, steer);
           paint();
           const j = job();
