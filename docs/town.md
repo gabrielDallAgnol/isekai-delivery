@@ -13,6 +13,7 @@
 - The car can be slid: see [The drive](#the-drive).
 - Most of the small things break when the car hits them, a shop's lean-to and a shed can be brought down, and paper screens tear: see [Things break](#things-break). `&proving` puts a yard of things to break in place of the town.
 - People live in it, on walkways along the two old roads: see [Walkways and people](#walkways-and-people). `&people=0` leaves them out, `&people=40` says how many there are, and `&standins` shows the figures drawn in code whatever the owner has drawn.
+- **night** sends the hour on past the evening into the night and back; `&hour=night` starts there. **rich look** is the one switch for the night's lights, the car's lamps and shine, and speed at the picture's edges; `&rich=0` starts without it and `&rich=night,car` keeps only those kinds. See [The rich look](#the-rich-look).
 - For a phone: `npm run build:portable`, or the artifact the owner was given.
 
 ## How one sheet becomes a town
@@ -505,6 +506,71 @@ In still pictures (`scratch/shots/people_*.jpg`, by day), looked at full size an
 - On the real pass (`?pass`) there are no walkways and no people.
 
 Pictures and numbers: `npm run play -- "?town&hour=day" run=scripts/runs/people.js` (add `&blind` to draw only the pictures, `&quality=low` for a phone's settings).
+
+## The rich look
+
+25 December 2026. The owner asked for the look "anime looking but richer": the richness of a street racing game at night, in his own painted style. This is the first night's work on it: the night and the town's light in it, the car lit and shining, and speed drawn at the edges of the picture. Wet ground beyond a first fake, shafts of light, chimney smoke and mist are not done.
+
+All of it is one part of the world, `world.part('look')` (`src/look/rich.ts`), so it is in every page that builds the world. It has one switch, `look.on` (the **rich look** button, `&rich=0`), and each of its kinds can be switched by itself (`look.kinds.night`, `.car`, `.speed`, `.wet`, `.air`). Switched off, the world is drawn as it was before, and the night's hour, if asked for, is only dark.
+
+### What each thing is
+
+| Thing | How it is done | Where |
+| --- | --- | --- |
+| The night | A third hour past the evening: `Hours.night`, 0 to 1, mixes the sun's light, the sky, the haze and the grade toward a deep blue that is never black. The sun becomes a weak moon. What no lamp lights loses its own colour to the night's blue in the grade; what is warm or bright keeps it | `src/look/hour.ts`, `grade.ts` (`Look.night`) |
+| Moon and stars | In the sky's own shader. The moon is a STAND-IN made in code, a pale disc with blotches | `src/look/sky.ts` |
+| The hills | The far ridges drawn as flat silhouettes at night | `src/look/horizon.ts` |
+| Lanterns and paper screens | No lamps. Their paper is brightened by the hour in the town's own materials, as it already was in the evening, and the grade's glow spills it | `src/look/toon.ts`, `air.ts` (`uLamp`, `uNight`) |
+| Pools of light | One soft amber patch on the ground before every lantern and every lit screen, all joined into one mesh and drawn additively. They are laid wherever the town's makers record a lantern (`props.ts`, `builder.ts`: `town.userData.lamps`) or a building's front has shoji bays (`plan.footprints`), and by no fixed list: a new kind of building or lantern is lit as soon as it is recorded | `src/town/lights.ts` |
+| Smears | Under each of those, a long broken stroke of its light on the ground toward the eye, as on wet stone: a second mesh, drawn only when the ground is wet (at night in the town it always is, a little). Capped in length and strength so that they do not flood the road from the car's view | `src/town/lights.ts` |
+| What has no light of its own | Dust, foam, petals and snow in the air, ripe rice and ice are dimmed to the night's blue | `src/car/dust.ts`, `splash.ts`, `src/look/falling.ts`, `water.ts` |
+| Head lamps | The one real lamp: a spot light with no shadows, 38 m long, in the scene only while it is lit, for the house fronts and barrels the car turns toward. And a painted cone on the road ahead: a strip of 5 by 8 places bent over the land each frame, with a hard-edged bright middle and a soft skirt. On from dusk | `src/car/lamps.ts` |
+| Tail lamps | The lamps painted on the car burn brighter under the brake and by day light for the brake alone (`carLights.uBrake`); a soft red glow at each; and in a slide or a hard turn at night a red line in the air behind each, the path the lamp has just taken | `src/car/car.ts`, `lamps.ts` |
+| Gloss | In the car's own toon material: a band of the sky's light where the paint looks at the low sky, lights that pass along the roof and bonnet as the car goes, and a hard rim of light. Flat tones and hard edges, never a mirror. Only what has a `glint` takes it, so a paint or a kit bought in the garage shows as before | `src/look/toon.ts` (`glossUniforms`) |
+| Speed lines | Thin ink wedges standing on the picture's edges and pointing at its middle, more and longer from 11 m/s to 22 m/s, redrawn nine times a second. Ink by day, pale blue at night. One mesh placed by its own vertex shader | `src/look/speed.ts` |
+| Blur and darker edges | In the grade's last pass, which was there already: three more looks along the line out from the middle, only in the outer part of the picture, and the corners a fifth darker (`grade.rush`) | `src/look/grade.ts` |
+| Thick smoke | A slide held for a third of a second and more makes about twice the puffs, bigger, that hang longer (`dust.thick`). The same two-tone puffs with their hard edge | `src/car/dust.ts` |
+| Lean and shake | The camera rolls up to about 1.7 degrees into a slide. When something is broken, or the car loses 5 m/s in one frame against something that does not give, it shakes once for a quarter of a second, by about half a degree. Both are turns of the camera where it stands, done after the page has placed it | `src/look/rich.ts` (`see`) |
+
+The garage's road (`src/garage/road.ts`) still builds its own copy of the land, so it does not have the world's parts. It was given the same car lamps (the cone, the glows, the brake, the tail's lines, in place of its own spot light) and the gloss, because those are the car's. It does not have the night's pools, the speed lines, the blur, the thick smoke, the lean or the shake until it drives in the shared world.
+
+### What it costs
+
+Counted with `scripts/runs/look.js` and `&cost`, the car standing in the main street at night with its lamps lit, the kinds switched on one after another.
+
+| | Phone upright (`&quality=low`, 390 x 844) | | Desktop (1280 x 720) | |
+| --- | --- | --- | --- | --- |
+| | draw calls | triangles | draw calls | triangles |
+| The night with the rich look off | 267 | 460,853 | 353 | 646,145 |
+| + night (the pools; stars and moon are in the sky's shader) | 268 | 465,033 | 354 | 650,325 |
+| + car (the cone and the lamps' glows) | 270 | 465,097 | 356 | 650,389 |
+| + speed, standing | 270 | 465,097 | 356 | 650,389 |
+| + wet (the smears) | 271 | 465,295 | 357 | 650,587 |
+
+- While they are seen, the speed lines are one more draw call of 56 triangles, and the tail lamps' lines one more of 52. Thick smoke is no more draw calls: at most 96 puffs of two triangles where there were 56.
+- Full-screen passes: none added. The blur at speed is three more texture reads in the grade's one pass, at the picture's edges, and none when the car is slow. The glow at night is the evening's own glow (small pictures from a quarter of the screen down), which was there before and is not worked out by day.
+- Real lights: one, the car's beam, without shadows. It is in the scene only while lit, so the first time it comes on at dusk every lit material is compiled again: a hitch once is expected on a phone. This was not measured.
+- Each frame while the lamps are lit, 40 places of the cone are set on the land. Nothing is made or thrown away per frame.
+
+### What was seen
+
+Pictures: `scratch/shots/look_<tag>_*.jpg`, taken with the look on and off, on the desktop page and on a phone's upright page. Looked at small.
+
+- **The night street from the car.** With the look off it is a dark blue town with small orange squares. With it on there is a moon over the hills, amber pools along both walkways, and the car's light on the road. It reads as a painted frame and not as a filter. The car is the clearest thing in it: ink outline, red lamps, the cone ahead. On the phone's upright page the bottom third of the picture is empty road.
+- **The car.** The cone is seen ahead of the car from behind and clearly from in front. Under the brake the tail lamps bloom red. The first gloss put jagged blotches on the tail panel seen from behind; the band is now kept off panels the eye looks at squarely. That last change was not looked at again in a picture.
+- **Speed by day.** At 17.8 m/s the ink lines stand at the top and sides and the middle is clean. The first blur doubled a tree at the edge like a ghost; it was halved.
+- **A slide at night.** Two red lines from the tail lamps, pale blue smoke in hard-edged puffs, the cone swinging across the walkway. The best frame of the night.
+- **The shake** was counted and not seen: 3 shakes in a run that broke 2 things and hit a house front, none with the look off.
+- **The road at speed at night** can be read in the town, by the pools and the cone. On the pass above the town there are no lanterns, only the moon and the cone: that was not looked at with the cone.
+
+### Not done, not right
+
+- The beam throws no shadows, so it lights a thatch roof or a tree behind the house it falls on. It is kept short for that.
+- The people's cards take no light from a lantern or from the car.
+- All the pools are one amber. The moon is a stand-in. A drawn moon and a sheet of lantern shapes would lift it; the prompts are not written.
+- The glow under the car from the garage should bloom at night: the grade's bright pass now lets a light of one strong colour spill. Written, not seen.
+- Wet ground has only the smears: no sheen on the road or the walkways' stones. No shafts of evening light beyond the grade's own, no chimney smoke, no mist.
+- The camera's lean and shake are done in the world's `see`, after the page's camera is placed. A page that draws a second view in the same frame would lean that too.
 
 ## What was seen
 
