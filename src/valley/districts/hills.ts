@@ -191,6 +191,8 @@ function* layFields(ground: StreetGround): Steps<void> {
   // (The dike road's own fields are green with tea in its second square, and rice in the first.)
   yield* layWayside(ground, { name: 'The dike road', from: 40, to: 540, every: 74, pieces: HARVEST });
   yield* layWayside(ground, { name: 'The dike road', from: 610, to: 1040, every: 70, pieces: PICKED });
+  // In the bamboo nothing but a few low lights, so that at dusk the way through can be found at all.
+  yield* layWayside(ground, { name: 'Through the bamboo', from: 30, to: 370, every: 62, pieces: [[lantern, 0.7]] });
   yield* layWayside(ground, { name: 'The hay road', from: 30, to: 420, every: 90, pieces: [[stack(1.25, 3), 1.1], [strawLoad, 0.9], [stack(1.1, 2.6), 1]] });
   yield* layWayside(ground, { name: 'The west fields road', from: 640, to: 1050, every: 130, pieces: HARVEST });
   // Two lamps where a road of the country begins or ends at another: at dusk one sees by them that there is a way to turn into.

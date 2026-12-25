@@ -381,10 +381,10 @@ export function mileMound(k: Kit, site: Site): void {
     k.rock(C.stone, Math.sin(a) * 5.2, -0.4, Math.cos(a) * 5.2, 0.85 + 0.3 * chance(i, 2), 1 + 0.4 * chance(i, 5), 0.7, i, 5, 2, 0.25);
   }
   k.stopPost(0, 0, 5.4);
-  // The trunk leans a little toward the road, in two pieces; its crown is broad and lies in layers.
+  // The trunk leans a little toward the road, in two pieces; its crown is broad and lies in layers. (It keeps its leaves: in winter it is the only round green thing beside the road.)
   k.rod(C.bark, 0.62, 0.44, 4.2, 0, 3, 0, 7, false, 0.5, 0.9);
   k.rod(C.bark, 0.42, 0.2, 3.6, 0.5, 7, 0.9, 6, false, -0.7, 0.6);
   for (const [x, z] of [[-2.6, -0.6], [2.8, 1.8], [0.4, 3.4]]) k.beam(C.bark, [0.4, 6.4, 0.8], [x, 8.3, z], 0.3, 0.3, false);
   const crown: Array<[number, number, number, number]> = [[-2.6, 7.9, -0.8, 2.7], [2.9, 8, 1.7, 2.8], [0.3, 8.3, 3.5, 2.6], [0.6, 8.8, -2.2, 2.5], [0, 10, 0.9, 3], [1.1, 11.6, 0.2, 1.8]];
-  for (const [i, [x, y, z, r]] of crown.entries()) k.pad(C.maple, C.mapleLow, x, y, z, r, r * 0.86, 8, i + (site.z > 70 ? 9 : 0));
+  for (const [i, [x, y, z, r]] of crown.entries()) k.pad(C.leaf, C.leafDark, x, y, z, r, r * 0.86, 8, i + (site.z > 70 ? 9 : 0));
 }
