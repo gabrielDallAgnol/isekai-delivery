@@ -72,6 +72,19 @@ const CALLED: Partial<Record<PartKind, string>> = { leanto: 'lean-to', pails: 'r
 const PER_KILO = 0.18;
 /** And however heavy the thing, it is left with at least this share of its speed: it breaks through, it is not stopped. */
 const KEEPS = 0.6;
+/**
+ * Where a street is raced down and nobody stands in it, what is heavy has to be felt, or there is no reason to steer round
+ * it (`felt` below: the valley asks for it). Each part of these kinds takes this share of the speed the car comes with,
+ * all of it from HEAVY_FROM metres a second on, and the thing as a whole no more than HEAVY_MOST. What is not listed (a basket, a bench, an
+ * umbrella, cloth) costs what it weighs and no more: that is the fun of it.
+ */
+const HEAVY: Partial<Record<PartKind, number>> = { cart: 0.13, firewood: 0.08, cask: 0.045, trough: 0.05, crate: 0.04, bale: 0.03, barrel: 0.03, stack: 0.06 };
+const HEAVY_MOST = 0.18;
+const HEAVY_FROM = 14;
+/** And it throws the nose this far aside, radians, for the whole of its speed: about two degrees for a cart. */
+const SHOVES = 0.25;
+/** Pushed against for this long at full throttle, seconds, a thing gives way however slowly the car goes (`felt` again). */
+const PUSHED = 0.3;
 /** A thing brushed in passing is hit this hard, as a share of the car's whole speed, if that is more than its speed straight into it. */
 const GRAZE = 0.6;
 /** The car's own outline, from its middle: to its nose and tail, and to each side. And how high it reaches. */
@@ -106,6 +119,8 @@ interface Live {
   weighs: number;
   worth: number;
   what: string;
+  /** The share of the car's speed it takes besides, if it is heavy. */
+  heavy: number;
   /** How many things hold it up, and how many of them are gone. */
   held: number;
   gone: number;
@@ -178,13 +193,15 @@ export interface BreakingNeeds {
   pieces: Pieces;
   dust?: Dust | null;
   trouble?: Pick<Trouble, 'add'>;
+  /** What is heavy is felt, and what can break does so too when it is only pushed against for a moment. */
+  felt?: boolean;
   /** How high the ground is, where it is not all at 0. */
   ground?: (x: number, z: number) => number;
   /** Told of every thing as it breaks. */
   onBroken?: (thing: Thing) => void;
 }
 
-export function makeBreaking({ things, posts, footprints, drive, pieces, dust = null, trouble = theTrouble, ground = () => 0, onBroken }: BreakingNeeds): Breaking {
+export function makeBreaking({ things, posts, footprints, drive, pieces, dust = null, trouble = theTrouble, ground = () => 0, felt = false, onBroken }: BreakingNeeds): Breaking {
   const loads: LiveLoad[] = [];
   const byThing = new Map<Thing, Live>();
   /** Whose each circle and each box is: asked only when the car touches one. */
@@ -193,6 +210,7 @@ export function makeBreaking({ things, posts, footprints, drive, pieces, dust = 
     let needs = 0;
     let weighs = 0;
     let worth = 0;
+    let heavy = 0;
     let most = -1;
     let what = '';
     let heaviest = -1;
@@ -201,6 +219,7 @@ export function makeBreaking({ things, posts, footprints, drive, pieces, dust = 
       needs = Math.max(needs, partNeeds);
       weighs += partWeighs;
       worth += partWorth;
+      if (felt) heavy = Math.min(HEAVY_MOST, heavy + (HEAVY[part.kind] ?? 0));
       // (It is called after what is worth most in it, or of two the same the heavier: a cart with bales on it is a cart.)
       if (partWorth > most || (partWorth === most && partWeighs > heaviest)) {
         most = partWorth;
@@ -208,7 +227,7 @@ export function makeBreaking({ things, posts, footprints, drive, pieces, dust = 
         what = CALLED[part.kind] ?? part.kind;
       }
     }
-    const live: Live = { thing, needs, weighs, worth, what, held: 0, gone: 0, with: [], block: null, found: thing.rings, were: [] };
+    const live: Live = { thing, needs, weighs, worth, what, heavy, held: 0, gone: 0, with: [], block: null, found: thing.rings, were: [] };
     byThing.set(thing, live);
     return live;
   };
@@ -253,7 +272,7 @@ export function makeBreaking({ things, posts, footprints, drive, pieces, dust = 
     return all;
   };
   /** Screens that have been torn: remembered for as long as whoever made them keeps them. */
-  const tornAt = new WeakMap<Screen, number[]>();
+  let tornAt = new WeakMap<Screen, number[]>();
   const liveScreen = (screen: Screen): LiveScreen => {
     const cos = Math.cos(screen.angle);
     const sin = Math.sin(screen.angle);
@@ -291,13 +310,8 @@ export function makeBreaking({ things, posts, footprints, drive, pieces, dust = 
     return { x: f.x - Math.sin(f.angle) * forward, z: f.z - Math.cos(f.angle) * forward, halfW: f.halfW, halfD: f.halfD - forward, angle: f.angle };
   });
 
-  /** The things, or the screens, of every load that is near enough to the car for anything in it to be touched. */
-  function* near<K extends 'lives' | 'screens'>(which: K): Generator<LiveLoad[K][number]> {
-    for (const all of loads) {
-      const { x = 0, z = 0, reach = Infinity } = all.load;
-      if (Math.hypot(x - drive.x, z - drive.z) < reach + 14) yield* all[which];
-    }
-  }
+  /** Whether anything of a load is near enough to the car to be touched. */
+  const isNear = ({ load: { x = 0, z = 0, reach = Infinity } }: LiveLoad) => Math.hypot(x - drive.x, z - drive.z) < reach + 14;
 
   let tears = 0;
   const turned = new THREE.Quaternion();
@@ -342,10 +356,17 @@ export function makeBreaking({ things, posts, footprints, drive, pieces, dust = 
     for (const other of live.with) smash(other, null, false);
   };
 
-  /** What the car is left with after breaking something this heavy, as a share of its speed. */
-  const leaves = (weighs: number, speed: number): number => {
+  /** What the car is left with after breaking something, as a share of its speed. */
+  const leaves = ({ weighs, heavy }: Live, speed: number): number => {
     if (speed < 0.1) return 1;
-    return Math.sqrt(Math.max(speed * speed - weighs * PER_KILO, (KEEPS * speed) ** 2)) / speed;
+    const kept = Math.sqrt(Math.max(speed * speed - weighs * PER_KILO, (KEEPS * speed) ** 2)) / speed;
+    return Math.min(kept, 1 - heavy * Math.min(1, speed / HEAVY_FROM));
+  };
+  /** Something heavy throws the nose away from the side it was hit on: harder the further off to that side it was. */
+  const shoved = ({ thing, heavy }: Live, speed: number) => {
+    if (!heavy) return;
+    const left = -(thing.x - drive.x) * Math.cos(drive.heading) + (thing.z - drive.z) * Math.sin(drive.heading);
+    drive.heading -= Math.sign(left) * Math.max(0.4, Math.min(1, Math.abs(left) / HALF_WIDE)) * SHOVES * heavy * Math.min(1, speed / HEAVY_FROM);
   };
 
   drive.gives = (obstacle, into, speed) => {
@@ -353,18 +374,24 @@ export function makeBreaking({ things, posts, footprints, drive, pieces, dust = 
     if (!live) return -1;
     // (Already broken, and not yet off the list: there is nothing there.)
     if (live.thing.broken) return 1;
-    if (Math.max(into, speed * GRAZE) < live.needs) return -1;
+    // (Leant on for a moment with the pedal down, it goes over: it would be a wall otherwise, to a car without a run-up.)
+    const pushed = felt && drive.pinned > PUSHED;
+    if (Math.max(into, speed * GRAZE) < live.needs && !pushed) return -1;
     // The pieces go the way the car is going.
     const known = Math.hypot(going.x, going.z);
     if (known > 0.5) {
       blow.vx = (going.x / known) * speed;
       blow.vz = (going.z / known) * speed;
     } else {
-      blow.vx = -Math.sin(drive.heading) * drive.speed;
-      blow.vz = -Math.cos(drive.heading) * drive.speed;
+      // (Only pushed over, it is thrown no harder than the slowest hit that would have broken it.)
+      const by = pushed ? live.needs : drive.speed;
+      blow.vx = -Math.sin(drive.heading) * by;
+      blow.vz = -Math.cos(drive.heading) * by;
     }
     smash(live, blow);
-    return leaves(live.weighs, speed);
+    if (pushed) return 0;
+    shoved(live, speed);
+    return leaves(live, speed);
   };
 
   const update = (dt: number) => {
@@ -388,7 +415,7 @@ export function makeBreaking({ things, posts, footprints, drive, pieces, dust = 
       if (speed > 1.4 || (speed > 0 && Math.abs(turn) > 0.6)) {
         const sin = Math.sin(drive.heading);
         const cos = Math.cos(drive.heading);
-        for (const live of near('lives')) {
+        for (const all of loads) if (isNear(all)) for (const live of all.lives) {
           const thing = live.thing;
           if (thing.broken || thing.low > REACHES || Math.abs(thing.x - drive.x) + Math.abs(thing.z - drive.z) > 9) continue;
           for (const ring of live.found) {
@@ -411,7 +438,8 @@ export function makeBreaking({ things, posts, footprints, drive, pieces, dust = 
             blow.vx = px;
             blow.vz = pz;
             smash(live, blow);
-            drive.knock(leaves(live.weighs, Math.max(speed, hard)));
+            drive.knock(leaves(live, Math.max(speed, hard)));
+            shoved(live, speed);
             break;
           }
         }
@@ -421,7 +449,7 @@ export function makeBreaking({ things, posts, footprints, drive, pieces, dust = 
         const way = drive.speed < 0 ? -1 : 1;
         const noseX = drive.x - Math.sin(drive.heading) * HALF_LONG * way;
         const noseZ = drive.z - Math.cos(drive.heading) * HALF_LONG * way;
-        for (const screen of near('screens')) {
+        for (const all of loads) if (isNear(all)) for (const screen of all.screens) {
           const dx = noseX - screen.x;
           const dz = noseZ - screen.z;
           if (Math.abs(dx) + Math.abs(dz) > 14) continue;
@@ -469,7 +497,9 @@ export function makeBreaking({ things, posts, footprints, drive, pieces, dust = 
 
   const mend = () => {
     update(0);
-    for (const { lives, screens, listed } of loads) {
+    // (Paper torn in a street that is not there now is whole again as well.)
+    tornAt = new WeakMap();
+    for (const { load, lives, screens, listed } of loads) {
       for (const live of lives) {
         const thing = live.thing;
         live.gone = 0;
@@ -485,7 +515,7 @@ export function makeBreaking({ things, posts, footprints, drive, pieces, dust = 
         if (listed && !thing.slight) for (const ring of thing.rings) posts.push(ring);
         if (live.block) blocks.push(live.block);
       }
-      for (const screen of screens) screen.torn.length = 0;
+      screens.forEach((screen, i) => tornAt.set(load.screens![i], (screen.torn = [])));
     }
     count = 0;
     tears = 0;

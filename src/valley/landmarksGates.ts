@@ -1,5 +1,5 @@
 import { C, chance, Kit, type Point } from './landmarksKit';
-import { offRoad, type Site } from './landmarksSites';
+import { type Site } from './landmarksSites';
 import { BARK, patch, TILED, tower, turret, walls, whiteWall } from './landmarksWalls';
 import type { ValleyLand } from './valleyLand';
 
@@ -197,24 +197,33 @@ export function* moatFront(k: Kit, _far: boolean, _site: Site, land: ValleyLand)
     const z = KZ + Math.sqrt(r * r - (x - KX) ** 2);
     return [x, land.height(x, z), z];
   };
-  const [EDGE, STEP] = [310.8, 4];
-  for (let x = -46; x < 56; x += STEP) {
-    const [p, q] = [at(x, EDGE), at(x + STEP, EDGE)];
-    if (offRoad(land, p[0], p[2]) < 0.8 || offRoad(land, q[0], q[2]) < 0.8) continue;
-    // (Cut stones, no two of a height, and a coping on them.)
-    const h = 0.62 + 0.1 * chance(x, 3);
-    const top = Math.max(p[1], q[1]) + h;
-    k.rail(C.stone, [p[0], p[1] - 1.6, p[2]], [q[0], q[1] - 1.6, q[2]], 0.8, top - Math.max(p[1], q[1]) + 1.6, 0.92 + 0.16 * chance(x, 5));
-    k.rail(C.stonePale, [p[0], top - 0.02, p[2]], [q[0], top - 0.02, q[2]], 1.02, 0.2);
-    k.stopBox((p[0] + q[0]) / 2, (p[2] + q[2]) / 2, 0.5, STEP / 2 + 0.1, Math.atan2(q[0] - p[0], q[2] - p[2]));
-  }
+  const EDGE = 310.8;
+  // (Whoever comes down the avenue too fast meets this wall, and has to be able to slide along it to the bridge or into
+  // the street. So nothing stands before it: the lanterns are on it, the pines on its other side over the water, and at
+  // each end it comes forward to the bridge's post or to the front of the house there, so that no corner holds a car.)
+  const spot = (x: number, z: number): Point => [x, land.height(x, z), z];
+  const run = (from: number, to: number) => Array.from({ length: (to - from) / 4 + 1 }, (_, i) => at(from + i * 4, EDGE));
+  const lengths = [
+    [spot(-51.2, -764.4), spot(-45.5, -768.2), ...run(-40, -32), at(-28.7, 313.2)],
+    [at(-15.3, 313.2), ...run(-12, 48), spot(54.5, -770), spot(61.4, -765.8)],
+  ];
+  for (const line of lengths)
+    for (let i = 0; i + 1 < line.length; i++) {
+      const [p, q] = [line[i], line[i + 1]];
+      // (Cut stones, no two of a height, and a coping on them.)
+      const h = 0.62 + 0.1 * chance(i, 3);
+      const top = Math.max(p[1], q[1]) + h;
+      k.rail(C.stone, [p[0], p[1] - 1.6, p[2]], [q[0], q[1] - 1.6, q[2]], 0.8, top - Math.max(p[1], q[1]) + 1.6, 0.92 + 0.16 * chance(i, 5));
+      k.rail(C.stonePale, [p[0], top - 0.02, p[2]], [q[0], top - 0.02, q[2]], 1.02, 0.2);
+      const [mx, mz, dx, dz] = [(p[0] + q[0]) / 2, (p[2] + q[2]) / 2, q[0] - p[0], q[2] - p[2]];
+      k.stopBox(mx, mz, 0.5, Math.hypot(dx, dz) / 2 + 0.1, Math.atan2(dx, dz));
+      if ([-10, 6, 18].includes(Math.round(mx))) k.stoneLantern(mx, top + 0.16, mz, 2.5, false);
+    }
   yield;
-  for (const [x, r, high] of [[-45, 313.2, 9.5], [-36.5, 312.6, 7], [31, 313, 7.5], [40, 312.8, 10], [54, 313.4, 7.5]]) {
-    const p = at(x, r);
+  for (const [x, high] of [[-45, 9.5], [-36.5, 7], [31, 7.5], [40, 10], [54, 7.5]]) {
+    const p = at(x, EDGE - 1.6);
     k.pineTree(p[0], p[1], p[2], high, x, 6);
-    k.stopPost(p[0], p[2], 0.45);
   }
-  for (const x of [-14.5, 5, 17]) k.stoneLantern(...at(x, 313.6), 2.8);
   yield;
   // The street's end of the bridge: two posts with caps of bronze and a lantern on each.
   for (const x of [-28.2, -15.8]) {

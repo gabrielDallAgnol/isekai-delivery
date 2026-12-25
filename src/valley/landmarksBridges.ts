@@ -7,7 +7,7 @@ import { ON_BRIDGE, ValleyLand, type ValleyRoad } from './valleyLand';
 
 /**
  * Every bridge of the valley: wherever a road stands on ON_BRIDGE. The deck is drawn exactly where the car is carried
- * (ValleyLand.deck: the line of the road's own heights, level across, RAIL past its edge), so that no wheel floats.
+ * (ValleyLand.ground: the line of the road's own heights, level across, RAIL past its edge), so that no wheel floats.
  *
  * A bridge is cut into lengths of about a hundred metres, so that a long one is built and let go of a piece at a time.
  *
@@ -62,8 +62,6 @@ function styleOf(road: ValleyRoad, x: number, z: number, points: number): Bridge
 export function findBridges(land: ValleyLand): Bridge[] {
   const out: Bridge[] = [];
   for (const road of land.roads) {
-    // (The short cut down the river has one point under the avenue's end, which is no bridge.)
-    if (road.name === 'Down the river bed') continue;
     const n = road.x.length;
     for (let i = 0; i < n; i++) {
       if (road.on[i] !== ON_BRIDGE) continue;

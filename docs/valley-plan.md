@@ -101,7 +101,7 @@ A new page, `?valley`. The game itself does not change.
 - **Every road was driven by a script** (`scripts/runs/valley_roads.js`), both ways, 107 roads and 81 km: none is blocked, and the largest step in a road is 13 cm. It takes about three quarters of an hour of driving.
 - **Dull, by its count of more than 20 s straight on:** the river road and Paper Street (32 s each), Cloth Street (23 s), Bowyers' Street (22 s).
 - **Slow, under 30 km/h:** six corners of the dike road, two each on Spear, Bow and Saddle Streets, and two in each of the four castle gates.
-- **Three short cuts are longer than the road they leave:** Under the cedars, Over the sand, Down the river bed.
+- **Two short cuts are longer than the road they leave:** Under the cedars, Over the sand. (Down the river bed was a third. Since the first stretch was finished it crosses the river, beside the five arches and up to Comb Street, and is the quicker way into the eastern half of the city: 20 s against about 28 by the gate and Cloth Street for an ordinary driver.)
 - **Not solved:** going down a cliff the car keeps to its face and does not fall. The harbour's water is mostly hidden from Quay Street by the quay.
 
 **The owner decides after driving:** what to do about those roads, and whether the city's fan of streets stays.
@@ -131,6 +131,8 @@ Out of the post town, over the five arches, through the city gate, to the castle
 | Most triangles and things drawn | 412,000 and 204 | 368,000 and 213 |
 
 Shapes took 18 MB and pictures 47.5 MB. So the first of the three is passed on this phone, at twice the rate asked for. What it does not say: how an older phone does, and how this one does after a quarter of an hour, when it is warm. The limits below stay as they are for that reason.
+
+**After the review (25 December 2026)**, in the same drive at phone settings: the heaviest frame has 257 calls and 464,000 triangles, of which the car of panels is 104 and 118,000 and the dressing 56 and 115,000 (it was to stay under 45 calls). Leaving out what a row of houses hides (`HIDES` in `src/valley/dress.ts`) is written and switched off: in 19 of the cells looked at from 64 places it left out something that could be seen. The marks of the eel, the umbrellas and the ice were measured again with the street handling in which a tap is a drift.
 
 **Decide then** how large the finished map is. The work and pictures that this stretch took for each 100 m are written down, and they say what the rest costs. If it is too much, some quarters stay behind closed gates and open later: the map is made of districts for this reason.
 

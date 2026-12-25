@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { SKY_PARS, skyUniforms } from '../look/sky';
 import { inkMaterial, toonMaterial } from '../look/toon';
 import { boards } from '../town/bays';
-import type { Lamp } from '../town/lights';
+import { LIT_PAPER, type Lamp } from '../town/lights';
 import { Things, type Thing } from '../town/things';
 import type { Maker } from './dressing';
 import type { ValleyKit } from './wallKit';
@@ -493,7 +493,11 @@ export class DressKit implements Maker {
             // Water in a tub: the sky it looks at, a little darker.
             vec3 up = reflect(normalize(vAirWay), vec3(0.0, 1.0, 0.0));
             outgoingLight = 0.8 * mix(airAt(up), uSkyHigh, pow(clamp(up.y, 0.0, 1.0), 0.6));
-          } else if (vHow.z > 0.5) outgoingLight = mix(outgoingLight, diffuseColor.rgb * vec3(2.4, 0.74, 0.1), uLamp);
+          } else if (vHow.z > 0.5) {
+            // Lit paper: the flame is in the middle of it, and toward its edge there is more paper to come through.
+            float core = smoothstep(0.35, 0.95, abs(dot(normal, normalize(vViewPosition))));
+            outgoingLight = mix(outgoingLight, diffuseColor.rgb * ${LIT_PAPER} * mix(0.6, 1.15, core), uLamp);
+          }
           #include <opaque_fragment>`,
         ],
       ]);

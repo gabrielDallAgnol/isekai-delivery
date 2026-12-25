@@ -323,8 +323,14 @@ export function wild(x: number, z: number): number {
 export const STEEPEST: Record<Way['kind'], number> = { highway: 0.05, road: 0.085, street: 0.08, cut: 0.13 };
 /** Mountain roads that may be steeper than their kind. */
 export const STEEPER: Record<string, number> = { 'The cloud road': 0.115, 'The shrine touge': 0.115, 'The cliff shrine road': 0.14, 'The maple hairpins': 0.11, 'The cherry climb': 0.12, 'The falls road': 0.125, 'The gate road': 0.14, 'The pilgrims\' way': 0.1 };
-/** Runs along the river's bed, in the shallows. */
-const WADES = 'Down the river bed';
+/**
+ * A road that wades (Way.wades) runs on gravel this far above the water, and near each bank through a shallow this far under it. The
+ * gravel is dry, so that it is a way for a fast car; the shallows let the river by, and are only as deep as makes spray.
+ */
+const GRAVEL = 0.14;
+const SHALLOW = 0.09;
+/** How deep the shallow is by how far out from the water's edge (less than 0 in the river) a place is: 0 the gravel's height, 1 the shallow's. */
+const inShallow = (edge: number) => ease(-3, -7, edge) * ease(-19, -14, edge);
 /** What a bridge's deck keeps clear above the water. */
 const CLEAR: Record<Way['kind'], number> = { highway: 5.2, road: 3.6, street: 3, cut: 2.4 };
 /** A deck goes this far past its road's edge (ValleyLand.RAIL), and the land under it is kept this far under it, and so far at its very end. */
@@ -365,9 +371,10 @@ export function layRoads(): Net {
       const sea = offShore(x, z);
       const d = Math.hypot(x - KEEP.x, z - KEEP.z);
       const moat = MOATS.some((m) => d > m.from - 4 && d < m.to + 4) && road.way.name !== 'Inner moat street' && road.way.name !== 'Outer moat street';
-      if (road.way.name === WADES && river && river.edge < 1) {
+      if (road.way.wades) {
+        if (!river || river.edge >= 1) continue;
         road.on[i] = IN_WATER;
-        goal[i] = river.level - 0.22;
+        goal[i] = river.level + mix(GRAVEL, -SHALLOW, inShallow(river.edge));
       } else if (river && river.edge < 3) {
         road.on[i] = ON_BRIDGE;
         least[i] = river.level + (river.width > 30 ? CLEAR[road.way.kind] : 2.2);
@@ -443,7 +450,8 @@ export function layRoads(): Net {
       for (let i = 1; i < n; i++) goal[i] = Math.min(goal[i], goal[i - 1] + steepest[r] * 0.85 * long[r][i]);
       for (let i = n - 1; i > 0; i--) goal[i - 1] = Math.min(goal[i - 1], goal[i] + steepest[r] * 0.85 * long[r][i]);
     });
-    for (const [r, i, q, j] of joined) want[r].goal[i] = want[q].goal[j] = Math.min(want[r].goal[i], want[q].goal[j]);
+    // (But the way down to a ford asks nothing of the streets it leaves: it begins at their height.)
+    for (const [r, i, q, j] of joined) if (!roads[r].way.wades && !roads[q].way.wades) want[r].goal[i] = want[q].goal[j] = Math.min(want[r].goal[i], want[q].goal[j]);
   }
   roads.forEach((road, r) => road.y.set(want[r].goal.map((g, i) => Math.max(g, want[r].least[i]))));
   const ROUNDS = 900;
@@ -484,9 +492,15 @@ export function layRoads(): Net {
           next[i - 1] += s;
         }
       }
+      // (A ford's bed is where the water has it: the way down to it is the bank's business.)
+      if (road.way.wades) for (let i = 0; i < n; i++) if (road.on[i] === IN_WATER) next[i] = goal[i];
       y.set(next);
     });
-    for (const [r, i, q, j] of joined) roads[r].y[i] = roads[q].y[j] = (roads[r].y[i] + roads[q].y[j]) / 2;
+    for (const [r, i, q, j] of joined) {
+      if (roads[r].way.wades) roads[r].y[i] = roads[q].y[j];
+      else if (roads[q].way.wades) roads[q].y[j] = roads[r].y[i];
+      else roads[r].y[i] = roads[q].y[j] = (roads[r].y[i] + roads[q].y[j]) / 2;
+    }
   }
   // The five arches: humps on the deck, once everything else is settled.
   for (const road of roads) {

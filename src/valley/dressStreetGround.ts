@@ -53,6 +53,8 @@ const UNEVEN = 0.45;
 
 export class StreetGround {
   readonly items: DressItem[] = [];
+  /** The ground that is stood on by now. */
+  private stood: Circle[] = [];
   private boxes = new Map<number, Lot[]>();
   private sites: Site[];
   /** The bridges of the stretch, a point every few metres: only near one is it asked whether a place is on its deck. */
@@ -60,7 +62,7 @@ export class StreetGround {
   /** Where a load is taken up or handed over: the car has to be able to stand there. */
   private stops: Array<{ x: number; z: number }>;
 
-  constructor(private asks: DressAsks) {
+  constructor(readonly asks: DressAsks) {
     const kept: Lot[] = [];
     for (const lot of asks.lots) {
       if (lot.x[0] < STRETCH.x0 || lot.x[0] > STRETCH.x1 || lot.z[0] < STRETCH.z0 || lot.z[0] > STRETCH.z1) continue;
@@ -103,7 +105,7 @@ export class StreetGround {
     return those;
   }
 
-  /** Whether a circle of ground is nobody's: no house's, no landmark's, no bridge's, and no place where a car has to stop. */
+  /** Whether a circle of ground is nobody's: no house's, no landmark's, no bridge's, no short cut's, and no place where a car has to stop. */
   free(x: number, z: number, radius: number): boolean {
     const least = radius + CLEAR;
     for (const lot of this.near(x, z, least)) {
@@ -120,7 +122,15 @@ export class StreetGround {
       const [c, s, dx, dz] = [Math.cos(site.turn), Math.sin(site.turn), x - site.x, z - site.z];
       if (Math.abs(dx * c - dz * s) < site.halfW + least && Math.abs(dx * s + dz * c) < site.halfD + least) return false;
     }
+    // (Nor does anything stand in a short cut, which is hardly wider than the car.)
+    const cut = this.asks.land.roadAt(x, z, 4 + radius);
+    if (cut?.road.kind === 'cut' && cut.far < cut.road.width / 2 + radius) return false;
     return this.stops.every((stop) => Math.hypot(stop.x - x, stop.z - z) > HAND_OVER + radius) && !(this.decks.some(([bx, bz, reach]) => Math.hypot(bx - x, bz - z) < reach) && this.asks.land.deck(x, z) !== null);
+  }
+
+  /** Whether it is nobody's and nothing of the street's stands there either. */
+  clear(x: number, z: number, radius: number): boolean {
+    return this.stood.every((foot) => Math.hypot(foot.x - x, foot.z - z) > foot.radius + radius) && this.free(x, z, radius);
   }
 
   /**
@@ -144,6 +154,7 @@ export class StreetGround {
       put.push({ thing, at: new THREE.Matrix4().makeRotationY(all).setPosition(px, y, pz), feet });
     }
     if (!put.length) return false;
+    for (const { feet } of put) this.stood.push(...feet);
     this.items.push({
       x,
       z,

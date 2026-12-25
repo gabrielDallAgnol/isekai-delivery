@@ -87,6 +87,11 @@ const isFast = (road: ValleyRoad) => road.kind === 'highway' || (road.kind === '
 const ACROSS = 14;
 /** Trees along a road stand in a lookout's view from here on, metres from it. */
 const ROW_FROM = 300;
+/**
+ * The dyers' cloths on the north bank hang one behind the other to be burst through flat out (dressStreetPlaces.ts), and
+ * cloth hides what is behind it: from here to there, to this far on either side, nothing grows. The same on the west side.
+ */
+const CLOTHS = { x0: 24, z0: -479, x1: 76, z1: -506, half: 4 } as const;
 /** Between houses a bend is fenced if it is tighter than this. */
 const BLIND = 60;
 
@@ -322,6 +327,11 @@ export class WoodsPlan {
   /** Whether a sight, a lookout or a hiding place wants this ground, or something this high here would stand in a lookout's view. (Trees in a `row` along a road may stand in it where they are far off: `under` keeps them low.) */
   open(x: number, z: number, y: number, high: number, wide = 1, row = false): boolean {
     for (const round of this.rounds) if ((round.x - x) ** 2 + (round.z - z) ** 2 < (round.r + wide) ** 2) return false;
+    if (Math.abs(x) < 84 && z < -470 && z > -515) {
+      const [bx, bz] = [CLOTHS.x1 - CLOTHS.x0, CLOTHS.z1 - CLOTHS.z0];
+      const t = clamp(((Math.abs(x) - CLOTHS.x0) * bx + (z - CLOTHS.z0) * bz) / (bx * bx + bz * bz));
+      if (Math.hypot(Math.abs(x) - CLOTHS.x0 - bx * t, z - CLOTHS.z0 - bz * t) < CLOTHS.half + 0.5) return false;
+    }
     for (const look of this.looks) {
       const [dx, dz] = [x - look.x, z - look.z];
       const on = dx * look.dx + dz * look.dz;

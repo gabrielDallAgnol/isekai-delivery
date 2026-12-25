@@ -1,5 +1,5 @@
 import type { Dust } from '../car/dust';
-import type { LabDrive } from '../car/labDrive';
+import type { Block, LabDrive } from '../car/labDrive';
 import type { TownBuilder } from '../town/builder';
 import type { Circle } from '../town/props';
 import type { Lot } from './housesPlan';
@@ -66,6 +66,8 @@ export interface DressPart extends ValleyPart {
   after(dt: number): void;
   /** Everything that was broken stands again, and every piece is tidied away. */
   mend(): void;
+  /** Add what stands near this place, is taller than the camera and can be looked through by nobody (a scaffold): it is kept out of it, though the car is not. */
+  tall(x: number, z: number, walls: Block[]): void;
   /** Whoever wants to know what breaks. */
   onBroke: Array<(what: Broke) => void>;
 }

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { TownBuilder } from '../town/builder';
 import { bale, barrel, bucket, cask, crate, DYES, INDIGO, MADDER, MOSS, PERSIMMON, within } from '../town/props';
 import type { Thing } from '../town/things';
-import { bar, block, BOLD, DARK, dyed, heap, lid, LINE, lit, PALE, ROPE, round, sheet, slight, STONE, STRAW, tiled, TIMBER, turned, WOOD } from './dressStreetShapes';
+import { bar, block, BOLD, DARK, disc, dyed, heap, lend, lid, LINE, lit, PALE, ROPE, round, sheet, slight, STONE, STRAW, tiled, TIMBER, turned, WOOD } from './dressStreetShapes';
 
 /**
  * What stands in the streets and squares, made in the manner of town/props.ts: each is a function that takes the
@@ -77,7 +77,7 @@ function wares(b: TownBuilder, at: THREE.Matrix4, what: Wares, wide: number, y: 
       dyed(b, heap(0.26, 0.24, 7, 0.1), [PERSIMMON, MOSS, MADDER, PERSIMMON][i], here, LINE);
     } else if (what === 'fish') {
       b.add(block(0.52, 0.1, 0.6), WOOD(b), here);
-      for (const s of [-1, 0, 1]) dyed(b, new THREE.OctahedronGeometry(0.1).scale(0.55, 0.5, 2.4).translate(s * 0.15, 0.13, 0), i % 2 ? MADDER : INDIGO, here);
+      for (const s of [-1, 0, 1]) dyed(b, lend('fish on ice', () => new THREE.OctahedronGeometry(0.1).scale(0.55, 0.5, 2.4)).translate(s * 0.15, 0.13, 0), i % 2 ? MADDER : INDIGO, here);
     } else if (what === 'cloth') {
       for (let k = 0; k < 3; k++) dyed(b, block(0.46, 0.13, 0.6 - 0.05 * k, 0, k * 0.135, 0), DYES[(i + k * 2 + (k === 2 ? 1 : 0)) % 4], here, k ? 0 : LINE);
     } else {
@@ -102,7 +102,7 @@ export function stall(b: TownBuilder, at: THREE.Matrix4, what: Wares, dye: numbe
   for (let i = 0; i < strips; i++) {
     const x = -(wide + 0.3) / 2 + (i + 0.5) * each;
     const colour = i % 2 ? other : dye;
-    const roof = new THREE.BoxGeometry(each, 0.035, deep).rotateX(slope).translate(x, (front + back) / 2 + 0.05, 0);
+    const roof = block(each, 0.035, deep, 0, -0.0175).rotateX(slope).translate(x, (front + back) / 2 + 0.05, 0);
     dyed(b, roof, colour, at, BOLD);
     dyed(b, sheet(each - 0.03, 0.42, x, front - 0.06, 1.0), colour, at);
   }
@@ -152,9 +152,9 @@ export function umbrellas(b: TownBuilder, at: THREE.Matrix4, places: number[][])
     b.things.part('parasol', within(at, x, z, turn, -1.6));
     const colour = [MADDER, PERSIMMON, MADDER, INDIGO][i % 4];
     const reach = 0.95;
-    dyed(b, new THREE.ConeGeometry(reach, 0.34, 10, 1, true), colour, here, LINE);
+    dyed(b, heap(reach, 0.34, 10, -0.17), colour, here, LINE);
     slight(b, round(reach * 0.62, reach * 0.74, 0.044, 10, -0.075), PALE(b), here);
-    slight(b, new THREE.ConeGeometry(0.1, 0.09, 6).translate(0, 0.16, 0), DARK(b), here);
+    slight(b, heap(0.1, 0.09, 6, 0.115), DARK(b), here);
     b.add(bar([0, 0.1, 0], [0, -0.85, 0], 0.045, 3), WOOD(b), here);
   });
 }
@@ -185,7 +185,7 @@ export function clothFrame(b: TownBuilder, at: THREE.Matrix4, wide: number, dyes
   dyes.forEach((dye, i) => {
     const x = -wide / 2 + (i + 0.5) * each;
     dyed(b, sheet(each - 0.1, 2.36, x, high - 0.02), dye, at);
-    for (const face of [1, -1]) for (const y of [2.4, 0.95]) slight(b, new THREE.PlaneGeometry(each - 0.1, 0.12).rotateY(face < 0 ? Math.PI : 0).translate(x, y, face * 0.014), PALE(b), at);
+    for (const face of [1, -1]) for (const y of [2.4, 0.95]) slight(b, sheet(each - 0.1, 0.12, 0, 0.06).rotateY(face < 0 ? Math.PI : 0).translate(x, y, face * 0.014), PALE(b), at);
     b.things.part('curtain', within(at, x, 0, 0, high), each, 2.3, dye, i % 2);
   });
 }
@@ -201,7 +201,7 @@ export function fishRack(b: TownBuilder, at: THREE.Matrix4, wide = 3): void {
     b.add(bar([-wide / 2 - 0.2, y, z], [wide / 2 + 0.2, y, z], 0.055, 3), WOOD(b), at);
     const n = Math.round(wide / 0.34);
     for (let i = 0; i < n; i++) {
-      const fish = new THREE.OctahedronGeometry(0.13).scale(0.85, 2.6, 0.4).translate(-wide / 2 + (i + 0.5) * (wide / n), y - 0.34, z + 0.02);
+      const fish = lend('fish on a rack', () => new THREE.OctahedronGeometry(0.13).scale(0.85, 2.6, 0.4)).translate(-wide / 2 + (i + 0.5) * (wide / n), y - 0.34, z + 0.02);
       if (i % 3) b.add(fish, PALE(b), at, LINE);
       else dyed(b, fish, PERSIMMON, at, LINE);
     }
@@ -245,8 +245,8 @@ export function lumber(b: TownBuilder, at: THREE.Matrix4, rows: number[], long =
   rows.forEach((n, k) => {
     for (let i = 0; i < n; i++) {
       const [y, z] = [0.33 + k * 0.33, (i - (n - 1) / 2) * 0.39];
-      b.add(new THREE.CylinderGeometry(0.19, 0.2, long, 7, 1, true).rotateZ(Math.PI / 2).translate(0, y, z), WOOD(b), at, LINE);
-      for (const s of [-1, 1]) slight(b, new THREE.CircleGeometry(0.19, 7).rotateY((s * Math.PI) / 2).translate((s * long) / 2, y, z), PALE(b), at);
+      b.add(round(0.19, 0.2, long, 7, -long / 2).rotateZ(Math.PI / 2).translate(0, y, z), WOOD(b), at, LINE);
+      for (const s of [-1, 1]) slight(b, disc(0.19, 7).rotateY((s * Math.PI) / 2).translate((s * long) / 2, y, z), PALE(b), at);
     }
   });
 }
@@ -257,7 +257,7 @@ export function lampPost(b: TownBuilder, at: THREE.Matrix4): void {
   b.things.part('lantern', within(at, 0, 0, 0, 2.7), 1, 0);
   b.add(block(0.13, 2.2, 0.13), TIMBER(b), at, LINE);
   lit(b, round(0.17, 0.13, 0.42, 4, 2.2).rotateY(Math.PI / 4), at, LINE);
-  b.add(new THREE.ConeGeometry(0.36, 0.2, 4).rotateY(Math.PI / 4).translate(0, 2.72, 0), TIMBER(b), at, LINE);
+  b.add(lend('lamp roof', () => new THREE.ConeGeometry(0.36, 0.2, 4).rotateY(Math.PI / 4).translate(0, 2.72, 0)), TIMBER(b), at, LINE);
 }
 
 /** A long banner on a pole, its cloth toward +x, a white band near its head and its foot: seen from the other end of a street (46). */
@@ -271,7 +271,7 @@ export function flag(b: TownBuilder, at: THREE.Matrix4, dye: number, band: numbe
   b.add(block(wide + 0.16, 0.045, 0.045, x, top, 0), WOOD(b), at);
   dyed(b, sheet(wide, long, x, top - 0.02), dye, at);
   for (const [y, colour] of [[top - long * 0.13, band], [top - long * 0.88, UNDYED]])
-    for (const face of [1, -1]) dyed(b, new THREE.PlaneGeometry(wide, long * 0.09).rotateY(face < 0 ? Math.PI : 0).translate(x, y, face * 0.014), colour, at);
+    for (const face of [1, -1]) dyed(b, sheet(wide, long * 0.09, 0, long * 0.045).rotateY(face < 0 ? Math.PI : 0).translate(x, y, face * 0.014), colour, at);
 }
 /** Such banners in a row, `step` apart: each is a thing of its own. */
 export function banners(b: TownBuilder, at: THREE.Matrix4, dye: number, band: number, count: number, step: number, high = 5.2): void {
@@ -381,7 +381,7 @@ export function roofedWell(b: TownBuilder, at: THREE.Matrix4): void {
   for (const s of [-1, 1]) b.add(block(0.17, 2.5, 0.17, s * 1.25), TIMBER(b), at, BOLD);
   b.add(block(2.8, 0.15, 0.15, 0, 2.2, 0), TIMBER(b), at);
   gable(b, at, 3.5, 2.4, 2.45, 0.75);
-  b.add(new THREE.CylinderGeometry(0.15, 0.15, 0.07, 8).rotateX(Math.PI / 2).translate(0, 1.95, 0), WOOD(b), at, LINE);
+  b.add(lend('pulley', () => new THREE.CylinderGeometry(0.15, 0.15, 0.07, 8)).rotateX(Math.PI / 2).translate(0, 1.95, 0), WOOD(b), at, LINE);
   slight(b, bar([0.15, 1.95, 0], [0.15, 0.4, 0], 0.025, 3), ROPE(b), at);
   slight(b, bar([-0.15, 1.95, 0], [-0.84, 1.07, 0.1], 0.025, 3), ROPE(b), at);
   const pail = within(at, -0.86, 0.1, 0.5, 0.7);
@@ -393,7 +393,7 @@ export function gable(b: TownBuilder, at: THREE.Matrix4, long: number, deep: num
   const half = deep / 2;
   const slope = Math.hypot(half, rise);
   for (const s of [-1, 1]) {
-    const side = tiled(new THREE.BoxGeometry(long, 0.07, slope + 0.05), long / 1.8, 1);
+    const side = tiled(block(long, 0.07, slope + 0.05, 0, -0.035), long / 1.8, 1);
     side.rotateX(s * Math.atan2(rise, half)).translate(0, eave + rise / 2, (s * half) / 2);
     b.add(side, b.planks(), at, BOLD);
   }
@@ -408,6 +408,7 @@ export function notices(b: TownBuilder, at: THREE.Matrix4): void {
   for (const s of [-1, 1]) b.add(block(0.16, 2.5, 0.16, s * 1.3, 0.22, 0), TIMBER(b), at, LINE);
   b.add(tiled(block(2.44, 1.2, 0.06, 0, 1.2, 0), 1.4), b.planks(), at, LINE);
   for (const [x, tall, wide] of [[-0.86, 0.62, 0.42], [-0.3, 0.8, 0.5], [0.3, 0.56, 0.44], [0.85, 0.72, 0.4]]) b.add(block(wide, tall, 0.03, x, 2.3 - tall, 0.045), PALE(b), at);
-  slight(b, new THREE.CircleGeometry(0.12, 10).translate(-0.3, 1.78, 0.062), b.cloth(MADDER), at);
+  // (A small square seal in the corner of the longest: a round one in the middle of it would be a flag.)
+  slight(b, sheet(0.11, 0.11, -0.15, 1.68, 0.062), b.cloth(MADDER), at);
   gable(b, at, 3.5, 1.4, 2.6, 0.42);
 }

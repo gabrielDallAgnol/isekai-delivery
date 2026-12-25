@@ -58,7 +58,7 @@ export function* tower(k: Kit, far: boolean, y: number, storeys: Array<[number, 
   }
 }
 
-/** A white wall with a roof of tiles on a stone foot, from one place to another in the thing's own space. */
+/** A white wall with a roof of tiles on a stone foot, from one place to another in the thing's own space. It is higher than the camera, which has to be told to stay out of it. */
 export function whiteWall(k: Kit, ax: number, az: number, bx: number, bz: number, high = 2.6, stops = true): void {
   const [ya, yb] = [k.floor(ax, az), k.floor(bx, bz)];
   // (Each length runs a hand's breadth into the next, so that no light comes through between them.)
@@ -77,7 +77,7 @@ export function whiteWall(k: Kit, ax: number, az: number, bx: number, bz: number
     else (k.quad(b, a, c, d, C.tile, 0.94), k.quad(lower(b), lower(a), a, b, C.tileDark));
   }
   k.rail(C.tileDark, ...at(high + 0.34), 0.34, 0.26);
-  if (stops) k.stopBox((ax + bx) / 2, (az + bz) / 2, 0.7, Math.hypot(bx - ax, bz - az) / 2, Math.atan2(bx - ax, bz - az));
+  if (stops) k.stopBox((ax + bx) / 2, (az + bz) / 2, 0.7, Math.hypot(bx - ax, bz - az) / 2, Math.atan2(bx - ax, bz - az), true);
 }
 
 /** A watch tower at a wall's corner. */
@@ -99,7 +99,7 @@ export function turret(k: Kit, x: number, z: number, turn: number, s = 1, far = 
     k.hip({ w: 5.2 * s, d: 4.6 * s, y: 6.2 * s, w1: 3 * s, d1: 2.4 * s, y1: 7.3 * s, curl: 0.35, cols: 4, rows: 1, wallW: 3.9 * s, wallD: 3.3 * s }, PLASTERED);
     k.box(C.ivory, 5.6 * s, 2.7 * s, 4.4 * s, 0, 7 * s, 0);
     k.hipGable({ w: 4.1 * s, d: 3.5 * s, y: 9.5 * s, rise: 2.6 * s, wallW: 2.8 * s, wallD: 2.2 * s, curl: 0.4, cols: 4 }, PLASTERED, C.ivory);
-    k.stopBox(0, 0, 4.6 * s, 4 * s);
+    k.stopBox(0, 0, 4.6 * s, 4 * s, 0, true);
   });
 }
 

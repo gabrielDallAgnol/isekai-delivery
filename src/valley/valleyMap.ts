@@ -1,8 +1,9 @@
 import type { LabDrive } from '../car/labDrive';
 import { DISTRICTS, QUARTERS, SIGHTS, VALLEY, VIEWS, WILDS, type PlaceName } from '../map/valley';
 import { drawnSights } from '../map/sights';
+import { desk } from './jobsDesk';
 import type { ValleyLand } from './valleyLand';
-import { drawDot, drawGoal, drawLand, GOAL_PAINT, GOAL_SVG, INK, LOOKOUT_PAINT, makeInk, makeSheet, nearestRoad, PAPER } from './valleyMapPaint';
+import { drawDot, drawGoal, drawLand, GOAL_PAINT, goalSvg, INK, LOOKOUT_PAINT, makeInk, makeSheet, nearestRoad, PAPER, WAITS_PAINT } from './valleyMapPaint';
 
 export interface ValleyMapAsks {
   land: ValleyLand;
@@ -11,14 +12,20 @@ export interface ValleyMapAsks {
   /** Put the car somewhere, facing a way (radians, as LabDrive.heading: 0 is north, growing to the left). */
   go(x: number, z: number, heading: number): void;
 }
+export interface Marked {
+  x: number;
+  z: number;
+  title: string;
+  waits?: boolean;
+}
 export interface ValleyMap {
   /** The small map in the corner. */
   el: HTMLElement;
-  /** Whether the large one is open (the car should stand still meanwhile). */
+  /** Whether the valley should stand still: the large one is open, or the list of jobs is (jobsDesk.ts). */
   readonly open: boolean;
   show(open: boolean): void;
-  /** Show one place on both maps, at the small one's rim if it is further off than that shows; null: no place. */
-  mark(at: { x: number; z: number; title: string } | null): void;
+  /** Show one place on both maps, at the small one's rim if it is further off than that shows; null: no place. `waits`: a load is to be had there. */
+  mark(at: Marked | null): void;
   update(dt: number): void;
 }
 
@@ -32,6 +39,7 @@ export interface ValleyMap {
  * it goes faster, so that about nine seconds of road are seen ahead.
  *
  * THE LARGE MAP is north up, and drawn again only when it is moved. A tap puts the car on the nearest road.
+ * With a load on the roof the map is for looking: whoever would go somewhere is asked first, since the load stays behind.
  */
 
 // ---- The small one.
@@ -51,6 +59,11 @@ const PICTURES = 0.13;
 /** A finger that moved less than this has tapped, pixels. */
 const A_TAP = 9;
 
+interface Going {
+  x: number;
+  z: number;
+  heading: number;
+}
 interface Quick {
   title: string;
   /** Near here, on the road of this name if one is given, looking this way. */
@@ -105,7 +118,7 @@ const CSS = `
 #v-mini canvas { position:absolute; left:0; top:0; transform-origin:0 0; will-change:transform; }
 #v-mini svg { position:absolute; pointer-events:none; }
 #v-mini i { position:absolute; inset:0; border-radius:50%; box-shadow:inset 0 0 0 ${RIM}px ${INK}, inset 0 0 0 ${RIM + 1.5}px #d9b566; }
-#v-mini b { position:absolute; left:50%; top:50%; width:16px; height:16px; margin:-8px; border-radius:50%; background:${INK}; color:#fff1d6; font:800 10px/16px ui-sans-serif,system-ui,sans-serif; text-align:center; will-change:transform; }
+#v-mini b { position:absolute; left:50%; top:50%; width:16px; height:16px; margin:-8px; border-radius:50%; background:${INK}; color:#fff1d6; font:800 12px/16px ui-sans-serif,system-ui,sans-serif; text-align:center; will-change:transform; }
 #v-mini span { position:absolute; left:0; top:0; width:24px; height:24px; will-change:transform; }
 #v-map { position:fixed; inset:0; z-index:30; display:none; grid-template:100% / minmax(0,1fr) 206px; background:${PAPER}; color:${INK}; font:14px/1.25 ui-sans-serif,system-ui,sans-serif; }
 #v-map.open { display:grid; }
@@ -113,17 +126,22 @@ const CSS = `
 #v-map canvas { position:absolute; inset:0; width:100%; height:100%; touch-action:none; cursor:pointer; }
 #v-map button { font:inherit; color:inherit; margin:0; border:0; cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
 #v-map .near { position:absolute; left:calc(8px + env(safe-area-inset-left)); top:calc(8px + env(safe-area-inset-top)); display:flex; flex-direction:column; gap:6px; align-items:flex-start; }
-#v-map .near button { min-width:42px; height:42px; padding:0 11px; border-radius:8px; background:${INK}; color:#fff1d6; font-weight:600; }
+#v-map .near button { min-width:44px; height:44px; padding:0 11px; border-radius:8px; background:${INK}; color:#fff1d6; font-weight:600; }
 #v-map .near .sign { font-size:22px; padding:0; }
 #v-map .side { display:flex; flex-direction:column; min-height:0; background:#efe5c6; border-left:2px solid ${INK}; padding-right:env(safe-area-inset-right); }
 #v-map .side header { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:7px 8px 7px 12px; border-bottom:1px solid rgba(51,38,31,.3); font-size:13px; line-height:1.2; }
-#v-map .side header button { height:38px; padding:0 14px; border-radius:8px; background:#c8412f; color:#fff; font-weight:700; }
+#v-map .side header button { height:44px; padding:0 14px; border-radius:8px; background:#c8412f; color:#fff; font-weight:700; }
 #v-map .list { overflow-y:auto; touch-action:pan-y; overscroll-behavior:contain; padding:2px 8px calc(12px + env(safe-area-inset-bottom)); flex:1; min-height:0; }
 #v-map h3 { margin:10px 4px 5px; font-size:12px; font-weight:700; opacity:.75; }
 #v-map .list div { display:flex; flex-direction:column; gap:5px; }
-#v-map .list button { min-height:38px; padding:5px 11px; border-radius:7px; background:#fffaf0; box-shadow:0 0 0 1px rgba(51,38,31,.28); text-align:left; }
+#v-map .list button { min-height:44px; padding:5px 11px; border-radius:7px; background:#fffaf0; box-shadow:0 0 0 1px rgba(51,38,31,.28); text-align:left; }
 #v-map .wait { position:absolute; left:50%; bottom:14px; transform:translateX(-50%); max-width:calc(100% - 24px); padding:8px 15px; border-radius:8px; background:${INK}; color:#fff1d6; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; pointer-events:none; }
 #v-map .wait:empty { display:none; }
+#v-map .ask { position:absolute; left:50%; bottom:14px; transform:translateX(-50%); width:max-content; max-width:calc(100% - 24px); box-sizing:border-box; padding:11px 14px 13px; border-radius:10px; background:${INK}; color:#fff1d6; font-size:15px; font-weight:600; text-align:center; }
+#v-map .ask[hidden] { display:none; }
+#v-map .ask div { display:flex; gap:10px; margin-top:9px; }
+#v-map .ask button { flex:1; min-height:46px; padding:0 16px; border-radius:8px; background:#c8412f; color:#fff; font-weight:700; white-space:nowrap; }
+#v-map .ask .leave { background:none; box-shadow:inset 0 0 0 1.5px #fff1d688; color:#fff1d6; }
 @media (max-aspect-ratio:1/1) {
   #v-map { grid-template:minmax(0,1fr) 41% / 100%; }
   #v-map .near { flex-direction:row; }
@@ -146,7 +164,7 @@ export function makeValleyMap({ land, drive, go }: ValleyMapAsks): ValleyMap {
   const north = document.createElement('b');
   north.textContent = 'N';
   const goal = document.createElement('span');
-  goal.innerHTML = GOAL_SVG;
+  goal.innerHTML = goalSvg(GOAL_PAINT);
   goal.hidden = true;
   el.append(sheet, document.createElement('i'), north, goal);
   el.insertAdjacentHTML('beforeend', `<svg viewBox="-10 -10 20 20" width="20" height="20"><path d="M0-8 6 7 0 3.6-6 7Z" fill="#e0402c" stroke="#fffaf0" stroke-width="2.4" stroke-linejoin="round" paint-order="stroke"/></svg>`);
@@ -166,7 +184,7 @@ export function makeValleyMap({ land, drive, go }: ValleyMapAsks): ValleyMap {
     last.x = Infinity;
   };
   /** The place that is shown, if one is. */
-  let marked: { x: number; z: number; title: string } | null = null;
+  let marked: Marked | null = null;
   let anew = false;
   const last = { x: Infinity, z: 0, turn: 0, reach: 0 };
   let turn = drive.heading;
@@ -204,12 +222,14 @@ export function makeValleyMap({ land, drive, go }: ValleyMapAsks): ValleyMap {
   big.id = 'v-map';
   big.setAttribute('role', 'dialog');
   big.setAttribute('aria-label', 'Map of the valley');
-  big.innerHTML = '<div class="field"><canvas></canvas><div class="near"><button class="sign" data-do="in" aria-label="Nearer">+</button><button class="sign" data-do="out" aria-label="Further">−</button><button data-do="me">My car</button><button data-do="all">All</button></div><div class="wait"></div></div><div class="side"><header><span>Tap the map to go there, or:</span><button data-do="shut">Close</button></header><div class="list"></div></div>';
+  big.innerHTML = '<div class="field"><canvas></canvas><div class="near"><button class="sign" data-do="in" aria-label="Nearer">+</button><button class="sign" data-do="out" aria-label="Further">−</button><button data-do="me">My car</button><button data-do="all">All</button></div><div class="wait"></div><div class="ask" hidden><span></span><div><button class="leave" data-do="leave">Leave it</button><button data-do="keep"></button></div></div></div><div class="side"><header><span></span><button data-do="shut">Close</button></header><div class="list"></div></div>';
   const field = big.querySelector<HTMLElement>('.field')!;
   const canvas = big.querySelector('canvas')!;
   const near = big.querySelector<HTMLElement>('.near')!;
   const wait = big.querySelector<HTMLElement>('.wait')!;
   const list = big.querySelector<HTMLElement>('.list')!;
+  const ask = big.querySelector<HTMLElement>('.ask')!;
+  const says = big.querySelector<HTMLElement>('header span')!;
   const g = canvas.getContext('2d')!;
   for (const { title, places } of PLACES) {
     const those = document.createElement('div');
@@ -262,25 +282,40 @@ export function makeValleyMap({ land, drive, go }: ValleyMapAsks): ValleyMap {
     look(at.x - (px - page.w / 2) / scale, at.z - (py - page.h / 2) / scale, scale);
   };
 
+  /** Where the car would be taken, if the load may stay behind. */
+  let asked: { to: Going; title: string } | null = null;
   const show = (on: boolean) => {
     if (on === open) return;
-    open = on;
+    if (on) desk.shutCards();
+    open = desk.map = on;
     big.classList.toggle('open', on);
+    asked = null;
+    ask.hidden = true;
     if (!on) return fingers.clear();
+    says.textContent = desk.inHand() ? 'You are on your way to the red mark.' : 'Tap the map to go there, or:';
     sights ??= drawnSights(120);
     wait.textContent = '';
     measure();
     stale = true;
   };
-  /** Building everything round the new place takes a moment, so the page says so first. */
-  const jump = (to: { x: number; z: number; heading: number }, title: string) => {
+  const jump = (to: Going, title: string) => {
     if (going) return;
+    const what = desk.inHand();
+    if (!what) return leap(to, title);
+    asked = { to, title };
+    ask.querySelector('span')!.textContent = `Go there and leave ${what} behind?`;
+    ask.querySelector('[data-do=keep]')!.textContent = `Keep ${what}`;
+    ask.hidden = false;
+  };
+  /** Building everything round the new place takes a moment, so the page says so first. */
+  const leap = (to: Going, title: string) => {
     going = to;
     stale = true;
     wait.textContent = `Going to ${title.replace(/^The /, 'the ')}`;
     requestAnimationFrame(() =>
       setTimeout(() => {
         try {
+          desk.carriedOff();
           go(to.x, to.z, to.heading);
         } finally {
           going = null;
@@ -296,6 +331,12 @@ export function makeValleyMap({ land, drive, go }: ValleyMapAsks): ValleyMap {
     else if (does === 'me') look(drive.x, drive.z, Math.max(eye.scale, 0.42));
     else if (does === 'all') look(0, 0, 0);
     else if (does === 'shut') show(false);
+    else if (does === 'keep') (asked = null), (ask.hidden = true);
+    else if (does === 'leave' && asked) {
+      const { to, title } = asked;
+      ask.hidden = true;
+      leap(to, title);
+    }
   });
   addEventListener('keydown', (e) => {
     if (e.target instanceof HTMLTextAreaElement || e.repeat) return;
@@ -448,8 +489,8 @@ export function makeValleyMap({ land, drive, go }: ValleyMapAsks): ValleyMap {
     if (marked) {
       const [x, y] = at(marked.x, marked.z);
       taken.push([x - 12, y - 14, x + 12, y + 14]);
-      drawGoal(g, x, y, 12);
-      name(x, y, 13, marked.title, 15, GOAL_PAINT, BESIDE);
+      drawGoal(g, x, y, 12, marked.waits ? WAITS_PAINT : GOAL_PAINT);
+      name(x, y, 13, marked.title, 15, marked.waits ? '#8a5a10' : GOAL_PAINT, BESIDE);
     }
     const before = taken.length;
     for (const d of DISTRICTS) {
@@ -505,7 +546,7 @@ export function makeValleyMap({ land, drive, go }: ValleyMapAsks): ValleyMap {
       }
     }
     // (Over whatever sight was drawn there since.)
-    if (marked) drawGoal(g, ...at(marked.x, marked.z), 12);
+    if (marked) drawGoal(g, ...at(marked.x, marked.z), 12, marked.waits ? WAITS_PAINT : GOAL_PAINT);
     if (going) {
       const [x, y] = at(going.x, going.z);
       g.beginPath();
@@ -531,12 +572,13 @@ export function makeValleyMap({ land, drive, go }: ValleyMapAsks): ValleyMap {
   return {
     el,
     get open() {
-      return open;
+      return open || desk.waits;
     },
     show,
     mark(at) {
       marked = at;
       goal.hidden = !at;
+      if (at) goal.innerHTML = goalSvg(at.waits ? WAITS_PAINT : GOAL_PAINT);
       anew = stale = true;
     },
     update(dt) {

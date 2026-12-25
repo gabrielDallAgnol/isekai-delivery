@@ -122,6 +122,8 @@ export interface Way {
   city?: boolean;
   /** Some of it is a bridge over the sea. */
   bridge?: boolean;
+  /** It goes over a river on the river's own bed: wherever it is in the water it is a ford, and no bridge. */
+  wades?: boolean;
   /** It is there in the game today: its line as the town has it (town/streets.ts), and its corners are not used. */
   today?: Spot[];
 }
@@ -240,7 +242,9 @@ export const WAYS: Way[] = [
   { name: 'Under the cedars', kind: 'cut', width: 5, bend: 80, through: [[-1190, 430], [-970, 560], [-970, 900], [-1080, 1010]], ends: [[VALE], [VALE]] },
   { name: 'Through the open barns', kind: 'cut', width: 5, bend: 40, through: [[-1450, -470], [-1450, -330], [-1390, -200]], ends: [['The terrace sweep'], ['The dike road']] },
   { name: 'Over the sand', kind: 'cut', width: 6, bend: 90, through: [[1120, 1040], [1200, 1190], [1040, 1440], [800, 1510], [680, 1340]], ends: [[VALE], [VALE]] },
-  { name: 'Down the river bed', kind: 'cut', width: 6, bend: 120, through: [[0, -345], [60, -420], [470, -430], [540, -300]], ends: [['The great avenue'], ['The river road']] },
+  // Over the great river without its bridge, and so into the city without its gate: down beside the five arches, along
+  // gravel just above the water with a shallow to splash through at each bank, and up at the foot of Comb Street.
+  { name: 'Down the river bed', kind: 'cut', width: 6, bend: 60, wades: true, through: [[0, -345], [60, -420], [150, -428], [215, -470], [215, -520]], ends: [['The great avenue'], [RING]] },
 ];
 
 export type HideName = 'grove' | 'bridge' | 'barn' | 'cave' | 'fall';

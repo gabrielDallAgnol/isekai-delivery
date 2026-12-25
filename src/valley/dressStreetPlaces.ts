@@ -1,5 +1,6 @@
+import { caneAt } from './dressHouses';
 import { bench, crate, DYES, fence, handcart, INDIGO, MADDER, MOSS, parasol, PERSIMMON, rainBarrel, stoneLantern, strawStack, teaTray, trough, tub, within } from '../town/props';
-import { drumStage, flatBoat, greatPine, landing, lanternTower, roundKerb } from './dressStreetSquares';
+import { drumStage, flatBoat, greatPine, landing, lanternTower, roundKerb, tubPine } from './dressStreetSquares';
 import { facing, type Stood, type StreetGround } from './dressStreetGround';
 import { block, LINE, STONE } from './dressStreetShapes';
 import { banners, baskets, baleWall, caskWall, clothFrame, clothLine, firePoint, fishRack, flag, lampPost, lanternLine, lanternPoles, lumber, notices, onCanes, paperBoards, roofedWell, scaffold, slabs, stall, tilePile, umbrellas, UNDYED, type Wares } from './dressStreetThings';
@@ -8,7 +9,12 @@ import { diceAt } from './housesPlan';
 /**
  * Where the things of the street stand, and why there. Laid out for driving first:
  *
- *   - Whoever keeps to the middle of any street touches nothing. INNER says how near the middle a thing may come.
+ *   - Whoever keeps to the middle of a street touches nothing, but for the places in the next line. INNER says how near
+ *     the middle a thing may come.
+ *   - On a straight of more than 200 m that is 12 m wide or more, one has to steer: about every 90 m something that
+ *     bursts reaches from one side to a metre past the middle, from the left and from the right in turn, tall enough
+ *     to be seen from 80 m off; and on the great avenue two islands stand in the middle and are passed on either side.
+ *     About five metres are clear beside each of them, and nothing else stands there.
  *   - Along the long straights things stand now on one side and now on the other, so that a car near either edge has
  *     to be steered; they are what bursts well, and what is behind them is never worth stopping for.
  *   - A square has a fast way through its middle, slower ones to thread between the rows, and the shortest one of all
@@ -37,6 +43,8 @@ const boards: Stood[] = [
 ];
 /** Three frames of dyed cloth, square across the way of whoever drives there, one after the other. */
 const cloths = (dyes: number[]): Stood[] => dyes.map((dye, i) => ({ x: (i - (dyes.length - 1) / 2) * 3.4, turn: Math.PI / 2, make: (b, at) => clothFrame(b, at, 1.7, [dye, dyes[(i + 1) % dyes.length]]), weighs: 84, feet: [[-0.45, 0, 0.42], [0.45, 0, 0.42]] }));
+/** One such frame by itself, square across the way of whoever comes down the street. */
+const curtain = (wide: number, dyes: number[]): Stood[] => [{ make: (b, at) => clothFrame(b, at, wide, dyes), weighs: 60 + 12 * dyes.length, feet: [-1, 0, 1].map((s) => [s * (wide / 2 - 0.42), 0, 0.42]) }];
 const water: Stood[] = [{ make: firePoint, weighs: 480, feet: [[-1, -0.1, 0.55], [0, 0, 0.55], [1, 0, 0.45]] }];
 const tiles: Stood[] = [{ make: tilePile, weighs: 290, feet: [[-0.6, 0, 0.6], [0.5, 0, 0.6]] }];
 const trunks: Stood[] = [{ make: (b, at) => lumber(b, at, [4, 3, 2]), weighs: 400, feet: [[-1.2, 0, 0.75], [0, 0, 0.8], [1.2, 0, 0.75]] }];
@@ -50,6 +58,10 @@ const seat: Stood[] = [
 ];
 const lantern: Stood[] = [{ make: (b, at) => stoneLantern(b, at), weighs: 210, feet: [[0, 0, 0.45]] }];
 const fish: Stood[] = [{ make: (b, at) => fishRack(b, at), weighs: 320, feet: [[-1.3, 0, 0.5], [0, 0, 0.5], [1.3, 0, 0.5]] }];
+const mark = (dye: number, band: number, high = 5.6): Stood[] => [{ make: (b, at) => flag(b, at, dye, band, high), weighs: 46, feet: [[0, 0, 0.12]], slight: true }];
+const pine: Stood[] = [{ make: tubPine, weighs: 390, feet: [[0, 0, 0.55]] }];
+/** Things of a group, moved within it: `x` to the right of its front, `z` toward it. */
+const put = (things: Stood[], x: number, z = 0, turn = 0): Stood[] => things.map((thing) => ({ ...thing, x: x + (thing.x ?? 0), z: z + (thing.z ?? 0), turn: turn + (thing.turn ?? 0) }));
 const lamp: Stood[] = [{ make: lampPost, weighs: 56, feet: [[0, 0, 0.16]] }];
 const stack = (radius: number, high: number): Stood[] => [{ make: (b, at) => strawStack(b, at, radius, high), weighs: 134, feet: [[0, 0, radius * 0.85]] }];
 const row = (dye: number, band: number, count: number, step: number, high = 5.2): Stood[] => [
@@ -61,9 +73,25 @@ const lights = (half: number, high: number, count: number): Stood[] => [{ make: 
 // ---- The streets between two rows of houses.
 
 /** How near the middle of a street anything that stops a car may come, by the street's width. */
-const INNER = { 9: 2.15, 12: 3.5, 14: 4.1, 18: 5.7 } as Record<number, number>;
+const INNER = { 8: 2, 9: 2.15, 10: 2.7, 11: 3.1, 12: 3.5, 13: 3.8, 14: 4.1, 18: 5.7 } as Record<number, number>;
 /** The ground in front of a house that is its own (dressHouses.ts). */
 const DOORS = 1.8;
+
+/**
+ * What reaches half across a street, told as it lies from the left (`x` in metres from the street's middle, its front to
+ * whoever comes): the last of it a metre past the middle. From the right it lies the other way round.
+ */
+type Reach = Stood[];
+const LOADING: Reach = [...put(cart('bales'), -0.6), ...put(bales([3, 2]), -2.9, 0.4), ...put(bales([4, 3, 2]), -5, 0.1), ...put(mark(INDIGO, UNDYED), 0.7, -0.6)];
+const DYED: Reach = [...put(curtain(3.4, [INDIGO, UNDYED, INDIGO]), -0.75, 0.3), ...put(curtain(3.4, [UNDYED, INDIGO, UNDYED]), -4.4, -0.3)];
+const ROLLED: Reach = [...put(casks([3, 2, 1]), -0.1, 0.3), ...put(casks([3, 2]), -2.5, -0.2), ...put(basketPile([3, 2]), -4.9, 0.1), ...put(mark(MADDER, UNDYED), -1.4, -0.7)];
+const TIMBERED: Reach = [...put(trunks, -0.95, 0.2), ...put(trunks, -4.7, -0.2), ...put(mark(INDIGO, UNDYED), 0.6, -0.7)];
+const SELLING: Reach = [...put(stallOf('fruit', INDIGO), -0.5), ...put(stallOf('pots', INDIGO, PERSIMMON), -3.7, 0.2), ...put(bales([1, 1]), -5.6, 0.2)];
+
+/** Stand it across a street, from the left (-1) or the right of whoever comes that way. */
+function reach(ground: StreetGround, way: { x: number; z: number; dx: number; dz: number }, side: number, things: Reach): void {
+  ground.stand(way.x, way.z, facing(-way.dx, -way.dz), side < 0 ? things : things.map((thing) => ({ ...thing, x: -(thing.x ?? 0), turn: -(thing.turn ?? 0) })));
+}
 
 /** A piece for the street's side, and how much of the street's breadth it takes to either side of its middle. */
 type Piece = [things: Stood[], deep: number];
@@ -78,6 +106,8 @@ interface RowStreet {
   pieces: Piece[];
   /** Metres from one piece to the next. */
   every: number;
+  /** Where something reaches half across it, and from which side of whoever drives from its beginning. */
+  narrows?: Array<[at: number, side: number, things: Reach]>;
   /** What hangs across it from eave to eave, and how often. */
   over: 'lanterns' | 'cloths';
   overEvery: number;
@@ -90,12 +120,12 @@ const STREETS: RowStreet[] = [
   // The dyers' and the cloth merchants'.
   { name: 'Cloth Street', axis: 'x', from: -424, to: 416, crossings: [...ACROSS, [0, 62]], every: 23, over: 'cloths', overEvery: 27, pieces: [[cloths([INDIGO, MADDER, PERSIMMON]), 0.95], [cart('bales'), 0.8], [cloths([MOSS, INDIGO, INDIGO]), 0.95], [casks([3, 2]), 0.45], [basketPile([4, 3]), 0.45], [cloths([MADDER, PERSIMMON, MADDER]), 0.95], [water, 0.6], [trunks, 0.8]] },
   // Wide enough for carts to stand on both sides.
-  { name: 'Long Street', axis: 'x', from: -424, to: 416, crossings: [...ACROSS, [0, 24]], every: 18, over: 'lanterns', overEvery: 44, pieces: [[cart('bales'), 0.8], [casks([4, 3, 2]), 0.45], [stallOf('fruit', MADDER, PERSIMMON), 1], [trunks, 0.8], [water, 0.6], [stallOf('pots', INDIGO, MOSS), 1], [cart('crates'), 0.8], [bales([5, 4, 3]), 0.5], [basketPile([4, 3, 2]), 0.45]] },
-  { name: 'The old main street', axis: 'z', from: 98, to: -300, crossings: [[46, 10], [-12, 13], [-78, 10], [-157, 17], [-215, 13]], every: 21, over: 'lanterns', overEvery: 52, pieces: [[bales([4, 3]), 0.5], [cart('bales'), 0.8], [drink, 0.5], [trunks, 0.8], [casks([3, 2]), 0.45], [water, 0.6], [basketPile([3, 2, 1]), 0.45], [cart('crates'), 0.8]] },
+  { name: 'Long Street', axis: 'x', from: -424, to: 416, crossings: [...ACROSS, [0, 24]], narrows: [[-375, -1, TIMBERED], [-160, 1, LOADING], [62, -1, ROLLED], [270, 1, SELLING]], every: 18, over: 'lanterns', overEvery: 44, pieces: [[cart('bales'), 0.8], [casks([4, 3, 2]), 0.45], [stallOf('fruit', MADDER, PERSIMMON), 1], [trunks, 0.8], [water, 0.6], [stallOf('pots', INDIGO, MOSS), 1], [cart('crates'), 0.8], [bales([5, 4, 3]), 0.5], [basketPile([4, 3, 2]), 0.45]] },
+  { name: 'The old main street', axis: 'z', from: 98, to: -300, crossings: [[46, 10], [-12, 13], [-78, 10], [-157, 17], [-215, 13]], narrows: [[68, -1, LOADING], [-34, 1, DYED], [-107, -1, SELLING], [-182, 1, ROLLED], [-262, -1, DYED]], every: 21, over: 'lanterns', overEvery: 52, pieces: [[bales([4, 3]), 0.5], [cart('bales'), 0.8], [drink, 0.5], [stallOf('cloth', INDIGO), 1], [casks([3, 2]), 0.45], [water, 0.6], [cloths([INDIGO, INDIGO, INDIGO]), 0.95], [cart('crates'), 0.8]] },
 ];
 
 /** Hang something across a street at a place, from house to house; whether it hangs. */
-function hang(ground: StreetGround, street: RowStreet, at: number, k: number): boolean {
+function hang(ground: StreetGround, street: Pick<RowStreet, 'name' | 'axis' | 'over'>, at: number, k: number): boolean {
   const way = ground.on(ground.road(street.name), street.axis, at);
   if (!way) return false;
   const { x, z, dx, dz } = way;
@@ -104,9 +134,16 @@ function hang(ground: StreetGround, street: RowStreet, at: number, k: number): b
   const ends = [one, two].map(({ far, lot }) => ({ far: far - lot.over + 0.15, y: lot.level + lot.eave - 0.05 }));
   const floor = ground.height(x, z);
   if ([one, two].some(({ lot }) => lot.kind !== 'row')) return false;
-  // Eaves too low for a car's roof under them, or too far down one side: then it hangs on canes tied to the fronts.
+  // Eaves too low for a car's roof under them, or too far down one side: then it hangs on canes that stand clear of the
+  // eaves and of what is at the doors.
   const canes = ends.some((end) => end.y - floor < 4.6);
-  if (canes) [one, two].forEach(({ far }, i) => (ends[i] = { far: far - 0.7, y: floor + 5 }));
+  if (canes)
+    for (const [i, { far, lot }] of [one, two].entries()) {
+      const [wx, wz] = i ? [dz, -dx] : [-dz, dx];
+      const { out, free } = caneAt(lot, ground.asks.land, Math.hypot(x + wx * far - lot.x[0], z + wz * far - lot.z[0]));
+      ends[i] = { far: far - out, y: floor + 5 };
+      if (!free || !ground.clear(x + wx * ends[i].far, z + wz * ends[i].far, 0.15)) return false;
+    }
   // (Its middle is the middle between the two ends, not the road's; its left end is the one toward (-dz, dx).)
   const half = (ends[0].far + ends[1].far) / 2;
   const off = (ends[0].far - ends[1].far) / 2;
@@ -121,7 +158,7 @@ function hang(ground: StreetGround, street: RowStreet, at: number, k: number): b
     {
       make: canes ? (b, place, solid) => onCanes(b, place, half, 5, () => line(b, place, solid)) : line,
       weighs: (street.over === 'cloths' ? 36 + 6 * n : 40 + 84 * n) + (canes ? 60 : 0),
-      feet: [],
+      feet: canes ? [[-half, 0, 0.15], [half, 0, 0.15]] : [],
       y: floor,
       itself: true,
     },
@@ -133,7 +170,12 @@ export function layRowStreets(ground: StreetGround): void {
   for (const street of STREETS) {
     const road = ground.road(street.name);
     const back = Math.sign(street.to - street.from);
-    const clear = (at: number, more = 0) => street.crossings.every(([mid, half]) => Math.abs(at - mid) > half + more);
+    const narrows = street.narrows ?? [];
+    const clear = (at: number, more = 0) => street.crossings.every(([mid, half]) => Math.abs(at - mid) > half + more) && narrows.every(([mid]) => Math.abs(at - mid) > 11 + more);
+    for (const [at, side, things] of narrows) {
+      const way = ground.on(road, street.axis, at);
+      if (way) reach(ground, { ...way, dx: way.dx * back, dz: way.dz * back }, side, things);
+    }
     let side = 1;
     let k = 0;
     for (let at = street.from; (street.to - at) * back > 0; ) {
@@ -145,7 +187,10 @@ export function layRowStreets(ground: StreetGround): void {
       const { x, z, dx, dz } = way;
       const dice = diceAt(x, z, 31);
       const [things, deep] = street.pieces[k % street.pieces.length];
-      const [wx, wz] = [-dz * side, dx * side];
+      // (Before and after a narrow place the side one passes on stays free, or whoever has just steered past would meet the next thing.)
+      const narrow = narrows.find(([mid]) => Math.abs(at - mid) < 24);
+      const on = narrow ? narrow[1] * back : side;
+      const [wx, wz] = [-dz * on, dx * on];
       const door = ground.front(x, z, wx, wz)?.far ?? road.width / 2 + 2.4;
       const off = Math.max(INNER[road.width] + deep, door - DOORS - deep - 0.1);
       // (Where that is somebody's ground, it stands a few steps on.)
@@ -154,12 +199,12 @@ export function layRowStreets(ground: StreetGround): void {
         continue;
       }
       k++;
-      side = -side;
+      side = -on;
       at += street.every * (0.85 + 0.4 * dice()) * back;
     }
     // What hangs over the street, wherever two high houses face each other near the place.
     for (let at = street.from + 12 * back, n = 0; (street.to - at) * back > 0; at += street.overEvery * back, n++)
-      for (const more of [0, 5, -5, 10, -10]) if (clear(at + more, -5) && hang(ground, street, at + more, n)) break;
+      for (const more of [0, 3, -3, 6, -6, 9, -9, 12, -12]) if (clear(at + more, -5) && hang(ground, street, at + more, n)) break;
     // Slabs over the water at the street's edge.
     for (let at = street.from; (street.to - at) * back > 0; at += 27 * back) {
       const way = clear(at) ? ground.on(road, street.axis, at) : null;
@@ -175,6 +220,67 @@ export function layRowStreets(ground: StreetGround): void {
     }
   }
   layAvenue(ground);
+  layInns(ground);
+  laySideStreets(ground);
+}
+
+/** What the post town is known by from the other end of its street: tall indigo banners in pairs, now on one side and now on the other, and a green tree at each crossing. */
+function layInns(ground: StreetGround): void {
+  const road = ground.road('The old main street');
+  const narrows = STREETS.find((street) => street.name === road.name)?.narrows ?? [];
+  let side = 1;
+  for (let at = 90; at > -300; at -= 43) {
+    // (Across the street's way, so that a driver sees all of their cloth.)
+    const pair = [...put(mark(INDIGO, UNDYED), 0, -1.9), ...put(mark(INDIGO, UNDYED), 0, 1.9)];
+    for (const more of [0, 4, -4, 8, -8, 12]) {
+      const way = ground.on(road, 'z', at + more);
+      const off = road.width / 2 - 0.1;
+      // (Not where the street is narrow already.)
+      if (!way || narrows.some(([mid]) => Math.abs(at + more - mid) < 8) || ![-1.9, 1.9].every((z) => ground.clear(way.x + side * off, way.z + z, 0.5))) continue;
+      ground.stand(way.x + side * off, way.z, side > 0 ? Math.PI : 0, pair);
+      side = -side;
+      break;
+    }
+  }
+  for (const [cross, half] of [[46, 4], [-12, 5.5], [-78, 4], [-157, 6.5], [-215, 5]])
+    for (const s of [-1, 1]) {
+      const way = ground.on(road, 'z', cross + s * (half + 0.9));
+      if (way && ground.clear(way.x + s * 5.6, way.z, 0.55)) ground.stand(way.x + s * 5.6, way.z, s, pine);
+    }
+}
+
+/**
+ * The streets that lead off. Their first metres are as full as the street they leave; then things stand further and further
+ * apart, until there is only what the houses have at their doors: nobody sees where the stretch ends.
+ */
+const ASIDE: Array<[name: string, axis: 'x' | 'z', from: number, way: number, over: RowStreet['over']]> = [
+  ...(['The south lane', 'The north lane', 'The old cross street', 'The old loop', 'Upper Post Street'] as const).flatMap((name): typeof ASIDE => [[name, 'x', -6, -1, 'lanterns'], [name, 'x', 6, 1, 'lanterns']]),
+  ...(['Miso Street', 'Rice Street', 'Cooper Street', 'Fan Street', 'Comb Street', 'Needle Street'] as const).flatMap((name, k): typeof ASIDE => [
+    [name, 'z', -575, 1, 'lanterns'],
+    [name, 'z', -585, -1, k % 2 ? 'cloths' : 'lanterns'],
+    [name, 'z', -717, -1, 'cloths'],
+  ]),
+];
+function laySideStreets(ground: StreetGround): void {
+  const pieces: Piece[] = [[casks([3, 2]), 0.45], [basketPile([3, 2, 1]), 0.45], [parasols.slice(0, 1), 0.8], [bales([3, 2]), 0.5], [drink, 0.5], [bales([2, 1]), 0.5], [basketPile([2]), 0.45]];
+  ASIDE.forEach(([name, axis, from, on, over], n) => {
+    const road = ground.road(name);
+    let side = n % 2 ? 1 : -1;
+    [9, 19, 32, 50, 76].forEach((far, k) => {
+      const [things, deep] = pieces[(k + n) % (k < 3 ? 5 : pieces.length)];
+      for (const more of [0, 3, -3, 6]) {
+        const way = ground.on(road, axis, from + on * (far + more));
+        if (!way) continue;
+        const [wx, wz] = [-way.dz * side, way.dx * side];
+        const door = ground.front(way.x, way.z, wx, wz)?.far;
+        // (Only between houses: behind the last of them there is no street any more.)
+        const off = door && Math.max(INNER[road.width] + deep, door - DOORS - deep - 0.1);
+        if (off && ground.clear(way.x + wx * off, way.z + wz * off, deep) && ground.stand(way.x + wx * off, way.z + wz * off, facing(-wx, -wz), things)) break;
+      }
+      side = -side;
+    });
+    for (const far of [16, 13, 19, 22, 25, 28]) if (hang(ground, { name, axis, over }, from + on * far, n)) break;
+  });
 }
 
 /** The great avenue, the same on both sides, for it leads to a castle: banners, and between them what its merchants show. */
@@ -185,16 +291,25 @@ function layAvenue(ground: StreetGround): void {
   pair(-336.5, row(INDIGO, MADDER, 2, 5), 7.4);
   // From the bridge to the gate.
   pair(-486, row(MADDER, PERSIMMON, 4, 7), 7.5);
-  ground.stand(-6.9, -479, facing(1, 0), cart('bales'));
-  ground.stand(6.7, -493, facing(-1, 0), casks([4, 3, 2]));
+  ground.stand(6.7, -478, facing(-1, 0), casks([4, 3, 2]));
+  // (A carter from the bridge has his load looked at before he is let in, and half the avenue has to wait for him.)
+  const north = (z: number) => ({ x: 0, z, dx: 0, dz: -1 });
+  reach(ground, north(-492), -1, [...put(cart('bales'), -0.6), ...put(bales([4, 3, 2]), -3.4, 0.5), ...put(cart('crates'), -6, -0.2), ...put(mark(PERSIMMON, UNDYED, 6.4), 0.7, -0.6)]);
+  // (In the market somebody has always come too late for a place in the rows.)
+  reach(ground, north(-598.5), 1, [...put(stallOf('fruit', MADDER), -0.5), ...put(stallOf('cloth', INDIGO), -4, 0.3), ...put(basketPile([3, 2, 1]), -7.2, 0.2)]);
   ground.stand(0, -503.5, 0, lights(9.1, 6.6, 7));
   // Between the two squares.
   pair(-622, row(INDIGO, PERSIMMON, 2, 7), 7.5);
   pair(-677, row(MADDER, INDIGO, 5, 9.5), 7.5);
   ground.stand(6.8, -663, facing(-1, 0), water);
   ground.stand(-6.8, -667.5, facing(1, 0), casks([4, 3, 2]));
-  ground.stand(-6.9, -682, facing(1, 0), cart('crates'));
-  ground.stand(6.7, -686.5, facing(-1, 0), bales([5, 4, 3]));
+  ground.stand(-6.9, -674.5, facing(1, 0), cart('crates'));
+  ground.stand(6.7, -676.5, facing(-1, 0), bales([5, 4, 3]));
+  // The two islands: a pine between what the lord is sent for his table, and banners over all of it.
+  const island = (z: number, end: Stood[], dye: number, band: number) =>
+    ground.stand(0, z, 0, [...put(end, 0, 3.6), ...put(pine, 0), ...put(end, 0, -3.6, Math.PI), ...put(mark(dye, band, 6.4), 0, 2), ...put(mark(dye, band, 6.4), 0, -2)]);
+  island(-643, bales([3, 2, 1]), INDIGO, UNDYED);
+  island(-688, casks([3, 2, 1]), MADDER, UNDYED);
   ground.stand(0, -654.5, 0, lights(9.1, 6.6, 7));
   ground.stand(0, -699, 0, lights(9.1, 6.6, 7));
 }
@@ -205,10 +320,13 @@ export function layPostTown(ground: StreetGround): void {
   // A gap in the row, a fence across it, a yard behind: another way from the street to the river road. It is shorter, but
   // both its turns are tight: measured, it was no quicker than the corner. It is there for the breaking.
   ground.stand(11.6, -311, Math.PI / 2, boarded(4.6));
-  ground.stand(15.6, -311.2, Math.PI / 2, basketPile([4, 3, 2, 1]));
-  ground.stand(24.5, -317, 0.4, stack(1.25, 2.9));
-  ground.stand(30.6, -330.5, 0, stack(1.1, 2.6));
-  ground.stand(24, -333.5, 0.5, bales([3, 2]));
+  // (What stands behind it leads the eye south-east, the way out: straw along the left, and on the way itself what bursts.)
+  ground.stand(16.6, -311.8, 1.2, basketPile([4, 3, 2, 1]));
+  ground.stand(26.5, -307.5, 0.4, stack(1.25, 2.9));
+  ground.stand(32.6, -312, 0, stack(1.35, 3.1));
+  ground.stand(37.4, -319, 0, stack(1.25, 2.8));
+  ground.stand(25.2, -318.6, 0.8, bales([3, 2]));
+  ground.stand(31, -329, 0.6, basketPile([3, 2, 1]));
   ground.stand(-15, -311, 0, stack(1.2, 2.8));
   // Where the street meets the river road: the board of notices, and lanterns at the corners.
   ground.stand(25.5, -353, 0.35, [{ make: notices, weighs: 226, feet: [[-1.1, 0, 0.7], [0, 0, 0.7], [1.1, 0, 0.7]] }]);
@@ -264,8 +382,75 @@ export function layBanks(ground: StreetGround): void {
   for (const s of [-1, 1]) {
     ground.stand(s * 20, -458.4, 0, lantern);
     ground.stand(s * 29, -493.5, s * 0.7, bales([4, 3, 2]));
+    // Whoever is not let in before the evening waits along the ring road: carts in a row, straw for the oxen, a stall, and
+    // the city's banners over all of them. On the far side, under the wall, stands what the watch has kept.
+    ground.stand(s * 44, -505.4, 0, row(MADDER, UNDYED, 5, 9.5, 6.4));
+    for (const [x, load] of [[30.5, 'crates'], [36, 'bales'], [41.5, 'crates']] as const) ground.stand(s * x, -502.9, Math.PI, cart(load));
+    ground.stand(s * 48.5, -502.4, Math.PI, stallOf('fruit', PERSIMMON));
+    ground.stand(s * 53.5, -502.2, Math.PI, seat);
+    ground.stand(s * 59.5, -503, 0, stack(1.35, 3.1));
+    ground.stand(s * 63, -502.4, Math.PI, casks([3, 2]));
+    ground.stand(s * 46, -528.6, 0, casks([4, 3, 2]));
+    ground.stand(s * 53, -528.4, 0, trunks);
+    ground.stand(s * 62, -528.6, 0, bales([4, 3, 2]));
+    // Beside the end of the bridge.
+    ground.stand(s * 25.5, -468, s * 1.2, cart('bales'));
+    ground.stand(s * 31, -471.5, 0, stack(1.25, 2.9));
     ground.stand(s * 27, -488, 0, stack(1.3, 3));
   }
+}
+
+/** The road along the river: a group every 70 to 90 m, now on the one side and now on the other, and single things between them. */
+export function layRiverRoad(ground: StreetGround): void {
+  /** Off the road's middle, north of it (-1, the river's side) or south; its front looks to the road. */
+  const by = (x: number, side: number, off: number, things: Stood[], turn = 0) => ground.stand(x, -345 + side * off, (side < 0 ? 0 : Math.PI) + turn, things);
+  // By the south bridgehead: carters who wait for the evening, when the bridge is empty.
+  by(33, -1, 6.3, row(PERSIMMON, UNDYED, 2, 4.4));
+  by(33.5, -1, 9.6, cart('bales'), 0.25);
+  by(48.5, -1, 7.4, seat, 0.2);
+  by(52.5, -1, 6.2, casks([3, 2]));
+  by(29, 1, 6.2, bales([4, 3, 2]), 0.1);
+  by(45, 1, 6.4, trunks, -0.1);
+  by(-27.5, -1, 6.2, row(INDIGO, UNDYED, 2, 4.4));
+  by(-37, -1, 6, casks([3, 2, 1]));
+  by(-30, 1, 6.2, cart('crates'), 0.1);
+  by(-44, 1, 6.2, bales([4, 3, 2]), -0.1);
+  // The fishers' racks, up at the road's edge.
+  by(87, -1, 5.6, fish);
+  by(91.4, -1, 5.7, fish);
+  by(95, -1, 5.5, basketPile([3, 2]));
+  by(97.6, -1, 6, mark(PERSIMMON, INDIGO, 5.6));
+  // A field's gate, and the straw that is brought out through it.
+  by(158, 1, 6.6, boarded(4.6));
+  by(153.6, 1, 6.2, stack(1.35, 3.1));
+  by(162.6, 1, 6.5, stack(1.2, 2.7));
+  by(166.6, 1, 5.3, cart('bales'));
+  by(170.5, 1, 5.4, bales([3, 2]));
+  // Timber that came down the river.
+  by(236, -1, 5.4, trunks, 0.08);
+  by(240.6, -1, 5.7, trunks, -0.06);
+  by(238.4, -1, 7.6, trunks);
+  by(245, -1, 5.4, cart('crates'));
+  by(249, -1, 5.6, mark(INDIGO, UNDYED));
+  // A place to rest, half way to the sea.
+  by(306, 1, 6.2, stallOf('pots', INDIGO));
+  by(310.6, 1, 6.2, seat, -0.2);
+  by(301.8, 1, 6, parasols.slice(0, 1));
+  by(298.6, 1, 5.6, mark(MADDER, UNDYED));
+  by(313.8, 1, 5.6, mark(MADDER, UNDYED));
+  // What the mill sends out, before the next town.
+  by(376, -1, 5.5, bales([5, 4, 3]));
+  by(380, -1, 5.4, casks([3, 2]));
+  by(383.8, -1, 5.4, cart('bales'));
+  // One thing by itself between two groups, across the road from the last.
+  for (const [x, side, things] of [[68, 1, basketPile([3, 2, 1])], [122, 1, bales([3, 2])], [138, -1, stack(1.15, 2.6)], [190, -1, casks([3, 2])], [214, 1, basketPile([3, 2])], [270, 1, bales([4, 3])], [284, -1, stack(1.2, 2.8)], [338, -1, basketPile([3, 2, 1])], [356, 1, stack(1.25, 2.9)], [404, 1, bales([3, 2])]] as Array<[number, number, Stood[]]>) by(x, side, 5.6, things);
+  // The other way, up the river, there is less and less.
+  by(-92, 1, 5.5, trunks, 0.05);
+  by(-96.5, 1, 5.4, basketPile([3, 2]));
+  by(-128, -1, 5.7, stack(1.3, 3));
+  by(-131, -1, 5.6, bales([3, 2]));
+  by(-176, 1, 5.5, cart('bales'));
+  by(-250, -1, 5.7, stack(1.2, 2.7));
 }
 
 // ---- Bridge Square: the market.
@@ -313,6 +498,9 @@ export function layMarket(ground: StreetGround): void {
 
 // ---- Castle Square: room to slide.
 
+/** Where Cloth Street ends and the square begins. */
+const EDGE = -716.6;
+
 export function layCastleSquare(ground: StreetGround): void {
   // Two great pines, one in each half, in rings of stone: what a car can be taken round sideways. All else keeps to the edges.
   for (const s of [-1, 1]) {
@@ -328,8 +516,20 @@ export function layCastleSquare(ground: StreetGround): void {
     ground.stand(s * 25.6, -729, s * 0.5 + Math.PI, seat);
     ground.stand(s * 34.6, -735.4, s * 0.5 + Math.PI, seat);
     for (const [x, z] of [[53, -719.5], [11.2, -743], [52.5, -743.6]]) ground.stand(s * x, z, 0, lantern);
-    // An edge of stone between the street and the square's own ground: a line to slide along.
-    for (let x = 11.5; x < 53; x += 5.2) ground.stand(s * x + s * 2.5, -717.3, 0, [{ make: (b, at) => b.add(block(5.1, 0.13, 0.3, 0, -0.03), STONE(b), at, 0, false), weighs: 12, feet: [], itself: true }]);
+    // An edge of stone between the street and the square's own ground, a line to slide along: blocks of two heights on the
+    // edge of the street itself, from one corner stone to the other.
+    for (let k = 0; k < 4; k++)
+      ground.stand(s * (17.4 + 10.4 * k), EDGE, 0, [
+        {
+          make: (b, at) => {
+            for (let i = 0; i < 4; i++) b.add(block(2.52, 0.2 + 0.05 * ((i + k) % 2), 0.36, -3.9 + 2.6 * i, -0.06), STONE(b), at, LINE);
+            for (const end of [k === 0 ? -s : 0, k === 3 ? s : 0]) if (end) b.add(block(0.5, 0.52, 0.5, end * 5.4, -0.06), STONE(b), at, LINE);
+          },
+          weighs: 110,
+          feet: [],
+          itself: true,
+        },
+      ]);
   }
   ground.stand(-48.5, -731.5, Math.PI / 2, [{ make: drumStage, weighs: 820, feet: [[0, 0, 2.5]] }]);
   ground.stand(47.5, -731.5, -Math.PI / 2, [{ make: lanternTower, weighs: 960, feet: [[0, 0, 0.6]] }]);

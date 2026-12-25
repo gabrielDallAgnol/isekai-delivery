@@ -21,6 +21,12 @@ export type Cover = 'tile' | 'shingle' | 'thatch';
 /** What is drawn on a wall: the rows of the picture (housesAtlas.ts). */
 export type Face = 'shop' | 'plain' | 'store' | 'nagaya' | 'gate' | 'templeGate' | 'lattice' | 'paper' | 'boards' | 'plasterWall' | 'templeWall';
 
+/**
+ * How an end of a house looks that stands open to a street: half timber; white plaster with a small window; dark boards; a
+ * tiled skirt under the gable; or no gable at all, but a roof that slopes down on this side too.
+ */
+export type Gable = 'timber' | 'plaster' | 'boards' | 'skirt' | 'hip';
+
 /** How a lot is built. */
 export interface Design {
   /**
@@ -66,6 +72,8 @@ export interface Lot extends Design {
   backSeen: boolean;
   leftSeen: boolean;
   rightSeen: boolean;
+  /** Its left end and its right one, where they are seen. */
+  gables: [Gable, Gable];
   /** It stands where the town of today will move in, as it is: step 2 of docs/valley-plan.md takes these away. */
   today: boolean;
 }
@@ -248,6 +256,8 @@ class Ground {
   constructor(private land: ValleyLand) {
     this.paved = new Paved(land);
     for (const hide of HIDES) this.rounds.push([hide.x, hide.z, 10]);
+    // (The yard behind the fence in the post town's street: whoever bursts in finds his way on to the river road open.)
+    this.rounds.push([38, -316, 9]);
     // (Nor does anything crowd the ends of a wide road's bridge, where its lanterns stand and a driver looks for the way.)
     for (const road of land.roads)
       if (road.width >= 13) for (let i = 1; i < road.x.length; i++) if ((road.on[i] === ON_BRIDGE) !== (road.on[i - 1] === ON_BRIDGE)) this.rounds.push([road.x[i], road.z[i], road.width / 2 + 8]);
@@ -398,7 +408,7 @@ function layHouses(land: ValleyLand): Lot[] {
   const make = (design: Design, quarter: Quarter, x: number[], z: number[], seed: number): Lot => {
     const y = x.map((px, i) => land.height(px, z[i]));
     const [mx, mz] = [(x[0] + x[2]) / 2, (z[0] + z[2]) / 2];
-    return { ...design, quarter, x, z, y, level: design.kind === 'free' ? Math.max(...y) : Math.max(y[0], y[1]), seed, left: null, right: null, backSeen: true, leftSeen: true, rightSeen: true, today: inOldTown(mx, mz) };
+    return { ...design, quarter, x, z, y, level: design.kind === 'free' ? Math.max(...y) : Math.max(y[0], y[1]), seed, left: null, right: null, backSeen: true, leftSeen: true, rightSeen: true, gables: ['timber', 'timber'], today: inOldTown(mx, mz) };
   };
 
   // ---- Rows.
@@ -634,5 +644,39 @@ function layHouses(land: ValleyLand): Lot[] {
     lot.leftSeen = !lot.left && !end(0, 1.2);
     lot.rightSeen = !lot.right && !end(1, -1.2);
   }
+  giveGables(lots);
   return lots;
+}
+
+/** How far off two ends that look alike are still seen together, metres. */
+const TOGETHER = 95;
+/**
+ * The corner houses' ends. They are what a driver sees at every crossing, and tell him which one it is: so each takes the
+ * kind that is least to be seen near it already, and the two that face each other over a street are never the same.
+ */
+function giveGables(lots: Lot[]): void {
+  const given: Array<{ x: number; z: number; kind: Gable }> = [];
+  let timber = 0;
+  for (const lot of lots) {
+    if (lot.kind !== 'row' || lot.side !== 'plain' || lot.deep < 6.5) continue;
+    for (const side of [0, 1] as const) {
+      if (side ? lot.right || !lot.rightSeen : lot.left || !lot.leftSeen) continue;
+      const [x, z] = [(lot.x[side] + lot.x[3 - side]) / 2, (lot.z[side] + lot.z[3 - side]) / 2];
+      const dice = diceAt(x, z, 17);
+      const kinds: Gable[] = ['plaster', 'boards'];
+      if (timber * 4 < given.length) kinds.push('timber');
+      if (lot.floors > 1) kinds.push('skirt');
+      // (A roof can slope down at its end only where there is some ridge left of it.)
+      if (lot.cover !== 'thatch' && lot.wide > lot.deep / 2 + 1.2 && !(side && lot.gables[0] === 'hip')) kinds.push('hip');
+      const alike = Object.fromEntries(kinds.map((kind) => [kind, 0.5 * dice()])) as Record<Gable, number>;
+      for (const other of given) {
+        const far = Math.hypot(other.x - x, other.z - z);
+        if (far < TOGETHER && other.kind in alike) alike[other.kind] += 2 * (1 - far / TOGETHER);
+      }
+      const kind = kinds.reduce((best, each) => (alike[each] < alike[best] ? each : best));
+      lot.gables[side] = kind;
+      if (kind === 'timber') timber++;
+      given.push({ x, z, kind });
+    }
+  }
 }

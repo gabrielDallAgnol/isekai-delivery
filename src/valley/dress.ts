@@ -1,11 +1,13 @@
 import * as THREE from 'three';
+import type { Block } from '../car/labDrive';
 import { airUniforms } from '../look/air';
 import { makeBreaking, type Breaking, type Load, type Screen } from '../town/breaking';
 import type { TownBuilder } from '../town/builder';
-import { laidOn, makeLoosePools, poolOf, type Pool } from '../town/lights';
+import { laidOn, makeLoosePools, poolsOf, type Lamp, type Pool } from '../town/lights';
 import { makePieces, type Pieces } from '../town/pieces';
 import type { Circle } from '../town/props';
 import { Things, type Thing } from '../town/things';
+import { RowsHide } from './dressHidden';
 import { houseItems, screenOf } from './dressHouses';
 import type { Broke, DressItem, DressPart } from './dressing';
 import { DressKit, type Joined } from './dressKit';
@@ -23,6 +25,10 @@ import { valleyKit } from './wallKit';
  * ahead before those to the side, and further ahead the faster the car goes, so that one is always finished before the
  * eye comes near enough to see it. Behind the car they are let go.
  *
+ * A square holds what stands along ONE street: where two streets go through it, or run on either side of a row of houses,
+ * each has a cell of its own there. So a cell that the row hides can be left out, and is built after those that are seen
+ * (dressHidden.ts).
+ *
  * NOTHING IS SEEN TO APPEAR. A thing is there in full only from `from` metres on, and not at all beyond `to`: between
  * the two it comes in dot by dot, by how far off it is and not by the clock. At that distance a barrel is three dots of
  * a phone's picture high. (Should a cell ever be late, it comes in the same way over half a second.)
@@ -32,6 +38,8 @@ import { valleyKit } from './wallKit';
  */
 
 /** A cell's side, metres. */
+/** Whether what a row of houses hides is left out. Not yet: here and there it still left out a corner that could be seen. */
+const HIDES: boolean = false;
 const CELL = 40;
 /** How far most items reach out of the cell their middle is in. (A rope of lanterns reaches further, and is let come a little later.) */
 const SPILLS = 4;
@@ -42,6 +50,11 @@ const KEEPS = 28;
 /** How long ahead of the car a cell is begun, seconds, and how much sooner in any case, metres. */
 const AHEAD = 1.6;
 const SOONER = 12;
+/** How much later it is the turn of a cell that houses hide, as metres further off. */
+const LATER = 60;
+/** How far things reach out from where they stand, at most, metres: before they are built nobody knows. */
+const ROOM = 6;
+const NONE: Cell[] = [];
 /** Shadows are asked for only from cells this near: the sun's picture reaches no further. */
 const SHADES = 60;
 /** How long a cell that is late takes to come, seconds. */
@@ -49,6 +62,8 @@ const LATE = 0.5;
 /** How many pools of light there can be at once, and how far off they are lit. */
 const POOLS = { light: 160, full: 320 };
 const LIT = 95;
+/** The camera minds a scaffold only once the car is this far out from under it, metres. */
+const CLEAR_OF = 3;
 
 interface Cell {
   /** Its corner on the ground. */
@@ -56,6 +71,10 @@ interface Cell {
   z: number;
   items: DressItem[];
   lots: Lot[];
+  /** About the room its things take up, before they are built: worked out when somebody first asks. */
+  room: THREE.Box3 | null;
+  /** Whether houses stand between it and the eye. */
+  hidden: boolean;
   /** The paper screens in its houses' fronts, made with it the first time and then kept, tears and all. */
   screens: Screen[] | null;
   /** What has been broken in it: for each item, which of its things. */
@@ -68,12 +87,16 @@ interface Standing {
   ink: THREE.Mesh | null;
   joined: Joined;
   box: THREE.Box3;
+  /** It has only just been built, and nobody has asked yet whether it can be seen. */
+  fresh: boolean;
   load: Load;
   /** Which item each thing that can break is part of, and which of its things it is. */
   from: Map<Thing, [DressItem, number]>;
   /** The circles the car is kept out of. */
   rings: Circle[];
   pools: Pool[];
+  /** What the camera is to be kept out of, for as long as the thing stands. */
+  tall: Array<{ thing: Thing; block: Block }>;
   /** How much of it has come, if it was late; and the paint that says so. */
   late: { come: { value: number }; paint: THREE.Material } | null;
 }
@@ -91,18 +114,40 @@ export async function makeDress({ land, base, light, obstacles }: ValleyAsks): P
   const object = new THREE.Group();
   object.name = 'Dress';
 
-  // ---- Everything there is, by the cell its middle is in.
-  const cells = new Map<number, Cell>();
+  // ---- Everything there is, by the square its middle is in and the street it stands at.
+  const cells = new Map<number, Cell[]>();
   const keyOf = (gx: number, gz: number) => gx * 8192 + gz;
+  const byStreet = new Map<string, Cell>();
   const cellAt = (x: number, z: number): Cell => {
     const [gx, gz] = [Math.floor(x / CELL), Math.floor(z / CELL)];
-    const key = keyOf(gx, gz);
-    return cells.get(key) ?? cells.set(key, { x: gx * CELL, z: gz * CELL, items: [], lots: [], screens: null, gone: new Map(), up: null }).get(key)!;
+    const name = `${gx} ${gz} ${land.roadAt(x, z)?.index}`;
+    let cell = byStreet.get(name);
+    if (!cell) {
+      cell = { x: gx * CELL, z: gz * CELL, items: [], lots: [], room: null, hidden: false, screens: null, gone: new Map(), up: null };
+      byStreet.set(name, cell);
+      const key = keyOf(gx, gz);
+      (cells.get(key) ?? cells.set(key, []).get(key)!).push(cell);
+    }
+    return cell;
   };
   const items = [houseItems, streetItems].flatMap((make) => make({ land, lots, light }));
   for (const item of items) cellAt(item.x, item.z).items.push(item);
-  for (const lot of lots) cells.get(keyOf(Math.floor((lot.x[0] + lot.x[1]) / 2 / CELL), Math.floor((lot.z[0] + lot.z[1]) / 2 / CELL)))?.lots.push(lot);
+  for (const lot of lots) {
+    const [x, z] = [(lot.x[0] + lot.x[1]) / 2, (lot.z[0] + lot.z[1]) / 2];
+    // (Not where nothing is dressed: a cell with no things in it is no cell.)
+    if (cells.has(keyOf(Math.floor(x / CELL), Math.floor(z / CELL)))) cellAt(x, z).lots.push(lot);
+  }
   const up = new Set<Cell>();
+  const rows = new RowsHide(lots, seen.to);
+  const roomOf = (cell: Cell): THREE.Box3 => {
+    if (cell.up) return cell.up.box;
+    if (cell.room) return cell.room;
+    const box = (cell.room = new THREE.Box3());
+    for (const { x, z } of cell.items) box.expandByPoint(spot.set(x, land.height(x, z), z));
+    box.expandByScalar(ROOM);
+    return box;
+  };
+  const spot = new THREE.Vector3();
 
   // ---- The light on the ground, and the paints. (One small triangle of each, never seen, so that all of them are made ready while the page loads.)
   const pools = makeLoosePools(light ? POOLS.light : POOLS.full, LIT);
@@ -131,7 +176,7 @@ export async function makeDress({ land, base, light, obstacles }: ValleyAsks): P
   const onBroke: Array<(what: Broke) => void> = [];
 
   // ---- Building a cell, a little at a time.
-  let making: { cell: Cell; next: number; solid: Circle[]; from: Map<Thing, [DressItem, number]> } | null = null;
+  let making: { cell: Cell; next: number; solid: Circle[]; from: Map<Thing, [DressItem, number]>; pools: Pool[] } | null = null;
   /** What a thousand triangles, and joining a cell, have lately cost, milliseconds: a step that is not likely to fit is left for the next frame. */
   let thousand = 0.6;
   let joins = 0.3;
@@ -142,11 +187,12 @@ export async function makeDress({ land, base, light, obstacles }: ValleyAsks): P
 
   /** Do the next step of a cell. True when it is finished. */
   const step = (): boolean => {
-    const { cell, solid, from } = making!;
+    const { cell, solid, from, pools } = making!;
     const began = performance.now();
     const item = cell.items[making!.next++];
     if (item) {
       const first = maker.things.all.length;
+      const lamp = maker.lamps.length;
       maker.foot = land.height(item.x, item.z);
       // (A kit that does what `Maker` lists, given as the builder it stands in for.)
       item.build(maker as unknown as TownBuilder, solid);
@@ -154,16 +200,17 @@ export async function makeDress({ land, base, light, obstacles }: ValleyAsks): P
         from.set(thing, [item, k]);
         thing.broken = cell.gone.get(item)?.has(k) ?? false;
       });
+      if (maker.lamps.length > lamp) pools.push(...poolsOf(maker.lamps.slice(lamp), wallBehind(cell), land.height));
       thousand += ((performance.now() - began) / Math.max(0.05, item.weighs / 1000) - thousand) * 0.05;
       return false;
     }
-    raise(cell, solid, from);
+    raise(cell, solid, from, pools);
     making = null;
     joins += (performance.now() - began - joins) * 0.1;
     return true;
   };
 
-  const raise = (cell: Cell, solid: Circle[], from: Map<Thing, [DressItem, number]>) => {
+  const raise = (cell: Cell, solid: Circle[], from: Map<Thing, [DressItem, number]>, pools: Pool[]) => {
     const mesh = new THREE.Mesh();
     const joined = maker.join(mesh);
     mesh.geometry = joined.solid;
@@ -196,30 +243,28 @@ export async function makeDress({ land, base, light, obstacles }: ValleyAsks): P
     const load: Load = { things, screens: cell.screens, x, z, reach: Math.max(0, ...[...things, ...cell.screens].map((each) => Math.hypot(each.x - x, each.z - z))) };
     breaking?.take(load);
     for (const ring of rings) obstacles.post(ring);
-    const standing: Standing = { solid: mesh, ink, joined, box, load, from, rings: [...rings], pools: poolsOf(cell), late: null };
+    const standing: Standing = { solid: mesh, ink, joined, box, fresh: true, load, from, rings: [...rings], pools: pools.concat(beforeScreens(cell)), tall: things.flatMap((thing) => scaffoldIn(thing, things) ?? []), late: null };
     cell.up = standing;
     up.add(cell);
     poolsStale = true;
     maker.clear();
   };
 
-  /** The light of a cell's lanterns, and before its paper screens. */
-  const poolsOf = (cell: Cell): Pool[] => {
-    const all = maker.lamps.map((lamp) => {
-      // (A lantern that hangs at a front throws its light out into the street, not back through the wall.)
-      const wall = cell.lots.map(frontOf).find(({ x, z, ux, uz, long }) => {
-        const [dx, dz] = [lamp.x - x, lamp.z - z];
-        const out = dz * ux - dx * uz;
-        return Math.abs(dx * ux + dz * uz) < long / 2 + 0.7 && out > -1 && out < 2.6;
-      });
-      return poolOf(lamp, wall ? { x: -wall.uz, z: wall.ux } : null, land.height);
+  /** The way the wall looks that a lantern hangs at: it throws its light out into the street, not back through the wall. */
+  const wallBehind = (cell: Cell) => (lamp: Lamp): Pool['out'] => {
+    const wall = cell.lots.map(frontOf).find(({ x, z, ux, uz, long }) => {
+      const [dx, dz] = [lamp.x - x, lamp.z - z];
+      const out = dz * ux - dx * uz;
+      return Math.abs(dx * ux + dz * uz) < long / 2 + 0.7 && out > -1 && out < 2.6;
     });
-    for (const { x, z, angle, paper } of cell.screens ?? []) {
-      const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
-      for (const each of paper) all.push(laidOn({ x: x + cos * each.x, z: z - sin * each.x, out: { x: sin, z: cos }, half: each.width / 2 + 0.8, reach: 4.6, bright: 0.55, thing: null }, land.height));
-    }
-    return all;
+    return wall ? { x: -wall.uz, z: wall.ux } : null;
   };
+  /** The light before a cell's paper screens. */
+  const beforeScreens = (cell: Cell): Pool[] =>
+    (cell.screens ?? []).flatMap(({ x, z, angle, paper }) => {
+      const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
+      return paper.map((each) => laidOn({ x: x + cos * each.x, z: z - sin * each.x, out: { x: sin, z: cos }, half: each.width / 2 + 0.8, reach: 4.6, bright: 0.55, thing: null }, land.height));
+    });
 
   const letGo = (cell: Cell) => {
     const { solid, ink, joined, load, rings, late } = cell.up!;
@@ -247,15 +292,17 @@ export async function makeDress({ land, base, light, obstacles }: ValleyAsks): P
     const [cx, cz] = [Math.floor(eye.x / CELL), Math.floor(eye.z / CELL)];
     for (let gx = cx - reach; gx <= cx + reach; gx++)
       for (let gz = cz - reach; gz <= cz + reach; gz++) {
-        const cell = cells.get(keyOf(gx, gz));
-        if (!cell || cell.up || !cell.items.length) continue;
-        const far = farTo(cell, eye);
-        if (far > reachTo(cell, eye)) continue;
-        const ahead = aheadOf(cell, eye);
-        if (far < seen.to) waiting++;
-        if (far < nearest && ahead > 0) nearest = far;
-        const turn = far + (spare === Infinity ? 0 : (1 - ahead) * 40);
-        if (turn < least) (least = turn), (best = cell);
+        for (const cell of cells.get(keyOf(gx, gz)) ?? NONE) {
+          if (cell.up || !cell.items.length) continue;
+          const far = farTo(cell, eye);
+          if (far > reachTo(cell, eye)) continue;
+          const ahead = aheadOf(cell, eye);
+          const hidden = far < seen.to && HIDES && rows.hides(roomOf(cell));
+          if (far < seen.to && !hidden) waiting++;
+          if (far < nearest && ahead > 0 && !hidden) nearest = far;
+          const turn = far + (spare === Infinity ? 0 : (1 - ahead) * 40 + (hidden ? LATER : 0));
+          if (turn < least) (least = turn), (best = cell);
+        }
       }
     return { cell: best, waiting, nearest };
   };
@@ -263,7 +310,7 @@ export async function makeDress({ land, base, light, obstacles }: ValleyAsks): P
   // ---- What is drawn of what is there.
   const view = new THREE.Frustum();
   const both = new THREE.Matrix4();
-  const show = (eye: ValleyEye, dt: number) => {
+  const show = (eye: ValleyEye, dt: number, moved: boolean) => {
     const { camera } = eye;
     view.setFromProjectionMatrix(both.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const cell of up) {
@@ -271,8 +318,10 @@ export async function makeDress({ land, base, light, obstacles }: ValleyAsks): P
       const { min, max } = box;
       const far = Math.hypot(Math.max(min.x - eye.x, 0, eye.x - max.x), Math.max(min.y - eye.y, 0, eye.y - max.y), Math.max(min.z - eye.z, 0, eye.z - max.z));
       const farthest = Math.hypot(Math.max(max.x - eye.x, eye.x - min.x), Math.max(max.z - eye.z, eye.z - min.z), Math.max(max.y - eye.y, eye.y - min.y));
-      const sees = far < seen.to && view.intersectsBox(box);
-      solid.castShadow = joined.casts > 0 && far < SHADES;
+      if (moved || cell.up!.fresh) (cell.hidden = far < seen.to && HIDES && rows.hides(box)), (cell.up!.fresh = false);
+      const sees = far < seen.to && !cell.hidden && view.intersectsBox(box);
+      // (What throws a shadow from behind a row of houses throws it on the row.)
+      solid.castShadow = joined.casts > 0 && far < SHADES && !cell.hidden;
       solid.visible = sees || solid.castShadow;
       // (One that is there for its shadow alone has nothing of itself drawn.)
       joined.solid.setDrawRange(0, sees ? Infinity : -1);
@@ -295,11 +344,12 @@ export async function makeDress({ land, base, light, obstacles }: ValleyAsks): P
     update(eye, dt, spare) {
       const began = performance.now();
       const left = () => spare - (performance.now() - began);
+      const moved = rows.look(eye.x, eye.y, eye.z);
       for (const cell of up) if (farTo(cell, eye) > reachTo(cell, eye) + KEEPS) letGo(cell);
       let next = wanted(eye, spare);
       // (Whatever a frame has to spare, one step is done in it: a slow phone gets there too.)
       for (let steps = 0; making || next.cell; steps++) {
-        if (!making) making = { cell: next.cell!, next: 0, solid: [], from: new Map() };
+        if (!making) making = { cell: next.cell!, next: 0, solid: [], from: new Map(), pools: [] };
         if (steps && left() < costs()) break;
         const { cell } = making;
         if (!step()) continue;
@@ -311,14 +361,13 @@ export async function makeDress({ land, base, light, obstacles }: ValleyAsks): P
         }
       }
       last = next;
-      show(eye, dt);
+      show(eye, dt, moved);
       if (poolsStale && airUniforms.uLamp.value > 0) {
         poolsStale = false;
-        const near = [...up].sort((a, b) => farTo(a, eye) - farTo(b, eye));
-        pools.set(near.flatMap((cell) => cell.up!.pools));
+        pools.set([...up].flatMap((cell) => cell.up!.pools));
       }
       // (While the sun is still on the street its light is laid over by the lamps' only a little.)
-      pools.update(dt, airUniforms.uLamp.value * (0.32 + 0.68 * airUniforms.uNight.value));
+      pools.update(dt, airUniforms.uLamp.value * (0.32 + 0.68 * airUniforms.uNight.value), eye);
       return next.waiting > 0;
     },
     counts: () => {
@@ -357,6 +406,7 @@ export async function makeDress({ land, base, light, obstacles }: ValleyAsks): P
         things: new Things(),
         posts: obstacles.nearPosts,
         footprints: [],
+        felt: true,
         drive,
         pieces,
         dust,
@@ -393,11 +443,34 @@ export async function makeDress({ land, base, light, obstacles }: ValleyAsks): P
         }
       }
       breaking?.mend();
-      for (const cell of cells.values()) cell.gone.clear();
+      for (const cell of byStreet.values()) cell.gone.clear();
+      // (A cell that is half built has been told already what was broken in it: it is begun again.)
+      if (making) {
+        maker.clear();
+        making = null;
+      }
       poolsStale = true;
+    },
+    tall(x, z, walls) {
+      for (const cell of up)
+        for (const { thing, block } of cell.up!.tall) {
+          // (Not while the car is under it or just out from under it: the camera would be pulled right up to the car.)
+          const far = Math.hypot(block.x - x, block.z - z);
+          if (!thing.broken && far < block.halfW + 14 && far > block.halfD + CLEAR_OF) walls.push(block);
+        }
     },
     onBroke,
   };
+}
+
+/** A scaffold among the things of a cell: boards held up by poles taller than the camera. The box it takes up, from the wall behind it to its outer poles. */
+function scaffoldIn(thing: Thing, things: Thing[]): { thing: Thing; block: Block } | null {
+  if (thing.low < 2 || !thing.parts.some((part) => part.kind === 'bench')) return null;
+  const poles = things.filter((each) => each.of === thing && each.holds && each.parts[0].n[0] > 3);
+  if (poles.length < 2) return null;
+  const [a, b] = [poles[0], poles[poles.length - 1]];
+  const [x, z] = [(a.x + b.x) / 2, (a.z + b.z) / 2];
+  return { thing, block: { x: (x + thing.x) / 2, z: (z + thing.z) / 2, halfW: Math.hypot(b.x - a.x, b.z - a.z) / 2, halfD: Math.hypot(x - thing.x, z - thing.z) / 2, angle: Math.atan2(a.z - b.z, b.x - a.x), tall: true } };
 }
 
 /** How far it is from the eye to the nearest side of a cell, metres. */

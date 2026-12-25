@@ -50,6 +50,11 @@ export interface RoadAt {
 }
 
 const BOX = 24;
+/** Over how many metres a deck comes to the height of what it lies against, at its end and at its side. */
+const BLEND_END = 2;
+const BLEND_SIDE = 0.8;
+/** The most it comes down for that: under the rest of a bridge there is only air. */
+const BLEND_MOST = 0.09;
 /** The widest search `roadAt` can make: the longest distance from a road's middle line. */
 export const ROAD_REACH = 40;
 
@@ -173,15 +178,53 @@ export class ValleyLand {
     if (!at || at.far > at.road.width / 2 + ValleyLand.RAIL) return null;
     // (It ends square across the road, where the bridge does, and not in a half circle beyond.)
     const { road, i, t } = at;
-    const bridge = (k: number) => k >= 0 && k + 1 < road.x.length && (road.on[k] === ON_BRIDGE || road.on[k + 1] === ON_BRIDGE);
-    return (t === 0 && !bridge(i - 1)) || (t === 1 && !bridge(i + 1)) ? null : at.y;
+    return (t === 0 && !this.decked(road, i - 1)) || (t === 1 && !this.decked(road, i + 1)) ? null : at.y;
   }
 
-  /** What a car at this height drives on: the land, or the deck of a bridge if the car is not under it. */
+  /**
+   * What a car at this height drives on: the land, or the deck of a bridge if the car is not under it.
+   *
+   * The land is kept a few centimetres under the end of every deck, and two decks that meet are not quite of one height.
+   * The planks may show such an edge, but a wheel must not fall down it: near its end and its sides a deck comes to the
+   * height of what it lies against, so that there is no step anywhere.
+   */
   ground(x: number, z: number, from: number): number {
     const land = this.height(x, z);
-    const deck = this.deck(x, z);
-    return deck !== null && deck > land - 0.6 && from > deck - 0.9 ? Math.max(deck, land - 0.6) : land;
+    const those = this.near.get(Math.floor(x / BOX) * 8192 + Math.floor(z / BOX));
+    if (!those) return land;
+    let on = land;
+    // (The pieces of one road follow one another: of each road only the piece that is nearest has a say.)
+    for (let k = 0; k < those.length; ) {
+      const r = those[k];
+      const road = this.roads[r];
+      const half = road.width / 2 + ValleyLand.RAIL;
+      let [far, i, t] = [half, -1, 0];
+      for (; k < those.length && those[k] === r; k += 2) {
+        const j = those[k + 1];
+        if (road.on[j] !== ON_BRIDGE && road.on[j + 1] !== ON_BRIDGE) continue;
+        const [bx, bz] = [road.x[j + 1] - road.x[j], road.z[j + 1] - road.z[j]];
+        const u = Math.min(1, Math.max(0, ((x - road.x[j]) * bx + (z - road.z[j]) * bz) / (bx * bx + bz * bz || 1)));
+        const d = Math.hypot(x - road.x[j] - bx * u, z - road.z[j] - bz * u);
+        if (d < far) (far = d), (i = j), (t = u);
+      }
+      if (i < 0) continue;
+      const long = Math.hypot(road.x[i + 1] - road.x[i], road.z[i + 1] - road.z[i]);
+      const end = Math.min(this.decked(road, i - 1) ? BLEND_END : t * long, this.decked(road, i + 1) ? BLEND_END : (1 - t) * long);
+      if (end <= 0) continue;
+      const deck = road.y[i] + (road.y[i + 1] - road.y[i]) * t;
+      if (deck <= land - 0.6 || from <= deck - 0.9) continue;
+      const share = Math.min(1, end / Math.min(BLEND_END, long), (half - far) / BLEND_SIDE);
+      const here = deck - Math.min(BLEND_MOST, deck - on) * (1 - share);
+      // (Over the land the deck counts even where a clod stands higher; of two decks the upper one.)
+      on = on === land ? here : Math.max(on, here);
+    }
+    return on;
+  }
+  /** Whether this piece of a road is a deck: on a round road the piece before the first is the last. */
+  private decked(road: ValleyRoad, k: number): boolean {
+    const last = road.x.length - 1;
+    const i = road.round ? (k + last) % last : k;
+    return i >= 0 && i < last && (road.on[i] === ON_BRIDGE || road.on[i + 1] === ON_BRIDGE);
   }
 }
 

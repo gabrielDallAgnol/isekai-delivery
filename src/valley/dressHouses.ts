@@ -5,12 +5,12 @@ import { bales, barrel, bench, broom, bucket, cask, casks, crates, DYES, firewoo
 import type { Thing } from '../town/things';
 import { cedarBall, clothAwning, counter, dryingFloor, hitchingRail, jar, leanTo, longCloths, poles, reedScreen, sandals, sawhorse, shapeOf, sideSign, tubStack, type Goods } from './dressHousesKinds';
 import { houseTimber, placeOf, storeTimber } from './dressHousesTimber';
-import { PALE, slight } from './dressStreetShapes';
+import { disc, PALE, slight } from './dressStreetShapes';
 import { baskets, lampion, umbrellas } from './dressStreetThings';
 import type { DressItem, MakeItems } from './dressing';
 import { baysOn } from './housesAtlas';
 import { diceAt, type Lot, type Quarter } from './housesPlan';
-import { clothInset, endWalls, FOOT, frontWalls, openEnd, PENT, roofOf, type Drawn } from './housesShape';
+import { clothInset, endWalls, FOOT, frontWalls, hipped, openEnd, PENT, PENT_OUT, roofOf, type Drawn } from './housesShape';
 import type { ValleyLand } from './valleyLand';
 
 /**
@@ -47,6 +47,8 @@ class Front {
   readonly roll: () => number;
   private at: THREE.Matrix4 | null = null;
   private taken: Array<[number, number]> = [];
+  /** The ground that is stood on: from where to where along the wall, and how far out from it. */
+  readonly stood: Array<[from: number, to: number, out: number]> = [];
   constructor(
     private land: ValleyLand,
     readonly lot: Lot,
@@ -106,6 +108,7 @@ class Front {
    */
   stand(weighs: number, x: number, out: number, radius: number, make: (b: TownBuilder, at: THREE.Matrix4) => void, turn = 0, ahead = 0, of: Thing | null = null): void {
     this.weighs += weighs;
+    this.stood.push([x - radius, x + radius, out + ahead + Math.min(radius, 0.48)]);
     const { b, solid } = this;
     if (!b) return;
     const place = this.ground(x, out, turn);
@@ -141,10 +144,15 @@ const dyeOf = (t: number) => DYES[Math.min(3, Math.floor(t * 4))];
 
 const lamps = (f: Front, count: number, size = 1): void => {
   // (Always from the same end of the house and as far apart, whatever else it has.)
-  for (let i = 0; i < count; i++) f.hang(WEIGHS.lamp, 0.55 + i * (count > 2 ? 0.95 : f.long - 1.1), f.over - 0.02, 0.06, (b, at) => lampion(b, at, size));
+  // Beside a shop's cloth, and never before it: there is room for one at each end.
+  const cloth = f.lot.cloth !== undefined;
+  const first = cloth ? Math.min(0.55, clothInset(f.lot) - 0.24 * size) : 0.55;
+  for (let i = 0; i < (cloth ? Math.min(2, count) : count); i++) f.hang(WEIGHS.lamp, first + i * (count > 2 && !cloth ? 0.95 : f.long - 2 * first), f.over - 0.02, 0.06, (b, at) => lampion(b, at, size));
 };
 const sign = (f: Front): void => {
-  const [dye, shape, coloured] = [dyeOf(f.roll()), shapeOf(f.roll()), f.roll() < 0.45];
+  const [dye, shape, some] = [dyeOf(f.roll()), shapeOf(f.roll()), f.roll() < 0.45];
+  // (A red round on a pale board would be a flag and no shop's sign: then it is a pale round on red, as on the curtains.)
+  const coloured = some || (shape === 'disc' && (dye === MADDER || dye === PERSIMMON));
   f.hang(WEIGHS.sign, f.long - 1.02, 0, f.lot.floors > 1 ? -1.55 : 0.05, (b, at) => sideSign(b, at, dye, shape, coloured));
 };
 const goodsOn = (f: Front, goods: Goods, most = 2): void => {
@@ -180,6 +188,7 @@ const roofed = (f: Front, cloth: boolean): boolean => {
   const out = Math.min(f.room - 0.12, 2.05);
   const dye = dyeOf(f.roll());
   f.weighs += cloth ? WEIGHS.awning : WEIGHS.lean;
+  f.stood.push([(f.long - wide) / 2, (f.long + wide) / 2, out + 0.2]);
   if (f.b) {
     const at = f.ground(f.long / 2, 0);
     const high = f.eave - at.elements[13] - 0.06;
@@ -300,7 +309,8 @@ const STORIES: Partial<Record<Quarter, Array<[number, Story]>>> = {
     [1.6, (f) => {
       // Sandals and hats for the road.
       const x = Math.min(f.long - 1.6, f.long * 0.6);
-      f.hang(WEIGHS.sandals, x, f.over - 0.2, 0.12, (b, at) => sandals(b, at, 2.6));
+      // (Not before a curtain, whose marks they would hide.)
+      if (f.lot.cloth === undefined) f.hang(WEIGHS.sandals, x, f.over - 0.2, 0.12, (b, at) => sandals(b, at, 2.6));
       goodsOn(f, 'boxes', 1);
       seat(f, false);
     }],
@@ -390,29 +400,36 @@ function roomAt(land: ValleyLand, wall: Drawn): number {
   return at.road.width < 10 ? Math.max(SLIM, Math.min(2.6, edge)) : Math.min(2.6, edge + 1.2);
 }
 
+/** How far the lowest eave of a house's front comes out. */
+const eaveOut = (lot: Lot): number => (lot.floors > 1 ? PENT_OUT : lot.over);
+/** What a house has before its front, told by its own dice. */
+function frontOf(lot: Lot, land: ValleyLand, dice: () => number, b: TownBuilder | null, solid: Circle[]): Front {
+  const f = new Front(land, lot, frontWalls(lot)[0], lot.level + (lot.floors > 1 ? PENT : lot.eave), eaveOut(lot), b, solid);
+  if (lot.kind === 'wall') FENCE(f);
+  else if (lot.face === 'store') STORE(f);
+  else {
+    const stories = STORIES[lot.quarter]!;
+    let t = dice() * stories.reduce((sum, [often]) => sum + often, 0);
+    (stories.find(([often]) => (t -= often) < 0) ?? stories[0])[1](f);
+  }
+  return f;
+}
+/** Where something slight, a cane, can stand before a house: how far out it clears the eave, and whether the house has left that place free, `x` metres along its front from the left. */
+export function caneAt(lot: Lot, land: ValleyLand, x: number): { out: number; free: boolean } {
+  const out = eaveOut(lot) + 0.14;
+  if (!worn(lot)) return { out, free: true };
+  const { stood } = frontOf(lot, land, diceAt(lot.x[0], lot.z[0], 41), null, []);
+  return { out, free: stood.every(([from, to, far]) => x < from - 0.12 || x > to + 0.12 || out > far + 0.12) };
+}
+
 /** Tell a house's stories: with a builder they are built, without one only weighed. */
 function dress(lot: Lot, land: ValleyLand, b: TownBuilder | null, solid: Circle[]): number {
   const dice = diceAt(lot.x[0], lot.z[0], 41);
-  const wall = frontWalls(lot)[0];
-  const eave = lot.level + (lot.floors > 1 ? PENT : lot.eave);
-  const over = lot.floors > 1 ? 0.95 : lot.over;
-  const front = () => new Front(land, lot, wall, eave, over, b, solid);
-  if (lot.kind === 'wall') {
-    const f = front();
-    FENCE(f);
-    return f.weighs;
-  }
-  if (lot.face === 'store') {
-    const f = front();
-    STORE(f);
-    return f.weighs + storeTimber(lot, b);
-  }
+  const f = frontOf(lot, land, dice, b, solid);
+  if (lot.kind === 'wall') return f.weighs;
+  if (lot.face === 'store') return f.weighs + storeTimber(lot, b);
+  const { wall, eave } = f;
   let weighs = houseTimber(lot, b);
-  const stories = STORIES[lot.quarter]!;
-  let t = dice() * stories.reduce((sum, [often]) => sum + often, 0);
-  const told = stories.find(([often]) => (t -= often) < 0) ?? stories[0];
-  const f = front();
-  told[1](f);
   // (Its cloth has the house's mark on it, in white.)
   if (lot.cloth !== undefined) {
     const inset = clothInset(lot);
@@ -420,7 +437,7 @@ function dress(lot: Lot, land: ValleyLand, b: TownBuilder | null, solid: Circle[
     const [out, high] = [lot.floors > 1 ? 0.7 : 0.6, eave - 0.4];
     for (const k of [1, 2, 3, 4]) {
       f.weighs += WEIGHS.crest;
-      if (b) slight(b, new THREE.CircleGeometry(Math.min(0.17, strip * 0.32), 12), PALE(b), within(placeOf(wall), inset + (k + 0.5) * strip, out + 0.012, 0, high));
+      if (b) slight(b, disc(Math.min(0.17, strip * 0.32), 12), PALE(b), within(placeOf(wall), inset + (k + 0.5) * strip, out + 0.012, 0, high));
     }
   }
   weighs += f.weighs;
@@ -431,7 +448,7 @@ function dress(lot: Lot, land: ValleyLand, b: TownBuilder | null, solid: Circle[
     SIDE(s);
     weighs += s.weighs;
   }
-  if (lot.cover !== 'thatch' && lot.deep > 8 && (lot.quarter === 'merchants' || lot.quarter === 'craftsmen') && dice() < 0.09) {
+  if (lot.cover !== 'thatch' && lot.deep > 8 && (lot.quarter === 'merchants' || lot.quarter === 'craftsmen') && !hipped(lot, 0) && !hipped(lot, 1) && dice() < 0.09) {
     weighs += WEIGHS.floor;
     const back = lot.deep * 0.24;
     const x = lot.wide * (0.35 + 0.3 * dice());

@@ -65,16 +65,27 @@ interface Spot {
 const LANTERN = new THREE.Color(1.0, 0.5, 0.17);
 const SCREEN = new THREE.Color(1.0, 0.6, 0.24);
 
-/** How a pool is painted, across (-1 to 1) and out: round under a lantern, a fan before a screen. */
+/**
+ * What the paper of a lit lantern is multiplied by in the valley (valley/dressKit.ts). Red stops at its most whatever is
+ * asked of it, and every bit more of green only turns the paper from orange to lemon: so there is little green in it.
+ */
+export const LIT_PAPER = 'vec3(1.4, 0.19, 0.03)';
+
+/** How a pool is painted, across (-1 to 1) and out: round under a lantern (drawn out by `vLong` under a rope of them), a fan before a screen. */
 const POOL_LIGHT = /* glsl */ `
   uniform vec3 uLantern, uScreen;
+  #ifdef ROPES
+    varying float vLong;
+  #else
+    const float vLong = 0.0;
+  #endif
   varying vec2 vAt;
   varying vec2 vLight;
   void main() {
     float a;
     if (vLight.y < 0.5) {
       // Under a lantern: round, a brighter middle with an edge to it, and the rest falling away.
-      float far = length(vAt);
+      float far = length(vec2(max(abs(vAt.x) - vLong, 0.0), vAt.y));
       a = 0.7 * pow(max(1.0 - far, 0.0), 1.5) + 0.3 * (1.0 - smoothstep(0.3, 0.38, far));
     } else {
       // Before a screen: a fan that widens as it goes out, brightest at the wall's foot.
@@ -337,9 +348,11 @@ export interface Pool {
   z: number;
   /** The way its light goes out, one unit long, or nothing if it goes all ways. */
   out: { x: number; z: number } | null;
-  /** Half its width; and how far out a fan before a screen reaches (0: a round pool under a lantern). */
+  /** Half its width; and how far out a fan before a screen reaches (0: a pool under a lantern or a rope of them). */
   half: number;
   reach: number;
+  /** Half its depth, for a pool under a rope: it is round at both ends and as long as `half` says. Left out, a pool is round. */
+  deep?: number;
   bright: number;
   /** The ground's height at its four corners: near and far on the one side, near and far on the other. */
   heights: [number, number, number, number];
@@ -352,10 +365,45 @@ export function poolOf(lamp: Lamp, out: Pool['out'], ground: (x: number, z: numb
   return laidOn({ x: lamp.x + (out?.x ?? 0) * 0.7, z: lamp.z + (out?.z ?? 0) * 0.7, out, half: 3.3 * big, reach: 0, bright: 0.8 * big, thing: lamp.thing }, ground);
 }
 
+/** How near to each other lanterns hang whose light is one pool, as a share of how far the light of one reaches. */
+const ONE_ROPE = 1.1;
+/** How far one may hang out of line with the others, metres. */
+const IN_LINE = 1;
+
+/**
+ * The pools of lanterns that were hung together. Those in a line and close to each other have ONE pool between them, as
+ * long as their rope and no brighter than one lantern's: laid one on the other their rounds added up to a flat yellow
+ * band, and filled the room there is for pools. `out` says of a lantern which way the wall it hangs at looks.
+ */
+export function poolsOf(lamps: readonly Lamp[], out: (lamp: Lamp) => Pool['out'], ground: (x: number, z: number) => number): Pool[] {
+  const all: Pool[] = [];
+  for (let from = 0, to = 0; from < lamps.length; from = to) {
+    const first = lamps[from];
+    const one = poolOf(first, out(first), ground);
+    // The line is the one through the first two; whoever comes next hangs on it, or a new one begins.
+    let [ux, uz, long] = [0, 0, 0];
+    for (to = from + 1; to < lamps.length; to++) {
+      const next = lamps[to];
+      const last = lamps[to - 1];
+      const gap = Math.hypot(next.x - last.x, next.z - last.z);
+      if (next.thing !== first.thing || gap > one.half * ONE_ROPE) break;
+      const [dx, dz] = [next.x - first.x, next.z - first.z];
+      const far = Math.hypot(dx, dz);
+      if (!long && far > 0.3) [ux, uz] = [dx / far, dz / far];
+      if (Math.abs(dx * uz - dz * ux) > IN_LINE || dx * ux + dz * uz < long) break;
+      long = dx * ux + dz * uz;
+    }
+    if (long < 0.3) all.push(one);
+    else all.push(laidOn({ ...one, x: one.x + (ux * long) / 2, z: one.z + (uz * long) / 2, out: { x: -uz, z: ux }, half: one.half + long / 2, deep: one.half }, ground));
+  }
+  return all;
+}
+
 /** Lay a pool on the ground: its corners take the ground's height, and all of it is lifted by as much as the ground stands up between them. */
 export function laidOn(pool: Omit<Pool, 'heights'>, ground: (x: number, z: number) => number): Pool {
   const out = pool.out ?? { x: 0, z: 1 };
-  const [from, to] = pool.reach ? [-0.15, pool.reach] : [-pool.half, pool.half];
+  const deep = pool.deep ?? pool.half;
+  const [from, to] = pool.reach ? [-0.15, pool.reach] : [-deep, deep];
   const at = (side: number, far: number) => ground(pool.x + out.z * side * pool.half + out.x * far, pool.z - out.x * side * pool.half + out.z * far);
   const corners = [at(-1, from), at(-1, to), at(1, from), at(1, to)];
   let lift = 0;
@@ -368,13 +416,26 @@ export function laidOn(pool: Omit<Pool, 'heights'>, ground: (x: number, z: numbe
 
 export interface LoosePools {
   mesh: THREE.Mesh;
-  /** These are the pools there are now (as many as there is room for: the first ones). */
+  /** These are the pools there are now. */
   set(pools: Pool[]): void;
-  /** Once a frame. */
-  update(dt: number, strength: number): void;
+  /** Once a frame: how strong they are, where the eye is, and the way it looks along the ground, one long. */
+  update(dt: number, strength: number, eye: { x: number; z: number; dx: number; dz: number }): void;
+  /** How many are laid down, and how far off the last of them is lit. */
+  counts(): { laid: number; seen: number };
 }
 
-/** Room for so many pools at once, all of them one thing to draw: one small sheet of squares, laid down once for each. `seen` is how far off they are lit. */
+/** The pools to lay down are chosen again when the eye has gone this far, metres, or turned this much (the cosine of 6 degrees). */
+const CHOSEN_FOR = 2;
+const CHOSEN_TURN = 0.9945;
+/** When there is room for pools further off again, their light comes this fast, metres a second. */
+const REACHES_OUT = 25;
+
+/**
+ * Room for so many pools at once, all of them one thing to draw: one small sheet of squares, laid down once for each.
+ * `seen` is how far off they are lit, at most. What is wholly behind the eye is left out, and of the rest the nearest are
+ * taken. If there are more than there is room for, the light of all of them ends where the first that was left out begins:
+ * so whatever is taken in as the car comes nearer is still dark when it is, and nothing is seen to be switched on.
+ */
 export function makeLoosePools(most: number, seen: number): LoosePools {
   const sheet = new THREE.PlaneGeometry(1, 1, 3, 4);
   const shape = new THREE.InstancedBufferGeometry();
@@ -393,7 +454,12 @@ export function makeLoosePools(most: number, seen: number): LoosePools {
       name: 'Light_Pools_loose',
       transparent: true,
       depthWrite: false,
-      blending: THREE.AdditiveBlending,
+      // (Not simply added: the brighter the ground already is, the less is laid on it, so it never goes past white and
+      // what is drawn on sunlit ground is still there under the light.)
+      blending: THREE.CustomBlending,
+      blendSrc: THREE.OneMinusDstColorFactor,
+      blendDst: THREE.OneFactor,
+      defines: { ROPES: '' },
       side: THREE.DoubleSide,
       polygonOffset: true,
       polygonOffsetFactor: -3,
@@ -406,18 +472,22 @@ export function makeLoosePools(most: number, seen: number): LoosePools {
         uniform float uPools, uLightTime, uSeen;
         varying vec2 vAt;
         varying vec2 vLight;
+        varying float vLong;
         void main() {
           float u = position.x * 2.0;
           float v = position.y + 0.5;
           float under = step(light.w, 0.01);
           vec2 way = light.xy;
           float side = u * stands.z * mix(1.0 + 0.35 * v, 1.0, under);
-          float far = mix(-0.15 + v * light.w, (v * 2.0 - 1.0) * stands.z, under);
+          float far = mix(-0.15 + v * light.w, (v * 2.0 - 1.0) * -light.w, under);
           vec3 at = vec3(stands.x + way.y * side + way.x * far, mix(mix(corners.x, corners.y, v), mix(corners.z, corners.w, v), position.x + 0.5), stands.y - way.x * side + way.y * far);
-          vAt = vec2(u, mix(v, v * 2.0 - 1.0, under));
+          // (Under a lantern it is measured in half depths, so that a long pool is as round at its ends as a short one.)
+          float times = mix(1.0, stands.z / max(-light.w, 0.1), under);
+          vLong = times - 1.0;
+          vAt = vec2(u * times, mix(v, v * 2.0 - 1.0, under));
           vec4 seen = viewMatrix * vec4(at, 1.0);
           float flame = 0.93 + 0.07 * sin(uLightTime * (5.0 + 4.0 * light.z) + light.z * 50.0) * sin(uLightTime * 2.3 + light.z * 21.0);
-          float bright = stands.w * uPools * mix(1.0, flame, under) * (1.0 - smoothstep(uSeen * 0.6, uSeen, -seen.z));
+          float bright = stands.w * uPools * mix(1.0, flame, under) * (1.0 - smoothstep(uSeen * 0.6, uSeen, length(seen.xyz)));
           vLight = vec2(bright, 1.0 - under);
           // (One too far off to be seen is folded away.)
           gl_Position = bright < 0.004 ? vec4(0.0, 0.0, 2.0, 1.0) : projectionMatrix * seen;
@@ -429,27 +499,63 @@ export function makeLoosePools(most: number, seen: number): LoosePools {
   mesh.frustumCulled = false;
   mesh.renderOrder = 1;
   mesh.visible = false;
+  const [stands, corners, light] = parts;
+  let all: Pool[] = [];
+  let stale = false;
+  const chosen = { x: NaN, z: NaN, dx: 0, dz: 0 };
+  /** How far off the light may reach with what is laid down now. */
+  let room = seen;
+  const nearest: Array<{ pool: Pool; far: number }> = [];
+  const choose = ({ x, z, dx, dz }: { x: number; z: number; dx: number; dz: number }) => {
+    let found = 0;
+    for (const pool of all) {
+      if (pool.thing?.broken) continue;
+      const wide = Math.max(Math.hypot(pool.half, pool.deep ?? (pool.reach ? 0 : pool.half)), pool.reach);
+      const [px, pz] = [pool.x - x, pool.z - z];
+      if (px * dx + pz * dz < -wide - CHOSEN_FOR) continue;
+      const far = Math.hypot(px, pz) - wide;
+      if (far > seen + CHOSEN_FOR) continue;
+      if (found === nearest.length) nearest.push({ pool, far });
+      else Object.assign(nearest[found], { pool, far });
+      found++;
+    }
+    nearest.length = found;
+    if (found > most) nearest.sort((a, b) => a.far - b.far);
+    room = found > most ? Math.min(seen, nearest[most].far - CHOSEN_FOR) : seen;
+    const count = Math.min(most, found);
+    for (let k = 0; k < count; k++) {
+      const { pool } = nearest[k];
+      stands.setXYZW(k, pool.x, pool.z, pool.half, pool.bright);
+      corners.setXYZW(k, ...pool.heights);
+      light.setXYZW(k, pool.out?.x ?? 0, pool.out?.z ?? 1, Math.abs((Math.sin(pool.x * 12.9898 + pool.z * 7.233) * 43758.5453) % 1), pool.reach || -(pool.deep ?? pool.half));
+    }
+    shape.instanceCount = count;
+    for (const each of parts) {
+      each.clearUpdateRanges();
+      each.addUpdateRange(0, count * 4);
+      each.needsUpdate = true;
+    }
+    // (After a jump there is nothing to come slowly.)
+    if (!(Math.hypot(x - chosen.x, z - chosen.z) < 30)) uniforms.uSeen.value = room;
+    Object.assign(chosen, { x, z, dx, dz });
+  };
   return {
     mesh,
     set(pools) {
-      const [stands, corners, light] = parts;
-      let count = 0;
-      for (const pool of pools) {
-        if (count === most) break;
-        if (pool.thing?.broken) continue;
-        stands.setXYZW(count, pool.x, pool.z, pool.half, pool.bright);
-        corners.setXYZW(count, ...pool.heights);
-        light.setXYZW(count, pool.out?.x ?? 0, pool.out?.z ?? 1, Math.abs((Math.sin(pool.x * 12.9898 + pool.z * 7.233) * 43758.5453) % 1), pool.reach);
-        count++;
-      }
-      shape.instanceCount = count;
-      for (const each of parts) each.needsUpdate = true;
+      all = pools;
+      stale = true;
     },
-    update(dt, strength) {
+    update(dt, strength, eye) {
       uniforms.uPools.value = strength;
       uniforms.uLightTime.value += dt;
+      if (strength > 0.002 && (stale || !(Math.hypot(eye.x - chosen.x, eye.z - chosen.z) < CHOSEN_FOR) || eye.dx * chosen.dx + eye.dz * chosen.dz < CHOSEN_TURN)) {
+        stale = false;
+        choose(eye);
+      }
+      uniforms.uSeen.value = Math.min(room, uniforms.uSeen.value + REACHES_OUT * dt);
       mesh.visible = shape.instanceCount > 0 && strength > 0.002;
     },
+    counts: () => ({ laid: shape.instanceCount, seen: uniforms.uSeen.value }),
   };
 }
 

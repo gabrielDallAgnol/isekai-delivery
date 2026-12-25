@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { TownBuilder } from '../town/builder';
 import { baysOn } from './housesAtlas';
 import type { Lot } from './housesPlan';
-import { alike, endWalls, FOOT, frontWalls, openEnd, PENT, PENT_OUT, pastEnd, roofOf, thick, type Drawn } from './housesShape';
+import { alike, endWalls, FOOT, frontWalls, hipped, openEnd, PENT, PENT_OUT, pastEnd, roofOf, thick, type Drawn } from './housesShape';
 
 /**
  * The timber that stands out from a wall when the car is near: posts, sills, slats, the boards of the eaves. Each piece
@@ -14,46 +14,83 @@ import { alike, endWalls, FOOT, frontWalls, openEnd, PENT, PENT_OUT, pastEnd, ro
 type Tone = 'frame' | 'slat' | 'ink' | 'stone' | 'board';
 type P = [number, number, number];
 
-/** Flat faces in one wall's own place: x along the wall from its left, y the height in the world, z out from it. Without a list to fill it only counts. */
+/** The corners of one tone's faces: lists that stay as long as they ever had to be, and are filled again for the next wall. */
+interface Tones {
+  position: Float32Array;
+  normal: Float32Array;
+  index: Uint16Array;
+  /** The numbers of `position` in use. */
+  length: number;
+  geo: THREE.BufferGeometry;
+}
+const roomFor = (corners: number): Omit<Tones, 'geo' | 'length'> => ({ position: new Float32Array(corners * 3), normal: new Float32Array(corners * 3), index: new Uint16Array(corners * 1.5) });
+const SETS = Object.fromEntries((['frame', 'slat', 'ink', 'stone', 'board'] as const).map((tone) => [tone, { ...roomFor(1024), length: 0, geo: new THREE.BufferGeometry() }])) as Record<Tone, Tones>;
+
+/**
+ * Flat faces in one wall's own place: x along the wall from its left, y the height in the world, z out from it. Without a
+ * builder to come it only counts. One wall at a time: what is not given away before the next is begun is gone. (This is
+ * half of all there is to build in a street, so nothing is made here that would have to be cleaned up behind it.)
+ */
 class Faces {
   triangles = 0;
-  private sets = new Map<Tone, { position: number[]; normal: number[]; index: number[] }>();
-  constructor(private real: boolean) {}
+  constructor(private real: boolean) {
+    for (const tone in SETS) SETS[tone as Tone].length = 0;
+  }
   quad(tone: Tone, a: P, b: P, c: P, d: P): void {
     this.triangles += 2;
-    if (!this.real) return;
-    let set = this.sets.get(tone);
-    if (!set) this.sets.set(tone, (set = { position: [], normal: [], index: [] }));
-    const [ex, ey, ez, fx, fy, fz] = [c[0] - a[0], c[1] - a[1], c[2] - a[2], d[0] - b[0], d[1] - b[1], d[2] - b[2]];
-    const [nx, ny, nz] = [ey * fz - ez * fy, ez * fx - ex * fz, ex * fy - ey * fx];
-    const long = Math.hypot(nx, ny, nz) || 1;
-    const i = set.position.length / 3;
-    set.position.push(...a, ...b, ...c, ...d);
-    for (let k = 0; k < 4; k++) set.normal.push(nx / long, ny / long, nz / long);
-    set.index.push(i, i + 1, i + 2, i, i + 2, i + 3);
+    if (this.real) this.four(tone, a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], d[0], d[1], d[2]);
+  }
+  private four(tone: Tone, ax: number, ay: number, az: number, bx: number, by: number, bz: number, cx: number, cy: number, cz: number, dx: number, dy: number, dz: number): void {
+    const set = SETS[tone];
+    const o = set.length;
+    if (o + 12 > set.position.length) {
+      const wider = roomFor((set.position.length / 3) * 2);
+      for (const list of ['position', 'normal', 'index'] as const) wider[list].set(set[list]);
+      Object.assign(set, wider);
+    }
+    const { position: p, normal: n, index } = set;
+    p[o] = ax, p[o + 1] = ay, p[o + 2] = az;
+    p[o + 3] = bx, p[o + 4] = by, p[o + 5] = bz;
+    p[o + 6] = cx, p[o + 7] = cy, p[o + 8] = cz;
+    p[o + 9] = dx, p[o + 10] = dy, p[o + 11] = dz;
+    const ex = cx - ax, ey = cy - ay, ez = cz - az;
+    const fx = dx - bx, fy = dy - by, fz = dz - bz;
+    const nx = ey * fz - ez * fy, ny = ez * fx - ex * fz, nz = ex * fy - ey * fx;
+    const long = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+    for (let k = o; k < o + 12; k += 3) (n[k] = nx / long), (n[k + 1] = ny / long), (n[k + 2] = nz / long);
+    const [i, at] = [o / 3, o / 2];
+    index[at] = index[at + 3] = i;
+    index[at + 1] = i + 1;
+    index[at + 2] = index[at + 4] = i + 2;
+    index[at + 5] = i + 3;
+    set.length = o + 12;
   }
   /**
    * A piece from x0 to x1 and y0 to y1 that stands `out` from the wall (or from `from`): its front, and those of its
    * sides that are asked for: l, r, t, b in its own tone, and L, R, B in ink.
    */
   piece(tone: Tone, x0: number, x1: number, y0: number, y1: number, out: number, sides = '', from = 0): void {
-    if (!this.real) return void (this.triangles += 2 + 2 * sides.length);
-    this.quad(tone, [x0, y0, out], [x1, y0, out], [x1, y1, out], [x0, y1, out]);
-    for (const side of sides) {
+    this.triangles += 2 + 2 * sides.length;
+    if (!this.real) return;
+    this.four(tone, x0, y0, out, x1, y0, out, x1, y1, out, x0, y1, out);
+    for (let k = 0; k < sides.length; k++) {
+      const side = sides[k];
       const of: Tone = side < 'a' ? 'ink' : tone;
-      if (side === 'l' || side === 'L') this.quad(of, [x0, y0, from], [x0, y0, out], [x0, y1, out], [x0, y1, from]);
-      else if (side === 'r' || side === 'R') this.quad(of, [x1, y0, out], [x1, y0, from], [x1, y1, from], [x1, y1, out]);
-      else if (side === 't') this.quad(of, [x0, y1, out], [x1, y1, out], [x1, y1, from], [x0, y1, from]);
-      else this.quad(of, [x0, y0, from], [x1, y0, from], [x1, y0, out], [x0, y0, out]);
+      if (side === 'l' || side === 'L') this.four(of, x0, y0, from, x0, y0, out, x0, y1, out, x0, y1, from);
+      else if (side === 'r' || side === 'R') this.four(of, x1, y0, out, x1, y0, from, x1, y1, from, x1, y1, out);
+      else if (side === 't') this.four(of, x0, y1, out, x1, y1, out, x1, y1, from, x0, y1, from);
+      else this.four(of, x0, y0, from, x1, y0, from, x1, y0, out, x0, y0, out);
     }
   }
   give(b: TownBuilder, at: THREE.Matrix4): void {
-    for (const [tone, { position, normal, index }] of this.sets) {
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
-      geo.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
-      geo.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((position.length / 3) * 2), 2));
-      geo.setIndex(index);
+    for (const name in SETS) {
+      const tone = name as Tone;
+      const { position, normal, index, length, geo } = SETS[tone];
+      if (!length) continue;
+      // (The builder copies what it is given, so these are only looks into the lists.)
+      geo.setAttribute('position', new THREE.BufferAttribute(position.subarray(0, length), 3));
+      geo.setAttribute('normal', new THREE.BufferAttribute(normal.subarray(0, length), 3));
+      geo.setIndex(new THREE.BufferAttribute(index.subarray(0, length / 2), 1));
       // (The wall's own colours, and lifted as the wall is, so that a post is no darker in the shade than the drawing of it.)
       const paint = tone === 'frame' ? b.flat(0x66513f, 0.03, 0.18) : tone === 'slat' ? b.flat(0x86654a, 0.02, 0.2) : tone === 'board' ? b.flat(0x8f7156, 0.04, 0.2) : tone === 'stone' ? b.flat(0x8b8680, 0.05, 0.1) : b.flat(0x2a2321, 0);
       b.add(geo, paint, at, 0, false, tone !== 'ink');
@@ -169,10 +206,11 @@ function roofTimber(to: Faces, lot: Lot): void {
   const { ridge } = roofOf(lot);
   const top = ridge + (cover === 'thatch' ? 0.34 : cover === 'tile' ? 0.36 : 0.2);
   const z = -deep / 2;
-  to.quad('ink', [-l * 0.65, top - 0.04, z + 0.03], [wide + r * 0.65, top - 0.04, z + 0.03], [wide + r * 0.65, top + 0.03, z + 0.03], [-l * 0.65, top + 0.03, z + 0.03]);
+  const [x0, x1] = [hipped(lot, 0) ? deep / 2 : -l * 0.65, wide + (hipped(lot, 1) ? -deep / 2 : r * 0.65)];
+  to.quad('ink', [x0, top - 0.04, z + 0.03], [x1, top - 0.04, z + 0.03], [x1, top + 0.03, z + 0.03], [x0, top + 0.03, z + 0.03]);
 }
 
-/** The edges of a gable that stands open: seen in the place of that end's own wall. */
+/** The edges of a gable that stands open, or of the roof that slopes down there instead: seen in the place of that end's own wall. */
 function gableTimber(to: Faces, lot: Lot, side: 0 | 1): void {
   const { edge, ridge } = roofOf(lot);
   const t = thick(lot) + 0.06;
@@ -185,6 +223,7 @@ function gableTimber(to: Faces, lot: Lot, side: 0 | 1): void {
     const [a, b] = x(d0) < x(d1) ? [[x(d0), h0], [x(d1), h1]] : [[x(d1), h1], [x(d0), h0]];
     to.quad('ink', [a[0], a[1] - t - 0.05, past], [b[0], b[1] - t - 0.05, past], [b[0], b[1] - t + 0.02, past], [a[0], a[1] - t + 0.02, past]);
   };
+  if (hipped(lot, side)) return strip(-lot.over, edge, back, edge + lot.pitch * (lot.over - 0.5));
   strip(-lot.over, edge, mid, ridge);
   strip(mid, ridge, back, edge + lot.pitch * (lot.over - 0.5));
   if (lot.cover !== 'tile') return;

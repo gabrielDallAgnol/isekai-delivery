@@ -4,7 +4,7 @@ import { makeDial } from '../car/dial';
 import { makeDust } from '../car/dust';
 import { makeFlames } from '../car/flames';
 import { chosenHandling, chosenSpins } from '../car/handling';
-import { LabDrive } from '../car/labDrive';
+import { LabDrive, type Block } from '../car/labDrive';
 import { poseCar } from '../car/pose';
 import { makeTracks } from '../car/tracks';
 import { Input, wantsTouch, type DriveInput } from '../input';
@@ -70,6 +70,22 @@ const STEEP_FULL = (40 * Math.PI) / 180;
 const STEEP_PULL = 9.81 * 0.5;
 /** The pedals while a card is open: the car is held where it is. */
 const AT_REST: DriveInput = { steer: 0, throttle: 0, brake: 0, handbrake: 1, reset: false };
+/** The car is moved in steps of about this long, seconds. */
+const STEP = 1 / 120;
+/** The car as the drive keeps it out of things: a circle this big (BODY in labDrive.ts), and how near to a thing still counts as touching it. */
+const BODY = 1.25;
+const TOUCHES = 0.06;
+/** Held in a corner below this speed, metres a second, the nose is turned out of it this fast, radians a second. */
+const STUCK_UNDER = 3;
+const TURNS_OUT = 2.6;
+/** After standing there this long, seconds, the car is set back this far, metres, at this speed. */
+const STANDS_FOR = 0.8;
+const SET_BACK = 1.5;
+const SETS_BACK_AT = 3;
+/** Set back this often and still there, it is in a slot between two houses that is narrower than it is: it is put back on the road. */
+const GIVES_UP = 2;
+/** The camera's arm is never longer than this, metres: it is not told of walls further off. */
+const ARM = 14;
 /** How long the page says how to drive, seconds. */
 const HINT = 8;
 
@@ -105,6 +121,84 @@ function halved(car: THREE.Object3D, most: number): void {
       map.needsUpdate = true;
     }
   });
+}
+
+/**
+ * Out of a corner. The drive turns the nose along whatever the car is pressed against, one thing at a time: between two
+ * things (a gate's foot and a house, two houses) each turns it back toward the other, and the car stood there for as long
+ * as the pedal was down. So where it touches two at once and hardly moves, the nose is turned here instead: one turn, away
+ * from both together, to the side that is freer, and to that same side until the car is moving again. If that is not
+ * enough it is set back a little. Called after each step, with the way the nose pointed before it. True: nothing helps.
+ */
+function makeWayOut(drive: LabDrive): (asked: DriveInput, before: number, dt: number) => boolean {
+  /** Which way it is being turned (1 left, -1 right), for how long it has stood, how much further it is to be set back, which way, and how often it was. */
+  let side = 0;
+  let stood = 0;
+  let back = 0;
+  let often = 0;
+  const way = { x: 0, z: 0 };
+  return (asked, before, dt) => {
+    if (asked.throttle < 0.5 || Math.abs(drive.speed) > STUCK_UNDER) {
+      side = stood = back = often = 0;
+      return false;
+    }
+    let touched = 0;
+    let [nx, nz] = [0, 0];
+    for (const post of drive.posts) {
+      const [dx, dz] = [drive.x - post.x, drive.z - post.z];
+      const far = Math.hypot(dx, dz);
+      if (far > post.radius + BODY + TOUCHES || far < 1e-3) continue;
+      touched++;
+      nx += dx / far;
+      nz += dz / far;
+    }
+    for (const block of drive.blocks) {
+      const [dx, dz] = [drive.x - block.x, drive.z - block.z];
+      if (Math.abs(dx) + Math.abs(dz) > (block.halfW + block.halfD + BODY) * 1.5) continue;
+      const [cos, sin] = [Math.cos(block.angle), Math.sin(block.angle)];
+      const [lx, lz] = [dx * cos - dz * sin, dx * sin + dz * cos];
+      const ox = lx - Math.max(-block.halfW, Math.min(block.halfW, lx));
+      const oz = lz - Math.max(-block.halfD, Math.min(block.halfD, lz));
+      const far = Math.hypot(ox, oz);
+      if (far > BODY + TOUCHES) continue;
+      touched++;
+      // (Its middle is in the wall: that is no way out, but it is held.)
+      if (far < 1e-3) continue;
+      nx += (ox * cos + oz * sin) / far;
+      nz += (-ox * sin + oz * cos) / far;
+    }
+    const [sin, cos] = [Math.sin(drive.heading), Math.cos(drive.heading)];
+    const out = Math.hypot(nx, nz);
+    // (Squeezed between two that face each other there is no way out but the one it came by.)
+    if (out > 0.3) (nx /= out), (nz /= out);
+    else [nx, nz] = [sin, cos];
+    if (touched > 1) {
+      if (Math.abs(drive.speed) < 1) stood += dt;
+      const left = -nx * cos + nz * sin;
+      // (Dead square into the corner there is no freer side: the steering says which.)
+      side ||= Math.abs(left) > 0.12 ? Math.sign(left) : -Math.sign(asked.steer) || 1;
+      if (stood > STANDS_FOR) {
+        stood = 0;
+        if (often++ === GIVES_UP) {
+          side = often = 0;
+          return true;
+        }
+        back = SET_BACK;
+      }
+    }
+    if (!side) return false;
+    // (Once it looks well out of the corner it is only driven.)
+    const facing = -nx * sin - nz * cos;
+    if (touched > 1 || back > 0) drive.heading = facing > 0.8 ? before : before + side * TURNS_OUT * dt;
+    if (back <= 0) return false;
+    const far = Math.min(back, SETS_BACK_AT * dt);
+    back -= far;
+    drive.speed = 0;
+    if (touched) (way.x = nx), (way.z = nz);
+    drive.x += way.x * far;
+    drive.z += way.z * far;
+    return false;
+  };
 }
 
 export async function startValleyLab(asks: URLSearchParams): Promise<void> {
@@ -184,7 +278,14 @@ export async function startValleyLab(asks: URLSearchParams): Promise<void> {
   dress?.meet(drive, dust);
   const flames = makeFlames();
   scene.add(flames.mesh);
-  const chase = new Chase({ drive, scene, land: { height: ground }, walls: obstacles.nearBlocks });
+  // (The camera is told only of what it could reach: it works each one out anew every frame.)
+  const walls: Block[] = [];
+  const wallsNear = () => {
+    walls.length = 0;
+    for (const block of obstacles.nearBlocks) if (block.tall && Math.hypot(block.x - drive.x, block.z - drive.z) < block.halfW + block.halfD + ARM) walls.push(block);
+    dress?.tall(drive.x, drive.z, walls);
+  };
+  const chase = new Chase({ drive, scene, land: { height: ground }, walls });
   chase.camera.far = SEES;
   chase.camera.updateProjectionMatrix();
 
@@ -231,6 +332,7 @@ export async function startValleyLab(asks: URLSearchParams): Promise<void> {
     obstacles.gather(x, z);
     drive.place(x, z, heading);
     chase.snap(x, z, heading);
+    wallsNear();
     chase.update(0);
     settle();
   };
@@ -271,32 +373,39 @@ export async function startValleyLab(asks: URLSearchParams): Promise<void> {
   const steady = makeSteady(renderer, light);
   const map = makeValleyMap({ land, drive, base, go });
   document.body.appendChild(map.el);
-  const jobs = makeJobs({ land, lots: lotsOf(land), drive, scene, camera: chase.camera, base, light, car: car.group, mark: (at) => map.mark(at), evening: (on) => (evening = on), go, mend: () => dress?.mend() });
+  const jobs = makeJobs({ land, lots: lotsOf(land), drive, scene, camera: chase.camera, base, light, car: car.group, mark: (at) => map.mark(at), evening: (on) => ((evening = on), relabel()), go, mend: () => dress?.mend() });
   dress?.onBroke.push((what) => jobs.broke(what));
 
-  // ---- The page's few buttons.
+  // ---- The page's few buttons: three that are wanted while driving, large enough for a thumb, and the rest behind a fourth.
   const bar = document.createElement('div');
-  bar.style.cssText = 'position:fixed;left:0;top:0;padding:8px;display:flex;flex-wrap:wrap;gap:5px;font:13px/1.2 ui-sans-serif,system-ui,sans-serif;z-index:3;max-width:calc(100vw - 150px)';
+  bar.style.cssText = 'position:fixed;left:0;top:0;padding:8px;display:flex;flex-wrap:wrap;gap:6px;font:600 14px/1.2 ui-sans-serif,system-ui,sans-serif;z-index:3;max-width:calc(100vw - 150px)';
   bar.style.paddingTop = 'max(8px, env(safe-area-inset-top))';
-  const button = (says: () => string, act: () => void) => {
+  const labels: Array<() => void> = [];
+  /** Every button's words, as things stand: a job changes the hour, too, and a run file the season. */
+  const relabel = () => labels.forEach((write) => write());
+  let more = false;
+  const button = (says: () => string, act: () => void, behind = false) => {
     const b = document.createElement('button');
-    b.style.cssText = 'font:inherit;padding:7px 11px;border-radius:6px;border:0;background:#2a2f3a;color:#fff;cursor:pointer';
-    b.textContent = says();
-    b.onclick = () => (act(), (b.textContent = says()), b.blur());
+    b.style.cssText = 'font:inherit;min-width:44px;height:44px;padding:0 14px;border-radius:8px;border:0;background:#2a2f3a;color:#fff;cursor:pointer;touch-action:manipulation';
+    labels.push(() => ((b.textContent = says()), (b.style.display = behind && !more ? 'none' : '')));
+    b.onclick = () => (act(), relabel(), b.blur());
     bar.appendChild(b);
   };
-  button(() => 'Map', () => map.show(!map.open));
   button(() => 'Jobs', () => jobs.show(!jobs.open));
-  button(() => (evening ? 'Day' : 'Evening'), () => (evening = !evening));
-  button(() => `Season: ${season}`, () => (season = SEASONS[(SEASONS.indexOf(season) + 1) % 4]));
+  button(() => 'Map', () => map.show(!map.open));
   // (On keys it is R, and on a pad Y.)
   if (light || wantsTouch()) button(() => 'To the road', back);
+  button(() => (more ? 'Less' : 'More'), () => (more = !more));
+  button(() => (evening ? 'Day' : 'Evening'), () => (evening = !evening), true);
+  button(() => `Season: ${season}`, () => (season = SEASONS[(SEASONS.indexOf(season) + 1) % 4]), true);
+  labels.push(() => (readout.el.style.display = more ? '' : 'none'));
+  relabel();
   document.body.appendChild(bar);
 
   // ---- How to drive, said once, until the first turn of the wheel or for a moment: high up, clear of the pedals and of the dial.
   let hint: HTMLElement | null = document.createElement('div');
-  hint.textContent = wantsTouch() ? 'Slide your left thumb to steer. The map takes you anywhere.' : 'Arrow keys to drive, M for the map, R to be put back on the road.';
-  hint.style.cssText = 'position:fixed;left:50%;top:24%;transform:translateX(-50%);width:max-content;max-width:240px;box-sizing:border-box;padding:8px 14px;border-radius:8px;background:rgba(16,18,26,.72);color:#efe7d6;font:14px/1.35 ui-sans-serif,system-ui,sans-serif;text-align:center;pointer-events:none;z-index:4';
+  hint.textContent = wantsTouch() ? 'Left thumb steers. GAS is on the right.' : 'Arrow keys to drive, M for the map, R to be put back on the road.';
+  hint.style.cssText = 'position:fixed;left:50%;top:max(24%, 114px);transform:translateX(-50%);width:max-content;max-width:min(330px, 60vw);box-sizing:border-box;padding:8px 14px;border-radius:8px;background:rgba(16,18,26,.72);color:#efe7d6;font:14px/1.35 ui-sans-serif,system-ui,sans-serif;text-align:center;pointer-events:none;z-index:4';
   document.body.appendChild(hint);
   let hinted = 0;
 
@@ -348,11 +457,15 @@ export async function startValleyLab(asks: URLSearchParams): Promise<void> {
     return hands;
   };
 
+  const comesFree = makeWayOut(drive);
+
   // ---- Each frame.
   const size = new THREE.Vector2();
   let manual = false;
   const spare = light ? SPARE.light : SPARE.full;
   const work: Record<string, number> = {};
+  /** Which part builds first in this frame. */
+  let first = 0;
   const frame = (dt: number, draws = true) => {
     renderer.info.reset();
     renderer.getSize(size);
@@ -364,11 +477,21 @@ export async function startValleyLab(asks: URLSearchParams): Promise<void> {
     // (Behind the large map the valley waits: nothing moves there and nothing is drawn.)
     if (map.open) return map.update(dt);
     if (read.reset) back();
-    if (hint && (read.steer !== 0 || (hinted += dt) > HINT)) hint.remove(), (hint = null);
-    for (let left = dt; left > 1e-5; left -= 1 / 120) {
-      const step = Math.min(left, 1 / 120);
+    if (hint && (read.steer !== 0 || jobs.state().phase !== 'idle' || (hinted += dt) > HINT)) hint.remove(), (hint = null);
+    // (All steps of a frame are equally long. What was left over used to be a step by itself, and as short as chance had it:
+    // the lip at a bridge's end, met in a ten-thousandth of a second, was a fall that broke half the load.)
+    const steps = Math.max(1, Math.round(dt / STEP));
+    for (let k = 0; dt > 0 && k < steps; k++) {
+      const step = dt / steps;
       obstacles.gather(drive.x, drive.z);
-      drive.step(climb(jobs.open ? AT_REST : read, step), step);
+      const asked = climb(jobs.open ? AT_REST : read, step);
+      const before = drive.heading;
+      drive.step(asked, step);
+      if (comesFree(asked, before, step)) {
+        rescues++;
+        back();
+        break;
+      }
       jobs.stepped(step);
     }
     dress?.after(dt);
@@ -387,15 +510,22 @@ export async function startValleyLab(asks: URLSearchParams): Promise<void> {
       hours.set(hour * hour * (3 - 2 * hour));
     }
     if (dt > 0 && turnTo(season, dt / 4)) hours.set(hour * hour * (3 - 2 * hour));
+    wallsNear();
     chase.glance = jobs.look ?? (Math.abs(drive.speed) < 1.5 ? worthALook() : null);
     chase.update(dt);
     fog.near = AIR_FROM;
     look();
+    // (The time there is for building is for all the parts together: each is given what those before it have left, and
+    // another one is first in every frame. One that is given nothing still does one small step of what it has begun.)
     building = false;
-    for (const part of parts) {
+    let left = spare;
+    first = (first + 1) % parts.length;
+    for (let k = 0; k < parts.length; k++) {
+      const part = parts[(first + k) % parts.length];
       const from = performance.now();
-      if (part.update(eye, dt, spare)) building = true;
+      if (part.update(eye, dt, Math.max(0, left))) building = true;
       work[part.name] = performance.now() - from;
+      left -= work[part.name];
     }
     sky.update(dt, chase.camera);
     daylight.follow(drive.x, drive.z, drive.y);
@@ -454,10 +584,12 @@ export async function startValleyLab(asks: URLSearchParams): Promise<void> {
     above: (on: boolean) => (chase.above = on),
     hour: (t: number) => {
       evening = t >= 0.5;
+      relabel();
       hours.set((hour = t));
     },
     season: (name: Season) => {
       turnTo((season = name), 1);
+      relabel();
       hours.set(hour);
     },
     get building() {

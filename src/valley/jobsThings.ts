@@ -7,10 +7,13 @@ import type { ValleyJobName } from './jobsList';
 import type { ValleyLand } from './valleyLand';
 
 /**
- * What a delivery puts into the valley besides its kite (garage/kite.ts): the ring on the ground, the load on the
- * roof, and the door it goes to. Each is one mesh with its colours in its corners. While a load is under way that is
- * the ring, the load and its ink, and the door when it is near: with the kite and its string, six calls. The lamp
- * behind the open door is a seventh thing, but by then the load, the ring and the kite are gone.
+ * What a delivery puts into the valley besides its kite (garage/kite.ts): the ring on the ground with a column of light
+ * over it, the load on the roof, and the door it goes to. Each is one mesh with its colours in its corners. While a load
+ * is under way that is the ring, the light, the load and its ink, and the door when it is near: with the kite and its
+ * string, seven calls. The lamp behind the open door is another, but by then the load, the ring and the kite are gone.
+ *
+ * The light is for the last hundred metres. The kite has left the top of the picture by then, and a ring that lies on
+ * the ground is one dot high: without something upright nobody knows where to brake.
  */
 
 const at = new THREE.Matrix4();
@@ -36,12 +39,20 @@ const RED = 0xc8412f;
 const BLUE = 0x2f4f8f;
 const CREAM = 0xf4ead2;
 
+/** The bowls are the one load that can be seen to be broken. */
+type Load = ValleyJobName | 'pieces';
 /** What is on the roof: x across the car, z toward its nose, y up from the roof. */
-const LOADS: Partial<Record<ValleyJobName, () => THREE.BufferGeometry[]>> = {
+const LOADS: Partial<Record<Load, () => THREE.BufferGeometry[]>> = {
   // An open crate, straw, and the bowls turned over in it.
   bowls: () => [
     box(WOOD, 0.94, 0.3, 1.02, 0, 0.15, 0), box(DARK, 0.98, 0.05, 1.06, 0, 0.05, 0), box(DARK, 0.98, 0.05, 1.06, 0, 0.27, 0), box(STRAW, 0.86, 0.1, 0.94, 0, 0.3, 0),
     ...[[-0.24, -0.27, CREAM], [0.22, -0.25, BLUE], [-0.02, 0.05, 0x7d9a7a], [-0.26, 0.3, 0x8a4a30], [0.25, 0.29, CREAM]].map(([x, z, colour]) => round(colour, 0.075, 0.155, 0.15, x, 0.41, z)),
+  ],
+  // The same crate when more is broken than whole: one bowl on its side, and pieces of the others.
+  pieces: () => [
+    box(WOOD, 0.94, 0.3, 1.02, 0, 0.15, 0), box(DARK, 0.98, 0.05, 1.06, 0, 0.05, 0), box(DARK, 0.98, 0.05, 1.06, 0, 0.27, 0), box(STRAW, 0.86, 0.1, 0.94, 0, 0.3, 0),
+    round(CREAM, 0.075, 0.155, 0.15, -0.24, 0.42, -0.2, 10, [1.2, 0, 0.5]),
+    ...[[0.2, -0.26, BLUE, 0.7], [0.05, 0.02, 0x7d9a7a, 2.1], [-0.26, 0.28, 0x8a4a30, 4], [0.27, 0.12, CREAM, 5.2], [0.12, 0.36, CREAM, 3], [-0.02, -0.34, 0x7d9a7a, 1.4]].map(([x, z, colour, turn]) => round(colour, 0, 0.13, 0.05, x, 0.39, z, 3, [0.5, turn, 0.35])),
   ],
   // A lacquered box in three tiers, tied up in its cloth.
   eel: () => [
@@ -104,13 +115,35 @@ function lit(): THREE.BufferGeometry[] {
 }
 
 const SIDES = 44;
+/**
+ * The column of light: how high it reaches, how strong it is at its foot, on the way up and at the top, how many panes
+ * go round it (every other one is cream, since against an evening sky one colour alone is lost), and how fast it turns.
+ */
+const LIGHT = { high: 12, strong: [0.85, 0.72, 0.4, 0], panes: 8, turns: 0.5 };
+/** Beyond this it is drawn larger in step, metres, up to so many times: it is never less than a mark at the end of the street. */
+const TRUE_TO = 70;
+const MOST = 2;
+/** Between these two distances of the car from the ring it goes out, metres: whoever is nearly there sees the ring itself, and is not to look through a wall. */
+const GOES_OUT = { from: 26, to: 7 };
+
+/** Paint whose strength is in the corners too: it is for things that end softly. */
+const soft = () => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, vertexColors: true });
+/** Give a shape this strength at each of its corners. */
+function fading(geometry: THREE.BufferGeometry, strength: (i: number) => number): THREE.BufferGeometry {
+  const n = geometry.getAttribute('position').count;
+  const colours = new Float32Array(n * 4).fill(1);
+  for (let i = 0; i < n; i++) colours[i * 4 + 3] = strength(i);
+  return geometry.setAttribute('color', new THREE.BufferAttribute(colours, 4));
+}
 
 export class JobThings {
   readonly group = new THREE.Group();
   private ring: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private paint = toonMaterial({ rimStrength: 0.08, emissive: 0x15110d, emissiveIntensity: 1 });
-  private loads = new Map<ValleyJobName, THREE.Mesh>();
+  private light: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  private loads = new Map<Load, THREE.Mesh>();
   private load: THREE.Mesh | null = null;
+  private carries: Load | null = null;
   private body: THREE.Object3D;
   private roof: number | null = null;
   private door: THREE.Mesh | null = null;
@@ -124,27 +157,58 @@ export class JobThings {
   constructor(private land: ValleyLand, car: THREE.Group) {
     this.paint.vertexColors = true;
     this.body = car.getObjectByName('body') ?? car;
-    const ring = new THREE.RingGeometry(RING - 0.34, RING, SIDES).rotateX(-Math.PI / 2);
-    this.ring = new THREE.Mesh(ring, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.92, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
-    this.ring.frustumCulled = false;
-    this.ring.visible = false;
-    this.group.add(this.ring);
+    // (Its line, and a wash of the same colour within it that fades to the middle: four circles of corners.)
+    const within = [0.34, RING - 0.4, RING - 0.4, RING];
+    const strong = [0.12, 0.42, 0.95, 0.95];
+    const ring = new THREE.RingGeometry(1, 2, SIDES, within.length - 1).rotateX(-Math.PI / 2);
+    const spots = ring.getAttribute('position') as THREE.BufferAttribute;
+    for (let i = 0; i < spots.count; i++) {
+      const [x, z] = [spots.getX(i), spots.getZ(i)];
+      const by = within[Math.floor(i / (SIDES + 1))] / Math.hypot(x, z);
+      spots.setX(i, x * by).setZ(i, z * by);
+    }
+    const chalk = soft();
+    Object.assign(chalk, { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+    this.ring = new THREE.Mesh(fading(ring, (i) => strong[Math.floor(i / (SIDES + 1))]), chalk);
+    // (Three goes high, and each pane two sides wide, with corners of its own.)
+    const tube = new THREE.CylinderGeometry(RING - 0.1, RING - 0.1, LIGHT.high, LIGHT.panes * 2, 3, true).translate(0, LIGHT.high / 2, 0).toNonIndexed();
+    const tall = tube.getAttribute('position');
+    this.light = new THREE.Mesh(fading(tube, (i) => LIGHT.strong[Math.round((tall.getY(i) / LIGHT.high) * 3)]), soft());
+    for (const each of [this.ring, this.light]) {
+      each.frustumCulled = false;
+      each.visible = false;
+      // (After the sky and the water, which would be painted over it.)
+      each.renderOrder = 4;
+      this.group.add(each);
+    }
   }
 
   /** The ring, chalked on the ground as the ground lies there; or none. */
   mark(spot: { x: number; z: number } | null, colour = 0xe9573c): void {
-    this.ring.visible = !!spot;
+    this.ring.visible = this.light.visible = !!spot;
     if (!spot) return;
     this.ring.material.color.set(colour);
+    const panes = this.light.geometry.getAttribute('color') as THREE.BufferAttribute;
+    const way = this.light.geometry.getAttribute('uv');
+    const [own, cream] = [new THREE.Color(colour), new THREE.Color(0xfff0cf)];
+    for (let i = 0; i < panes.count; i += 3) {
+      const across = (way.getX(i) + way.getX(i + 1) + way.getX(i + 2)) / 3;
+      const { r, g, b } = Math.floor(across * LIGHT.panes) % 2 ? cream : own;
+      for (let k = i; k < i + 3; k++) panes.setXYZ(k, r, g, b);
+    }
+    panes.needsUpdate = true;
     const { position } = this.ring;
     position.set(spot.x, this.land.height(spot.x, spot.z), spot.z);
     const points = this.ring.geometry.getAttribute('position') as THREE.BufferAttribute;
     for (let i = 0; i < points.count; i++) points.setY(i, this.land.height(spot.x + points.getX(i), spot.z + points.getZ(i)) - position.y + 0.06);
     points.needsUpdate = true;
+    this.light.position.copy(position);
   }
 
   /** Rope this job's load on the roof, or take off what is there. */
-  carry(job: ValleyJobName | null): void {
+  carry(job: Load | null): void {
+    if (job === this.carries) return;
+    this.carries = job;
     if (this.load) this.load.visible = false;
     this.load = null;
     const shapes = job && LOADS[job];
@@ -206,6 +270,13 @@ export class JobThings {
 
   /** Once a frame. The door is drawn when the car is near enough for it to be more than a dot. */
   update(dt: number, x: number, z: number): void {
+    if (this.ring.visible) {
+      const far = Math.hypot(x - this.ring.position.x, z - this.ring.position.z);
+      this.light.material.opacity = THREE.MathUtils.smoothstep(far, GOES_OUT.to, GOES_OUT.from);
+      this.light.visible = this.light.material.opacity > 0.01;
+      this.light.scale.setScalar(Math.min(MOST, Math.max(1, far / TRUE_TO)));
+      this.light.rotation.y += LIGHT.turns * dt;
+    }
     if (!this.door) return;
     this.door.visible = Math.hypot(x - this.place.x, z - this.place.z) < 150;
     if (this.slid < 0 || this.slid >= SLIDE_FOR) return;

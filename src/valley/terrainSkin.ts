@@ -5,6 +5,7 @@ import { SEASON_GROUND, SNOW } from '../look/season';
 import { NOISE_PARS } from '../look/sky';
 import { HIGH_BASE, HIGH_UNIT, ROAD_FINE, ROAD_IN, WATER_FROM, WATER_SPAN, type TerrainMaps } from './terrainMaps';
 import type { ValleyLand } from './valleyLand';
+import { SQUARES } from '../map/valley';
 
 /**
  * How the valley's ground looks: the way of the town's own ground (src/look/ground.ts), its colours and its three
@@ -26,6 +27,16 @@ const rgb = (r: number, g: number, b: number): string => {
   return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`;
 };
 const f = (n: number): string => (Number.isInteger(n) ? `${n}.0` : `${n}`);
+
+/** What is laid on the ground along the great avenue, at no cost but the shader's: where its bridge's planks begin and end, the middle of the market, the way over Castle Square to the castle's bridge, and the great pines there (dressStreetPlaces.ts). */
+const [MARKET, CASTLE] = ['Bridge Square', 'Castle Square'].map((title) => SQUARES.find((square) => square.title === title)!);
+const DECK = { from: -373.8, to: -469.3 };
+const GATE = { x: -22, z: -768 };
+const AXIS = [{ x: 0, z: -697 }, { x: 0, z: -732 }, GATE];
+const PINES = { x: 30, z: -732, r: 6.4 };
+/** The strip of ground all of that lies in. */
+const LAID = { wide: 60, from: -314, to: GATE.z };
+const at = ({ x, z }: { x: number; z: number }): string => `vec2(${x.toFixed(2)}, ${z.toFixed(2)})`;
 
 /**
  * A corner of a tile: where it stands and how high. `aNode` is the tile: its first corner, counted in the land's own
@@ -80,6 +91,56 @@ vec3 laid(sampler2D tile, vec2 p, vec2 px, vec2 py, bool other) {
 }
 /** 1 within \`wide\` of nothing, with an edge no sharper than the picture can show. */
 float line(float d, float wide, float soft) { return 1.0 - smoothstep(wide - soft, wide + soft, abs(d)); }
+/** One flat stone of many: \`cell\` is which, \`edge\` how far it is to its joint, metres. */
+vec3 slab(vec2 cell, float edge, float grain) {
+  vec3 stone = mix(${rgb(140, 138, 134)}, ${rgb(190, 186, 176)}, skyHash(cell));
+  return stone * (1.0 - 0.5 * (1.0 - smoothstep(0.03, 0.03 + max(0.03, 0.7 * grain), edge)) * (1.0 - smoothstep(0.12, 0.6, grain)));
+}
+/** Stones laid in rings round a middle, each ring's joints between those of the next. */
+vec3 ringed(vec2 from, float grain) {
+  float r = length(from) / 1.15;
+  float ring = floor(r);
+  float many = max(1.0, floor(ring * 4.6));
+  float turn = (atan(from.y, from.x) / 6.28319 + 0.5) * many + 0.37 * ring;
+  float along = abs(fract(turn) - 0.5) * 6.28319 * (ring + 0.5) / many;
+  float half_ = 3.14159 * (ring + 0.5) / many;
+  return slab(vec2(mod(floor(turn), many), ring + 71.0), 1.15 * min(ring < 1.0 ? 9.0 : half_ - along, min(fract(r), 1.0 - fract(r))), grain);
+}
+/** The stonework the great avenue has where it matters: its colour, and how much of it lies here. \`across\` is the grain across the avenue; \`worn\` frays its edges. */
+vec4 paved(vec2 p, float grain, float across, float worn) {
+  float soft = max(0.06, grain);
+  // A fan before each end of the bridge.
+  vec2 fan = vec2(p.x, abs(p.y - ${f((DECK.from + DECK.to) / 2)}) - ${f((DECK.from - DECK.to) / 2 - 1.5)});
+  float edge = 19.0 - length(fan) + 1.2 * worn;
+  if (fan.y > 0.0 && edge > -1.0) return vec4(ringed(fan, grain), smoothstep(-soft, soft, edge));
+  // A round where Paper Street crosses, in the middle of the market.
+  vec2 round_ = p - ${at(MARKET)};
+  edge = 11.5 - length(round_) + 0.6 * worn;
+  if (edge > -1.0) return vec4(ringed(round_, grain), smoothstep(-soft, soft, edge));
+  // And the way over Castle Square: on from the avenue, and then straight at the castle's bridge.
+  if (p.y > ${f(AXIS[0].z)}) {
+    // (On the way there a line of flat stones on each side of the avenue's middle, also over its crossings.)
+    float off = abs(abs(p.x) - 4.89);
+    vec2 one = vec2(floor(p.y / 1.4), sign(p.x) + 90.0);
+    return vec4(slab(one, abs(fract(p.y / 1.4 + 0.5) - 0.5) * 1.4, grain), smoothstep(-max(0.03, across), max(0.03, across), 0.31 - off) * (1.0 - smoothstep(0.3, 0.9, across)));
+  }
+  vec2 a = p - ${at(AXIS[1])};
+  vec2 way = ${at({ x: AXIS[2].x - AXIS[1].x, z: AXIS[2].z - AXIS[1].z })};
+  float long_ = length(way);
+  way /= long_;
+  vec2 on = vec2(dot(a, way), a.x * way.y - a.y * way.x);
+  // (Before the corner it is the avenue's own line that counts, and past it the slanting one; the mitre lies between.)
+  if (dot(a, normalize(way + vec2(0.0, -1.0))) < 0.0) on = vec2(-a.y, -a.x);
+  edge = 5.2 - abs(on.y);
+  if (edge < -1.0 || on.x > long_) return vec4(0.0);
+  float much = smoothstep(-soft, soft, edge);
+  // (Long stones along each edge, and between them rows of broad ones.)
+  if (edge < 0.62) return vec4(slab(vec2(floor(on.x / 2.1), sign(on.y) + 40.0), min(min(fract(on.x / 2.1), 1.0 - fract(on.x / 2.1)) * 2.1, 0.62 - edge), grain) * 0.9, much);
+  vec2 cell = vec2(on.y / 1.53, on.x / 1.25);
+  cell.x += 0.5 * mod(floor(cell.y), 2.0);
+  vec2 in01 = abs(fract(cell) - 0.5);
+  return vec4(slab(floor(cell) + 200.0, min((0.5 - in01.x) * 1.53, (0.5 - in01.y) * 1.25), grain), much);
+}
 `;
 
 const PAINTED = /* glsl */ `
@@ -146,6 +207,8 @@ vec3 landWay;
   /** Where feet go, and where wheels do. */
   float trod = 0.0;
   float wheels = 0.0;
+  /** Where cut stone lies on it. */
+  float stony = 0.0;
   float streak = 0.5;
   float shaded = 0.0;
 
@@ -212,12 +275,17 @@ vec3 landWay;
   vec4 road = texture2D(uRoads, q / uSize);
   float d = road.r * ${f(255 / ROAD_FINE)} - ${f(ROAD_IN)};
   float side = (road.g * 255.0 - 128.0) / ${f(ROAD_FINE)};
+  /** Metres across the road to a point of the picture: far less than \`grain\` where one looks along it, so that its kerbs are seen far down the street. */
+  float cross_ = min(grain, abs(dFdx(d)) + abs(dFdy(d)));
 
   // ---- The ground of the towns: trodden earth, with gardens behind the houses.
   float built = smoothstep(0.3, 0.7, works.g + 0.5 * brush);
   if (built > 0.0) {
-    vec3 yard = mix(${rgb(156, 138, 106)}, ${rgb(178, 160, 124)}, smoothstep(0.35, 0.65, 0.5 * low.r + 0.5 * fine.g));
+    vec3 yard = mix(${rgb(138, 121, 92)}, ${rgb(158, 141, 107)}, smoothstep(0.35, 0.65, 0.5 * low.r + 0.5 * fine.g));
     float garden = smoothstep(0.52, 0.58, 0.6 * low.g + 0.4 * mid.r) * smoothstep(5.0, 9.0, d);
+    // (Over the river the town ends in grass, which comes up to the road.)
+    float bank = smoothstep(-352.0, -364.0, p.y) * smoothstep(-500.0, -486.0, p.y);
+    garden = max(garden, bank * smoothstep(0.30, 0.44, 0.6 * low.g + 0.4 * mid.r + 0.25 * blades) * smoothstep(1.0, 3.5, d + 1.2 * (fine.g - 0.5)));
     vec3 green = mix(${rgb(92, 112, 58)}, ${rgb(122, 128, 76)}, fine.r);
     c = mix(c, mix(yard, green, garden), built);
     earthy = max(earthy, built * (1.0 - garden));
@@ -255,7 +323,9 @@ vec3 landWay;
   if (d < 12.0) {
     float fast = smoothstep(0.35, 0.65, works.b);
     float town = built * (1.0 - fast);
-    float kept = max(town, 0.55 * fast);
+    // The great avenue: as wide as a highway, and a street with houses all the same.
+    float grand = built * smoothstep(0.86, 0.96, works.b);
+    float kept = max(max(town, grand), 0.55 * fast);
     float frayed = (1.3 * (fine.r - 0.5) + 0.7 * (fine.b - 0.5) - 0.7 * blades) * (1.0 - 0.9 * kept) * (1.0 - smoothstep(0.3, 1.5, grain));
     float soft = clamp(0.75 * grain, 0.07, 9.0);
     float e = d + frayed;
@@ -271,6 +341,8 @@ vec3 landWay;
     way = mix(way, mix(${rgb(168, 155, 130)}, ${rgb(186, 174, 148)}, smoothstep(0.35, 0.65, low.r)), fast);
     way = mix(way, mix(${rgb(180, 162, 128)}, ${rgb(198, 182, 148)}, smoothstep(0.35, 0.65, low.r)), town);
     way = mix(way, ${rgb(198, 176, 132)}, 0.7 * sand);
+    // (Rolled pale down its middle, and darker toward the houses. It runs due north from the town's crossing, at x 0, so that its middle goes on over the streets that cross it.)
+    way = mix(way, way * mix(vec3(0.70, 0.66, 0.60), vec3(1.10, 1.11, 1.16), smoothstep(5.6, 4.7, abs(p.x))), grand);
     // Darker where it holds the damp, in patches as long as a cart.
     way *= 1.0 - (0.20 - 0.08 * kept) * smoothstep(0.55, 0.68, 0.55 * low.g + 0.45 * fine.r);
     float seen = 1.0 - smoothstep(0.10, 0.55, grain);
@@ -295,12 +367,14 @@ vec3 landWay;
       float least = mix(0.52, 0.74, smoothstep(-0.4, -1.8, d)) + 0.12 * kept;
       way *= 1.0 - 0.45 * smoothstep(least, least + 0.05, under.a) * seen;
       way = mix(way, mix(${rgb(150, 142, 128)}, ${rgb(196, 188, 170)}, pebble.b), smoothstep(least + 0.01, least + 0.06, pebble.a) * seen);
-      // A town's street has a kerb of flat stones and a drain beside it.
-      float kerb = town * (1.0 - works.a) * (1.0 - smoothstep(0.06, 0.3, grain));
+    }
+    // A town's street has a kerb of flat stones and a drain beside it.
+    if (d < 0.6) {
+      float kerb = max(town, grand) * (1.0 - works.a) * (1.0 - smoothstep(0.06, 0.3, cross_));
       float joint = step(0.44, fine.b) * 0.12 + 0.94;
-      way = mix(way, ${rgb(186, 178, 160)} * joint, kerb * line(d + 0.42, 0.19, max(0.03, grain)));
-      way = mix(way, ${rgb(72, 62, 52)}, 0.85 * kerb * line(d + 0.12, 0.10, max(0.03, grain)));
-      way = mix(way, ${rgb(98, 84, 66)}, 0.7 * kerb * line(d + 0.63, 0.025, max(0.03, grain)));
+      way = mix(way, ${rgb(186, 178, 160)} * joint, kerb * line(d + 0.42, 0.19 + 0.12 * grand, max(0.03, cross_)));
+      way = mix(way, ${rgb(72, 62, 52)}, 0.85 * kerb * line(d + 0.12, 0.10, max(0.03, cross_)));
+      way = mix(way, ${rgb(98, 84, 66)}, 0.7 * kerb * line(d + 0.63 + 0.12 * grand, 0.025, max(0.03, cross_)));
     }
     c = mix(c, way, roadHere);
     earthy = max(earthy, roadHere);
@@ -317,6 +391,25 @@ vec3 landWay;
       c = mix(c, blade, stands);
       earthy *= 1.0 - stands;
     }
+  }
+
+  // ---- The stonework and the raked ground of the avenue's squares.
+  if (abs(p.x) < ${f(LAID.wide)} && p.y < ${f(LAID.from)} && p.y > ${f(LAID.to)}) {
+    vec4 stones = paved(p, grain, max(abs(px.x), abs(py.x)), low.r - 0.5);
+    // Castle Square is swept every morning, in broad arcs round the castle's bridge: they go by under the car.
+    float swept = smoothstep(${f(CASTLE.wide / 2 - 1)}, ${f(CASTLE.wide / 2 - 6)}, abs(p.x) + 3.0 * (low.b - 0.5)) * smoothstep(${f(CASTLE.deep / 2 + 1)}, ${f(CASTLE.deep / 2 - 3)}, abs(p.y - ${f(CASTLE.z)}) + 2.0 * (low.g - 0.5));
+    float out_ = length(p - ${at(GATE)}) + 0.5 * (low.r - 0.5);
+    float arc = abs(fract(out_ / 7.0) - 0.5) * 2.0;
+    c *= mix(1.0, mix(0.80, 1.08, smoothstep(0.42, 0.58, arc)), swept);
+    c *= 1.0 - 0.16 * swept * smoothstep(0.55, 0.95, sin(out_ * 13.0)) * (1.0 - smoothstep(0.04, 0.14, grain)) * smoothstep(0.35, 0.55, fine.g);
+    // Round each of its two great pines dark gravel is raked in rings.
+    float pine = length(vec2(abs(p.x) - ${f(PINES.x)}, p.y - ${f(PINES.z)})) + 0.25 * (fine.r - 0.5);
+    float gravel = smoothstep(${f(PINES.r + 0.08)}, ${f(PINES.r - 0.08)}, pine);
+    vec3 raked = mix(${rgb(118, 112, 104)}, ${rgb(150, 144, 134)}, 0.5 + 0.5 * sin(pine * 8.4) * (1.0 - smoothstep(0.1, 0.4, grain))) * (0.9 + 0.2 * fine.b);
+    c = mix(c, raked, gravel);
+    c = mix(c, stones.rgb, stones.a);
+    wheels *= 1.0 - stones.a;
+    stony = max(stones.a, 0.7 * gravel);
   }
 
   // ---- Down by the water: a strip of silt and pebbles, dark where it is wet, and the bed under it.
@@ -340,7 +433,7 @@ vec3 landWay;
       vec3 mould = laid(uMould, t.yx * 1.1, tx.yx * 1.1, ty.yx * 1.1, other);
       near = mix(near, mix(mould, vec3(dot(mould, vec3(0.3, 0.6, 0.1))), 0.45), shaded);
     }
-    c *= mix(vec3(1.0), near * 4.6, 0.85 * small);
+    c *= mix(vec3(1.0), near * 4.6, 0.85 * small * (1.0 - 0.7 * stony));
   }
 
   // ---- Wet, the season, and the snow that never leaves the mountain.

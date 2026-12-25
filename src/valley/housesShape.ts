@@ -153,8 +153,10 @@ export const alike = (a: Lot, b: Lot | null) => !!b && a.kind === 'row' && b.kin
 /** How far a house's roof goes on past each end of it: a little, where nobody stands against it. */
 export const pastEnd = (lot: Lot, side: 0 | 1): number => {
   const by = side ? lot.right : lot.left;
-  return alike(lot, by) ? 0 : by ? 0.05 : 0.35;
+  return alike(lot, by) ? 0 : by ? 0.05 : hipped(lot, side) ? lot.over : 0.35;
 };
+/** Whether the roof slopes down at this end too. */
+export const hipped = (lot: Lot, side: 0 | 1): boolean => lot.kind === 'row' && openEnd(lot, side) && lot.gables[side] === 'hip';
 
 /** How far in from each end of the front its cloth begins. */
 export const clothInset = (lot: Lot): number => lot.wide * (0.12 + 0.2 * again(lot.seed, 11));
@@ -202,7 +204,7 @@ export function endWalls(lot: Lot, side: 0 | 1): Drawn[] {
   const wall = (low: number, top: number, floor: number, face: Face, toss: number): Drawn => ({ face, toss, long: deep, a: [x[i], z[i]], b: [x[j], z[j]], footA: low === -Infinity ? y[i] - FOOT : low, footB: low === -Infinity ? y[j] - FOOT : low, top, floor, whole });
   const walls: Drawn[] = [];
   if (from < mid - 0.2) walls.push(wall(from, mid, 0, lot.side, again(seed, 8)));
-  if (lot.floors > 1 && Math.max(from, mid) < high - 0.1) walls.push(wall(Math.max(from, mid), high, 1, lot.upper === 'paper' ? 'lattice' : lot.upper, again(seed, 9)));
+  if (lot.floors > 1 && Math.max(from, mid) < high - 0.1) walls.push(wall(Math.max(from, mid), high, 1, openEnd(lot, side) && lot.gables[side] === 'boards' ? 'boards' : lot.upper === 'paper' ? 'lattice' : lot.upper, again(seed, 9)));
   return walls;
 }
 /** An end that stands open to a street or a square, and so has a little roof over its ground floor too. */
@@ -218,7 +220,7 @@ export function addLot(to: Pieces, lot: Lot): void {
 /** Between this house and the one to its right stands a wall against fire: some of the merchants can pay for one. */
 const fireWall = (lot: Lot) => lot.quarter === 'merchants' && alike(lot, lot.right) && lot.side !== 'store' && lot.right!.side !== 'store' && again(lot.seed, 14) < 0.3;
 /** It has a vent for the smoke of its hearth on its ridge. */
-const smoke = (lot: Lot) => lot.side !== 'store' && lot.deep > 6.5 && again(lot.seed, 17) < ({ post: 0.3, craftsmen: 0.3, inns: 0.2, springs: 0.3 } as Partial<Record<Quarter, number>>)[lot.quarter]!;
+const smoke = (lot: Lot) => lot.side !== 'store' && !hipped(lot, 0) && !hipped(lot, 1) && lot.deep > 6.5 && again(lot.seed, 17) < ({ post: 0.3, craftsmen: 0.3, inns: 0.2, springs: 0.3 } as Partial<Record<Quarter, number>>)[lot.quarter]!;
 
 /** A house whose ridge runs along the street. */
 function addRow(to: Pieces, lot: Lot): void {
@@ -256,33 +258,67 @@ function addRow(to: Pieces, lot: Lot): void {
     to.quad(at(0, l, -PENT_OUT, skirt), at(1, r, -PENT_OUT, skirt), at(1, r, -PENT_OUT, skirt + 0.13), at(0, l, -PENT_OUT, skirt + 0.13), beam, beamColour);
     to.quad(at(0, 0, 0, skirt), at(1, 0, 0, skirt), at(1, r, -PENT_OUT, skirt), at(0, l, -PENT_OUT, skirt), RAFTERS, UNDER);
   }
+  /** A little roof along an end: from so high at its edge, so far out, beginning so far back from the front. */
+  const hood = (side: 0 | 1, foot: number, out: number, from: number) => {
+    const head = foot + PENT_RISE;
+    const [a, b, ia, ib] = side ? [from, lot.deep, 0, lot.deep] : [lot.deep, from, lot.deep, 0];
+    to.quad(at(side, out, a, foot + 0.12), at(side, out, b, foot + 0.12), at(side, 0, ib, head), at(side, 0, ia, head), pent, roof);
+    to.quad(at(side, out, a, foot), at(side, out, b, foot), at(side, out, b, foot + 0.13), at(side, out, a, foot + 0.13), beam, beamColour);
+    to.quad(at(side, 0, ia, foot), at(side, 0, ib, foot), at(side, out, b, foot), at(side, out, a, foot), RAFTERS, UNDER);
+  };
+  const hips = [hipped(lot, 0), hipped(lot, 1)];
   for (const side of [0, 1] as const) {
     if (!round[side] || lot.cover === 'thatch') continue;
+    if (lot.floors > 1) hood(side, skirt, PENT_OUT, -PENT_OUT);
     // (On a house of one floor it is a narrow hood under the gable, and begins behind the corner of the eave.)
-    const [out, from] = lot.floors > 1 ? [PENT_OUT, -PENT_OUT] : [0.7, 0];
-    const [a, b, ia, ib] = side ? [from, lot.deep, 0, lot.deep] : [lot.deep, from, lot.deep, 0];
-    to.quad(at(side, out, a, skirt + 0.12), at(side, out, b, skirt + 0.12), at(side, 0, ib, top), at(side, 0, ia, top), pent, roof);
-    to.quad(at(side, out, a, skirt), at(side, out, b, skirt), at(side, out, b, skirt + 0.13), at(side, out, a, skirt + 0.13), beam, beamColour);
-    to.quad(at(side, 0, ia, skirt), at(side, 0, ib, skirt), at(side, out, b, skirt), at(side, out, a, skirt), RAFTERS, UNDER);
+    else if (!hips[side]) hood(side, skirt, 0.7, 0);
+    if (lot.gables[side] === 'skirt') hood(side, high - 0.3, 0.62, 0);
   }
 
-  // The roof: its two slopes, its edge to the street, and the shade under that.
+  // The roof: its two slopes, its edge to the street, and the shade under that. (Where it slopes down at an end too, the
+  // ridge ends half the house's depth before it, so that all its slopes are equally steep.)
   const back = lot.deep + 0.5;
   const low = edge + lot.pitch * (over - 0.5);
-  const long = lot.wide + pl + pr;
-  to.quad(at(0, pl, -over, edge), at(1, pr, -over, edge), at(1, pr, lot.deep / 2, ridge), at(0, pl, lot.deep / 2, ridge), roofPlace(lot.cover, long, again(seed, 6)), roof, true);
-  to.quad(at(1, pr, back, low), at(0, pl, back, low), at(0, pl, lot.deep / 2, ridge), at(1, pr, lot.deep / 2, ridge), roofPlace(lot.cover, long, again(seed, 7)), roof, true);
+  const [tl, tr] = [hips[0] ? -lot.deep / 2 : pl, hips[1] ? -lot.deep / 2 : pr];
+  const long = lot.wide + tl + tr;
+  to.quad(at(0, tl, -over, edge), at(1, tr, -over, edge), at(1, tr, lot.deep / 2, ridge), at(0, tl, lot.deep / 2, ridge), roofPlace(lot.cover, long, again(seed, 6)), roof, true);
+  to.quad(at(1, tr, back, low), at(0, tl, back, low), at(0, tl, lot.deep / 2, ridge), at(1, tr, lot.deep / 2, ridge), roofPlace(lot.cover, long, again(seed, 7)), roof, true);
+  for (const side of [0, 1] as const) {
+    if (!hips[side]) continue;
+    const out = over;
+    const peak = at(side, -lot.deep / 2, lot.deep / 2, ridge);
+    /** Seen from the end of a house's right the front is on the left, and from its left on the right. */
+    const three = (a: P, b: P, c: P, place: Place, along: number) => (side ? to.tri(a, b, c, place, roof, true, along) : to.tri(b, a, c, place, roof, true, 1 - along));
+    const four = (a: P, b: P, c: P, d: P, place: Place, colour: THREE.Color) => (side ? to.quad(a, b, c, d, place, colour) : to.quad(b, a, d, c, place, colour));
+    const slope = roofPlace(lot.cover, lot.deep / 2 + out, again(seed, 18));
+    const [front, rear] = [at(side, out, -over, edge), at(side, out, back, low)];
+    three(at(side, -lot.deep / 2, -over, edge), front, peak, slope, 0);
+    three(rear, at(side, -lot.deep / 2, back, low), peak, slope, 1);
+    three(front, rear, peak, roofPlace(lot.cover, lot.deep + over + 0.5, again(seed, 19)), 0.5);
+    four(at(side, out, -over, eave), at(side, out, back, low - thick(lot)), rear, front, beam, beamColour);
+    four(at(side, 0, 0, eave), at(side, 0, lot.deep, eave), at(side, out, back, low - thick(lot)), at(side, out, -over, eave), RAFTERS, UNDER);
+    // (A row of tiles, or a pole, over each of the two edges where slopes meet.)
+    const crest = (d: number, y: number, inward: number) => {
+      const [one, two] = [at(side, out - 0.3, d, y), at(side, out, d + inward, y)];
+      const [foot, head] = [at(side, out, d, y + 0.17), at(side, -lot.deep / 2, lot.deep / 2, ridge + 0.2)];
+      const [a, b] = inward > 0 ? [one, two] : [two, one];
+      four(a, foot, head, peak, RIDGE[lot.cover], roof);
+      four(foot, b, peak, head, RIDGE[lot.cover], roof);
+    };
+    crest(-over, edge, 0.3);
+    crest(back, low, -0.3);
+  }
   to.quad(at(0, pl, -over, eave), at(1, pr, -over, eave), at(1, pr, -over, edge + 0.01), at(0, pl, -over, edge + 0.01), beam, beamColour);
   to.quad(at(0, 0, 0, eave), at(1, 0, 0, eave), at(1, pr, -over, eave), at(0, pl, -over, eave), RAFTERS, UNDER);
   // The ridge stands up from it.
   const [half, up] = lot.cover === 'thatch' ? [0.62, 0.34] : lot.cover === 'tile' ? [0.3, 0.36] : [0.26, 0.2];
-  const [ql, qr] = [pl && pl - 0.12, pr && pr - 0.12];
+  const [ql, qr] = [tl && tl - 0.12, tr && tr - 0.12];
   const foot = ridge - half * lot.pitch;
   const mid = lot.deep / 2;
   to.quad(at(0, ql, mid - half, foot), at(1, qr, mid - half, foot), at(1, qr, mid, ridge + up), at(0, ql, mid, ridge + up), RIDGE[lot.cover], roof);
   to.quad(at(1, qr, mid + half, foot), at(0, ql, mid + half, foot), at(0, ql, mid, ridge + up), at(1, qr, mid, ridge + up), RIDGE[lot.cover], roof);
-  if (ql) to.tri(at(0, ql, mid + half, foot), at(0, ql, mid - half, foot), at(0, ql, mid, ridge + up), TRIM.beam, beamColour);
-  if (qr) to.tri(at(1, qr, mid - half, foot), at(1, qr, mid + half, foot), at(1, qr, mid, ridge + up), TRIM.beam, beamColour);
+  if (ql > 0) to.tri(at(0, ql, mid + half, foot), at(0, ql, mid - half, foot), at(0, ql, mid, ridge + up), TRIM.beam, beamColour);
+  if (qr > 0) to.tri(at(1, qr, mid - half, foot), at(1, qr, mid + half, foot), at(1, qr, mid, ridge + up), TRIM.beam, beamColour);
 
   if (fireWall(lot)) {
     // A white wall against fire, between this roof and the next: up out of both, over the ridge and down behind, and
@@ -291,8 +327,11 @@ function addRow(to: Pieces, lot: Lot): void {
     const cap = roofPlace('tile', 4, again(seed, 13));
     const tiles = { ...cap, low: cap.high - (cap.high - cap.low) * 0.3 };
     const plaster = WALLS.merchants[1];
-    const [t, over2] = [0.17, over + 0.08];
-    const bottom = Math.min(edge, their.edge) - (lot.floors > 1 ? 0.3 : 0.12);
+    // (On one floor nothing under the eave would carry the wing, so it ends behind the eave's edge; on two it comes down
+    // onto the little roof in front of it.)
+    const stands = lot.floors > 1 && lot.right!.floors > 1;
+    const [t, over2] = [0.17, stands ? over + 0.08 : over - 0.14];
+    const bottom = Math.min(edge, their.edge) - (stands ? 0.3 : 0.12);
     const crest = Math.max(ridge, their.ridge) + 0.75;
     const brow = Math.max(edge, their.edge) + 0.6;
     const sides = (d0: number, l0: number, h0: number, d1: number, l1: number, h1: number) => {
@@ -311,11 +350,19 @@ function addRow(to: Pieces, lot: Lot): void {
     to.quad(at(1, -w, -over2 - 0.12, brow - 0.02), at(1, w, -over2 - 0.12, brow - 0.02), at(1, w, mid, crest + 0.05), at(1, -w, mid, crest + 0.05), tiles, roof, true);
     to.quad(at(1, w, lot.deep, brow - 0.02), at(1, -w, lot.deep, brow - 0.02), at(1, -w, mid, crest + 0.05), at(1, w, mid, crest + 0.05), tiles, roof, true);
     to.quad(at(1, -w, -over2 - 0.12, brow - 0.16), at(1, w, -over2 - 0.12, brow - 0.16), at(1, w, -over2 - 0.12, brow), at(1, -w, -over2 - 0.12, brow), beam, beamColour);
-    if (lot.floors > 1 && lot.right!.floors > 1) {
-      const [low, out] = [level + PENT + 0.3, over2 - 0.02];
-      to.quad(at(1, -t, 0, low), at(1, -t, -out, low + 0.5), at(1, -t, -out, bottom + 0.1), at(1, -t, 0, bottom + 0.1), BLANK, plaster);
-      to.quad(at(1, t, -out, low + 0.5), at(1, t, 0, low), at(1, t, 0, bottom + 0.1), at(1, t, -out, bottom + 0.1), BLANK, plaster);
-      to.quad(at(1, -t, -out, low + 0.5), at(1, t, -out, low + 0.5), at(1, t, -out, bottom + 0.1), at(1, -t, -out, bottom + 0.1), BLANK, plaster);
+    if (stands) {
+      // (Down to the lower of the two little roofs on either side of it: at the wall, and at its outer end. Its foot is dark.)
+      const out = over2 - 0.02;
+      const pent = Math.min(level, lot.right!.level) + PENT;
+      const [inner, outer] = [pent + PENT_RISE - 0.06, pent + 0.1];
+      /** Its two sides and its end, up to so high at the wall and at its end. */
+      const wing = (end0: number, end1: number, place: Place, colour: THREE.Color, w: number, far: number) => {
+        to.quad(at(1, -w, 0, inner), at(1, -w, -far, outer), at(1, -w, -far, end1), at(1, -w, 0, end0), place, colour);
+        to.quad(at(1, w, -far, outer), at(1, w, 0, inner), at(1, w, 0, end0), at(1, w, -far, end1), place, colour);
+        to.quad(at(1, -w, -far, outer), at(1, w, -far, outer), at(1, w, -far, end1), at(1, -w, -far, end1), place, colour);
+      };
+      wing(bottom + 0.1, bottom + 0.1, BLANK, plaster, t, out);
+      wing(inner + 0.26, outer + 0.26, TRIM.beam, EDGE, t + 0.03, out + 0.03);
     }
   }
   if (smoke(lot)) {
@@ -359,8 +406,16 @@ function addRow(to: Pieces, lot: Lot): void {
     // (Its gable: beams and plaster, half of it and the same in a mirror; or boards with a window in them.)
     const whole = !walls.length || walls[0].whole;
     const [a, b] = side ? [0, lot.deep] : [lot.deep, 0];
-    if (lot.side === 'store' || lot.side === 'boards') to.tri(at(side, 0, a, high), at(side, 0, b, high), at(side, 0, mid, ridge), lot.side === 'store' ? BLANK : GABLE.boards, wall, whole);
-    else {
+    if (hips[side]) continue;
+    const kind = lot.side === 'store' ? 'plaster' : lot.side === 'boards' ? 'boards' : lot.gables[side];
+    if (kind !== 'timber') {
+      to.tri(at(side, 0, a, high), at(side, 0, b, high), at(side, 0, mid, ridge), kind === 'boards' ? GABLE.boards : BLANK, wall, whole);
+      // (A small window with slats in the middle of the plaster.)
+      if (kind !== 'boards' && round[side]) {
+        const [w, foot, head] = [side ? 0.85 : -0.85, high + 0.34, high + 1.3];
+        to.quad(at(side, 0.03, mid - w, foot), at(side, 0.03, mid + w, foot), at(side, 0.03, mid + w, head), at(side, 0.03, mid - w, head), facePlace('lattice', 2, 0.1), wall, whole);
+      }
+    } else {
       const other = { ...GABLE.plaster, u0: GABLE.plaster.u1, u1: GABLE.plaster.u0 };
       to.tri(at(side, 0, a, high), at(side, 0, mid, high), at(side, 0, mid, ridge), GABLE.plaster, wall, whole, 1);
       to.tri(at(side, 0, mid, high), at(side, 0, b, high), at(side, 0, mid, ridge), other, wall, whole, 0);

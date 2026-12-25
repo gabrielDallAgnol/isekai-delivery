@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { TownBuilder } from '../town/builder';
 import { DYES, MADDER, MOSS, PERSIMMON, within } from '../town/props';
 import type { Thing } from '../town/things';
-import { bar, block, BOLD, DARK, dyed, heap, lid, LINE, PALE, ROPE, round, sheet, slight, STRAW, tiled, TIMBER, turned, WOOD } from './dressStreetShapes';
+import { bar, block, BOLD, DARK, disc, dyed, heap, lend, lid, LINE, PALE, ROPE, round, sheet, slight, STRAW, tiled, TIMBER, turned, WOOD } from './dressStreetShapes';
 
 /**
  * What stands at the doors of the valley's houses and hangs from them, besides what town/props.ts makes: in the same
@@ -14,7 +14,8 @@ import { bar, block, BOLD, DARK, dyed, heap, lid, LINE, PALE, ROPE, round, sheet
 export type Shape = 'disc' | 'ring' | 'diamond' | 'leaf' | 'fan' | 'bars';
 const SHAPES: Shape[] = ['disc', 'ring', 'diamond', 'leaf', 'fan', 'bars'];
 export const shapeOf = (t: number): Shape => SHAPES[Math.min(5, Math.floor(t * 6))];
-function mark(shape: Shape, r: number): THREE.BufferGeometry {
+const mark = (shape: Shape, r: number) => lend(`mark ${shape} ${r}`, () => markOf(shape, r));
+function markOf(shape: Shape, r: number): THREE.BufferGeometry {
   if (shape === 'disc') return new THREE.CircleGeometry(r, 10);
   if (shape === 'ring') return new THREE.RingGeometry(r * 0.58, r, 10, 1);
   if (shape === 'diamond') return new THREE.CircleGeometry(r * 1.1, 4);
@@ -44,10 +45,13 @@ export function sideSign(b: TownBuilder, at: THREE.Matrix4, dye: number, shape: 
 export function cedarBall(b: TownBuilder, at: THREE.Matrix4): void {
   b.things.part('lantern', at, 1, 0);
   slight(b, bar([0, -0.3, 0], [0, 0, 0], 0.03, 3), ROPE(b), at);
-  const ball = new THREE.IcosahedronGeometry(0.32, 0);
-  ball.setAttribute('normal', ball.getAttribute('position').clone());
-  ball.normalizeNormals();
-  dyed(b, ball.translate(0, -0.56, 0), MOSS, at, LINE);
+  const ball = lend('cedar ball', () => {
+    const twigs = new THREE.IcosahedronGeometry(0.32, 0);
+    twigs.setAttribute('normal', twigs.getAttribute('position').clone());
+    twigs.normalizeNormals();
+    return twigs.translate(0, -0.56, 0);
+  });
+  dyed(b, ball, MOSS, at, LINE);
 }
 
 /** Glazed clay, or a tight roll of cloth, in the colour of a dye: seen from outside only, where cloth is seen from both sides. */
@@ -71,8 +75,8 @@ export function counter(b: TownBuilder, at: THREE.Matrix4, wide: number, goods: 
       // Rolls of cloth in a pile, their ends to the street.
       for (const [dx, up, k] of [[-0.085, 0, 0], [0.085, 0, 1], [0, 0.145, 2]]) {
         const of = DYES[(DYES.indexOf(dye) + k) % 4];
-        b.add(new THREE.CylinderGeometry(0.083, 0.083, 0.44, 6, 1, true).rotateX(Math.PI / 2).translate(dx, 0.083 + up, 0), glazed(b, of), here);
-        slight(b, new THREE.CircleGeometry(0.083, 6).translate(dx, 0.083 + up, 0.22), k === 1 ? b.cloth(of) : PALE(b), here);
+        b.add(round(0.083, 0.083, 0.44, 6, -0.22).rotateX(Math.PI / 2).translate(dx, 0.083 + up, 0), glazed(b, of), here);
+        slight(b, disc(0.083, 6).translate(dx, 0.083 + up, 0.22), k === 1 ? b.cloth(of) : PALE(b), here);
       }
     } else if (goods === 'pots') b.add(turned([[0.09, 0], [0.17, 0.14], [0.1, 0.28], [0.12, 0.33]], 7), glazed(b, dye), here, LINE);
     else if (goods === 'fruit') {
@@ -80,8 +84,8 @@ export function counter(b: TownBuilder, at: THREE.Matrix4, wide: number, goods: 
       dyed(b, heap(0.21, 0.2, 7, 0.09), [PERSIMMON, MOSS, MADDER][i], here, LINE);
     } else if (goods === 'fans') {
       // Open fans stood up on the board.
-      dyed(b, new THREE.CircleGeometry(0.34, 6, Math.PI * 0.12, Math.PI * 0.76).rotateX(-0.25), DYES[i % 4], here);
-      slight(b, new THREE.RingGeometry(0.2, 0.25, 6, 1, Math.PI * 0.12, Math.PI * 0.76).rotateX(-0.25).translate(0, 0, 0.012), PALE(b), here);
+      dyed(b, lend('fan', () => new THREE.CircleGeometry(0.34, 6, Math.PI * 0.12, Math.PI * 0.76).rotateX(-0.25)), DYES[i % 4], here);
+      slight(b, lend('fan band', () => new THREE.RingGeometry(0.2, 0.25, 6, 1, Math.PI * 0.12, Math.PI * 0.76).rotateX(-0.25).translate(0, 0, 0.012)), PALE(b), here);
     } else {
       const high = 0.14 + 0.2 * roll();
       const box = block(0.26, high, 0.28);
@@ -159,7 +163,7 @@ export function sandals(b: TownBuilder, at: THREE.Matrix4, wide: number): void {
   for (let i = 0; i < n; i++) {
     const x = -wide / 2 + (i + 0.5) * (wide / n);
     if (i % 4 === 2) {
-      b.add(new THREE.ConeGeometry(0.21, 0.13, 8, 1, true).rotateX(Math.PI / 2).translate(x, -0.34, 0.03), STRAW(b), at);
+      b.add(heap(0.21, 0.13, 8, -0.065).rotateX(Math.PI / 2).translate(x, -0.34, 0.03), STRAW(b), at);
       continue;
     }
     for (const y of [-0.2, -0.52]) for (const s of [-1, 1]) b.add(sheet(0.085, 0.25, x + s * 0.055, y + 0.12, 0.01), STRAW(b), at, 0, false, true);
@@ -189,7 +193,7 @@ export function clothAwning(b: TownBuilder, at: THREE.Matrix4, wide: number, out
       for (let i = 0; i < strips; i++) {
         const x = -wide / 2 + (i + 0.5) * each;
         const colour = i % 2 ? 0xe4d6b6 : dye;
-        dyed(b, new THREE.PlaneGeometry(each, slope).rotateX(-Math.PI / 2 + Math.atan2(rise, out - 0.25)).translate(x, high + rise / 2, 0.25 + (out - 0.25) / 2), colour, at);
+        dyed(b, sheet(each, slope, 0, slope / 2).rotateX(-Math.PI / 2 + Math.atan2(rise, out - 0.25)).translate(x, high + rise / 2, 0.25 + (out - 0.25) / 2), colour, at);
         dyed(b, sheet(each - 0.03, 0.3, x, high, out), colour, at);
       }
       b.things.part('curtain', within(at, 0, out, 0, high + 0.1), wide, 1.4, dye, 0);
@@ -225,7 +229,7 @@ export function leanTo(b: TownBuilder, at: THREE.Matrix4, wide: number, out: num
   const roof = b.things.one(
     () => {
       b.things.part('leanto', at, wide - 0.4, 0, high, fall, out);
-      const boards = new THREE.BoxGeometry(wide, 0.07, slope).rotateX(Math.atan2(fall, out)).translate(0, high - fall / 2, out / 2);
+      const boards = block(wide, 0.07, slope, 0, -0.035).rotateX(Math.atan2(fall, out)).translate(0, high - fall / 2, out / 2);
       b.add(tiled(boards, wide / 3.2, 0.5), b.straw(0xb9ab98, 0.06, 0.12), at, BOLD);
       b.add(block(wide, 0.11, 0.11, 0, high - fall - 0.14, out - 0.16), post(b), at);
       // (A short cloth in strips hangs from its rail, over the head of whoever comes in.)

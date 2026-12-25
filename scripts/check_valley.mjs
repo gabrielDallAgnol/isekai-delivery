@@ -1,10 +1,16 @@
 // node scripts/check_valley.mjs   Checks the plan of the whole valley (src/map/valley.ts) and says how much road it has:
 // every road meets another at both ends, none runs into the sea or over what can be driven today, and every sight and
-// hiding place is on the map, on the right side of the shore, and near enough to a road to be driven to.
+// hiding place is on the map, on the right side of the shore, and near enough to a road to be driven to. Then it goes along
+// every road on the land as it was last baked (public/land/valley.json), and says where a wheel would fall down a step.
+import fs from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { build } from 'esbuild';
 
-const { outputFiles } = await build({ entryPoints: ['src/map/valley.ts'], bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'error' });
-const v = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`);
+const bundled = async (file) => {
+  const { outputFiles } = await build({ entryPoints: [file], bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'error' });
+  return import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`);
+};
+const v = await bundled('src/map/valley.ts');
 /** The old town itself, with its fields: nothing new is laid over it but where its own roads end. */
 const TODAY = { x0: -168, x1: 168, z0: -172, z1: 128 };
 const AT_SEA = ['sea_gate', 'pine_islands', 'rope_rocks'];
@@ -59,6 +65,28 @@ for (const s of v.VIEWS) {
   if (near > (s.title === 'Cape Lantern' ? 110 : 45)) wrong.push(`the lookout ${s.title} is ${near.toFixed(0)} m from any road`);
 }
 if (new Set(v.SIGHTS.map((s) => s.name)).size !== 27) wrong.push('there are not 27 sights, nine to each of three sheets');
+/** The highest step a road's middle may have, metres: more is felt in the car, and breaks what it carries. */
+const STEP = 0.01;
+const { readValleyLand } = await bundled('src/valley/valleyLand.ts');
+const baked = readValleyLand(new Uint8Array(gunzipSync(Buffer.from(JSON.parse(fs.readFileSync('public/land/valley.json')).gz, 'base64'))));
+let highest = 0;
+for (const { name } of v.ALL_WAYS) if (!baked.roads.some((road) => road.name === name)) wrong.push(`${name} is not in the baked land: run scripts/bake_valley.mjs`);
+for (const road of baked.roads) {
+  let was = null;
+  for (let i = 0; i + 1 < road.x.length; i++) {
+    const [dx, dy, dz] = [road.x[i + 1] - road.x[i], road.y[i + 1] - road.y[i], road.z[i + 1] - road.z[i]];
+    const looks = Math.max(1, Math.round(Math.hypot(dx, dz) / 0.05));
+    for (let k = 0; k < looks; k++) {
+      const [x, z] = [road.x[i] + (dx * k) / looks, road.z[i] + (dz * k) / looks];
+      const y = baked.ground(x, z, Math.max(was ?? -99, road.y[i] + (dy * k) / looks) + 0.1);
+      // (What the road climbs in five centimetres is no step: 15 in 100 is more than any does.)
+      const step = was === null ? 0 : Math.abs(y - was) - 0.05 * 0.15;
+      highest = Math.max(highest, step);
+      if (step > STEP) wrong.push(`${road.name} has a step of ${(step * 100).toFixed(1)} cm at ${x.toFixed(1)}, ${z.toFixed(1)}`);
+      was = y;
+    }
+  }
+}
 let land = 0;
 for (let x = v.VALLEY.x0 + 10; x < v.VALLEY.x1; x += 20) for (let z = v.VALLEY.z0 + 10; z < v.VALLEY.z1; z += 20) if (x < v.coastAt(z)) land += 400;
 const km = (m) => (m / 1000).toFixed(1);
@@ -67,5 +95,6 @@ const all = Object.values(how).reduce((a, b) => a + b, 0);
 const part = (m) => `${Math.round((m / all) * 100)}%`;
 console.log(`city: ${km(city)} km of it, its ring ${km(v.lengthOf(ways[0].line))} km round; straight ${part(how.straight)}, bends of ${FAST} m and wider ${part(how.fast)}, of ${TIGHT} to ${FAST} m ${part(how.middling)}, tighter ${part(how.tight)}`);
 console.log(`round the white mountain: ${km(v.lengthOf(ways.find((o) => o.way.name === 'The white mountain road').line))} km; road to each km2 of land: ${(((total.highway + total.road + total.street + total.cut) / land) * 1000).toFixed(1)} km`);
+console.log(`the highest step in the middle of a road: ${(highest * 100).toFixed(1)} cm`);
 console.log(wrong.length ? wrong.join('\n') : 'nothing wrong');
 process.exitCode = wrong.length ? 1 : 0;

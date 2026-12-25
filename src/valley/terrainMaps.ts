@@ -237,7 +237,9 @@ function covers(land: ValleyLand): Uint8Array {
   return out;
 }
 
-/** Fields; ground that is built on (near a street with houses); highways; and where roads cross and everything is trodden alike. */
+/** How strongly a highway is written that is no street: less than one with houses along it, which is paved like a street. */
+const COUNTRY = 190;
+/** Fields; ground that is built on (near a street with houses); highways, those of a city stronger; and where roads cross and everything is trodden alike. */
 function works(land: ValleyLand, all: Piece[], crossed: Uint8Array): Uint8Array {
   const { count, step, share: field } = land.coverGrid('field');
   const [wood, dry, sand] = [land.coverGrid('wood').share, land.coverGrid('dry').share, land.coverGrid('sand').share];
@@ -251,7 +253,7 @@ function works(land: ValleyLand, all: Piece[], crossed: Uint8Array): Uint8Array 
       });
     if (road.kind === 'highway')
       near(p, p.half + 14, land.x0, land.z0, step, count, (at, far) => {
-        const much = 255 * (1 - ease(p.half + 2, p.half + 14, far));
+        const much = (road.city ? 255 : COUNTRY) * (1 - ease(p.half + 2, p.half + 14, far));
         if (much > out[at * 4 + 2]) out[at * 4 + 2] = much;
       });
   }

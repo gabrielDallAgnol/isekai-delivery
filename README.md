@@ -1,5 +1,7 @@
 # isekai-delivery
 
+**Play it:** https://gabrieldallagnol.github.io/isekai-delivery/ (whatever is on `main`, built by `.github/workflows/pages.yml`)
+
 A web game, at its start. A man dies under the 1990s Japanese coupe he never finished and is allowed to keep working on it, on one condition: the car must carry things for people, on the roads of a feudal valley that never knew wheels. He delivers by day and comes home to his garage every dusk.
 
 "Isekai Delivery" is a working title. Since 25 December 2026 the page with no switch in its address is the game's first whole loop: the garage, and through its roller door the valley, its town and its people. Beside it there is a concept, and the labs each thing was tried in.

@@ -102,20 +102,21 @@ function weigh(scene: THREE.Object3D, renderer: THREE.WebGLRenderer): { shapes: 
 }
 
 const CSS = `
-#v-read { position:fixed; left:max(8px, env(safe-area-inset-left)); top:calc(46px + env(safe-area-inset-top)); z-index:4; box-sizing:border-box; width:204px; color:#efe7d6; background:rgba(16,18,26,.66); border-radius:8px; font:12px/1.36 ui-sans-serif,system-ui,sans-serif; font-variant-numeric:tabular-nums; pointer-events:none; }
+#v-read { position:fixed; left:max(8px, env(safe-area-inset-left)); top:calc(108px + env(safe-area-inset-top)); z-index:4; box-sizing:border-box; width:204px; color:#efe7d6; background:rgba(16,18,26,.66); border-radius:8px; font:12px/1.36 ui-sans-serif,system-ui,sans-serif; font-variant-numeric:tabular-nums; pointer-events:none; }
 #v-read button { font:inherit; color:inherit; background:none; border:0; margin:0; cursor:pointer; pointer-events:auto; touch-action:manipulation; }
-#v-read .head { display:flex; width:100%; align-items:baseline; gap:6px; padding:5px 9px; text-align:left; }
+#v-read .head { display:flex; width:100%; min-height:44px; box-sizing:border-box; align-items:center; gap:6px; padding:5px 9px; text-align:left; }
 #v-read .head b { font-size:19px; line-height:1.1; font-weight:800; color:#fff; } #v-read .head i { margin-left:auto; font-style:normal; opacity:.7; }
 #v-read .rest { padding:0 9px 7px; } #v-read .rest div { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } #v-read .rest .road { color:#ffcf87; }
-#v-read .copy { width:100%; margin-top:5px; padding:7px 0; border-radius:6px; background:#2a2f3a; color:#fff; }
-#v-read.folded { width:auto; max-width:204px; } #v-read.folded .rest { display:none; }
+#v-read .copy { width:100%; min-height:44px; margin-top:5px; padding:7px 0; border-radius:6px; background:#2a2f3a; color:#fff; }
+/* (Folded, it leaves the middle of the page to the line of the job under way: jobsCards.ts.) */
+#v-read.folded { width:auto; max-width:164px; } #v-read.folded .rest { display:none; }
 #v-read .head span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } #v-read.folded .head span { color:#ffcf87; }
 /* (A thumb that comes down on it while driving is there to steer.) */
 #v-read.driven button { pointer-events:none; }
 #v-read textarea { pointer-events:auto; box-sizing:border-box; width:100%; height:74px; margin-top:5px; font:10px/1.25 ui-monospace,monospace; user-select:text; -webkit-user-select:text; }
-/* (Held upright the page's buttons take two rows.) */
-@media (max-width:520px) { #v-read { top:calc(82px + env(safe-area-inset-top)); } }
-@media (max-height:400px) { #v-read { font-size:11.5px; line-height:1.3; } #v-read .copy { padding:5px 0; } }
+/* (Held upright the page's buttons take four rows, with those behind More.) */
+@media (max-width:520px) { #v-read { top:calc(212px + env(safe-area-inset-top)); } }
+@media (max-height:400px) { #v-read { line-height:1.3; } }
 `;
 
 export function makeReadout({ renderer, land, drive, parts, light, thumbs }: ReadoutAsks): Readout {
