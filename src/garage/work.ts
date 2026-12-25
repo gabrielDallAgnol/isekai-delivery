@@ -1,4 +1,5 @@
-import { SHARES, VALLEY_JOBS, type ValleyJob, type ValleyJobName } from '../valley/jobsList';
+import { doneIn, readBests, type Bests } from '../valley/jobsBest';
+import { nextOpens, openedBy, SHARES, VALLEY_JOBS, valleyJob, type ValleyJob, type ValleyJobName } from '../valley/jobsList';
 import { clock } from '../valley/clock';
 import { JOBS, yen, type DecorName, type Job } from './goods';
 
@@ -37,5 +38,19 @@ export const WORK: Job[] = OLD_TOWN
       name: job.name, kind: job.kind, title: job.title, load: job.load, to: `${job.to.called}, from ${job.from.called}`, door: {}, who: '', tag: job.tag, asks: job.says,
       pays: job.pays, slide: job.slide, most: job.most, tender: job.tender, hour: job.hour, water: false, keepsake: KEEPSAKES[job.name] ?? null, marks: job.marks, lines: linesOf(job),
     }));
+/**
+ * What is on the board now: the jobs that are to be had, the near ones first, as the valley itself has them
+ * (valley/jobsList.ts, `after`); and what opens the next one, in a sentence. The town of before has all its work at once.
+ */
+export function board(taken: string | null): { jobs: Job[]; more: string; bests: Bests } {
+  if (OLD_TOWN) return { jobs: WORK, more: '', bests: {} };
+  const bests = readBests();
+  const done = doneIn(bests);
+  const open = openedBy(done, (name) => !!bests[name] || name === taken);
+  return { jobs: WORK.filter((job) => open.some(({ name }) => name === job.name)), more: nextOpens(open, done), bests };
+}
+/** One that was not there from the start. */
+export const isFurther = (job: Job): boolean => !OLD_TOWN && !!valleyJob(job.name)?.after;
+export const partOf = (job: Job): string => (OLD_TOWN ? '' : (valleyJob(job.name)?.part ?? ''));
 /** Every job there ever was: what a save may speak of. */
 export const EVER: string[] = [...JOBS, ...VALLEY_JOBS].map((job) => job.name);

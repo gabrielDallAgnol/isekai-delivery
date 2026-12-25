@@ -310,7 +310,7 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
     if (inTime) now.figure = topOf(job.kind, figure, old?.figure);
     else if (old?.figure !== undefined) now.figure = old.figure;
     if (old?.ways) now.ways = { ...old.ways };
-    now.times = (old ? (old.times ?? 1) : 0) + (paid > 0 ? 1 : 0);
+    now.times = (old?.times ?? 0) + (paid > 0 ? 1 : 0);
     if (way) {
       for (const [each, called] of WAYS) {
         const before = old?.ways?.[each];
@@ -324,7 +324,7 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
     if (paid > 0 || old) keepBests(Object.assign(bests, { [job.name]: now }));
     // (What this one has opened is said on its paper, where there is time to read it.)
     const more = opened().filter((j) => !had.includes(j));
-    if (more.length) rows.push(['New work', more.map((j) => `${j.title}, ${j.part.charAt(0).toLowerCase()}${j.part.slice(1)}`).join('; ')]);
+    if (more.length) rows.push(['New work', more.map((j) => `${j.title} (${j.part.replace(/^The /, '').toLowerCase()})`).join('; ')]);
     const word = inTime ? job.words[mark] : TOO_LATE.word;
     const note = inTime ? job.notes[mark < 2 ? 0 : 1] : TOO_LATE.notes[reached < 3 ? 0 : 1];
     return { job, mark, word, note, rows, paid, best, was: old?.paid ?? null };

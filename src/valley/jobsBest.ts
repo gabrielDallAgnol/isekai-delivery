@@ -2,6 +2,8 @@ import { VALLEY_JOBS, type ValleyJob, type ValleyJobName } from './jobsList';
 
 /** The best each job has been done, kept in the browser under one key. The garage's save is not touched. */
 const KEY = 'isekai-valley-jobs';
+/** The garage's own save, which counts the better marks of each job (garage/save.ts): only looked into, for a record that is older than `times`. */
+const GARAGE = 'isekai-garage-2';
 /** The two ways the ice may go: over the five arches, or by the sea. */
 export type Way = 'arches' | 'sea';
 export const WAYS: ReadonlyArray<readonly [Way, string]> = [['arches', 'Over the arches'], ['sea', 'By the sea']];
@@ -12,7 +14,7 @@ export interface Best {
   /** The best figure it was done in, whatever it paid (`figureOf`); and for the ice, the best time by each way. An older record has neither. */
   figure?: number;
   ways?: Partial<Record<Way, number>>;
-  /** How many times it has been done. An older record does not say: once, then. */
+  /** How many times it has been done. An older record does not say: as often as the garage has counted, or once. */
   times?: number;
 }
 export type Bests = Partial<Record<ValleyJobName, Best>>;
@@ -22,6 +24,12 @@ const fair = (v: unknown): v is number => Number.isFinite(v) && (v as number) >=
 /** (Whatever else has got into it is left out: it may have been written by an older game, or by nobody.) */
 export function readBests(): Bests {
   const out: Bests = {};
+  let counted: Record<string, unknown> = {};
+  try {
+    counted = (JSON.parse(localStorage.getItem(GARAGE) ?? 'null') as { done?: Record<string, unknown> } | null)?.done ?? {};
+  } catch {
+    // (No garage, or none that can be read.)
+  }
   try {
     const kept = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Record<string, Partial<Best> | null> | null;
     for (const { name } of VALLEY_JOBS) {
@@ -29,7 +37,8 @@ export function readBests(): Bests {
       if (!Number.isInteger(mark) || !fair(mark) || mark > 3 || !fair(paid)) continue;
       const best: Best = (out[name] = { mark, paid });
       if (fair(figure)) best.figure = figure;
-      if (Number.isInteger(times) && fair(times)) best.times = times;
+      const told = times ?? counted[name];
+      best.times = Number.isInteger(told) && fair(told) ? Math.max(1, told) : 1;
       for (const [way] of WAYS) if (fair(ways?.[way])) (best.ways ??= {})[way] = ways[way];
     }
   } catch {

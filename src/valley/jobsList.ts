@@ -201,6 +201,6 @@ export function nextOpens(open: ValleyJob[], done: number): string {
   const next = VALLEY_JOBS.filter((job) => !open.includes(job)).sort((a, b) => a.after - b.after)[0];
   if (!next) return '';
   const left = Math.max(1, next.after - done);
-  return `${left === 1 ? 'One more delivery' : `${['', '', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven'][left] ?? left} more deliveries`}, whichever you like, and there is work for you in the ${next.part.replace(/^The /, '').toLowerCase()}.`;
+  return `${left === 1 ? 'One more delivery' : `${['', '', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven'][left] ?? left} more deliveries`}, whichever you like, and there is work further out: the ${next.part.replace(/^The /, '').toLowerCase()}.`;
 }
 export const valleyJob = (name: string): ValleyJob | undefined => VALLEY_JOBS.find((job) => job.name === name);

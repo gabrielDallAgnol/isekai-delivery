@@ -22,7 +22,7 @@ export interface DoorPlace {
   bare?: true;
 }
 /** A front further than this from where the job says its door is, is another house altogether, metres. */
-const ITS_OWN = 24;
+const ITS_OWN = 60;
 
 /**
  * The house whose front is nearest to a place, and the spot in the street before it. Of the houses that stand by
