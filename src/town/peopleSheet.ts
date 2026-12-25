@@ -22,13 +22,41 @@ export const POSE_AT: Record<Pose, number> = { stand: 0, walk: 1, work: 3, leap:
 /** What a kind of person's own work is: its fourth drawing. The town gives each only what its sheet can show. */
 export type Work = 'talk' | 'bow' | 'sweep' | 'sit' | 'rest' | 'wave';
 
-/** A kind of person. */
+/** A kind of person, or of anything else that is drawn the same way: a watchman, a rider on his horse, a dog. */
 export interface Member {
   /** Its name, which is also its sheet's: public/art/people/<name>.png. */
   name: string;
-  /** How tall it stands in the world, metres, hat and all. */
+  /** How tall its first drawing stands in the world (standing, from the front), metres, with its hat and whatever it holds. */
   tall: number;
   work: Work;
+  /** Its poses in the order they stand on its sheet, left to right, where they are not the townspeople's six. */
+  poses?: readonly string[];
+  /** The two drawings of its walk (or run, or gallop), shown turn about while its pose is the first of the two. */
+  gait?: readonly [string, string];
+  /**
+   * How many views its sheet has of each pose, a row each. Two: from the front, then from behind. Three adds a row
+   * from the side, looking to the RIGHT, for what is long and is seen passing: a horse, a cart, a dog.
+   */
+  views?: 2 | 3;
+  /** One drawing's room in metres, where the townspeople's 1.4 by 2.1 will not hold it. */
+  cell?: { wide: number; tall: number };
+  /** The folder its sheet is kept in under public/art, if not `people`. */
+  folder?: string;
+  /** Its stand-in, drawn in code until the owner draws its sheet: in metres, up the page, from the middle of its ground. */
+  standIn?: (g: CanvasRenderingContext2D, pose: number, view: number) => void;
+}
+
+/** What a kind's sheet holds, worked out once from the above. */
+export interface Shape {
+  poses: readonly string[];
+  /** The pose that is a gait, and the two columns it is shown by. */
+  gaitName: string;
+  gait: readonly [number, number];
+  views: 2 | 3;
+  /** One drawing's room, metres, and how far above its foot the ground is. */
+  wide: number;
+  tall: number;
+  ground: number;
 }
 
 /** The townspeople. Whoever adds others (the watch) gives `loadSheet` a list with theirs after these. */
@@ -47,12 +75,21 @@ export const CAST: Member[] = [
 export const CELL = { wide: 1.4, tall: 2.1, ground: 0.06 };
 const COLUMNS = POSES.length;
 
+export function shapeOf(member: Member): Shape {
+  const poses = member.poses ?? POSES;
+  const gait = member.gait ?? (['walk', 'step'] as const);
+  const at = (name: string) => Math.max(0, poses.indexOf(name));
+  return { poses, gaitName: gait[0], gait: [at(gait[0]), at(gait[1])], views: member.views ?? 2, wide: member.cell?.wide ?? CELL.wide, tall: member.cell?.tall ?? CELL.tall, ground: CELL.ground };
+}
+
 export interface Sheet {
   texture: THREE.CanvasTexture;
   canvas: HTMLCanvasElement;
   members: Member[];
-  /** For each kind, where each of its twelve drawings is in the picture: [left, bottom, width, height] as shares of it, the six from the front and then the six from behind. */
+  /** For each kind, where each of its drawings is in the picture: [left, bottom, width, height] as shares of it, a view at a time (from the front, from behind, from the side), each view's poses in their order. */
   cells: Float32Array[];
+  /** For each kind, what its sheet holds and how much room a drawing has. */
+  shapes: Shape[];
   /** Which kinds were drawn by the owner; the rest are stand-ins. */
   drawn: boolean[];
 }
@@ -60,8 +97,8 @@ export interface Sheet {
 const KINDS = ['png', 'jpg', 'webp', 'jpeg'];
 
 /** The owner's sheet for a kind, if it is in the folder. */
-async function fetchSheet(base: string, name: string, listed: string[] | null): Promise<ImageBitmap | null> {
-  const places = listed ? listed.filter((file) => file.split('.')[0] === name).map((file) => `${base}art/people/${file}${import.meta.env.DEV ? `?t=${Date.now()}` : ''}`) : KINDS.map((kind) => `${base}art/people/${name}.${kind}`);
+async function fetchSheet(base: string, folder: string, name: string, listed: string[] | null): Promise<ImageBitmap | null> {
+  const places = listed ? listed.filter((file) => file.split('.')[0] === name).map((file) => `${base}art/${folder}/${file}${import.meta.env.DEV ? `?t=${Date.now()}` : ''}`) : KINDS.map((kind) => `${base}art/${folder}/${name}.${kind}`);
   for (const url of places) {
     try {
       const res = await fetch(url);
@@ -137,55 +174,82 @@ export function cutSheet(source: CanvasImageSource, width: number, height: numbe
   return out;
 }
 
+/** What is in a folder of sheets: the dev server says, and a build made for a plain host carries a list beside the
+ * pictures (scripts/portable.mjs). With neither, each name is tried under each kind of picture. */
+async function listOf(base: string, folder: string): Promise<string[] | null> {
+  try {
+    const res = await fetch(import.meta.env.DEV ? `/__art/${folder}` : `${base}art/${folder}/list.json`);
+    if (res.ok && (res.headers.get('content-type') ?? '').includes('json')) return (await res.json()) as string[];
+  } catch {
+    // (No such address.)
+  }
+  return null;
+}
+
 /**
- * Load every kind's sheet that is in the folder, draw a stand-in for each that is not, and lay them all out in one
- * picture. `standIns` leaves the folder alone, for seeing the stand-ins while drawn sheets are there.
+ * Load every kind's sheet that is in its folder, draw a stand-in for each that is not, and lay them all out in one
+ * picture. `standIns` leaves the folders alone, for seeing the stand-ins while drawn sheets are there.
  */
 export async function loadSheet(base: string, members: Member[] = CAST, light = false, standIns = false): Promise<Sheet> {
-  // What is in the folder: the dev server says, and a build made for a plain host carries a list beside the
-  // pictures (scripts/portable.mjs). With neither, each name is tried under each kind of picture.
-  let listed: string[] | null = null;
-  try {
-    const res = await fetch(import.meta.env.DEV ? '/__art/people' : `${base}art/people/list.json`);
-    if (res.ok && (res.headers.get('content-type') ?? '').includes('json')) listed = (await res.json()) as string[];
-  } catch {
-    // (No such address: each name is tried instead.)
-  }
-  const found = await Promise.all(members.map((member) => (standIns ? null : fetchSheet(base, member.name, listed))));
-  // Pixels to a metre. Two kinds stand side by side in the picture, four pairs one above the other.
+  const folders = [...new Set(members.map((member) => member.folder ?? 'people'))];
+  const lists = new Map<string, string[] | null>();
+  if (!standIns) await Promise.all(folders.map(async (folder) => lists.set(folder, await listOf(base, folder))));
+  const found = await Promise.all(members.map((member) => (standIns ? null : fetchSheet(base, member.folder ?? 'people', member.name, lists.get(member.folder ?? 'people') ?? null))));
+  // Pixels to a metre. Each kind is a block of its drawings, a row for each view; the blocks are laid along shelves
+  // as wide as two kinds of townspeople side by side, or as the widest block.
   const scale = light ? 84 : 118;
-  const cellWide = Math.round(CELL.wide * scale);
-  const cellTall = Math.round(CELL.tall * scale);
-  const perRow = 2;
+  const shapes = members.map(shapeOf);
+  const blocks = shapes.map((shape) => ({ cellWide: Math.round(shape.wide * scale), cellTall: Math.round(shape.tall * scale), wide: 0, tall: 0, left: 0, top: 0 }));
+  blocks.forEach((block, m) => {
+    block.wide = block.cellWide * shapes[m].poses.length;
+    block.tall = block.cellTall * shapes[m].views;
+  });
+  const across = Math.max(Math.round(CELL.wide * scale) * COLUMNS * 2, ...blocks.map((block) => block.wide));
+  let shelfTop = 0;
+  let shelfTall = 0;
+  let along = 0;
+  for (const block of blocks) {
+    if (along + block.wide > across) {
+      shelfTop += shelfTall;
+      shelfTall = 0;
+      along = 0;
+    }
+    block.left = along;
+    block.top = shelfTop;
+    along += block.wide;
+    shelfTall = Math.max(shelfTall, block.tall);
+  }
   const canvas = document.createElement('canvas');
-  canvas.width = cellWide * COLUMNS * perRow;
-  canvas.height = cellTall * 2 * Math.ceil(members.length / perRow);
+  canvas.width = across;
+  canvas.height = shelfTop + shelfTall;
   const g = canvas.getContext('2d')!;
   const cells: Float32Array[] = [];
   const drawn: boolean[] = [];
   members.forEach((member, m) => {
-    const left = (m % perRow) * cellWide * COLUMNS;
-    const top = Math.floor(m / perRow) * cellTall * 2;
-    const where = new Float32Array(COLUMNS * 2 * 4);
+    const shape = shapes[m];
+    const { cellWide, cellTall, left, top } = blocks[m];
+    const columns = shape.poses.length;
+    const where = new Float32Array(columns * shape.views * 4);
     // A drawn sheet is cut by its figures' own shapes, because a broom or a pole reaches over the white into the
-    // next figure's column; only a sheet that will not come apart into twelve that way is cut by its columns.
-    const figures = found[m] ? (cutFigures(found[m]!, found[m]!.width, found[m]!.height, 2, COLUMNS) ?? cutSheet(found[m]!, found[m]!.width, found[m]!.height)) : null;
+    // next figure's column; only a townsperson's sheet that will not come apart that way is cut by its columns.
+    let figures = found[m] ? cutFigures(found[m]!, found[m]!.width, found[m]!.height, shape.views, columns) : null;
+    if (found[m] && !figures && shape.views === 2 && columns === COLUMNS) figures = cutSheet(found[m]!, found[m]!.width, found[m]!.height);
     found[m]?.close();
     // A drawn sheet is brought to the size its standing figure should be, and smaller if any figure would not fit its cell.
     let fit = 1;
     if (figures) {
       fit = (member.tall * scale) / Math.max(1, figures[0].height);
-      for (const figure of figures) fit = Math.min(fit, (cellWide - 4) / figure.width, (cellTall - CELL.ground * scale - 4) / figure.height);
+      for (const figure of figures) fit = Math.min(fit, (cellWide - 4) / figure.width, (cellTall - shape.ground * scale - 4) / figure.height);
     }
-    for (let i = 0; i < COLUMNS * 2; i++) {
-      const x = left + (i % COLUMNS) * cellWide;
-      const y = top + Math.floor(i / COLUMNS) * cellTall;
+    for (let i = 0; i < columns * shape.views; i++) {
+      const x = left + (i % columns) * cellWide;
+      const y = top + Math.floor(i / columns) * cellTall;
       where.set([x / canvas.width, 1 - (y + cellTall) / canvas.height, cellWide / canvas.width, cellTall / canvas.height], i * 4);
       g.save();
       g.beginPath();
       g.rect(x, y, cellWide, cellTall);
       g.clip();
-      const ground = y + cellTall - CELL.ground * scale;
+      const ground = y + cellTall - shape.ground * scale;
       if (figures) {
         const figure = figures[i];
         g.imageSmoothingQuality = 'high';
@@ -194,7 +258,8 @@ export async function loadSheet(base: string, members: Member[] = CAST, light = 
         // (Metres, up the page, from the middle of the cell's ground.)
         g.translate(x + cellWide / 2, ground);
         g.scale(scale, -scale);
-        standIn(g, member.name, i % COLUMNS, i >= COLUMNS);
+        if (member.standIn) member.standIn(g, i % columns, Math.floor(i / columns));
+        else standIn(g, member.name, Math.min(i % columns, COLUMNS - 1), Math.floor(i / columns) === 1);
       }
       g.restore();
     }
@@ -205,5 +270,5 @@ export async function loadSheet(base: string, members: Member[] = CAST, light = 
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
   texture.needsUpdate = true;
-  return { texture, canvas, members, cells, drawn };
+  return { texture, canvas, members, cells, shapes, drawn };
 }

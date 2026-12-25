@@ -27,6 +27,7 @@ import { makePieces } from '../town/pieces';
 import { buildTown } from '../town/plan';
 import { buildProving } from '../town/proving';
 import { trouble } from '../town/trouble';
+import { WATCH_KINDS } from '../town/watchKinds';
 
 /**
  * The world the car drives in: the land, the town on it, the weather and the hour, the car, and everything that
@@ -169,7 +170,7 @@ export async function buildWorld(asks: WorldAsks) {
   drive.place(plan.start.x, plan.start.z, plan.start.heading);
 
   // The people of the town, on its walkways (town/people.ts). When there is trouble near them they go indoors.
-  const people = asks.people === 0 ? null : await makePeople(plan, { base, seed, light, count: asks.people || undefined, standIns: asks.standIns });
+  const people = asks.people === 0 ? null : await makePeople(plan, { base, seed, light, count: asks.people || undefined, standIns: asks.standIns, extra: WATCH_KINDS });
   if (people) scene.add(people.mesh);
   let heard = trouble.total;
 
