@@ -4,6 +4,7 @@ import { SNOW } from '../look/season';
 import { NOISE_PARS } from '../look/sky';
 import type { ValleyEye } from './part';
 import type { ValleyLand } from './valleyLand';
+import { PEAK } from './waterPlaces';
 
 /**
  * What the lake shows upside down: the white mountain and the hills beside it, drawn as a picture of their own just
@@ -23,7 +24,6 @@ import type { ValleyLand } from './valleyLand';
  * would show the mountain's foot and never its top, since the top's image would lie on dry land. A painter gives the
  * lake the whole mountain all the same, lower than it stands; so does this. Close to the shore nothing is changed.
  */
-const PEAK = { x: -1945, z: -1600 };
 /** The land that can be seen in the lake: from a little out in the water on the north side, back over the mountain and out to the hills on both sides. */
 const LAND = { x0: -2790, x1: -1190, z0: -2110, z1: -1000 };
 /** No mirror beyond this far from the lake's middle, and all of it nearer than the second, metres. */
@@ -121,9 +121,9 @@ function plainMaterial(land: ValleyLand, uSquash: THREE.IUniform<number>): THREE
         vec3 stone = mix(vec3(0.10, 0.10, 0.128), vec3(0.215, 0.193, 0.20), smoothstep(0.44, 0.48, bed));
         c = mix(c, mix(stone, ${SNOW}, 0.8 * uSeason.w), smoothstep(0.42, 0.48, max(vKind.y, 1.4 * (1.0 - n.y) + 0.12 * bed)));
         // (The snow's edge is drawn in teeth, lower in some gullies than in others.)
-        float round1 = atan(vPlace.z + 1600.0, vPlace.x + 1945.0);
+        float round1 = atan(vPlace.z - (${PEAK.z.toFixed(1)}), vPlace.x - (${PEAK.x.toFixed(1)}));
         float teeth = 95.0 * (skyNoise(vec2(round1 * 9.0 + 40.0, 3.0)) - 0.5) + 30.0 * (skyNoise(vec2(round1 * 31.0 + 40.0, vPlace.y * 0.02)) - 0.5);
-        c = mix(c, ${SNOW} * 1.05, smoothstep(-3.0, 3.0, vPlace.y - 232.0 - teeth) * step(length(vPlace.xz + vec2(1945.0, 1600.0)), 700.0));
+        c = mix(c, ${SNOW} * 1.05, smoothstep(-3.0, 3.0, vPlace.y - 232.0 - teeth) * step(length(vPlace.xz - vec2(${PEAK.x.toFixed(1)}, ${PEAK.z.toFixed(1)})), 700.0));
         // Light and shade.
         float light = dot(n, uSunWay);
         vec3 day = mix(vec3(0.50, 0.58, 0.78), vec3(1.28, 1.20, 1.04), smoothstep(0.36, 0.42, light));

@@ -46,12 +46,17 @@ export interface TerrainMaps {
 
 /** The numbers of a picture that are let go once the graphics chip has them, and worked out again if it ever loses them (a phone may take them back while the page is hidden). */
 class Kept {
-  private held: Uint8Array | Uint16Array | null = null;
+  private held: Uint8Array | Uint16Array | null;
+  /** How many there are, for whoever only wants to know that. */
+  readonly bytes: number;
   constructor(
     readonly width: number,
     readonly height: number,
     private make: () => Uint8Array | Uint16Array
-  ) {}
+  ) {
+    this.held = make();
+    this.bytes = this.held.byteLength;
+  }
   get data(): Uint8Array | Uint16Array {
     return (this.held ??= this.make());
   }
@@ -62,7 +67,6 @@ class Kept {
 
 function picture(side: number, format: THREE.PixelFormat, make: () => Uint8Array | Uint16Array, sharp = 1): THREE.DataTexture {
   const kept = new Kept(side, side, make);
-  void kept.data;
   const map = new THREE.DataTexture(null, side, side, format);
   map.image = kept as unknown as typeof map.image;
   map.minFilter = THREE.LinearMipmapLinearFilter;
@@ -282,9 +286,31 @@ function waterLevels(land: ValleyLand): Uint8Array {
     round(x, z, Math.hypot(outer.x[0] - x, outer.z[0] - z) + 6, land.moat);
   }
   for (const river of land.rivers) for (let k = 0; k < river.x.length; k++) round(river.x[k], river.z[k], river.width / 2 + 34, river.level[k]);
+  // The lake: inside its ring, and from there up its shores as far as they are wet. Not over a bank and down behind it: the
+  // road beside the lake lies lower than its water, and that is no lake bed.
   const { x, z } = land.lakeRing;
-  const [mx, mz] = [(Math.min(...x) + Math.max(...x)) / 2, (Math.min(...z) + Math.max(...z)) / 2];
-  for (let k = 0; k < x.length; k++) for (let t = 0; t <= 1; t += 0.1) round(mx + (x[k] - mx) * t, mz + (z[k] - mz) * t, 40, land.lake);
+  const v = units(land.lake);
+  const within = (px: number, pz: number) => {
+    let inside = false;
+    for (let i = 0, j = x.length - 1; i < x.length; j = i++) if (z[i] > pz !== z[j] > pz && px < ((x[j] - x[i]) * (pz - z[i])) / (z[j] - z[i]) + x[i]) inside = !inside;
+    return inside;
+  };
+  let shore: number[] = [];
+  for (let j = Math.ceil((Math.min(...z) - land.z0) / step); j <= (Math.max(...z) - land.z0) / step; j++)
+    for (let i = Math.ceil((Math.min(...x) - land.x0) / step); i <= (Math.max(...x) - land.x0) / step; i++)
+      if (within(land.x0 + i * step, land.z0 + j * step)) (out[j * count + i] = v), shore.push(j * count + i);
+  for (let steps = 0; steps < 4; steps++) {
+    const next: number[] = [];
+    for (const at of shore)
+      for (const by of [1, -1, count, -count, count + 1, count - 1, 1 - count, -1 - count]) {
+        const to = at + by;
+        const high = land.height(land.x0 + (to % count) * step, land.z0 + Math.floor(to / count) * step);
+        if (out[to] === v || high < land.lake) continue;
+        out[to] = v;
+        if (high < land.lake + 3) next.push(to);
+      }
+    shore = next;
+  }
   return out;
 }
 
@@ -341,25 +367,10 @@ function unevenness(): Uint8Array {
 }
 
 /** The game's own painted tiles, smaller for a phone: a tile of 2.6 m needs no thousand points there. */
-function tiles(light: boolean): Pick<TerrainMaps, 'turf' | 'earth' | 'mould'> {
-  const all = groundTiles();
-  if (!light) return all;
-  const less = (from: THREE.Texture): THREE.Texture => {
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 512;
-    const g = canvas.getContext('2d')!;
-    g.imageSmoothingQuality = 'high';
-    const large = from.image as HTMLCanvasElement;
-    g.drawImage(large, 0, 0, 512, 512);
-    large.width = large.height = 1;
-    from.dispose();
-    const map = new THREE.CanvasTexture(canvas);
-    map.wrapS = map.wrapT = THREE.RepeatWrapping;
-    map.colorSpace = THREE.SRGBColorSpace;
-    map.anisotropy = 4;
-    return map;
-  };
-  return { turf: less(all.turf), earth: less(all.earth), mould: less(all.mould) };
+function tiles(side: number, light: boolean): Pick<TerrainMaps, 'turf' | 'earth' | 'mould'> {
+  const all = groundTiles(side);
+  if (light) for (const map of Object.values(all)) map.anisotropy = 2;
+  return all;
 }
 
 export function makeTerrainMaps(land: ValleyLand, light: boolean): TerrainMaps {
@@ -373,14 +384,17 @@ export function makeTerrainMaps(land: ValleyLand, light: boolean): TerrainMaps {
   const { count } = land;
   const cells = land.coverGrid('wood').count;
   const side = 2048;
-  const sharp = light ? 4 : 8;
+  // How many places each is read at where the ground is seen aslant. The ground is most of the picture and reads a dozen
+  // pictures for every point of it, so on a phone only what has lines in it that would blur (the roads, the painted tiles) gets a second.
+  const sharp = light ? 2 : 8;
+  const even = light ? 1 : 2;
 
   const heights = timed('heights', () => picture(count, THREE.RedIntegerFormat, () => heightUnits(land)));
   heights.type = THREE.UnsignedShortType;
   heights.internalFormat = 'R16UI';
   heights.minFilter = heights.magFilter = THREE.NearestFilter;
   heights.generateMipmaps = false;
-  const normals = timed('normals', () => picture(count, THREE.RGFormat, () => facings(land), 2));
+  const normals = timed('normals', () => picture(count, THREE.RGFormat, () => facings(land), even));
 
   const all = pieces(land);
   const crossed = new Uint8Array(cells * cells);
@@ -395,12 +409,12 @@ export function makeTerrainMaps(land: ValleyLand, light: boolean): TerrainMaps {
   const cover = picture(cells, THREE.RGBAFormat, () => covers(land));
   const works_ = timed('works', () => picture(cells, THREE.RGBAFormat, () => works(land, all, crossed)));
   const waters = timed('waters', () => picture(cells, THREE.RedFormat, () => waterLevels(land)));
-  const noise = timed('noise', () => picture(NOISE, THREE.RGBAFormat, unevenness, 2));
+  const noise = timed('noise', () => picture(NOISE, THREE.RGBAFormat, unevenness, even));
   noise.wrapS = noise.wrapT = THREE.RepeatWrapping;
-  const painted = timed('painted', () => tiles(light));
+  const tile = light ? 512 : 1024;
+  const painted = timed('painted', () => tiles(tile, light));
 
   const third = 4 / 3;
-  const tile = light ? 512 : 1024;
   const bytes = count * count * 2 + (count * count * 2 + side * side * 2 + cells * cells * 9 + NOISE * NOISE * 4 + 3 * tile * tile * 4) * third;
   return { heights, normals, roads, cover, works: works_, waters, noise, ...painted, bytes: Math.round(bytes), took };
 }

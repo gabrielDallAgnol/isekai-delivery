@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { toonMaterial } from '../look/toon';
 import { makeAtlas } from './housesAtlas';
+import { Hidden } from './housesHidden';
 import { layHouses, type Lot } from './housesPlan';
 import { addLot, Pieces } from './housesShape';
 import type { Obstacles, ValleyAsks, ValleyEye, ValleyPart } from './part';
@@ -17,9 +18,22 @@ import type { Obstacles, ValleyAsks, ValleyEye, ValleyPart } from './part';
  * In a block's list of triangles come first the ones every house is known by from far off, and then, square by square, the
  * small ones. Far away only the first part is drawn. Near a square its own part is drawn too. The corners are shared,
  * so the change adds an edge here and a cloth there and moves nothing.
+ *
+ * A block behind a hill is not drawn at all (housesHidden.ts). And for the shadows, which reach a few steps round the
+ * car, a block's houses lie in its list by CELLS of 60 m, in an order in which neighbours are mostly near each other: one
+ * run of the list then holds all that can throw a shadow into the picture, and little else.
  */
 const BLOCK = 500;
 const SQUARE = BLOCK / 2;
+/** Cells along a block's side: a power of two. */
+const CELLS = 8;
+const CELL = BLOCK / CELLS;
+/** A cell's place in the order: the four of each four, and the four fours of each sixteen, stay together. The two highest bits say which square it is in. */
+const placeOf = (cx: number, cz: number) => {
+  let place = 0;
+  for (let bit = 0; 1 << bit < CELLS; bit++) place |= (((cx >> bit) & 1) << (2 * bit)) | (((cz >> bit) & 1) << (2 * bit + 1));
+  return place;
+};
 /** A square's small pieces are drawn when the eye is this near to it, and until it is this far, metres. */
 const NEAR = { light: [230, 260], full: [380, 420] };
 /** The eye has to have gone this far before anything is looked at again. */
@@ -30,6 +44,15 @@ interface Block {
   /** How many corners of triangles are drawn from any distance; those of each square come after them. */
   far: number;
   squares: Array<{ x: number; z: number; from: number; count: number; near: boolean }>;
+  /** What is drawn from any distance, cell by cell, in the order it lies in the list. */
+  cells: Cell[];
+}
+interface Cell {
+  from: number;
+  count: number;
+  /** Its middle, and half its size. */
+  middle: THREE.Vector3;
+  half: THREE.Vector3;
 }
 
 export async function makeHouses({ land, base, light, obstacles }: ValleyAsks): Promise<ValleyPart> {
@@ -47,24 +70,42 @@ export async function makeHouses({ land, base, light, obstacles }: ValleyAsks): 
   // ---- The meshes.
   const blocks: Block[] = [];
   let bytes = 0;
-  const inBlocks = new Map<string, { x0: number; z0: number; four: Lot[][] }>();
+  const hidden = new Hidden(land);
+  const inBlocks = new Map<string, { x0: number; z0: number; cells: Lot[][] }>();
   for (const lot of lots) {
     const [x, z] = [(lot.x[0] + lot.x[2]) / 2, (lot.z[0] + lot.z[2]) / 2];
     const [x0, z0] = [Math.floor(x / BLOCK) * BLOCK, Math.floor(z / BLOCK) * BLOCK];
     const key = `${x0},${z0}`;
-    const block = inBlocks.get(key) ?? inBlocks.set(key, { x0, z0, four: [[], [], [], []] }).get(key)!;
-    block.four[(Math.floor(x / SQUARE) & 1) + 2 * (Math.floor(z / SQUARE) & 1)].push(lot);
+    const block = inBlocks.get(key) ?? inBlocks.set(key, { x0, z0, cells: Array.from({ length: CELLS * CELLS }, () => []) }).get(key)!;
+    block.cells[placeOf(Math.floor((x - x0) / CELL), Math.floor((z - z0) / CELL))].push(lot);
   }
   const pieces = new Pieces();
-  for (const { x0, z0, four } of inBlocks.values()) {
+  const NET = CELL * 2;
+  const box = new THREE.Box3();
+  const corner = new THREE.Vector3();
+  for (const { x0, z0, cells: lotsOf } of inBlocks.values()) {
     pieces.clear();
     const squares: Block['squares'] = [];
-    four.forEach((those, k) => {
+    const cells: Cell[] = [];
+    /** The highest roof round each corner of a net of 125 m laid over the block. */
+    const tops = new Map<number, number[]>();
+    const IN = lotsOf.length / 4;
+    for (let k = 0; k < 4; k++) {
       const first = pieces.near.length;
-      for (const lot of those) if (!pieces.full) addLot(pieces, lot);
+      for (const those of lotsOf.slice(k * IN, (k + 1) * IN)) {
+        const [from, corners] = [pieces.far.length, pieces.corners];
+        for (const lot of those) if (!pieces.full) addLot(pieces, lot);
+        if (pieces.corners === corners) continue;
+        box.makeEmpty();
+        for (let i = corners; i < pieces.corners; i++) box.expandByPoint(corner.fromArray(pieces.position, i * 3));
+        cells.push({ from, count: pieces.far.length - from, middle: box.getCenter(new THREE.Vector3()), half: box.getSize(new THREE.Vector3()).multiplyScalar(0.5) });
+        const { x, z } = cells[cells.length - 1].middle;
+        for (const cx of [Math.floor((x - x0) / NET), Math.ceil((x - x0) / NET)])
+          for (const cz of [Math.floor((z - z0) / NET), Math.ceil((z - z0) / NET)]) tops.set(cx * 8 + cz, [x0 + cx * NET, Math.max(box.max.y, tops.get(cx * 8 + cz)?.[1] ?? -Infinity), z0 + cz * NET]);
+      }
       const count = pieces.near.length - first;
       if (count) squares.push({ x: x0 + ((k & 1) + 0.5) * SQUARE, z: z0 + ((k >> 1) + 0.5) * SQUARE, from: first, count, near: false });
-    });
+    }
     const far = pieces.far.length;
     for (const square of squares) square.from += far;
     const geometry = geometryOf(pieces);
@@ -75,13 +116,17 @@ export async function makeHouses({ land, base, light, obstacles }: ValleyAsks): 
     mesh.matrixAutoUpdate = false;
     geometry.setDrawRange(0, far);
     object.add(mesh);
-    blocks.push({ mesh, far, squares });
+    const block = { mesh, far, squares, cells };
+    blocks.push(block);
+    shadeNear(block);
+    hidden.watch([...tops.values()].flat(), (is) => (mesh.visible = !is));
   }
 
   // ---- Which squares are near.
   const [come, go] = light ? NEAR.light : NEAR.full;
   let [lastX, lastY, lastZ] = [NaN, NaN, NaN];
   const update = (eye: ValleyEye): boolean => {
+    hidden.update(eye);
     if (Math.abs(eye.x - lastX) + Math.abs(eye.z - lastZ) + Math.abs(eye.y - lastY) < STIR) return false;
     (lastX = eye.x), (lastY = eye.y), (lastZ = eye.z);
     for (const block of blocks) {
@@ -136,6 +181,31 @@ export async function makeHouses({ land, base, light, obstacles }: ValleyAsks): 
   };
 }
 
+/**
+ * For the shadows only the run of a block's list is drawn that holds every cell the sun's picture reaches: walls and
+ * roofs, for the shadow of a cloth or of an eave's edge is lost in theirs.
+ */
+function shadeNear({ mesh, cells }: Block): void {
+  const was = { start: 0, count: 0 };
+  mesh.onBeforeShadow = (_renderer, _object, _camera, sun, geometry, _material, group) => {
+    Object.assign(was, geometry.drawRange);
+    const { right, top, matrixWorldInverse } = sun as THREE.OrthographicCamera;
+    const e = matrixWorldInverse.elements;
+    let [from, to] = [0, -1];
+    // (The far part of the list lies in the first group, if there are groups.)
+    if (!group || group === (geometry.groups[0] as unknown))
+      for (const { middle: m, half: h, from: first, count } of cells) {
+        if (Math.abs(e[0] * m.x + e[4] * m.y + e[8] * m.z + e[12]) > right + Math.abs(e[0]) * h.x + Math.abs(e[4]) * h.y + Math.abs(e[8]) * h.z) continue;
+        if (Math.abs(e[1] * m.x + e[5] * m.y + e[9] * m.z + e[13]) > top + Math.abs(e[1]) * h.x + Math.abs(e[5]) * h.y + Math.abs(e[9]) * h.z) continue;
+        if (to < 0) from = first;
+        to = first + count;
+      }
+    // (With less than nothing in it, a run is not even asked for.)
+    geometry.setDrawRange(from, to - from);
+  };
+  mesh.onAfterShadow = (_renderer, _object, _camera, _sun, geometry) => geometry.setDrawRange(was.start, was.count);
+}
+
 function geometryOf(pieces: Pieces): THREE.BufferGeometry {
   const n = pieces.corners;
   const geometry = new THREE.BufferGeometry();
@@ -178,13 +248,17 @@ function paintOf(map: THREE.Texture, lampMap: THREE.Texture): THREE.Material {
 /**
  * What the car runs along: one long box for each stretch of a row whose fronts are in a line, so that there is no
  * corner between two houses for it to catch on. Where a row ends at a side street its corner is a round post: a car that
- * has slid across the mouth of the street glances off it, and is not stopped dead by the next row.
+ * has slid across the mouth of the street glances off it, and is not stopped dead by the next row. (Behind a garden wall
+ * the post stands out into the garden, where nobody comes.)
+ *
+ * A box is as deep as the shallowest house in it, so a garden wall, or a house much shallower than the last, begins a new one.
  */
 function standInTheWay(lots: Lot[], obstacles: Obstacles): void {
   /** Past this much out of line, or this long, a new box is begun, metres. */
   const OUT = 0.12;
   const LONG = 90;
   const ROUND = 1.4;
+  const SHALLOWER = 2;
   const box = (first: Lot, last: Lot, deep: number) => {
     const [ax, az, bx, bz] = [first.x[0], first.z[0], last.x[1], last.z[1]];
     const long = Math.hypot(bx - ax, bz - az);
@@ -193,12 +267,12 @@ function standInTheWay(lots: Lot[], obstacles: Obstacles): void {
     /** From one place along the front to another, and from one behind it to another. */
     const put = (from: number, to: number, near: number, far: number) => {
       const [along, back] = [(from + to) / 2, (near + far) / 2];
-      obstacles.block({ x: ax + ux * along + uz * back, z: az + uz * along - ux * back, halfW: (to - from) / 2, halfD: (far - near) / 2, angle });
+      obstacles.block({ x: ax + ux * along + uz * back, z: az + uz * along - ux * back, halfW: (to - from) / 2, halfD: (far - near) / 2, angle, tall: true });
     };
     const [l, r] = [first.left ? 0 : ROUND, last.right ? 0 : ROUND];
-    if (first.kind === 'free' || l + r === 0 || deep < 2 * ROUND || long < 3 * ROUND) return put(0, long, 0, deep);
+    if (first.kind === 'free' || l + r === 0 || long < 3 * ROUND) return put(0, long, 0, deep);
     put(l, long - r, 0, deep);
-    put(0, long, ROUND, deep);
+    if (deep > 2 * ROUND) put(0, long, ROUND, deep);
     for (const along of [l, long - r]) if (along > 0 && along < long) obstacles.post({ x: ax + ux * along + uz * ROUND, z: az + uz * along - ux * ROUND, radius: ROUND });
   };
   for (const lot of lots) {
@@ -210,7 +284,7 @@ function standInTheWay(lots: Lot[], obstacles: Obstacles): void {
     for (let next = lot.right; next; next = next.right) {
       const long = Math.hypot(next.x[1] - first.x[0], next.z[1] - first.z[0]);
       const [ux, uz] = [(next.x[1] - first.x[0]) / long, (next.z[1] - first.z[0]) / long];
-      let straight = long < LONG;
+      let straight = long < LONG && (next.kind === 'wall') === (last.kind === 'wall') && Math.abs(next.deep - deep) < SHALLOWER;
       for (let between: Lot | null = first; straight && between && between !== next; between = between.right) straight = Math.abs((between.x[1] - first.x[0]) * uz - (between.z[1] - first.z[0]) * ux) < OUT;
       if (!straight) {
         box(first, last, deep);

@@ -112,6 +112,11 @@ const HOUSE: Design = { kind: 'row', wide: 8, deep: 10, floors: 1, eave: 2.9, pi
 const STORE: Design = { ...HOUSE, eave: 4.3, pitch: 0.52, over: 0.4, face: 'store', upper: 'store', side: 'store' };
 const WALL: Design = { ...HOUSE, kind: 'wall', wide: 10, deep: 0.8, eave: 2.05, over: 0.25, face: 'plasterWall' };
 
+/** A plank rail along the edge of the quay, as high as a car's wheel arch. */
+const RAIL: Design = { ...WALL, wide: 12, deep: 0.45, eave: 0.62, over: 0.12, face: 'boards' };
+/** On its sea side Quay Street is open, but for one short group of storehouses in every so many metres. */
+const QUAY = { every: 150, houses: 48 };
+
 /** What stands next in a row of this quarter. `last` is what stands before it. */
 function next(quarter: Quarter, x: number, z: number, last: Lot | null): Design {
   const dice = diceAt(x, z);
@@ -469,7 +474,8 @@ export function layHouses(land: ValleyLand): Lot[] {
         }
         if (!last) set = 0.6 + 0.85 * diceAt(x, z, 7)();
         const quarter = quarterAt(x, z, road);
-        const design = next(quarter, x, z, last);
+        const quay = road.name === 'Quay Street' && side * at.nx > 0.7 && x > 900;
+        const design = quay && (z + 1200) % QUAY.every > QUAY.houses ? RAIL : next(quarter, x, z, last);
         let got = lay(walk, side, s, set, quarter, design);
         if (!got) {
           const least = design.kind === 'wall' ? 3 : 5.4;

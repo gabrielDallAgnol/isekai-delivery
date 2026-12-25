@@ -56,7 +56,7 @@ interface Quick {
   z: number;
   to: { x: number; z: number };
   road?: string;
-  /** The car is put on the road but faces what there is to see, and not along it. */
+  /** A lookout: the car stands on it, and not on the road beside it, and faces what there is to see. */
   faces?: boolean;
 }
 const quick = (title: string, x: number, z: number, dx: number, dz: number, road?: string): Quick => ({ title, x, z, to: { x: x + dx, z: z + dz }, road });
@@ -196,9 +196,9 @@ export function makeValleyMap({ land, drive, go }: ValleyMapAsks): ValleyMap {
       const b = document.createElement('button');
       b.textContent = at.title;
       b.onclick = () => {
-        const to = nearestRoad(land, at.x, at.z, { x: at.to.x - at.x, z: at.to.z - at.z }, at.road);
-        if (at.faces) to.heading = Math.atan2(-(at.to.x - to.x), -(at.to.z - to.z));
-        jump(to, at.title);
+        // (A lookout is stood on, and not the road beside it.)
+        if (at.faces) jump({ x: at.x, z: at.z, heading: Math.atan2(-(at.to.x - at.x), -(at.to.z - at.z)) }, at.title);
+        else jump(nearestRoad(land, at.x, at.z, { x: at.to.x - at.x, z: at.to.z - at.z }, at.road), at.title);
       };
       those.appendChild(b);
     }
@@ -252,7 +252,7 @@ export function makeValleyMap({ land, drive, go }: ValleyMapAsks): ValleyMap {
     stale = true;
   };
   /** Building everything round the new place takes a moment, so the page says so first. */
-  const jump = (to: ReturnType<typeof nearestRoad>, title: string) => {
+  const jump = (to: { x: number; z: number; heading: number }, title: string) => {
     if (going) return;
     going = to;
     stale = true;

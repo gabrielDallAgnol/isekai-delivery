@@ -10,6 +10,8 @@ export interface ReadoutAsks {
   drive: LabDrive;
   parts: ValleyPart[];
   light: boolean;
+  /** It is driven with thumbs: the panel begins folded, and takes no touch while the car moves. */
+  thumbs: boolean;
 }
 export interface Readout {
   el: HTMLElement;
@@ -71,9 +73,10 @@ function weigh(scene: THREE.Object3D, renderer: THREE.WebGLRenderer): { shapes: 
     const t = from as THREE.Texture | null;
     if (!t?.isTexture || seen.has(t.source)) return;
     seen.add(t.source);
-    const image = t.image as { width?: number; height?: number; depth?: number; data?: ArrayLike<number> & { byteLength?: number } } | null;
+    // (The ground's pictures let go of their numbers and would make them again if they were asked for them: they say how many there are.)
+    const image = t.image as { width?: number; height?: number; depth?: number; bytes?: number; data?: ArrayLike<number> & { byteLength?: number } } | null;
     const texels = (image?.width ?? 0) * (image?.height ?? 0) * (image?.depth ?? 1);
-    pictures += (image?.data?.byteLength ?? texels * 4) * (t.generateMipmaps || t.mipmaps?.length ? 4 / 3 : 1);
+    pictures += (image?.bytes ?? image?.data?.byteLength ?? texels * 4) * (t.generateMipmaps || t.mipmaps?.length ? 4 / 3 : 1);
   };
   const material = (m: THREE.Material) => {
     if (seen.has(m)) return;
@@ -105,14 +108,17 @@ const CSS = `
 #v-read .head b { font-size:19px; line-height:1.1; font-weight:800; color:#fff; } #v-read .head i { margin-left:auto; font-style:normal; opacity:.7; }
 #v-read .rest { padding:0 9px 7px; } #v-read .rest div { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } #v-read .rest .road { color:#ffcf87; }
 #v-read .copy { width:100%; margin-top:5px; padding:7px 0; border-radius:6px; background:#2a2f3a; color:#fff; }
-#v-read.folded { width:auto; } #v-read.folded .rest { display:none; }
+#v-read.folded { width:auto; max-width:204px; } #v-read.folded .rest { display:none; }
+#v-read .head span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } #v-read.folded .head span { color:#ffcf87; }
+/* (A thumb that comes down on it while driving is there to steer.) */
+#v-read.driven button { pointer-events:none; }
 #v-read textarea { pointer-events:auto; box-sizing:border-box; width:100%; height:74px; margin-top:5px; font:10px/1.25 ui-monospace,monospace; user-select:text; -webkit-user-select:text; }
 /* (Held upright the page's buttons take two rows.) */
 @media (max-width:520px) { #v-read { top:calc(82px + env(safe-area-inset-top)); } }
 @media (max-height:400px) { #v-read { font-size:11.5px; line-height:1.3; } #v-read .copy { padding:5px 0; } }
 `;
 
-export function makeReadout({ renderer, land, drive, parts, light }: ReadoutAsks): Readout {
+export function makeReadout({ renderer, land, drive, parts, light, thumbs }: ReadoutAsks): Readout {
   const style = document.createElement('style');
   style.textContent = CSS;
   const el = document.createElement('div');
@@ -121,7 +127,7 @@ export function makeReadout({ renderer, land, drive, parts, light }: ReadoutAsks
   head.className = 'head';
   head.setAttribute('aria-label', 'Frames a second: tap to fold away');
   head.innerHTML = '<b>-</b><span>frames a second</span><i></i>';
-  const [rate, , fold] = head.children as unknown as HTMLElement[];
+  const [rate, what, fold] = head.children as unknown as HTMLElement[];
   const rest = document.createElement('div');
   rest.className = 'rest';
   const lines = ['road', 'slow', 'page', 'drawn', 'bytes', 'size'].map((name) => {
@@ -142,11 +148,12 @@ export function makeReadout({ renderer, land, drive, parts, light }: ReadoutAsks
   let at = 0;
   let kept = 0;
   const now = { fps: 0, slowest: 0, page: 0, pageMost: 0, road: '', triangles: 0, calls: 0 };
-  const memory = { shapes: 0, pictures: 0, at: -Infinity };
+  // (Not counted in the first seconds, which are busy enough.)
+  const memory = { shapes: 0, pictures: 0, at: 0 };
   let clock = 0;
   let written = -Infinity;
   let skip = FIRST;
-  let folded = false;
+  let folded = thumbs;
   const was = { x: drive.x, z: drive.z };
   let driven = 0;
   const places = new Map<DistrictName, Tally>();
@@ -198,12 +205,15 @@ export function makeReadout({ renderer, land, drive, parts, light }: ReadoutAsks
       rate.textContent = shown;
       rate.style.color = now.fps < 28 ? '#ff9a7a' : '#fff';
     }
+    // (Folded away it is one line: how many, and where.)
+    const says = folded ? now.road : 'frames a second';
+    if (what.textContent !== says) what.textContent = says;
     if (folded) return;
     write(0, now.road);
     write(1, `slowest lately ${now.slowest.toFixed(0)} ms`);
     write(2, `page ${now.page.toFixed(1)} ms, most ${now.pageMost.toFixed(0)}`);
     write(3, `${(now.triangles / 1000).toFixed(0)}k triangles, ${now.calls} calls`);
-    write(4, `shapes ${mb(memory.shapes)} MB, pictures ${mb(memory.pictures)} MB`);
+    write(4, memory.shapes ? `shapes ${mb(memory.shapes)} MB, pictures ${mb(memory.pictures)} MB` : 'memory not counted yet');
     write(5, `${canvas.width} x ${canvas.height}, sharpness ${renderer.getPixelRatio().toFixed(2)}`);
   };
 
@@ -335,6 +345,7 @@ export function makeReadout({ renderer, land, drive, parts, light }: ReadoutAsks
       }
       if (clock - written < WRITES) return;
       written = clock;
+      if (thumbs) el.classList.toggle('driven', Math.abs(drive.speed) > 5);
       measure();
       if (!folded && clock - memory.at > COUNTS) count();
       show();

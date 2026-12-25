@@ -327,6 +327,12 @@ export const STEEPER: Record<string, number> = { 'The cloud road': 0.115, 'The s
 const WADES = 'Down the river bed';
 /** What a bridge's deck keeps clear above the water. */
 const CLEAR: Record<Way['kind'], number> = { highway: 5.2, road: 3.6, street: 3, cut: 2.4 };
+/** A deck goes this far past its road's edge (ValleyLand.RAIL), and the land under it is kept this far under it, and so far at its very end. */
+const RAIL = 0.6;
+const UNDER = 0.3;
+const UNDER_END = 0.04;
+/** How many of a road's points more, six metres apart, a bridge may take on at each end for crossing aslant. */
+const ASLANT = 5;
 const HUMPS = { x: 0, z0: -466, z1: -377, count: 5, high: 0.95 };
 
 export interface RoadLine {
@@ -376,6 +382,29 @@ export function layRoads(): Net {
         pull[i] = 0;
       } else if (sea > -90) least[i] = SEA + 2.2;
     }
+    // A road that crosses the water aslant has one side of it over the water while its middle is still on the bank: its
+    // bridge begins where the first side does and ends where the last one does.
+    const half = road.way.width / 2 + RAIL;
+    const over = (i: number): boolean => {
+      const [a, b] = [Math.max(0, i - 1), Math.min(road.x.length - 1, i + 1)];
+      const long = Math.hypot(road.x[b] - road.x[a], road.z[b] - road.z[a]) || 1;
+      const [ax, az] = [(-(road.z[b] - road.z[a]) / long) * half, ((road.x[b] - road.x[a]) / long) * half];
+      return [1, -1].some((side) => {
+        const [x, z] = [road.x[i] + ax * side, road.z[i] + az * side];
+        const d = Math.hypot(x - KEEP.x, z - KEEP.z);
+        return (riverAt(x, z)?.edge ?? 9) < 5 || MOATS.some((m) => d > m.from - 3 && d < m.to + 3);
+      });
+    };
+    const decks = [...road.on];
+    for (const way of [1, -1])
+      for (let i = way > 0 ? 0 : decks.length - 1; i >= 0 && i < decks.length; i += way) {
+        if (decks[i] !== ON_BRIDGE || !Number.isFinite(least[i])) continue;
+        for (let k = i + way, many = 0; k >= 0 && k < decks.length && many < ASLANT && road.on[k] === ON_LAND && over(k); k += way, many++) {
+          road.on[k] = ON_BRIDGE;
+          least[k] = least[k - way];
+          pull[k] = 0;
+        }
+      }
     return { least, goal, pull };
   });
 
@@ -464,7 +493,10 @@ export function layRoads(): Net {
     if (road.way.name !== 'The great avenue') continue;
     for (let i = 0; i < road.x.length; i++) {
       const t = (road.z[i] - HUMPS.z0) / (HUMPS.z1 - HUMPS.z0);
-      if (t > 0 && t < 1) road.y[i] += HUMPS.high * Math.abs(Math.sin(t * Math.PI * HUMPS.count));
+      if (t <= 0 || t >= 1) continue;
+      road.y[i] += HUMPS.high * Math.abs(Math.sin(t * Math.PI * HUMPS.count));
+      // (All of the first and the last of them is deck: earth would not take the shape.)
+      road.on[i] = ON_BRIDGE;
     }
   }
   return { roads, joined };
@@ -493,7 +525,23 @@ function bridgeWithin(road: RoadLine, from: number, way: 1 | -1, reach: number):
  */
 function openViews(roads: RoadLine[], heights: Float32Array, count: number, step: number): void {
   for (const view of VIEWS) {
-    if (view.title === 'Mirror Lake' || view.title === 'Cape Lantern') continue;
+    if (view.title === 'Mirror Lake') continue;
+    if (view.title === 'Cape Lantern') {
+      // (That one stands across the grass from its road and looks down at the sea: the brow before it falls away.)
+      const [dx, dz] = [view.to.x - view.x, view.to.z - view.z];
+      const far = Math.hypot(dx, dz);
+      const y = wild(view.x, view.z) + 0.2;
+      for (let j = 0; j < count; j++)
+        for (let i = 0; i < count; i++) {
+          const [x, z] = [VALLEY.x0 + i * step - view.x, VALLEY.z0 + j * step - view.z];
+          const along = (x * dx + z * dz) / far;
+          if (along < 0 || along > far) continue;
+          const aside = Math.max(0, Math.abs(x * dz - z * dx) / far - 12 - along * 0.4);
+          const at = j * count + i;
+          heights[at] = Math.min(heights[at], Math.max(SEA - 2, y - 0.45 * Math.max(0, along - 9) + aside * 0.55));
+        }
+      continue;
+    }
     let least = Infinity;
     let [x0, y0, z0] = [view.x, 0, view.z];
     for (const road of roads)
@@ -573,6 +621,34 @@ export function shapeLand(roads: RoadLine[], step = STEP): { count: number; heig
     }
   }
   for (let at = 0; at < heights.length; at++) if (say[at] > 0) heights[at] = mix(heights[at], sum[at] / say[at], most[at]);
+  // And under every bridge it is pressed down, or a corner of the bank would stand up through the planks.
+  for (const road of roads) {
+    const n = road.x.length;
+    const bridge = (k: number) => k >= 0 && k + 1 < n && (road.on[k] === ON_BRIDGE || road.on[k + 1] === ON_BRIDGE);
+    const half = road.way.width / 2 + RAIL;
+    for (let k = 0; k + 1 < n; k++) {
+      if (!bridge(k)) continue;
+      const [ax, az, bx, bz] = [road.x[k], road.z[k], road.x[k + 1] - road.x[k], road.z[k + 1] - road.z[k]];
+      const long = Math.hypot(bx, bz) || 1;
+      const reach = half + step;
+      for (let j = Math.max(0, Math.ceil((Math.min(az, az + bz) - reach - VALLEY.z0) / step)); j <= Math.min(count - 1, (Math.max(az, az + bz) + reach - VALLEY.z0) / step); j++)
+        for (let i = Math.max(0, Math.ceil((Math.min(ax, ax + bx) - reach - VALLEY.x0) / step)); i <= Math.min(count - 1, (Math.max(ax, ax + bx) + reach - VALLEY.x0) / step); i++) {
+          const [x, z] = [VALLEY.x0 + i * step - ax, VALLEY.z0 + j * step - az];
+          const along = (x * bx + z * bz) / long;
+          const aside = Math.abs(x * bz - z * bx) / long;
+          const end = Math.min(bridge(k - 1) ? 99 : along, bridge(k + 1) ? 99 : long - along);
+          // (Past the middle of the deck's own points too, where it bends: but square off at its ends.)
+          if (along < (bridge(k - 1) ? -step : -0.01) || along > long + (bridge(k + 1) ? step : 0.01) || aside > reach) continue;
+          const at = j * count + i;
+          const y = mix(road.y[k], road.y[k + 1], clamp(along / long));
+          // (At its end the bank comes up to it from below, if it is dry there: a corner of the grid that hung down to the
+          // water would leave a notch before the first plank.)
+          const dry = (riverAt(x + ax, z + az)?.edge ?? 9) > 1 && !MOATS.some((m) => Math.abs(Math.hypot(x + ax - KEEP.x, z + az - KEEP.z) - (m.from + m.to) / 2) < (m.to - m.from) / 2 + 1) && offShore(x + ax, z + az) < -4;
+          if (end < step && aside < half + step / 2 && dry) heights[at] = y - UNDER_END;
+          else heights[at] = Math.min(heights[at], y - (aside > half || end < step || along < 0 || along > long ? UNDER_END : UNDER));
+        }
+    }
+  }
   return { count, heights };
 }
 

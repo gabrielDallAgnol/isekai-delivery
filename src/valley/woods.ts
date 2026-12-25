@@ -80,7 +80,15 @@ export function makeWoods({ land, light, obstacles }: ValleyAsks): ValleyPart {
   const set = light ? PHONE : DESK;
   const object = new THREE.Group();
   object.name = 'Woods';
-  const plan = new WoodsPlan(land, set.thick);
+  /** (Whoever has built something has said so by the time the first square is laid. The car asks for what is near it before every step of its own, so nothing is lost by asking for another place here.) */
+  const taken = (x: number, z: number, room: number): boolean => {
+    obstacles.gather(x, z);
+    return obstacles.nearBlocks.some((b) => {
+      const [dx, dz, c, s] = [x - b.x, z - b.z, Math.cos(b.angle), Math.sin(b.angle)];
+      return Math.abs(dx * c - dz * s) < b.halfW + room && Math.abs(dx * s + dz * c) < b.halfD + room;
+    });
+  };
+  const plan = new WoodsPlan(land, set.thick, taken);
   turnLeaves();
   woodsUniforms.uWoodsFar.value = set.cards;
 
@@ -341,6 +349,7 @@ export function makeWoods({ land, light, obstacles }: ValleyAsks): ValleyPart {
       woodsUniforms.uWoodsTime.value = (woodsUniforms.uWoodsTime.value + dt) % 3600;
       woodsUniforms.uWoodsEye.value.set(eye.x, eye.y, eye.z);
       if (turnLeaves()) undress();
+      far.update(eye);
       const all = spare === Infinity;
       const coming = come(eye, all ? Infinity : performance.now() + spare * 0.6);
       choosing(eye, all);

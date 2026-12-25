@@ -9,7 +9,8 @@ import type { Obstacles } from './part';
  * neighbourhood is one thing to draw, whatever stands in it.
  *
  * Nothing has a picture on it: colour is by the corner. Its fourth number says what kind of surface it is: 1 is plain, 0 is
- * a lamp (paper that glows in the evening), a half is falling water, and three quarters is leaves that turn in autumn.
+ * a lamp (paper that glows in the evening), a half is falling water, three quarters is leaves that turn in autumn, and nine
+ * tenths is beaten earth with its patches and pebbles (a little more: where wheels go, which shows in the snow too).
  *
  * The underside of a box is left out unless it is asked for: nobody lies on their back under a stone.
  */
@@ -32,15 +33,17 @@ export function paint(hex: number, kind = 1): Paint {
 export const C = {
   red: paint(0xc4553a),
   redDeep: paint(0x8f3d2b),
-  black: paint(0x2b2523),
+  black: paint(0x2f2826),
   ivory: paint(0xf1e8d6),
   ivoryDim: paint(0xd9cfbb),
   timber: paint(0x5a4231),
-  timberDark: paint(0x3c2c22),
+  timberDark: paint(0x4a372b),
   timberPale: paint(0x8d7354),
   plank: paint(0x8d7860),
   plankOld: paint(0x7f7363),
-  earth: paint(0xb29a74),
+  earth: paint(0xb29a74, 0.88),
+  /** Where wheels have gone over it. */
+  rut: paint(0x9c8562, 0.94),
   stone: paint(0x8d8a83),
   stonePale: paint(0xa7a399),
   stoneDark: paint(0x5f5d5a),
@@ -157,6 +160,10 @@ export class Kit {
   /** A place in the thing's own space, in the world's. */
   world(x: number, z: number): [number, number] {
     return [this.ox + x * this.cos + z * this.sin, this.oz - x * this.sin + z * this.cos];
+  }
+  /** How it is turned: radians, anticlockwise from above. */
+  get facing(): number {
+    return this.turn;
   }
   /** The ground at a place in the thing's own space, as a height in that space. */
   floor(x: number, z: number): number {
@@ -565,6 +572,29 @@ export const flow = { value: 0 };
  */
 export const shade = new THREE.MeshDepthMaterial({ polygonOffset: true, polygonOffsetFactor: 2.5, polygonOffsetUnits: 4 });
 
+/** Beaten earth: a darker patch here and there and small stones, as the roads on the land have; not far off, where it would only shimmer. */
+const EARTH = /* glsl */ `
+#ifdef USE_FOG
+  if (vColor.a > 0.86 && vColor.a < 0.97) {
+    vec3 earthAt = cameraPosition + vAirWay;
+    float earthNear = 1.0 - smoothstep(50.0, 170.0, length(vAirWay));
+    if (earthNear > 0.0) {
+      float earthDark = smoothstep(0.5, 0.56, skyNoise(earthAt.xz * vec2(0.42, 0.42) + 0.35 * skyNoise(earthAt.xz * 2.3)));
+      float earthStone = smoothstep(0.74, 0.8, skyNoise(earthAt.xz * 6.3));
+      diffuseColor.rgb *= 1.0 - earthNear * (0.13 * earthDark - 0.16 * earthStone);
+    }
+  }
+#endif`;
+const LIFT = 0.17;
+/**
+ * What the sun only grazes, or does not reach at all, is asked for no shadow: its own falls on it in thin stripes, and the
+ * darkest of the four bands of light says all there is to say.
+ */
+const GRAZED = THREE.ShaderChunk.lights_fragment_begin.replace(
+  /directLight\.color \*= \( directLight\.visible && receiveShadow \) \? (getShadow\( directionalShadowMap.*\)) : 1\.0;/,
+  'float grazed = dot(geometryNormal, directLight.direction);\n\t\tdirectLight.color *= ( directLight.visible && receiveShadow && grazed > 0.02 ) ? mix(1.0, $1, smoothstep(0.02, 0.16, grazed)) : 1.0;'
+);
+
 /**
  * The one material of everything here: the game's cel look with its colours by the corner, its lamps lit in the evening and its falling water falling.
  * With `beyond` it is for a plain version of things: nothing of that is drawn nearer than so many metres, where the real ones are.
@@ -580,7 +610,10 @@ export function kitMaterial(beyond = 0): THREE.MeshToonMaterial {
     shader.uniforms.uFlow = flow;
     shader.fragmentShader = shader.fragmentShader
       .replace('void main() {', `uniform float uFlow;\nvoid main() {${beyond ? `\n#ifdef USE_FOG\n  if (length(vAirWay) < ${beyond.toFixed(1)}) discard;\n#endif` : ''}`)
-      .replace('#include <color_fragment>', '#include <color_fragment>\nif (vColor.a > 0.65 && vColor.a < 0.85) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.33, 0.056, 0.018) * (0.55 + 3.0 * vColor.g), uSeason.z);')
+      .replace('#include <color_fragment>', '#include <color_fragment>\nif (vColor.a > 0.65 && vColor.a < 0.85) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.33, 0.056, 0.018) * (0.55 + 3.0 * vColor.g), uSeason.z);' + EARTH)
+      // Lifted a little by its own colour, as the houses are: dark timber in the shade is still timber.
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif (vColor.a > 0.91 && vColor.a < 0.97) diffuseColor.rgb *= mix(vec3(1.0), vec3(0.70, 0.74, 0.80), uSeason.w);\ntotalEmissiveRadiance += diffuseColor.rgb * LIFT * (1.0 - 0.7 * uNight);'.replace('LIFT', LIFT.toFixed(2)))
+      .replace('#include <lights_fragment_begin>', GRAZED)
       // The edge of evening light belongs on what stands up. A deck is always seen along its edge, and would burn from end to end.
       .replace('smoothstep(0.02, 0.2, evFace) * uEdge;', 'smoothstep(0.02, 0.2, evFace) * uEdge * (1.0 - step(0.85, dot(evN, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)));')
       .replace(

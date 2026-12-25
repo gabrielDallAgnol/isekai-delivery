@@ -76,10 +76,53 @@ function lanternHouse(k: Kit): void {
 // ---- The mouths of the short cuts.
 
 /**
- * What says "you may turn in here": two posts and something between them over the car's head, clear of it by far. What
- * the posts and the rope are is the place's own.
+ * What says "you may turn in here", twice over. From far off, the one sign that every short cut has and nothing else in
+ * the valley: a tall red and white cloth at the edge of the road that is left, on either side of the turning, flat to
+ * whoever comes along that road. And in the turning itself two posts with something between them over the car's head,
+ * clear of it by far, which are the place's own.
  */
 export function mouth(k: Kit, site: Mouth, land: ValleyLand): void {
+  frame(k, site, land);
+  flags(k, site, land);
+}
+
+/** The two cloths. (No car is stopped by them: they are light poles, and stand where a corner is cut.) */
+function flags(k: Kit, site: Mouth, land: ValleyLand): void {
+  const { road } = site;
+  const from = land.roadAt(site.x, site.z, 40, (other) => other !== road);
+  if (!from) return;
+  const n = road.x.length;
+  const end = Math.hypot(road.x[0] - site.x, road.z[0] - site.z) < Math.hypot(road.x[n - 1] - site.x, road.z[n - 1] - site.z) ? 0 : n - 1;
+  const [ex, ez] = [road.x[end], road.z[end]];
+  const HIGH = 7.6;
+  const WIDE = 1.35;
+  k.stand(0, 0, 0);
+  for (const s of [1, -1]) {
+    // (A little nearer or further, if the first place is on a bridge or down a bank.)
+    for (const far of [5, 3, 8, 1.5, 11]) {
+      const at = land.roadAt(ex + from.dx * s * (road.width / 2 + far), ez + from.dz * s * (road.width / 2 + far), 40, (other) => other === from.road);
+      if (!at || at.road.on[at.i] || at.road.on[at.i + 1]) continue;
+      const [mx, mz] = [at.road.x[at.i] + (at.road.x[at.i + 1] - at.road.x[at.i]) * at.t, at.road.z[at.i] + (at.road.z[at.i + 1] - at.road.z[at.i]) * at.t];
+      // Across the road, toward the turning.
+      const side = (site.x - mx) * -at.dz + (site.z - mz) * at.dx > 0 ? 1 : -1;
+      const [ox, oz] = [-at.dz * side, at.dx * side];
+      const off = at.road.width / 2 + 1.1;
+      const [x, z] = [mx + ox * off, mz + oz * off];
+      const y = k.floor(x, z);
+      if (Math.abs(y - at.y) > 1.2 || offRoad(land, x, z) < 0.7) continue;
+      k.rod(C.bamboo, 0.1, 0.06, HIGH + 0.3, x, y - 0.3, z, 5, false);
+      k.beam(C.bamboo, [x, y + HIGH - 0.15, z], [x - ox * WIDE, y + HIGH - 0.15, z - oz * WIDE], 0.08, 0.08);
+      const cloth = [C.red, C.ivory, C.red, C.ivory, C.red];
+      cloth.forEach((tone, i) => {
+        const [low, high] = [y + 2.7 + ((HIGH - 2.9) * i) / cloth.length, y + 2.7 + ((HIGH - 2.9) * (i + 1)) / cloth.length];
+        k.sheet([x, low, z], [x - ox * WIDE, low, z - oz * WIDE], [x - ox * WIDE, high, z - oz * WIDE], [x, high, z], tone);
+      });
+      break;
+    }
+  }
+}
+
+function frame(k: Kit, site: Mouth, land: ValleyLand): void {
   const half = site.road.width / 2 + 1.1;
   const name = site.road.name;
   // (Its foot is the land's, which beside a short cut may fall away.)

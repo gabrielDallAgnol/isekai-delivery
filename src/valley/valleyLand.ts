@@ -140,23 +140,31 @@ export class ValleyLand {
   roadAt(x: number, z: number, reach = ROAD_REACH, only?: (road: ValleyRoad, i: number) => boolean): RoadAt | null {
     const those = this.near.get(Math.floor(x / BOX) * 8192 + Math.floor(z / BOX));
     if (!those) return null;
+    // (Asked many thousand times a second by whatever plants and builds: nothing is made until the end.)
     let least = Infinity;
-    let best: RoadAt | null = null;
+    let [best, piece, along] = [-1, 0, 0];
     for (let k = 0; k < those.length; k += 2) {
-      const [r, i] = [those[k], those[k + 1]];
-      const road = this.roads[r];
+      const i = those[k + 1];
+      const road = this.roads[those[k]];
       if (only && !only(road, i)) continue;
-      const [ax, az] = [road.x[i], road.z[i]];
-      const [bx, bz] = [road.x[i + 1] - ax, road.z[i + 1] - az];
-      const long2 = bx * bx + bz * bz || 1;
-      const t = Math.min(1, Math.max(0, ((x - ax) * bx + (z - az) * bz) / long2));
+      const ax = road.x[i];
+      const az = road.z[i];
+      const bx = road.x[i + 1] - ax;
+      const bz = road.z[i + 1] - az;
+      const t = Math.min(1, Math.max(0, ((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz || 1)));
       const far = Math.hypot(x - ax - bx * t, z - az - bz * t);
       if (far > reach || far - road.width / 2 >= least) continue;
       least = far - road.width / 2;
-      const long = Math.sqrt(long2);
-      best = { road, index: r, far, i, t, y: road.y[i] + (road.y[i + 1] - road.y[i]) * t, dx: bx / long, dz: bz / long };
+      best = those[k];
+      piece = i;
+      along = t;
     }
-    return best;
+    if (best < 0) return null;
+    const road = this.roads[best];
+    const [i, t] = [piece, along];
+    const [bx, bz] = [road.x[i + 1] - road.x[i], road.z[i + 1] - road.z[i]];
+    const long = Math.hypot(bx, bz) || 1;
+    return { road, index: best, far: least + road.width / 2, i, t, y: road.y[i] + (road.y[i + 1] - road.y[i]) * t, dx: bx / long, dz: bz / long };
   }
 
   /** The bridge deck over or under a place, if there is one: its height. */
@@ -173,7 +181,7 @@ export class ValleyLand {
   ground(x: number, z: number, from: number): number {
     const land = this.height(x, z);
     const deck = this.deck(x, z);
-    return deck !== null && deck > land - 0.6 && from > deck - 1.8 ? Math.max(deck, land - 0.6) : land;
+    return deck !== null && deck > land - 0.6 && from > deck - 0.9 ? Math.max(deck, land - 0.6) : land;
   }
 }
 
@@ -245,6 +253,8 @@ export async function loadValleyLand(base: string): Promise<ValleyLand> {
   const text = atob(((await res.json()) as { gz: string }).gz);
   const packed = new Uint8Array(text.length);
   for (let i = 0; i < text.length; i++) packed[i] = text.charCodeAt(i);
+  // (Phones from before 2023 cannot unpack by themselves.)
+  if (typeof DecompressionStream === 'undefined') return readValleyLand((await import('three/examples/jsm/libs/fflate.module.js')).gunzipSync(packed));
   const open = new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip')));
   return readValleyLand(new Uint8Array(await open.arrayBuffer()));
 }

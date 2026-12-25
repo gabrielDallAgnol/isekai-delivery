@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { STAND } from './woodsCards';
+import { Hidden } from './housesHidden';
+import type { ValleyEye } from './part';
 import { BAMBOO, BROAD, CEDAR, chance, CHERRY, MAPLE, PINE } from './woodsKinds';
 import { BELT, type WoodsPlan } from './woodsPlan';
 
@@ -14,6 +16,8 @@ import { BELT, type WoodsPlan } from './woodsPlan';
 const STEP = 25;
 /** A large square of it, one thing to draw: so many steps a side. */
 const MANY = 30;
+/** And of a part of that square, for asking whether a hill hides it. */
+const PART = 5;
 /** Which picture a stand of each kind is, after the eight of single trees. */
 const PICTURE: Record<number, number> = { [CEDAR]: 8, [PINE]: 10, [BROAD]: 11, [MAPLE]: 12, [CHERRY]: 13, [BAMBOO]: 14 };
 /** How high a wood of each kind stands, metres. */
@@ -39,17 +43,21 @@ export function manyCards(card: THREE.BufferGeometry, at: Float32Array, how: Flo
   return geo;
 }
 
-export function makeFar(plan: WoodsPlan, card: THREE.BufferGeometry, look: THREE.Material): { group: THREE.Group; stands: number; bytes: number } {
+export function makeFar(plan: WoodsPlan, card: THREE.BufferGeometry, look: THREE.Material): { group: THREE.Group; stands: number; bytes: number; update(eye: ValleyEye): void } {
   const group = new THREE.Group();
   group.name = 'Far woods';
   const { land } = plan;
   const side = Math.round((land.x1 - land.x0) / STEP);
-  const counts = { group, stands: 0, bytes: 0 };
+  // (A square behind a hill is not drawn.)
+  const hidden = new Hidden(land);
+  const counts = { group, stands: 0, bytes: 0, update: (eye: ValleyEye) => hidden.update(eye) };
   for (let bz = 0; bz < side; bz += MANY)
     for (let bx = 0; bx < side; bx += MANY) {
       const [at, how]: number[][] = [[], []];
       const box = new THREE.Box3();
       const corner = new THREE.Vector3();
+      /** The highest stand of every fifth of it: a wood lies over hills, and one flat lid over all of it would never be hidden. */
+      const tallest = new Map<number, number[]>();
       for (let j = bz; j < Math.min(side, bz + MANY); j++)
         for (let i = bx; i < Math.min(side, bx + MANY); i++) {
           const [mx, mz] = [land.x0 + (i + 0.5) * STEP, land.z0 + (j + 0.5) * STEP];
@@ -73,16 +81,21 @@ export function makeFar(plan: WoodsPlan, card: THREE.BufferGeometry, look: THREE
             at.push(x, y - 0.7, z, size);
             how.push(PICTURE[kind] + (kind === CEDAR && own(67) > 0.5 ? 1 : 0), room < BELT - 6 ? 1 : 0, wide * 0.94);
             const r = STAND.wide * size * 0.5;
+            const part = Math.floor((j - bz) / PART) * MANY + Math.floor((i - bx) / PART);
+            const top = y + STAND.high * size;
+            if (top > (tallest.get(part)?.[1] ?? -Infinity)) tallest.set(part, [x, top, z]);
             box.expandByPoint(corner.set(x - r, y - 1, z - r)).expandByPoint(corner.set(x + r, y + STAND.high * size, z + r));
           }
         }
       if (!at.length) continue;
+      const tops = [...tallest.values()].flat();
       const geo = manyCards(card, new Float32Array(at), new Float32Array(how));
       geo.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
       const mesh = new THREE.Mesh(geo, look);
       mesh.renderOrder = 2;
       mesh.matrixAutoUpdate = false;
       group.add(mesh);
+      hidden.watch(tops, (is) => (mesh.visible = !is));
       counts.stands += at.length / 4;
       counts.bytes += at.length * 4 + how.length * 4;
     }

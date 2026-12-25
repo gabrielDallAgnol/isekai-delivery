@@ -1,9 +1,11 @@
 import * as THREE from 'three';
+import { KEEP } from '../map/valley';
 import type { ValleyAsks, ValleyEye, ValleyPart } from './part';
 import { makeFoam } from './waterFoam';
 import { makeLakeMirror, type LakeMirror } from './waterMirror';
 import { tellPicture, waterMaterial } from './waterLook';
-import type { ValleyLand } from './valleyLand';
+import { MOATS } from './waterPlaces';
+import { IN_WATER, type ValleyLand } from './valleyLand';
 
 /**
  * All the valley's water: the sea out to where it joins the sky, the rivers, the castle's two moats, and the lake that
@@ -15,12 +17,6 @@ import type { ValleyLand } from './valleyLand';
  * and the dark of the banks in the water, at whatever level the water lies.
  */
 
-/** The castle's moats, as shape.ts digs them: rings between these distances from the keep. (Not read from there: that would work the whole valley out again.) */
-const KEEP = { x: 0, z: -1080 };
-const MOATS = [
-  { from: 104, to: 134 },
-  { from: 268, to: 308 },
-] as const;
 /** The sea is looked for only east of this. */
 const SEA_FROM = 700;
 /** How far the sea goes on past the edges of the map: further than the air lets anyone see, also in the corners of a wide picture. */
@@ -140,6 +136,47 @@ export function wetAt(land: ValleyLand, x: number, z: number, y: number): number
   const h = land.height(x, z);
   const level = watersOf(land).level(x, z, h);
   return level === null ? 0 : Math.max(0, level - y);
+}
+
+/** What the water does with a car in it, this frame. */
+export interface Wading {
+  /** How hard it holds the car back, for `drive.drag`. */
+  drag: number;
+  /** The car is lost: the picture goes dark. */
+  dark: boolean;
+  /** It has been dark for long enough: put the car back on the road. */
+  out: boolean;
+}
+/** Where the car begins to swim, and where the water closes over it, metres over its wheels. */
+const SWIMS = 0.7;
+const GONE = 1.3;
+/** The seconds it swims before the picture goes dark (over its roof a fifth of that), and how long the dark takes. */
+const SWIM_LASTS = 0.4;
+const DARK_LASTS = 0.35;
+/** The drag, at most, where a road runs through the shallows. */
+const FORD_DRAG = 0.12;
+/**
+ * Asked once a frame. Shallows slow the car, and deep water stops it within a few metres, so that no river can be
+ * driven through on its bed, however fast. Whatever has gone dark is always put back, also if it has come out on the
+ * other bank by then. Where a road was laid through the water it is only spray: a ford is there to be driven fast.
+ */
+export function makeWading(land: ValleyLand): (x: number, z: number, y: number, dt: number) => Wading {
+  const now: Wading = { drag: 0, dark: false, out: false };
+  let under = 0;
+  return (x, z, y, dt) => {
+    const wet = wetAt(land, x, z, y);
+    now.drag = Math.min(1.2, 2.5 * wet) + 3.8 * Math.min(1, Math.max(0, (wet - SWIMS) / 0.4));
+    if (wet > 0 && wet < SWIMS) {
+      const ford = land.roadAt(x, z, 8, (road, i) => road.on[i] === IN_WATER || road.on[i + 1] === IN_WATER);
+      if (ford && ford.far < ford.road.width / 2 + 1) now.drag = Math.min(FORD_DRAG, now.drag);
+    }
+    if (now.out) under = 0;
+    if (under > SWIM_LASTS) under += dt;
+    else under = wet > SWIMS ? under + dt * (wet > GONE ? 5 : 1) : 0;
+    now.dark = under > SWIM_LASTS;
+    now.out = under > SWIM_LASTS + DARK_LASTS;
+    return now;
+  };
 }
 
 // ---- The shapes: level sheets, a little wider than the water, so that the land closes them.

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Hidden } from './housesHidden';
 import { buildBridge, farBridges, findBridges, type Deck } from './landmarksBridges';
 import { bytesOf, flow, Kit, kitMaterial, shade } from './landmarksKit';
 import { smallGate, SIGHT_KINDS, whiteWall, wallGate } from './landmarksSights';
@@ -13,7 +14,7 @@ import type { ValleyLand } from './valleyLand';
  *   - Things that stand near each other are one group and one thing to draw. A group is made when the eye comes within
  *     reach of it, a little in each frame, and let go of again when it is far behind.
  *   - The tall sights have a second, plain version for beyond that (landmarksSights.ts). All of those together are a few
- *     thousand triangles, are made at the start, and stay.
+ *     thousand triangles, are made at the start, and stay. One that a hill hides is not drawn (housesHidden.ts).
  *   - The bridges' plain version is one thing for the whole valley and always there: it draws nothing where the real ones are.
  *   - The thousand gates are one gate drawn many times.
  *
@@ -42,6 +43,8 @@ interface Group {
   sees: number;
   mesh: THREE.Mesh | null;
   far: THREE.Mesh | null;
+  /** The land lies between it and the eye. */
+  hidden: boolean;
   /** What it stops the car with has been said. */
   told: boolean;
   gap: number;
@@ -74,6 +77,7 @@ export async function makeLandmarks({ land, light, obstacles }: ValleyAsks): Pro
 
   // ---- What stands where.
   const sites = landmarkSites(land);
+  const behind = new Hidden(land);
   const small: Array<{ x: number; y: number; z: number; r: number; work: Work }> = [];
   for (const site of sites) {
     const kind = SIGHT_KINDS[site.name];
@@ -81,7 +85,7 @@ export async function makeLandmarks({ land, light, obstacles }: ValleyAsks): Pro
     const r = Math.hypot(site.halfW, site.halfD);
     if (!kind) {
       const work = site.name.startsWith('lookout') ? at((k) => lookout(k, site as Lookout, land)) : site.name.startsWith('mouth') ? at((k) => mouth(k, site as Mouth, land)) : at((k) => hide(k, site));
-      small.push({ x: site.x, y: site.y, z: site.z, r: r + (site.name.startsWith('lookout') ? 9 : 3), work });
+      small.push({ x: site.x, y: site.y, z: site.z, r: r + (site.name.startsWith('lookout') ? 9 : 12), work });
       continue;
     }
     const near = at((k) => kind.make(k, false, site, land));
@@ -90,7 +94,12 @@ export async function makeLandmarks({ land, light, obstacles }: ValleyAsks): Pro
       continue;
     }
     const plain = kind.far ? now(at((k) => kind.make(k, true, site, land))) : null;
-    groups.push({ name: site.name, works: [near], x: site.x, y: site.y, z: site.z, r, sees: kind.sees * more, mesh: null, far: plain && mesh(plain, `${site.name} far`, false), told: false, gap: 0 });
+    groups.push({ name: site.name, works: [near], x: site.x, y: site.y, z: site.z, r, sees: kind.sees * more, mesh: null, far: plain && mesh(plain, `${site.name} far`, false), hidden: false, told: false, gap: 0 });
+    if (!plain) continue;
+    const group = groups[groups.length - 1];
+    plain.computeBoundingBox();
+    const { min, max } = plain.boundingBox!;
+    behind.watch(Hidden.topOf(min.x, max.x, max.y, min.z, max.z), (is) => ((group.hidden = is), show(group)));
   }
   const decks: Deck[] = [];
   const bridges = findBridges(land);
@@ -105,7 +114,7 @@ export async function makeLandmarks({ land, light, obstacles }: ValleyAsks): Pro
   for (const [key, things] of squares) {
     const [x, y, z] = (['x', 'y', 'z'] as const).map((axis) => (Math.min(...things.map((t) => t[axis])) + Math.max(...things.map((t) => t[axis]))) / 2);
     const r = Math.max(...things.map((t) => Math.hypot(t.x - x, t.z - z) + t.r));
-    groups.push({ name: `square ${key}`, works: things.map((t) => t.work), x, y, z, r, sees: SEES * more, mesh: null, far: null, told: false, gap: 0 });
+    groups.push({ name: `square ${key}`, works: things.map((t) => t.work), x, y, z, r, sees: SEES * more, mesh: null, far: null, hidden: false, told: false, gap: 0 });
   }
   const over = now((k) => farBridges(k, land, bridges));
   if (over) mesh(over, 'bridges far', false).material = kitMaterial(SEES * more - 5);
@@ -129,7 +138,7 @@ export async function makeLandmarks({ land, light, obstacles }: ValleyAsks): Pro
   const show = (group: Group) => {
     const near = group.mesh !== null && group.gap < group.sees;
     if (group.mesh) group.mesh.visible = near;
-    if (group.far) group.far.visible = !near;
+    if (group.far) group.far.visible = !near && !group.hidden;
   };
   const lookRound = (eye: ValleyEye) => {
     seen.set(eye.x, eye.y, eye.z);
@@ -193,6 +202,7 @@ export async function makeLandmarks({ land, light, obstacles }: ValleyAsks): Pro
     update(eye, dt, spare) {
       flow.value = (flow.value + dt) % 600;
       if (!(Math.hypot(eye.x - seen.x, eye.y - seen.y, eye.z - seen.z) < STEP)) lookRound(eye);
+      behind.update(eye);
       if (wanted.length) build(spare);
       heedDecks(eye);
       return wanted.length > 0;

@@ -1,5 +1,5 @@
 import type { Block, Post } from '../car/labDrive';
-import { C, Kit, type Paint, type Point } from './landmarksKit';
+import { C, chance, Kit, type Paint, type Point } from './landmarksKit';
 import { alongRoad } from './landmarksSites';
 import { foamRound } from './waterFoam';
 import { ON_BRIDGE, ValleyLand, type ValleyRoad } from './valleyLand';
@@ -177,7 +177,14 @@ export function* buildBridge(k: Kit, land: ValleyLand, b: Bridge, decks: Deck[] 
     if (b.style === 'causeway') {
       // Beaten earth between two edges of stone.
       const inner = half - 0.9;
-      k.quad(at(i, 0, inner, lift), at(i, 1, inner, lift), at(i, 1, -inner, lift), at(i, 0, -inner, lift), look.planks, 0.96 + 0.08 * ((i * 7) % 3) / 2);
+      // (Two lines of wheels each way, worn darker, whose edges wander: they are what goes by under a fast car.)
+      const wander = (j: number, line: number) => (chance(points[j].x + line * 3.1, points[j].z, line) - 0.5) * 0.5;
+      const lines = [-inner, ...[-0.66, -0.25, 0.25, 0.66].flatMap((share) => [share * inner - 0.42, share * inner + 0.42]), inner];
+      const edge = (j: number, line: number) => (line % (lines.length - 1) ? lines[line] + wander(j, line) : lines[line]);
+      for (let line = 0; line + 1 < lines.length; line++) {
+        const [a0, a1, b0, b1] = [edge(i, line), edge(i + 1, line), edge(i, line + 1), edge(i + 1, line + 1)];
+        k.quad(at(i, 0, b0, lift), at(i, 1, b1, lift), at(i, 1, a1, lift), at(i, 0, a0, lift), line % 2 ? C.rut : look.planks);
+      }
       for (const s of [1, -1]) {
         const [o, q] = s > 0 ? [half, inner] : [-inner, -half];
         k.quad(at(i, 0, o, lift), at(i, 1, o, lift), at(i, 1, q, lift), at(i, 0, q, lift), look.side, i % 2 ? 0.94 : 1.02);

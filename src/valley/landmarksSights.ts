@@ -30,8 +30,8 @@ const patch = (k: Kit, c: Paint, x: number, y: number, z: number, w: number, h: 
 
 // ---- The castle.
 
-/** One tower of a castle, storey on storey: half its size and its height at each, and a gable on some of its roofs. */
-function* tower(k: Kit, far: boolean, y: number, storeys: Array<[number, number, number]>, top: number, eaves: number, gables: number): Generator<void> {
+/** One tower of a castle, storey on storey: half its size and its height at each, and a gable on some of its roofs. `slope` is how high the roof between two storeys climbs. */
+function* tower(k: Kit, far: boolean, y: number, storeys: Array<[number, number, number]>, top: number, eaves: number, gables: number, slope = 1.7): Generator<void> {
   const cols = far ? 2 : 8;
   for (let i = 0; i < storeys.length; i++) {
     const [w, d, h] = storeys[i];
@@ -55,7 +55,7 @@ function* tower(k: Kit, far: boolean, y: number, storeys: Array<[number, number,
         }
       return;
     }
-    k.hip({ w: w + eaves, d: d + eaves, y: y + h, w1: next[0], d1: next[1], y1: y + h + 1.7, curl: 0.55, cols, rows: far ? 1 : 2, thick: 0.34, wallW: w, wallD: d }, PLASTERED);
+    k.hip({ w: w + eaves, d: d + eaves, y: y + h, w1: next[0], d1: next[1], y1: y + h + slope, curl: 0.55, cols, rows: far ? 1 : 2, thick: 0.34, wallW: w, wallD: d }, PLASTERED);
     // Gables that stand out of the roof: on the front and back of one, on the sides of the next.
     if (i < gables)
       for (const s of [0, 2]) {
@@ -64,7 +64,7 @@ function* tower(k: Kit, far: boolean, y: number, storeys: Array<[number, number,
         const wide = Math.min(4.6, (i % 2 ? d : w) * 0.5);
         k.within(0, 0, 0, side, () => k.within(0, 0, out - 2.6, QUARTER, () => k.gable({ w: 2.3, d: wide, y: y + h + 0.35, rise: wide * 0.72, sag: 0.4, curl: 0.2, cols: far ? 1 : 2, rows: far ? 1 : 2, thick: 0.3, under: false, inset: 0.4 }, PLASTERED, C.ivory)));
       }
-    y += h + 1.5;
+    y += h + slope - 0.2;
     yield;
   }
 }
@@ -120,10 +120,11 @@ export function wallGate(k: Kit, half: number, open: boolean): void {
 function* castle(k: Kit, far: boolean): Generator<void> {
   // A platform of fitted stone on the mound, and the keep's own high foot on that.
   k.stones(34, 30, 31, 27, -1, 5, far ? 3 : 14, far ? 1 : 3);
-  k.stones(18.5, 16.5, 14.6, 12.6, 4, 7.5, far ? 2 : 10, far ? 1 : 5, C.stonePale);
+  // (A third higher than it would be: it has to look over the roofs of a street from its far end.)
+  k.stones(21, 18.6, 17, 14.6, 4, 9.2, far ? 2 : 10, far ? 1 : 5, C.stonePale);
   if (!far) k.stopBox(0, 0, 33, 29);
   yield;
-  yield* tower(k, far, 11.4, [[13, 11, 6], [11, 9.2, 5.2], [9, 7.4, 4.8], [6.8, 5.4, 4.4]], 6, 2.1, 3);
+  yield* tower(k, far, 13.1, [[15.4, 13, 7.8], [13, 10.8, 7], [10.6, 8.7, 6.4], [8, 6.3, 6]], 8.6, 2.6, 3, 2.5);
   yield;
   // Three small towers at the platform's corners, and white galleries from each to the next.
   const small: Array<[number, number, number]> = [[-24, 18, 1], [-24, -18, 1.1], [24, -18, 1]];
@@ -168,7 +169,7 @@ function* castle(k: Kit, far: boolean): Generator<void> {
     const z = 84 - i * 3.2;
     k.box(i % 2 ? C.stone : C.stonePale, 9, 1.6, 3.3, 0, k.floor(0, z) - 0.7, z);
   }
-  // The bridge over the inner moat. Its far gate is shut: nobody drives into a castle.
+  // The bridge over the inner moat. The gate at its street end is shut: nobody drives into a castle, nor round the gate's posts onto the planks.
   const y = k.floor(0, 146) + 0.2;
   const yard = k.floor(0, 96) + 0.2;
   for (let i = 0; i < 24; i++) {
@@ -178,6 +179,7 @@ function* castle(k: Kit, far: boolean): Generator<void> {
   }
   for (const s of [1, -1]) {
     const [a, b]: [Point, Point] = [[s * 3.1, yard, 98], [s * 3.1, y, 141]];
+    k.stopBox(s * 3.4, 121, 0.3, 20);
     k.rail(C.timberDark, [a[0], a[1] - 0.6, a[2]], [b[0], b[1] - 0.6, b[2]], 0.4, 0.75);
     k.rail(C.timberDark, [a[0], a[1] + 0.95, a[2]], [b[0], b[1] + 0.95, b[2]], 0.24, 0.18);
     for (let i = 0; i <= 10; i++) k.box(C.timberDark, 0.24, 1.1, 0.24, a[0], yard + ((y - yard) * i) / 10, 98 + i * 4.3);
@@ -188,11 +190,11 @@ function* castle(k: Kit, far: boolean): Generator<void> {
 
 // ---- Towers.
 
-/** A pagoda of so many roofs, each a little smaller than the one below, and a bronze spire. */
-function* pagoda(k: Kit, far: boolean, storeys: number, half: number, wall: Paint, stops = true): Generator<void> {
+/** A pagoda of so many roofs, each a little smaller than the one below, and a bronze spire. `tall`: how high its storeys are for their width. */
+function* pagoda(k: Kit, far: boolean, storeys: number, half: number, wall: Paint, tall = 1.13): Generator<void> {
   k.footing(C.stone, half + 2.6, half + 2.6, 1.5);
   let y = 1.5;
-  const step = half * 1.13;
+  const step = half * tall;
   for (let i = 0; i < storeys; i++) {
     const w = half * (1 - 0.075 * i);
     const h = step * 0.62;
@@ -216,7 +218,7 @@ function* pagoda(k: Kit, far: boolean, storeys: number, half: number, wall: Pain
   k.rod(C.bronze, 0.17, 0.08, half * 2, 0, y, 0, far ? 3 : 6, false);
   if (!far) for (let i = 0; i < 8; i++) k.rod(C.bronze, half * (0.17 - 0.011 * i), half * (0.17 - 0.011 * i), 0.16, 0, y + half * (0.36 + 0.16 * i), 0, 7, true);
   else k.taper(C.bronze, 1.1, 1.1, 0.5, 0.5, half * 1.2, 0, y + half * 0.35, 0);
-  if (stops) k.stopBox(0, 0, half + 2.8, half + 2.8);
+  k.stopBox(0, 0, half + 2.8, half + 2.8);
 }
 
 function* bellTower(k: Kit, far: boolean): Generator<void> {
@@ -491,18 +493,24 @@ function* waterfall(k: Kit, far: boolean): Generator<void> {
   // The river to the lip, then out and down in one long sheet.
   k.quad([-LIP, TOP - 0.9, -7], [LIP, TOP - 0.9, -7], [LIP * 0.8, TOP + 0.9, -50], [-LIP * 0.8, TOP + 0.9, -50], C.water);
   const drops = far ? 3 : 9;
-  const strips = far ? 1 : 4;
+  const strips = far ? 2 : 4;
+  // (Wrapped round the lip, its two sides further back than its middle: the road that passes it sees it from beside, where a flat sheet is a line.)
   const fall = (u: number, v: number): Point => {
     const t = Math.sqrt(v);
-    return [u * (LIP + 1.4 * v), TOP - 0.9 - (TOP + 5.5) * v, -7 + 21 * t * 0.92 + (far ? 0 : 0.5 * Math.sin(u * 7 + v * 4))];
+    return [u * (LIP + 1.4 * v), TOP - 0.9 - (TOP + 5.5) * v, -7 + 15 * t - 5.5 * u * u * Math.min(1, 0.4 + v * 2) + (far ? 0 : 0.5 * Math.sin(u * 7 + v * 4))];
   };
   for (let j = 0; j < drops; j++) for (let i = 0; i < strips; i++) k.sheet(fall((i / strips) * 2 - 1, (j + 1) / drops), fall(((i + 1) / strips) * 2 - 1, (j + 1) / drops), fall(((i + 1) / strips) * 2 - 1, j / drops), fall((i / strips) * 2 - 1, j / drops), C.fall, 1);
   yield;
-  // White water and boulders where it lands.
+  // Where it lands: white water down the bank into the pool, and boulders.
   if (!far) {
+    const run = (u: number, v: number): Point => {
+      const [x, z] = [u * (7.6 - 1.6 * v + 0.8 * Math.sin(v * 9 + u)), 4 + 16 * v];
+      return [x, k.floor(x, z) + 0.45 * (1 - u * u) - 0.05, z];
+    };
+    for (let j = 0; j < 6; j++) for (let i = 0; i < 4; i++) k.quad(run(i / 2 - 1, (j + 1) / 6), run((i + 1) / 2 - 1, (j + 1) / 6), run((i + 1) / 2 - 1, j / 6), run(i / 2 - 1, j / 6), C.fall);
     for (let i = 0; i < 9; i++) {
       const a = (i / 9) * Math.PI * 2;
-      k.pad(C.fall, C.fall, Math.sin(a) * 7, -6.4, 13.5 + Math.cos(a) * 3.4, 2.4 + chance(i, 4), 1.5 + chance(i, 6), 6, i);
+      k.pad(C.fall, C.fall, Math.sin(a) * 6, k.floor(0, 21) + 0.3, 20 + Math.cos(a) * 3, 2.4 + chance(i, 4), 1.5 + chance(i, 6), 6, i);
     }
     for (const [x, z, r] of [[-11, 9, 2.6], [11.5, 11, 3], [-14, 15, 1.8], [13, 17, 1.7], [-8.6, 19, 1.4], [9, 20, 1.6]]) k.rock(C.stoneDark, x, k.floor(x, z) - 0.8, z, r, r * 1.05, r * 0.9, x + z, 6, 3, 0.35, C.moss), k.stopPost(x, z, r * 0.8);
   }
@@ -575,6 +583,72 @@ export function hollow(k: Kit, half: number, high: number, long: number, out: Pa
     k.quad(at(i, 0, 3.4), at(i + 1, 0, 3.4), at(i + 1, 0, 0), at(i, 0, 0), out, 0.8 + 0.15 * chance(i, seed));
   }
   for (const s of [1, -1]) k.stopBox(s * (half + 1.5), 0, 1.6, long / 2);
+}
+
+/** A trader of the coast at her moorings: a deep hull that climbs to both ends, one mast, and her sail hung out to dry: that is what is seen of her from the street, over the quay's edge. Her bow is toward +z. */
+function harbourShip(k: Kit): void {
+  k.stand(k.world(0, 0)[0], SEA, k.world(0, 0)[1], k.facing);
+  // [along, half her width at the rail, the rail's height, half her width at the water]
+  const ribs = [[-9.5, 2.1, 4.6, 1.2], [-6, 2.9, 3, 2.1], [0, 3.1, 2.3, 2.4], [5, 2.5, 2.8, 1.5], [8.6, 0.9, 4.3, 0.3], [9.8, 0.1, 5.2, 0.1]];
+  for (let i = 0; i + 1 < ribs.length; i++) {
+    const [[z0, w0, y0, b0], [z1, w1, y1, b1]] = [ribs[i], ribs[i + 1]];
+    for (const s of [1, -1]) {
+      const [a, b, c, d]: Point[] = [[s * b0, -0.8, z0], [s * b1, -0.8, z1], [s * w1, y1, z1], [s * w0, y0, z0]];
+      const [e, f]: Point[] = [[s * w1, y1 - 0.7, z1], [s * w0, y0 - 0.7, z0]];
+      // (Her planks, and a paler strake under the rail, seen from inside as well.)
+      if (s > 0) k.quad(b, a, f, e, C.timber);
+      else k.quad(a, b, e, f, C.timber);
+      k.sheet(f, e, c, d, C.timberPale);
+    }
+    k.quad([-w0, y0 - 0.7, z0], [w0, y0 - 0.7, z0], [w1, y1 - 0.7, z1], [-w1, y1 - 0.7, z1], C.plank);
+  }
+  k.quad([-1.2, -0.8, -9.5], [1.2, -0.8, -9.5], [2.1, 4.6, -9.5], [-2.1, 4.6, -9.5], C.timber, 0.9);
+  k.quad([2.1, 4.6, -9.5], [1.2, -0.8, -9.5], [-1.2, -0.8, -9.5], [-2.1, 4.6, -9.5], C.timber, 0.9);
+  // The house on her stern, bales on her deck, and the mast.
+  k.box(C.ivoryDim, 3.6, 1.7, 3.4, 0, 2.2, -6);
+  k.gable({ w: 2.1, d: 2.3, y: 3.9, rise: 0.8, cols: 2, rows: 1, thick: 0.14 }, BARK, C.timber);
+  for (const [x, z] of [[-1, 2.6], [0.9, 3.1], [0, 4.4]]) k.box(C.rope, 1.6, 1.3, 1.2, x, 1.7, z, x);
+  k.rod(C.timberPale, 0.32, 0.2, 17, 0, 1.4, -1, 6, true);
+  k.beam(C.timberPale, [-5.4, 17, -0.5], [5.4, 17, -0.5], 0.26, 0.26);
+  // (Five lengths of cloth, fuller below than above.)
+  const sail = (i: number, up: number): Point => [i * 2 - 5, 16.9 - 8.4 * up, -0.4 + 2.2 * Math.sin(up * 2.2) * (1 - 0.12 * Math.abs(i - 2.5))];
+  for (let i = 0; i < 5; i++) for (const up of [0, 0.5]) k.sheet(sail(i, up + 0.5), sail(i + 1, up + 0.5), sail(i + 1, up), sail(i, up), i % 2 ? C.ivoryDim : C.ivory);
+  for (const z of [-9.2, 8.8]) k.beam(C.rope, [0, 18.2, -1], [0, 4.6, z], 0.07, 0.07, false);
+}
+
+// ---- The cliff shrine.
+
+/** The hall at the foot of the rock, open to whoever comes up the road, with a lantern at each side of its steps. */
+function cliffShrine(k: Kit): void {
+  const [w, d] = [5, 3.4];
+  k.footing(C.stone, w + 1, d + 1, 1.2);
+  for (let i = 0; i < 3; i++) k.box(i % 2 ? C.stonePale : C.stone, 4, 0.4 * (i + 1), 0.6, 0, 0, d + 2.6 - i * 0.6);
+  k.box(C.ivory, w * 2, 3.8, d * 2, 0, 1.2, 0);
+  walls(k, w, d, (reach, out, side) => {
+    if (side === 0) patch(k, C.hollow, 0, 1.3, out + 0.04, reach * 1.5, 3);
+    const n = Math.round(reach / 1.6);
+    for (let i = 0; i <= n; i++) k.box(C.red, 0.36, 3.8, 0.36, (i / n - 0.5) * reach * 1.96, 1.2, out + 0.12);
+  });
+  k.rope([-w * 0.8, 4.7, d + 0.6], [w * 0.8, 4.7, d + 0.6], 0.5, 0.32, 5);
+  k.hipGable({ w: w + 2.2, d: d + 2.2, y: 5, rise: 4.6, wallW: w, wallD: d, curl: 0.7, cols: 8, thick: 0.36 }, COPPER, C.redDeep);
+  for (const s of [1, -1]) k.stoneLantern(s * (w + 1.4), k.floor(s * (w + 1.4), d + 3) - 0.1, d + 3, 2.9);
+  k.stopBox(0, 0.6, w + 1, d + 2.4);
+}
+/** On the rock's very point: a red hall no larger than a cart, on a floor of planks that stands out over the drop. */
+function cliffTop(k: Kit): void {
+  const top = 1.6;
+  for (const x of [-3.8, 0, 3.8]) for (const z of [-3.8, 0, 3.8]) {
+    const y = Math.max(-9, k.floor(x, z));
+    k.rod(C.timber, 0.24, 0.2, top - y + 0.4, x, y - 0.4, z, 5, false);
+  }
+  k.box(C.plank, 9, 0.35, 9, 0, top, 0, 0, true);
+  walls(k, 4.3, 4.3, (reach, out) => {
+    k.rail(C.red, [-reach, top + 1.2, out], [reach, top + 1.2, out], 0.16, 0.16);
+    for (let u = -reach; u < reach - 0.1; u += reach) k.box(C.red, 0.22, 1.1, 0.22, u, top + 0.3, out);
+  });
+  k.box(C.red, 3.8, 3, 3.2, 0, top + 0.35, -0.6);
+  patch(k, C.hollow, 0, top + 0.5, 1.05, 1.8, 2.2);
+  k.hipGable({ w: 3.7, d: 3.4, y: top + 3.3, rise: 3.6, wallW: 1.9, wallD: 1.6, curl: 0.55, cols: 6 }, COPPER, C.redDeep);
 }
 
 // ---- Smaller sights.
@@ -768,7 +842,7 @@ export interface SightKind {
 }
 export const SIGHT_KINDS: Record<string, SightKind> = {
   white_castle: { make: castle, sees: 620, far: true },
-  pagoda: { make: (k, far) => pagoda(k, far, 5, 5, C.ivory), sees: 420, far: true },
+  pagoda: { make: (k, far) => pagoda(k, far, 5, 6.6, C.ivory, 1.5), sees: 420, far: true },
   fall_pagoda: { make: (k, far) => pagoda(k, far, 3, 3.9, C.red), sees: 380, far: true },
   bell_tower: { make: bellTower, sees: 360, far: true },
   checkpoint: { make: cityGate, sees: 480, far: true },
@@ -783,6 +857,10 @@ export const SIGHT_KINDS: Record<string, SightKind> = {
   red_gate: { make: (k, far) => (far ? k.shrineGate(8.7, 15.5, 0.66, 0) : gateOverRoad(k, 8.7, 15.5, 0.66, true)), sees: 420, far: true },
   shrine_gate_south: { make: (k, far) => (far ? k.shrineGate(5.6, 11.5, 0.46, 0) : gateOverRoad(k, 5.6, 11.5, 0.46, true)), sees: 380, far: true },
   shrine_gate_north: { make: (k, far) => (far ? k.shrineGate(5.6, 11.5, 0.46, 0) : gateOverRoad(k, 5.6, 11.5, 0.46, true)), sees: 380, far: true },
+  harbour_ship: { make: (k) => harbourShip(k), sees: 420 },
+  cliff_gate: { make: (k) => gateOverRoad(k, 6, 10.5, 0.46, true), sees: 420 },
+  cliff_shrine: { make: (k) => cliffShrine(k), sees: 420 },
+  cliff_top: { make: (k) => cliffTop(k), sees: 420 },
   red_bridge: { make: (k) => redBridge(k), sees: 480 },
   hairpins: { make: (k) => hairpins(k), sees: 420 },
   rice_steps: { make: (k) => riceSteps(k), sees: 420 },

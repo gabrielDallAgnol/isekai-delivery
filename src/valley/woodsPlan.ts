@@ -2,6 +2,7 @@ import { KEEP } from '../map/valley';
 import { gateSites, landmarkSites } from './landmarksSites';
 import type { ValleyLand, ValleyRoad } from './valleyLand';
 import { ON_BRIDGE, ROAD_REACH } from './valleyLand';
+import { MOATS } from './waterPlaces';
 import { BAMBOO, BROAD, BUSH, CEDAR, chance, CHERRY, FENCE, FENCE_LONG, KINDS, MAPLE, MILE, PINE, PLUME, POST, RICE, RICE_LONG, ROCK, STONE, SWATHE, SWATHE_LONG, TEA, TEA_LONG, TREE_SIZE, TRUNK, TUFT, WILLOW } from './woodsKinds';
 
 /**
@@ -13,7 +14,9 @@ import { BAMBOO, BROAD, BUSH, CEDAR, chance, CHERRY, FENCE, FENCE_LONG, KINDS, M
  *
  * Beside a road there is a rhythm, because that is what fast looks like: something small every metre or two at its very
  * edge, something the height of a man every ten or twenty, a tree of an avenue every fifteen; stakes and fences on the
- * outside of every bend, pale, so that the bend is read from far off.
+ * outside of every bend, pale, so that the bend is read from far off. The same fence stands across the end of a road that
+ * runs into another, and a tall pale stake at each corner where one leaves a fast road: at 140 km/h the ground a hundred
+ * metres on is a line four pixels high, and only what stands upright on it can be read.
  */
 
 /** A square of ground, metres, and how many patches it is told apart in, along each side. */
@@ -28,7 +31,7 @@ export const STRIDE = 7;
 export interface Stood {
   things: Array<Float32Array | null>;
   from: Array<Uint16Array | null>;
-  /** Trunks and rocks near enough to a road for a car to hit. */
+  /** Trunks and rocks: what a car is stopped by. */
   posts: Array<{ x: number; z: number; radius: number }>;
 }
 
@@ -78,6 +81,15 @@ const FARMS: Record<string, Array<[number, number]>> = {
   'The pilgrims\' way': [[10, 100]],
 };
 
+/** Roads that are driven fast, and so have to show from far off where another one leaves them. */
+const isFast = (road: ValleyRoad) => road.kind === 'highway' || (road.kind === 'road' && !road.city && road.width >= 12);
+/** How long the fence is that stands across the end of a road, to either side of its middle, metres. */
+const ACROSS = 14;
+/** Trees along a road stand in a lookout's view from here on, metres from it. */
+const ROW_FROM = 300;
+/** Between houses a bend is fenced if it is tighter than this. */
+const BLIND = 60;
+
 /** A coarse grid over the whole valley, asked between its points. */
 const GRID = 12.5;
 
@@ -97,14 +109,20 @@ export class WoodsPlan {
   private sharp: Float32Array[] = [];
   /** Pieces of road by the square of ground they lie in: [road, piece, ...]. */
   private pieces = new Map<number, number[]>();
+  /** Where another road runs into each road and ends: how far along, and which side of it the car would leave by. */
+  private ends = new Map<number, Array<{ along: number; side: number }>>();
+  /** The corners where a road leaves a fast one, by the square of ground they lie in: x, z, x, z, ... */
+  private corners = new Map<number, number[]>();
   private rounds: Array<{ x: number; z: number; r: number }> = [];
-  private looks: Array<{ x: number; y: number; z: number; dx: number; dz: number; down: number; rises: boolean }> = [];
+  private looks: Array<{ x: number; y: number; z: number; dx: number; dz: number; down: number; rises: boolean; far: number }> = [];
   private lists: number[][] = KINDS.map(() => []);
 
   constructor(
     readonly land: ValleyLand,
     /** How thick the small growth is: 1 for a phone. */
-    private thick: number
+    private thick: number,
+    /** Whether something is built within so many metres of a place. */
+    private taken: (x: number, z: number, room: number) => boolean = () => false
   ) {
     this.n = Math.ceil((land.x1 - land.x0) / GRID) + 1;
     this.roadFar = this.far(() => true);
@@ -112,6 +130,7 @@ export class WoodsPlan {
     this.water = this.wetness();
     this.walled = this.wall();
     land.roads.forEach((road, r) => this.measure(road, r));
+    land.roads.forEach((road) => !road.round && [true, false].forEach((first) => this.endOf(road, first)));
     for (const site of landmarkSites(land)) {
       const r = Math.hypot(site.halfW, site.halfD);
       // (Some of what is on that list is a whole harbour or a castle on its hill: nothing of ours grows there anyway, or it is looked after below.)
@@ -120,7 +139,7 @@ export class WoodsPlan {
         const to = (site as unknown as { to: { x: number; z: number } }).to;
         const long = Math.hypot(to.x - site.x, to.z - site.z);
         // (The line of sight falls to what is looked at, and a little faster: what stands under it hides nothing.)
-        this.looks.push({ x: site.x, y: site.y + 2.2, z: site.z, dx: (to.x - site.x) / long, dz: (to.z - site.z) / long, down: Math.max(0.012, (1.15 * (site.y + 2.2 - land.height(to.x, to.z))) / long), rises: land.height(to.x, to.z) > site.y + 40 });
+        this.looks.push({ x: site.x, y: site.y + 2.2, z: site.z, dx: (to.x - site.x) / long, dz: (to.z - site.z) / long, down: Math.max(0.012, (1.15 * (site.y + 2.2 - land.height(to.x, to.z))) / long), rises: land.height(to.x, to.z) > site.y + 40, far: Math.min(700, long + 40) });
       }
     }
     for (const gate of gateSites(land)) this.rounds.push({ x: gate.x, z: gate.z, r: 5.2 });
@@ -187,7 +206,7 @@ export class WoodsPlan {
     for (const river of land.rivers) for (let i = 0; i < river.x.length; i++) stamp(river.x[i], river.z[i], river.width / 2 + 14, river.level[i]);
     const ring = land.lakeRing;
     for (let z = -1160; z < -900; z += GRID) for (let x = -2320; x < -1560; x += GRID) if (inRing(ring.x, ring.z, x, z)) stamp(x, z, 20, land.lake);
-    for (const [from, to] of [[104, 134], [268, 308]]) for (let a = 0; a < 6.283; a += 0.02) stamp(KEEP.x + Math.cos(a) * (from + to) * 0.5, KEEP.z + Math.sin(a) * (from + to) * 0.5, (to - from) / 2 + 9, land.moat);
+    for (const { from, to } of MOATS) for (let a = 0; a < 6.283; a += 0.02) stamp(KEEP.x + Math.cos(a) * (from + to) * 0.5, KEEP.z + Math.sin(a) * (from + to) * 0.5, (to - from) / 2 + 9, land.moat);
     return out;
   }
   private wall(): Uint8Array {
@@ -232,6 +251,42 @@ export class WoodsPlan {
       else this.pieces.set(key, [r, i]);
     }
   }
+  /** What stands where a road runs into another: nothing yet, only the places. */
+  private endOf(road: ValleyRoad, first: boolean): void {
+    const { land } = this;
+    const n = road.x.length;
+    const [i, back] = first ? [0, Math.min(3, n - 1)] : [n - 1, Math.max(0, n - 4)];
+    const [x, z] = [road.x[i], road.z[i]];
+    const at = land.roadAt(x, z, ROAD_REACH, (other) => other !== road);
+    if (!at || at.far > at.road.width / 2 + 6) return;
+    const long = Math.hypot(x - road.x[back], z - road.z[back]) || 1;
+    const [dx, dz] = [(x - road.x[back]) / long, (z - road.z[back]) / long];
+    // (The other road's right, and how squarely this one comes onto it: more than 0 from its left.)
+    const square = dx * -at.dz + dz * at.dx;
+    if (Math.abs(square) < 0.6) return;
+    const [side, half] = [Math.sign(square), at.road.width / 2];
+    const along = this.along[at.index];
+    const on = along[at.i] + (along[at.i + 1] - along[at.i]) * at.t;
+    const [mx, mz] = [at.road.x[at.i] + (at.road.x[at.i + 1] - at.road.x[at.i]) * at.t, at.road.z[at.i] + (at.road.z[at.i + 1] - at.road.z[at.i]) * at.t];
+    // (Where a road goes on straight ahead it is a crossing, and nothing stands in the way.)
+    const ahead = land.roadAt(mx + dx * (half + 20), mz + dz * (half + 20), ROAD_REACH, (other) => other !== at.road && other !== road);
+    if (!ahead || ahead.far > ahead.road.width / 2 + 3) {
+      const those = this.ends.get(at.index) ?? this.ends.set(at.index, []).get(at.index)!;
+      those.push({ along: on, side });
+    }
+    // (The short cuts are for finding: landmarks.ts marks them its own way.)
+    if (road.kind === 'cut' || !isFast(at.road)) return;
+    const off = half + 1.9;
+    for (const k of [1, -1]) {
+      // From where this road's middle crosses the line of the stakes, along that line to past its own edge.
+      const out = (k * (road.width / 2 + 1.9)) / Math.abs(square) - (side * off * (dx * at.dx + dz * at.dz)) / square;
+      const [px, pz] = [mx + at.dz * side * off + at.dx * out, mz - at.dx * side * off + at.dz * out];
+      const key = this.squareOf(px, pz);
+      const those = this.corners.get(key);
+      if (those) those.push(px, pz);
+      else this.corners.set(key, [px, pz]);
+    }
+  }
   private squareOf(x: number, z: number): number {
     return Math.floor((x - this.land.x0) / SQUARE) * 64 + Math.floor((z - this.land.z0) / SQUARE);
   }
@@ -264,20 +319,36 @@ export class WoodsPlan {
     const far = at.far - at.road.width / 2;
     return far >= edge && !(far < 5 && (at.road.on[at.i] === ON_BRIDGE || at.road.on[at.i + 1] === ON_BRIDGE));
   }
-  /** Whether a sight, a lookout or a hiding place wants this ground, or something this high here would stand in a lookout's view. */
-  open(x: number, z: number, y: number, high: number, wide = 1): boolean {
+  /** Whether a sight, a lookout or a hiding place wants this ground, or something this high here would stand in a lookout's view. (Trees in a `row` along a road may stand in it where they are far off: `under` keeps them low.) */
+  open(x: number, z: number, y: number, high: number, wide = 1, row = false): boolean {
     for (const round of this.rounds) if ((round.x - x) ** 2 + (round.z - z) ** 2 < (round.r + wide) ** 2) return false;
     for (const look of this.looks) {
       const [dx, dz] = [x - look.x, z - look.z];
       const on = dx * look.dx + dz * look.dz;
       // (Where it is a mountain that is looked at, a wood may stand at its foot.)
-      if (on < -8 || on > (look.rises ? 260 : 700)) continue;
+      if (on < -8 || on > (look.rises ? 260 : row ? Math.min(ROW_FROM, look.far) : look.far)) continue;
       if (Math.abs(dx * look.dz - dz * look.dx) > 12 + Math.min(on, 260) * 0.62 + wide) continue;
       if (y + high > look.y + 0.6 - on * look.down) return false;
     }
     return true;
   }
 
+  /** How high the trees along a road may be here, so that a lookout far off sees over them to the roofs of what it looks at. */
+  private under(x: number, z: number, y: number): number {
+    let most = Infinity;
+    for (const look of this.looks) {
+      const [dx, dz] = [x - look.x, z - look.z];
+      const on = dx * look.dx + dz * look.dz;
+      if (look.rises || on < ROW_FROM || on > look.far || Math.abs(dx * look.dz - dz * look.dx) > 12 + 260 * 0.62) continue;
+      most = Math.min(most, look.y - on * look.down * 0.75 - y);
+    }
+    return most;
+  }
+
+  /** Between the road and the lake, and before the lake's far shore: nothing higher than grass, for there the mountain is seen twice. */
+  private lakeside(x: number, z: number): boolean {
+    return x > -2330 && x < -1680 && z > -1190 && z < -875;
+  }
   /** How thick the wood stands here, and of what: the kind for a place, how large, and whether anything grows at all. */
   wood(x: number, z: number, y: number): number {
     if (this.inWalls(x, z)) {
@@ -286,8 +357,7 @@ export class WoodsPlan {
       return 0;
     }
     if (this.inTown(x, z)) return 0;
-    // (Nothing tall between the road and the lake, nor before the lake's far shore: there the mountain is seen twice.)
-    if (x > -2330 && x < -1680 && z > -1190 && z < -875) return 0;
+    if (this.lakeside(x, z)) return 0;
     return this.land.cover('wood', x, z) * ease(18, 34, this.fromHouses(x, z)) * (y > 168 ? ease(200, 168, y) : 1);
   }
   kindOf(x: number, z: number, y: number, own: number): number {
@@ -323,11 +393,12 @@ export class WoodsPlan {
   }
   private posts: Stood['posts'] = [];
   private tree(kind: number, x: number, z: number, y: number, own: number, size: number): void {
+    if (this.taken(x, z, 0.8)) return;
     const turn = chance(Math.round(x * 8), Math.round(z * 8), 3) * 6.283;
     const wide = size * (0.9 + 0.2 * chance(Math.round(x * 8), Math.round(z * 8), 4));
     // (How far off it is still a shape and not a card: a share, a little different for each, so that no line of them changes at once.)
     this.put(kind, x, y - 0.12, z, turn, wide, size, 0.88 + 0.24 * own);
-    if (TRUNK[kind] && this.fromRoad(x, z) < 36) this.posts.push({ x, z, radius: TRUNK[kind] * size });
+    if (TRUNK[kind]) this.posts.push({ x, z, radius: TRUNK[kind] * size });
   }
 
   /** Everything in one square, a little at a time: whoever asks goes on with it for as long as there is time. */
@@ -348,6 +419,7 @@ export class WoodsPlan {
         if (k % 4 === 0) yield;
       }
       this.banks(x0, z0);
+      this.mouths(sx, sz);
       yield;
     }
     return this.sorted(x0, z0);
@@ -454,7 +526,7 @@ export class WoodsPlan {
             const size = (lava ? 0.7 : 0.45) + 1.9 * chance(gx, gz, 27) ** 3;
             if (this.clear(x, z, 1.6 + size * 1.1) && !this.wet(x, z, y, 0) && this.open(x, z, y, size)) {
               this.put(ROCK, x, y - 0.12 * size, z, own * 70, size, size * (0.75 + 0.6 * chance(gx, gz, 28)));
-              if (size > 0.8 && far < 30) this.posts.push({ x, z, radius: size * 0.78 });
+              if (size > 0.8) this.posts.push({ x, z, radius: size * 0.78 });
             }
           }
         }
@@ -476,6 +548,8 @@ export class WoodsPlan {
         if (this.fromRoad(mx, mz) > BELT + 24 || land.cover('field', mx, mz) < 0.12) continue;
         const [gx, gz] = [land.height(mx + 9, mz) - land.height(mx - 9, mz), land.height(mx, mz + 9) - land.height(mx, mz - 9)];
         const steep = Math.hypot(gx, gz) / 18;
+        // (Nobody hoes a cliff.)
+        if (steep > 0.6) continue;
         const tea = Math.hypot((mx + 1215) * 0.9, mz + 110) < 135 || steep > 0.17;
         const turn = steep > 0.02 ? Math.atan2(gx, -gz) : chance(px, pz, 41) > 0.5 ? 0 : Math.PI / 2;
         const [c, s] = [Math.cos(turn), Math.sin(turn)];
@@ -489,7 +563,7 @@ export class WoodsPlan {
             if (x < x0 || x >= x0 + SQUARE || z < z0 || z >= z0 + SQUARE) continue;
             // (A dike's breadth is left between one parcel and the next.)
             if (Math.abs(x - mx) > PARCEL / 2 - 0.7 || Math.abs(z - mz) > PARCEL / 2 - 0.7 || own < 0.04) continue;
-            if (land.cover('field', x, z) < 0.5 || this.fromRoad(x, z) > BELT || this.fromHouses(x, z) < 15) continue;
+            if (land.cover('field', x, z) < 0.5 || this.fromRoad(x, z) > BELT || this.fromHouses(x, z) < 15 || (tea && land.slope(x, z) > 0.7)) continue;
             const [ax, az, bx, bz] = [x - (c * long) / 2, z - (s * long) / 2, x + (c * long) / 2, z + (s * long) / 2];
             if (!this.clear(ax, az, 2.2) || !this.clear(bx, bz, 2.2) || !this.clear(x, z, 2.2)) continue;
             const [ay, y, by] = [land.height(ax, az), land.height(x, z), land.height(bx, bz)];
@@ -510,9 +584,14 @@ export class WoodsPlan {
     const road = land.roads[r];
     if (road.on[i] || road.on[i + 1]) return;
     const [ax, az, bx, bz] = [road.x[i], road.z[i], road.x[i + 1], road.z[i + 1]];
-    if ((road.city && !this.isCountry(road, i)) || (this.inTown(ax, az) && road.name !== 'The river road')) return;
     const long = Math.hypot(bx - ax, bz - az);
     if (long < 0.5) return;
+    if ((road.city && !this.isCountry(road, i)) || (this.inTown(ax, az) && road.name !== 'The river road')) {
+      // Between houses there is room for nothing but this: a pale fence at the foot of the walls, round the outside of a bend that comes blind.
+      const bend = this.sharp[r][i];
+      for (const side of [1, -1]) this.fence(r, i, side, 0.5, bend * side < 0 && Math.abs(bend) > 1 / BLIND);
+      return;
+    }
     const [dx, dz] = [(bx - ax) / long, (bz - az) / long];
     const from = this.along[r][i];
     const [bend, sharp] = [this.bends[r][i], this.sharp[r][i]];
@@ -553,7 +632,7 @@ export class WoodsPlan {
           const [x, z] = spot(dice(62, k), 2.3 + 4 * dice(63, k), side);
           const y = land.height(x, z);
           const size = 0.6 + 0.75 * dice(64, k);
-          if (this.clear(x, z, 1.6 + size * 0.6) && this.fromHouses(x, z) > 14 && !this.wet(x, z, y) && this.open(x, z, y, size)) this.put(BUSH, x, y - 0.08, z, dice(65, k) * 6, size * 1.1, size);
+          if (this.clear(x, z, 1.6 + size * 0.6) && this.fromHouses(x, z) > 14 && !this.lakeside(x, z) && !this.wet(x, z, y) && this.open(x, z, y, size)) this.put(BUSH, x, y - 0.08, z, dice(65, k) * 6, size * 1.1, size);
         }
         if (dice(66, k) < 0.16 + 0.5 * cover.bare) {
           const [x, z] = spot(dice(67, k), 1.6 + 2.4 * dice(68, k), side);
@@ -568,15 +647,8 @@ export class WoodsPlan {
       const [ox, oz] = spot(0.5, 10, side);
       const falls = road.y[i] - land.height(ox, oz);
       const fenced = (outside && Math.abs(sharp) > 1 / 135) || (falls > 3.2 && !(sharp * side > 1 / 60));
-      if (fenced) {
-        stations(FENCE_LONG, (t, k) => {
-          const [x, z] = spot(t, 1.75, side);
-          const [q, s] = this.further(r, i, k * FENCE_LONG + FENCE_LONG, half + 1.75, side);
-          if (!this.clear(x, z, 1.6) || !this.clear(q, s, 1.6)) return;
-          const [y, h] = [land.height(x, z), land.height(q, s)];
-          if (!this.wet(x, z, y, 0) && this.open(x, z, y, 0.4, 0)) this.span(FENCE, FENCE_LONG, x, y, z, q, h, s, 1);
-        });
-      } else {
+      this.fence(r, i, side, 1.75, fenced);
+      if (!fenced && !this.ending(r, i, side)) {
         // Stakes: close together along an open bend, and a slow beat along what is straight.
         const wide = outside && Math.abs(sharp) > 1 / 520;
         const snowed = SNOWED.has(road.name);
@@ -586,7 +658,7 @@ export class WoodsPlan {
             if (!wide && !snowed && k % 2 === (side > 0 ? 0 : 1)) return;
             const [x, z] = spot(t, 1.75, side);
             const y = land.height(x, z);
-            if (this.clear(x, z, 1.6) && !this.wet(x, z, y, 0) && this.open(x, z, y, 0.4, 0)) this.put(POST, x, y, z, 0, snowed ? 1.15 : 1, snowed ? 1.9 : 1);
+            if (this.clear(x, z, 1.6) && !this.wet(x, z, y, 0) && this.open(x, z, y, 0.4, 0) && !this.taken(x, z, 0.2)) this.put(POST, x, y, z, 0, snowed ? 1.15 : 1, snowed ? 1.9 : 1);
           });
         }
       }
@@ -608,12 +680,51 @@ export class WoodsPlan {
           const kind = this.avenueKind(avenue.kinds, k, mx);
           const [x, z] = spot(t, 5 + 0.9 * own, side);
           const y = land.height(x, z);
-          const size = this.sizeOf(kind, x, z, y, 0.35 + 0.4 * own);
-          if (!this.clear(x, z, 3.4) || this.wet(x, z, y) || this.fromHouses(x, z) < 15 || this.inTown(x, z) || !this.open(x, z, y, TREE_SIZE[kind].high * size)) return;
+          const size = Math.min(this.sizeOf(kind, x, z, y, 0.35 + 0.4 * own), this.under(x, z, y) / TREE_SIZE[kind].high);
+          if (size < 0.45) return;
+          if (!this.clear(x, z, 3.4) || this.wet(x, z, y) || this.fromHouses(x, z) < 15 || this.inTown(x, z) || !this.open(x, z, y, TREE_SIZE[kind].high * size, 1, true)) return;
           if (land.cover('sand', x, z) > 0.7 || land.cover('bare', x, z) > 0.5) return;
           this.tree(kind, x, z, y, own, size);
         });
       }
+    }
+  }
+  /** Whether another road ends across from this piece of a road, on this side of it. */
+  private ending(r: number, i: number, side: number): boolean {
+    const along = this.along[r];
+    const mid = (along[i] + along[i + 1]) / 2;
+    const all = this.land.roads[r].round ? along[along.length - 1] : Infinity;
+    return !!this.ends.get(r)?.some((end) => {
+      const off = Math.abs(end.along - mid);
+      return end.side === side && Math.min(off, all - off) < ACROSS;
+    });
+  }
+  /** The lengths of fence that begin beside this piece of road, so far past its edge: where it is `wanted`, and across the end of another road. That one is as high as a man, and is not needed where a house stands there to say the same. */
+  private fence(r: number, i: number, side: number, past: number, wanted: boolean): void {
+    const { land } = this;
+    const ending = this.ending(r, i, side);
+    if (!wanted && !ending) return;
+    const [from, to, off] = [this.along[r][i], this.along[r][i + 1], land.roads[r].width / 2 + past];
+    for (let at = Math.ceil(from / FENCE_LONG) * FENCE_LONG; at < to; at += FENCE_LONG) {
+      const [x, z] = this.further(r, i, at, off, side);
+      const [q, s] = this.further(r, i, at + FENCE_LONG, off, side);
+      if (!this.clear(x, z, past - 0.15) || !this.clear(q, s, past - 0.15) || this.taken(x, z, 0.05) || this.taken(q, s, 0.05)) continue;
+      const across = ending && !this.taken(x, z, 5);
+      if (!wanted && !across) continue;
+      const [y, h] = [land.height(x, z), land.height(q, s)];
+      if (this.wet(x, z, y, 0) || !this.open(x, z, y, 0.4, 0)) continue;
+      this.span(FENCE, FENCE_LONG, x, y, z, q, h, s, across ? 1.6 : 1);
+      // (Its poles are too thin to be seen from where the brakes have to go on. The heads of these are not.)
+      if (across) this.put(POST, x, y, z, 0, 3, 2.3);
+    }
+  }
+  /** A tall stake at each corner where a road leaves a fast one. */
+  private mouths(sx: number, sz: number): void {
+    const those = this.corners.get(sx * 64 + sz) ?? [];
+    for (let k = 0; k < those.length; k += 2) {
+      const [x, z] = [those[k], those[k + 1]];
+      const y = this.land.height(x, z);
+      if (this.clear(x, z, 1.2) && !this.wet(x, z, y, 0) && !this.taken(x, z, 0.2)) this.put(POST, x, y, z, 0, 3, 3.3);
     }
   }
   private avenueKind(kinds: number[], k: number, x: number): number {

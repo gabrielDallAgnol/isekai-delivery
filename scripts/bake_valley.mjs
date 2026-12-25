@@ -51,6 +51,32 @@ for (const r of roads) {
     if (r.y[i] < s.SEA + 0.8) wrong.push(`${r.way.name} is under water at ${r.x[i].toFixed(0)}, ${r.z[i].toFixed(0)}`);
   }
 }
+// Under a bridge: no earth through its planks, and no hole before the first of them.
+let poked = 0;
+for (const r of roads) {
+  const n = r.x.length;
+  const bridge = (k) => k >= 0 && k + 1 < n && (r.on[k] === s.ON_BRIDGE || r.on[k + 1] === s.ON_BRIDGE);
+  let told = false;
+  for (let k = 0; k + 1 < n && !told; k++) {
+    if (!bridge(k)) continue;
+    const [dx, dz] = [r.x[k + 1] - r.x[k], r.z[k + 1] - r.z[k]];
+    const long = Math.hypot(dx, dz) || 1;
+    for (let along = -1; along <= long + 1; along += 0.5)
+      for (let side = -1; side <= 1; side += 0.2) {
+        const t = along / long;
+        const past = (t < 0 && !bridge(k - 1)) || (t > 1 && !bridge(k + 1));
+        if ((t < 0 || t > 1) && !past) continue;
+        const half = r.way.width / 2 + (past ? -0.4 : 0.6);
+        const [x, z] = [r.x[k] + dx * t - (dz / long) * half * side, r.z[k] + dz * t + (dx / long) * half * side];
+        // (One that ends on another bridge has that one's planks before it.)
+        if (past && roads.some((o) => o !== r && o.x.some((ox, i) => o.on[i] === s.ON_BRIDGE && Math.hypot(ox - x, o.z[i] - z) < o.way.width / 2 + 4))) continue;
+        const off = at(x, z) - (r.y[k] + (r.y[k + 1] - r.y[k]) * t);
+        if (!past) poked = Math.max(poked, off);
+        if (told || (past ? off > -0.5 : off < 0.15)) continue;
+        told = wrong.push(past ? `${r.way.name}: the ground is ${(-off).toFixed(1)} m under the end of its bridge at ${x.toFixed(0)}, ${z.toFixed(0)}` : `${r.way.name}: the ground stands ${off.toFixed(1)} m over its bridge at ${x.toFixed(0)}, ${z.toFixed(0)}`);
+      }
+  }
+}
 let apart = 0;
 for (const [r, i, q, j] of joined) {
   const gap = Math.abs(roads[r].y[i] - roads[q].y[j]);
@@ -100,7 +126,7 @@ if (!said.includes('--check')) fs.writeFileSync('public/land/valley.json', file)
 let [low, high] = [Infinity, -Infinity];
 for (const h of heights) (low = Math.min(low, h)), (high = Math.max(high, h));
 console.log(`${count} x ${count} heights from ${low.toFixed(0)} to ${high.toFixed(0)} m, ${roads.length} roads; ${(file.length / 1024).toFixed(0)} KB; ${((Date.now() - began) / 1000).toFixed(1)} s`);
-console.log(`where roads meet they are at most ${(apart * 100).toFixed(0)} cm apart; the ground is at most ${(worst.off * 100).toFixed(0)} cm off a road (${worst.name}, ${worst.x?.toFixed(0)}, ${worst.z?.toFixed(0)})`);
+console.log(`where roads meet they are at most ${(apart * 100).toFixed(0)} cm apart; the ground is at most ${(worst.off * 100).toFixed(0)} cm off a road (${worst.name}, ${worst.x?.toFixed(0)}, ${worst.z?.toFixed(0)}) and ${(poked * 100).toFixed(0)} cm over a bridge`);
 console.log(wrong.length ? `${wrong.length} wrong\n${wrong.slice(0, 40).join('\n')}` : 'nothing wrong');
 process.exitCode = wrong.length ? 1 : 0;
 

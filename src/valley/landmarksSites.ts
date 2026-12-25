@@ -46,6 +46,14 @@ const STANDING: Array<[string, number, number, number, number, number, string?]>
   ['rope_rocks', 1568, 905, -107, 26, 12],
   ['dunes', 985, 1478, 35, 4, 8],
   ['boat_houses', 800, 560, 90, 130, 16],
+  // Traders moored along the quay, clear of the long bridge: their masts say from inside the quarter where the water is.
+  ['harbour_ship', 990, -1112, 0, 4, 11],
+  ['harbour_ship', 991, -1030, 180, 4, 11],
+  ['harbour_ship', 996, -888, 0, 4, 11],
+  ['harbour_ship', 996, -768, 180, 4, 11],
+  // The end of the cliff shrine road: a hall at the foot of the rock that the court goes round, and a small one on the top of it.
+  ['cliff_shrine', -2326, 1608, 90, 7, 5],
+  ['cliff_top', -2350, 1610, 90, 6, 6],
   // Hiding places that are beside a road, or far from any.
   ['hide_grove', -601, -205, 25, 6, 6],
   ['hide_cave', 1400, 960, -118, 10, 10],
@@ -62,6 +70,7 @@ const OVER: Array<[string, string, number, number, number, number]> = [
   ['checkpoint', 'The great avenue', 0, -545, 30, 5],
   ['shrine_gate_south', 'The gate road', -1470, 556, 7, 1.5],
   ['shrine_gate_north', 'The gate road', -1460, 1138, 7, 1.5],
+  ['cliff_gate', 'The cliff shrine road', -2292, 1600, 7, 1.5],
   ['hide_barn', 'Through the open barns', -1440, -300, 6, 9],
   ['hide_boat_shed', 'Down the river bed', 95, -425, 6, 7],
   ['hide_garden', 'Through the castle garden', -175, -1255, 5, 8],
@@ -90,16 +99,13 @@ export interface Lookout extends Site {
   to: Spot;
 }
 /**
- * The six lookouts: each beside its road (but one, which stands across the grass from it), on the side of what is looked at, where the ground is level enough to stop on
- * and nothing stands in the way of the view. [x, z, why it is not at the plan's spot]
+ * The six lookouts, where the map has them (VIEWS in map/valley.ts): each beside its road (but one, which stands across the grass from it), on the side of what is looked at, where the ground is level enough to stop on
+ * and nothing stands in the way of the view.
  */
-const LOOKOUTS: Record<string, [number, number, string?]> = {
-  'Pilgrims\' Ridge': [-1760, 886],
-};
 export function lookoutSites(land: ValleyLand): Lookout[] {
   return VIEWS.map((view) => {
-    const [x, z, moved] = LOOKOUTS[view.title] ?? [view.x, view.z];
-    return { name: `lookout ${view.title}`, title: view.title, to: view.to, x, y: land.height(x, z), z, turn: alongRoad(view.to.x - x, view.to.z - z), halfW: 10, halfD: 10, moved };
+    const { x, z } = view;
+    return { name: `lookout ${view.title}`, title: view.title, to: view.to, x, y: land.height(x, z), z, turn: alongRoad(view.to.x - x, view.to.z - z), halfW: 10, halfD: 10 };
   });
 }
 
