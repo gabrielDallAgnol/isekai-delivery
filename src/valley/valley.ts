@@ -314,6 +314,11 @@ export async function openValley(asks: ValleyWants) {
   renderer.setPixelRatio(Math.min(garage, light ? 1.5 : 2));
   const steady = makeSteady(renderer, light);
   if (garage !== renderer.getPixelRatio()) renderer.setPixelRatio(garage);
+  const labels: Array<() => void> = [];
+  /** Every button's words, as things stand: a job changes the hour, too, and a run file the season. */
+  const relabel = () => labels.forEach((write) => write());
+  // (No key means anything to the map or the jobs until all is made.)
+  desk.away = true;
   const map = makeValleyMap({ land, drive, base, go, painted: await paintValleyMap(land, pace) });
   page.appendChild(map.el);
   if (pace.limited) await pace.rest();
@@ -337,9 +342,6 @@ export async function openValley(asks: ValleyWants) {
   const bar = document.createElement('div');
   bar.style.cssText = 'position:fixed;left:0;top:0;padding:8px;display:flex;flex-wrap:wrap;gap:6px;font:600 14px/1.2 ui-sans-serif,system-ui,sans-serif;z-index:3;max-width:calc(100vw - 150px)';
   bar.style.paddingTop = 'max(8px, env(safe-area-inset-top))';
-  const labels: Array<() => void> = [];
-  /** Every button's words, as things stand: a job changes the hour, too, and a run file the season. */
-  const relabel = () => labels.forEach((write) => write());
   let more = false;
   const button = (says: () => string, act: () => void, behind = false) => {
     const b = document.createElement('button');
@@ -347,15 +349,19 @@ export async function openValley(asks: ValleyWants) {
     labels.push(() => ((b.textContent = says()), (b.style.display = behind && !more ? 'none' : '')));
     b.onclick = () => (act(), relabel(), b.blur());
     bar.appendChild(b);
+    return b;
   };
   button(() => 'Jobs', () => jobs.show(!jobs.open));
   button(() => 'Map', () => map.show(!map.open));
   if (asks.home) {
     // (It is beside the map, and a load that is on its way is lost by it: then it has to be pressed twice.)
     let sure = 0;
-    button(() => (performance.now() < sure && desk.inHand() ? `Leave ${desk.inHand()}?` : 'Garage'), () => {
+    const b = button(() => (performance.now() < sure && desk.inHand() ? 'Sure?' : 'Garage'), () => {
       if (!desk.inHand() || performance.now() < sure) return (sure = 0), asks.home!();
       sure = performance.now() + 3000;
+      // (It stays where it is, and as wide as it was, under the thumb.)
+      b.style.minWidth = `${b.offsetWidth}px`;
+      jobs.say(`${desk.inHand() === 'the load' ? 'The load stays here' : 'The job is dropped'}. Press again to go home`);
       setTimeout(relabel, 3050);
     });
   }
@@ -378,7 +384,7 @@ export async function openValley(asks: ValleyWants) {
     const under = Math.round(bar.getBoundingClientRect().bottom);
     page.style.setProperty('--bar', `${under}px`);
     readout.el.style.display = more ? '' : 'none';
-    if (more) readout.el.style.top = `${under + (innerWidth < innerHeight ? 84 : 0)}px`;
+    if (more) readout.el.style.top = `${under + (innerWidth < innerHeight ? 134 : 0)}px`;
   });
   relabel();
   page.appendChild(bar);
@@ -463,6 +469,7 @@ export async function openValley(asks: ValleyWants) {
     if (size.x !== innerWidth || size.y !== innerHeight) {
       renderer.setSize(innerWidth, innerHeight, false);
       chase.shape(innerWidth, innerHeight);
+      relabel();
     }
     // (Behind the large map the valley waits: nothing moves there and nothing is drawn.)
     if (map.open) return map.update(dt);
@@ -603,6 +610,8 @@ export async function openValley(asks: ValleyWants) {
       daylight.follow(drive.x, drive.z, drive.y);
       eye.applyMatrix4(new THREE.Matrix4().makeRotationY(gate.heading).setPosition(gate.x, gate.y, gate.z));
       eye.updateMatrixWorld();
+      // (The sky is a ball round whoever looks, and may still be where the car last was.)
+      sky.update(0, eye);
       const was = renderer.toneMapping;
       const shown = ring?.visible;
       if (ring) ring.visible = false;
@@ -639,6 +648,8 @@ export async function openValley(asks: ValleyWants) {
       map.show(false);
       jobs.leave();
       hud(false);
+      // (Home now: it is not to be seen from there through the door.)
+      scene.remove(car.group);
       hours.set(0);
       renderer.info.autoReset = true;
     },

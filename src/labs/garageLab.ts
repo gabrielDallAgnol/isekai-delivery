@@ -391,7 +391,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     save.decor.push(...gifts);
     const gift = gifts[0];
     if (quiet) {
-      ui.say(`${yen(owed.pay)} in the tin`, true);
+      ui.say(`${yen(owed.pay)} in the tin${gifts.length ? `, and ${listed(gifts.map((g) => decorNamed(g)!.title.toLowerCase()))} for the garage` : ''}`, true, gifts.length ? 3.5 : 1.8);
       return keep();
     }
     const loads = Object.entries(owed.loads).map(([from, times]) => (times > 1 ? `${from} (${times} times)` : from));

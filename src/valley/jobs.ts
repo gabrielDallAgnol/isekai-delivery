@@ -168,6 +168,9 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
     kite.land();
     mark(null);
     cards.line(false);
+    // (The last one's clock and count go with it.)
+    cards.say('count', '');
+    cards.say('left', '');
   };
   const begin = (name: ValleyJobName) => {
     leave();
