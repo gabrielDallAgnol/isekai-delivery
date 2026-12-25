@@ -270,6 +270,8 @@ class Ground {
     for (const hide of HIDES) this.rounds.push([hide.x, hide.z, 10]);
     // (The yard behind the fence in the post town's street: whoever bursts in finds his way on to the river road open.)
     this.rounds.push([38, -316, 9]);
+    // (The two ways into the pagoda's court, from Temple Street and from Drum Lane.)
+    this.rounds.push([216, -1481, 8], [230, -1474, 8], [206, -1527, 5]);
     // (Nor does anything crowd the ends of a wide road's bridge, where its lanterns stand and a driver looks for the way.)
     for (const road of land.roads)
       if (road.width >= 13) for (let i = 1; i < road.x.length; i++) if ((road.on[i] === ON_BRIDGE) !== (road.on[i - 1] === ON_BRIDGE)) this.rounds.push([road.x[i], road.z[i], road.width / 2 + 8]);

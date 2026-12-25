@@ -1,3 +1,5 @@
+import { TEMPLE_CLEARINGS } from './templesClearings';
+
 /**
  * Where nothing grows, because a district stands something there or wants a view kept open: circles, x, z and how far.
  *
@@ -21,7 +23,7 @@ const SAMURAI: Clearing[] = [
   ...[[-184, -960], [-172, -968], [-159, -977], [-146, -987], [-120, -896], [-112, -908], [-103, -921], [-93, -934]].map(([x, z]): Clearing => [x, z, 8]),
 ];
 
-const TEMPLES: Clearing[] = [];
+const TEMPLES: Clearing[] = TEMPLE_CLEARINGS;
 
 const HARBOUR: Clearing[] = [];
 
