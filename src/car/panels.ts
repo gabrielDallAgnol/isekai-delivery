@@ -206,6 +206,7 @@ export function cutPanels(body: THREE.Object3D, whole: THREE.Mesh, shape: Shape,
   body.add(open);
   const piece = (part: Part | 'rest', deep: number, into: THREE.Object3D): THREE.Group => {
     const group = new THREE.Group();
+    group.userData.cut = part;
     const geometry = toGeometry(cut.get(part) ?? []);
     const mesh = new THREE.Mesh(geometry, whole.material);
     mesh.castShadow = true;
@@ -381,8 +382,9 @@ export function cutPanels(body: THREE.Object3D, whole: THREE.Mesh, shape: Shape,
   // The engine, lengthwise, behind its radiator.
   const bay = new THREE.Group();
   body.add(bay);
-  block(bay, [1.3, 0.04, 1.2], [0, 0.32, 1.45], 'black', 0);
-  for (const s of [-1, 1]) block(bay, [0.03, 0.42, 1.2], [s * 0.63, 0.52, 1.42], 'black', 0);
+  // (Its floor and walls stop short of the nose, which draws in at the corners.)
+  block(bay, [1.3, 0.04, 0.99], [0, 0.32, 1.345], 'black', 0);
+  for (const s of [-1, 1]) block(bay, [0.03, 0.42, 1.0], [s * 0.63, 0.52, 1.32], 'black', 0);
   block(bay, [1.24, 0.6, 0.03], [0, 0.62, 0.9], 'black', 0);
   block(bay, [0.3, 0.26, 0.66], [0, 0.52, 1.34], 'iron');
   block(bay, [0.27, 0.06, 0.62], [0, 0.67, 1.34], 'steel');

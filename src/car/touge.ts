@@ -120,6 +120,42 @@ const SHINE = /* glsl */ `{
 }
 #include <opaque_fragment>`;
 
+/** The black line where a kit's panel meets the car: `aSeam` is 1 on its edge and nothing 5 cm in (and nothing at all on what has no such edge). */
+const SEAM = /* glsl */ `
+  float tgSeam = smoothstep(-0.7, 0.7, (vSeam - 0.81) / max(fwidth(vSeam), 0.0001));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.0103, 0.0037, 0.0048), tgSeam);`;
+function seamed(shader: { vertexShader: string; fragmentShader: string }): void {
+  shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float aSeam;\nvarying float vSeam;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSeam = aSeam;');
+  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSeam;');
+}
+/** One flat colour, with those lines and the car's lines on it: for panels of a kit that are not painted. */
+export function tougeBare(color: number): THREE.MeshToonMaterial {
+  const mat = toonMaterial({ bare: true, color, rimStrength: 0.1, side: THREE.DoubleSide });
+  const inner = mat.onBeforeCompile;
+  mat.onBeforeCompile = (shader, renderer) => {
+    inner.call(mat, shader, renderer);
+    seamed(shader);
+    shader.uniforms.uLines = { value: lineworkSheet() };
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aFaces;\nattribute vec3 aRest;\nvarying vec3 vFacing;\nvarying vec3 vRest;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFacing = aFaces;\nvRest = aRest;');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vFacing;\nvarying vec3 vRest;${LINEWORK_GLSL}`).replace(
+      '#include <map_fragment>',
+      `#include <map_fragment>
+      vec4 tgDrawn = linework(vRest, normalize(vFacing));
+      diffuseColor.rgb = mix(diffuseColor.rgb, pow(tgDrawn.rgb / max(tgDrawn.a, 0.001), vec3(2.2)), tgDrawn.a);
+      ${SEAM}`
+    );
+  };
+  mat.customProgramCacheKey = () => 'touge-bare';
+  return mat;
+}
+/** Say, for each point of a shape, where it was and which way it faced before any kit moved it: by that its lines are looked up. */
+export function atRest(geometry: THREE.BufferGeometry): void {
+  const [at, n] = [geometry.getAttribute('position'), geometry.getAttribute('normal')];
+  const copy = (from: THREE.BufferAttribute | THREE.InterleavedBufferAttribute) => new THREE.BufferAttribute(Float32Array.from({ length: from.count * 3 }, (_, i) => from.getComponent(Math.floor(i / 3), i % 3)), 3);
+  if (!geometry.getAttribute('aRest')) geometry.setAttribute('aRest', copy(at));
+  if (!geometry.getAttribute('aFaces')) geometry.setAttribute('aFaces', copy(n));
+}
+
 /** Give a material the trial's paint. `body`: it is the car's own shell, and wears the line work. */
 function touge(mat: THREE.MeshToonMaterial, body: boolean): THREE.MeshToonMaterial {
   const inner = mat.onBeforeCompile;
@@ -129,9 +165,10 @@ function touge(mat: THREE.MeshToonMaterial, body: boolean): THREE.MeshToonMateri
     // (How glossy the chosen finish is still says how much the paint shines; the usual drawn shine is not used.)
     shader.uniforms.uShine = shader.uniforms.uGlint;
     shader.uniforms.uGlint = { value: 0 };
+    seamed(shader);
     if (body) {
       shader.uniforms.uLines = { value: lineworkSheet() };
-      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBodyFaces;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBodyFaces = normal;');
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aFaces;\nvarying vec3 vBodyFaces;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBodyFaces = aFaces;');
     }
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\nuniform float uShine;${body ? `\nvarying vec3 vBodyFaces;${LINEWORK_GLSL}` : ''}`)
@@ -159,7 +196,10 @@ function touge(mat: THREE.MeshToonMaterial, body: boolean): THREE.MeshToonMateri
         tgPaint = 1.0 - tgDrawn.a;
         diffuseColor.rgb = mix(diffuseColor.rgb, pow(tgColour, vec3(2.2)), tgDrawn.a);`
             : ''
-        }`
+        }
+        ${SEAM}
+        tgPaint *= 1.0 - tgSeam;
+        tgGlass *= 1.0 - tgSeam;`
       )
       .replace('#include <opaque_fragment>', SHINE);
   };

@@ -894,6 +894,8 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     /** For measuring what parts and dials do: the drive, and their numbers, on their own. */
     bench: { LabDrive, STOCK, fittedFrom, Turbo, KINDS, DIALS, PRESETS, setUp, bars },
     looks,
+    /** Photograph the car as the shop does, from anywhere round it: a canvas. */
+    photo: (pose: Parameters<Studio['shoot']>[1], width: number, height: number) => studio.shoot(car.group, pose, width, height, 0xc4ad82),
     wanted: () => wanted.length,
     state: () => ({
       mode,

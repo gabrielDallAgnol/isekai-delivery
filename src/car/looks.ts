@@ -5,7 +5,9 @@ import type { Car } from './car';
 import { carNamed, type CarName, type CarSpec } from './cars';
 import { bolt, SHAPED, type Stuff } from './kit';
 import { measure, type Shape } from './measure';
-import { tougeAsked, tougePart } from './touge';
+import { cutOf, fit, outBy, reshape } from './fitted';
+import { drawLines } from './linework';
+import { atRest, tougeAsked, tougeBare, tougePart, TOUGE_LINE } from './touge';
 import { cutPanels, type Panels } from './panels';
 import { BARE, LEVEL, optionNamed, type LookName, type Stance, type Wears } from './wardrobe';
 
@@ -197,32 +199,62 @@ export function dress(car: Car, name: CarName = 'coupe', opens = false): Looks {
     if (keep.length < index.count) wings.push({ mesh, all: index, without: new THREE.BufferAttribute(new Uint32Array(keep), 1) });
   });
 
+  // ---- What a kit moves (fitted.ts): the body and whatever has been cut out of it, and what is bolted on to it.
+  const fits = tougeAsked() && car.which === 'generated';
+  let cut = cutOf({ ...BARE });
+  interface Moves { geometry: THREE.BufferGeometry; at: Float32Array; faces: Float32Array | null; shell: boolean; as: string }
+  const moving = new Map<THREE.BufferGeometry, Moves>();
+  const canMove = (geometry: THREE.BufferGeometry, isShell: boolean): void => {
+    if (moving.has(geometry)) return;
+    atRest(geometry);
+    moving.set(geometry, { geometry, at: Float32Array.from(geometry.getAttribute('aRest').array), faces: geometry.getAttribute('normal') ? Float32Array.from(geometry.getAttribute('normal').array) : null, shell: isShell, as: '' });
+  };
+  const move = (geometry: THREE.BufferGeometry): void => {
+    const m = moving.get(geometry);
+    const as = JSON.stringify(m?.shell ? cut : cut.arches);
+    if (!m || m.as === as) return;
+    m.as = as;
+    const [at, faces] = [geometry.getAttribute('position'), geometry.getAttribute('normal')];
+    reshape(shape, cut, m.shell, m.at, m.faces, at.array as Float32Array, m.faces && (faces.array as Float32Array));
+    at.needsUpdate = faces.needsUpdate = true;
+    geometry.computeBoundingSphere();
+  };
+  const shells: THREE.BufferGeometry[] = [];
+  if (fits) {
+    body.children.forEach((c) => (c as THREE.Mesh).isMesh && !c.userData.ink && shells.push((c as THREE.Mesh).geometry));
+    body.traverse((c) => c.userData.cut && c.children.forEach((piece) => shells.push((piece as THREE.Mesh).geometry)));
+    for (const geometry of shells) canMove(geometry, true);
+  }
+
   // ---- Shapes: made the first time each is worn.
   const flat = (color: number, rim = 0.1): THREE.Material => toonMaterial({ bare: true, color, rimStrength: rim, side: THREE.DoubleSide });
   const lit = (color: number): THREE.Material => new THREE.MeshBasicMaterial({ color });
   const stuffs: Record<Stuff, THREE.Material> = {
     paint: coat, dark: flat(0x2a2a2f, 0.12), mesh: flat(0x111114, 0), iron: flat(0x565b63, 0.22), brass: flat(0xd6a545, 0.3), wood: flat(0xb0814c, 0.08), steel: flat(0xb4bac0, 0.25),
     pale: flat(0xe9e6dc, 0), red: flat(0xc9402c, 0.12), copper: flat(0xb9713f, 0.25), lens: lit(0xfff6d8), amber: lit(0xffc23e), paper: lit(0xffd98e),
+    skin: fits ? (shell!.material as THREE.Material) : coat, darkskin: fits ? tougeBare(0x2a2a2f) : coat, ironskin: fits ? tougeBare(0x565b63) : coat,
   };
   const shapes = new Map<string, THREE.Group | null>();
   const worn = new Map<LookName, THREE.Group>();
   const put = (look: LookName, option: string): void => {
     const id = `${look}/${option}`;
     if (!shapes.has(id)) {
-      const bits = bolt(look, option, shape, spec);
+      const bits = (fits && fit(look, option, shape)) || bolt(look, option, shape, spec);
       const group = bits && new THREE.Group();
       if (bits && group) {
         for (const [stuff, geometry] of bits.welded()) {
           const mesh = new THREE.Mesh(geometry, stuffs[stuff]);
           mesh.userData.bolted = true;
           mesh.castShadow = true;
-          if (!['lens', 'amber', 'mesh', 'pale'].includes(stuff)) addInk(mesh, 0.011).userData.bolted = true;
+          if (!['lens', 'amber', 'mesh', 'pale'].includes(stuff)) addInk(mesh, 0.011, fits ? TOUGE_LINE.colour : undefined).userData.bolted = true;
+          if (fits) canMove(geometry, false);
           group.add(mesh);
         }
       }
       shapes.set(id, group);
     }
     const now = shapes.get(id) ?? null;
+    if (fits) now?.children.forEach((c) => move((c as THREE.Mesh).geometry));
     const was = worn.get(look);
     if (was === now) return;
     was?.removeFromParent();
@@ -325,7 +357,7 @@ export function dress(car: Car, name: CarName = 'coupe', opens = false): Looks {
       });
       calipers[i].visible = !!rim;
       const out = isRight(i) ? -1 : 1;
-      holders[i].position.x = spots[i].x + out * stance.poke * 0.01;
+      holders[i].position.x = spots[i].x + out * (stance.poke * 0.01 + (fits ? outBy(wears.arches, wheels[i].name.includes('_F')) : 0));
       holders[i].rotation.z = out * THREE.MathUtils.degToRad(stance.lean);
       // (Wide wheels are fat ones: the tyre grows with it, so they do not look like coins on sticks.)
       if (now) now[i].scale.x = 1 + stance.poke * 0.035;
@@ -444,6 +476,11 @@ export function dress(car: Car, name: CarName = 'coupe', opens = false): Looks {
       uniforms.uPearl.value = finish.pearl;
       for (const m of glossy) (m.userData.uniforms as { uGlint: { value: number } }).uGlint.value = finish.glint;
       for (const material of plain) material.color.set(hex);
+      if (fits) {
+        cut = cutOf(wears);
+        for (const geometry of shells) move(geometry);
+        drawLines(cut);
+      }
       for (const look of SHAPED) put(look, wears[look]);
       for (const { mesh, all, without } of wings) mesh.geometry.setIndex(wears.wing === 'own' ? all : without);
       if (panels) panels.topless = (open = wears.top === 'off' && wears.roof === 'none') && !carries;

@@ -96,13 +96,30 @@ The owner's word on the first trial: the lines of the design could not be seen p
 
 To move a line, change its points in `linework.ts`: the sides are (z, y), the top (x, z), the ends (x, y).
 
-What it cannot mend, because it is the generated body: the edge of the shade still wanders a little, the arches' tops are ragged, the number plates and the lower bumpers are dented, and the boot's edge is torn when it is open.
+#### Kits that keep her shape
+
+The owner's word: a kit's lines "should follow the same junctions from the design unless is a clear recut on the car body and then it should apply the new body lines", the car must not "lose his shape", and the black line on the connections stays, as the style of the game. The reference given is the [body kits of Need for Speed: Most Wanted (2005)](https://nfs.fandom.com/wiki/Need_for_Speed:_Most_Wanted_(2005)/Body_Kits), the Audi TT's and the Lotus Elise's above all. What was read off their pictures (only how a kit sits on its car is borrowed, never a car or a kit of theirs):
+
+| There | Here |
+|---|---|
+| Cabin, lamps, bonnet and doors are never touched, however wild the kit | The same: a kit changes only bumpers, skirts and arches |
+| The mild kits only change what is inside a panel; the new bumper ends where the old one did | `JOINT` in `src/car/fitted.ts` is the design's own joints. A kit's panel begins on them, level with the body, and leaves its shape only below them |
+| The wide ones swell out of the body, and the door's line runs on over the bulge | Wide arches are the body itself, swollen (`reshape`). Its lines are looked up where a place was before it moved, so they bend with it |
+| Only a true cut has lines of its own: a tall mouth, a vent behind the door, slots behind the front wheel | Drawn in `linework.ts` with that kit alone (`NOSES`, `TAILS`, and the arches' vents in `drawSide`) |
+
+Every edge of a panel has its black line, laid by the shader from how far a place is from the edge (`aSeam`). The body behind a panel is drawn in, so nothing shows through at a joint.
+
+The bare car has it too: its own two bumpers and the edges of its arches are panels made the same way, with the design's own drawing on them. That takes the dents out of the number plates and bumpers and the rags out of the arches.
+
+To move a joint, change `JOINT`; how far a panel stands out, how low it hangs and what hangs on it is `MAKES` in the same file; how wide the arches are is `SWELLS`. This is for the generated body with the trial look; without the switch the kits are the old ones (`kit.ts`).
+
+What it cannot mend, because it is the generated body: the edge of the shade still wanders a little, and the boot's edge is torn when it is open.
 
 **What is next**, in order:
 
 1. The owner says whether this is the way. If so it becomes the usual look, and the old paint and its picture go.
 2. The owner draws the new sheet below: clean line art, with the view from above the first one lacked.
-3. The body is rebuilt from it in code, with clean surfaces and true arches, and glass, lamps, mirrors, wing, doors, bonnet and boot as parts of their own. The kits, which are made to the body's measurements, are then gone over against it. It also leaves behind the question of the generated shape's licence (above).
+3. The body is rebuilt from it in code, with clean surfaces, and glass, lamps, mirrors, wing, doors, bonnet and boot as parts of their own. The kits are made to the body's measurements and to its joints: `JOINT` is then read off the new sheet. It also leaves behind the question of the generated shape's licence (above).
 
 ### The new sheet's prompts
 

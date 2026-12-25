@@ -3,7 +3,7 @@ import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { loadModelIfThere } from '../look/model';
 import { addInk, toonMaterial } from '../look/toon';
 import { loadStandInCar, type StandInCar } from './standInCar';
-import { evenNormals, TOUGE_LINE, tougeAsked, tougeBody, trimRim } from './touge';
+import { atRest, evenNormals, TOUGE_LINE, tougeAsked, tougeBody, trimRim } from './touge';
 
 /**
  * The car the labs drive: the owner's car, made from its drawings by tools/build_car.py (docs/car.md). There are two
@@ -42,13 +42,14 @@ export async function loadCar(base: string, asked: string | null = null): Promis
 const LAMPS = { inner: 0.458, outer: 0.673, high: 0.766, radius: 0.066 };
 /** How hard the car is braking, 0 to 1: the tail lamps burn brighter for it, and by day they light for it alone. Set by whoever drives the car (car/lamps.ts). */
 export const carLights = { uBrake: { value: 0 } };
-function lightTail(material: THREE.Material): void {
+/** `moved`: a kit may have moved its points, and where they were is told beside where they are. */
+function lightTail(material: THREE.Material, moved: boolean): void {
   const inner = material.onBeforeCompile;
   const key = material.customProgramCacheKey();
   material.onBeforeCompile = (shader, renderer) => {
     inner.call(material, shader, renderer);
     Object.assign(shader.uniforms, carLights);
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBodyAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBodyAt = position;');
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vBodyAt;${moved ? '\nattribute vec3 aRest;' : ''}`).replace('#include <begin_vertex>', `#include <begin_vertex>\nvBodyAt = ${moved ? 'aRest' : 'position'};`);
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBodyAt;\nuniform float uBrake;').replace(
       '#include <opaque_fragment>',
       `float tailOn = max(uLamp, uBrake);
@@ -79,9 +80,9 @@ function drawnCar(gltf: GLTF): StandInCar {
     mesh.castShadow = true;
     if (was.name === 'Body') {
       if (was.map) was.map.anisotropy = 8;
-      if (touge) evenNormals(mesh.geometry);
+      if (touge) evenNormals(mesh.geometry), atRest(mesh.geometry);
       mesh.material = touge ? tougeBody() : toonMaterial({ bare: true, map: was.map, glint: 0.35, rimStrength: 0.2 });
-      lightTail(mesh.material);
+      lightTail(mesh.material, touge);
       if (touge) addInk(mesh, TOUGE_LINE.thick, TOUGE_LINE.colour);
       else addInk(mesh, 0.024);
     } else if (was.name === 'Rim') {
