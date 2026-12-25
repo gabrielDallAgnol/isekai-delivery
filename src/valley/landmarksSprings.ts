@@ -141,7 +141,8 @@ export function iceJetty(k: Kit, site: Site, land: ValleyLand): void {
 export function cairns(k: Kit, x: number): void {
   const many = x < -920 ? 1 : x < -780 ? 2 : 3;
   for (let i = 0; i < many; i++) {
-    const [cx, cz] = [(i - (many - 1) / 2) * 5.2, 1.2 * (i % 2)];
+    // (In a slant from the road, or whoever comes along it would see one before the other and count one.)
+    const [cx, cz] = [(i - (many - 1) / 2) * 4.6, (i - (many - 1) / 2) * 2.7];
     const lean = (chance(i, x) > 0.5 ? 1 : -1) * (0.16 + 0.06 * chance(x, i));
     // (On a slope it stands as low as the lowest of its edges.)
     let y = Math.min(...[[0, 0], [1.6, 0], [-1.6, 0], [0, 1.6], [0, -1.6]].map(([ax, az]) => k.floor(cx + ax, cz + az))) - 0.25;
