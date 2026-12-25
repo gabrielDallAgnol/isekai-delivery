@@ -2,6 +2,7 @@ import { climbLamps, FESTIVAL, laneMouths, PAGODA, type Lane } from './districts
 import { C, chance, Kit, paint, type Paint, type Point } from './landmarksKit';
 import { alongRoad, offRoad } from './landmarksSites';
 import { BARK, COPPER, TILED, walls } from './landmarksWalls';
+import type { Work as Slow } from './paceWork';
 import type { ValleyLand } from './valleyLand';
 
 /**
@@ -118,7 +119,7 @@ export function* pagodaCourt(k: Kit): Generator<void> {
   const slab = (c: Paint, x0: number, z0: number, x1: number, z1: number, y: number, shade = 1) => k.quad(over(x0, z1, y), over(x1, z1, y), over(x1, z0, y), over(x0, z0, y), c, shade);
   k.plain(() => {
     for (let x = -COURT.w; x < COURT.w; x += 8) for (let z = -COURT.d; z < COURT.d; z += 8) if (Math.max(Math.abs(x + 4), Math.abs(z + 4)) > 5) slab(GRAVEL, x, z, x + 8, z + 8, 0.05);
-    for (let z = COURT.d; z < COURT.street; z += 5) slab(GRAVEL, -6.5, z, 6.5, z + 5, 0.05);
+    for (let z = COURT.d; z < COURT.street; z += 5) slab(GRAVEL, -7.4, z, 7.4, z + 5, 0.05);
     // The lines of the rake, once round.
     for (const r of [11.6, 12.6, 18.4]) for (let side = 0; side < 4; side++) k.within(0, 0, 0, side * QUARTER, () => slab(GRAVEL_LINE, -r, r - 0.16, r, r + 0.16, 0.08));
   });
@@ -127,7 +128,7 @@ export function* pagodaCourt(k: Kit): Generator<void> {
   for (let z = 10.2, i = 0; z < COURT.street - 0.6; z += 1.7, i++) for (const x of i % 2 ? [-1.3, 0.75] : [-0.75, 1.3]) k.box(C.stonePale, Math.abs(x) > 1 ? 1.5 : 2.6, 0.12, 1.6, x, k.floor(x, z) - 0.02, z + 0.8, 0, false, 0.9 + 0.2 * chance(i, x));
   // A kerb round the court, open where the ways come in.
   walls(k, COURT.w, COURT.d, (reach, out, side) => {
-    const open = side === 0 ? 6.5 : side === 3 ? 5 : 0;
+    const open = side === 0 ? 7.4 : side === 3 ? 5 : 0;
     for (const s of open ? [-1, 1] : [0]) {
       const long = s ? reach - open : reach * 2;
       const x = s ? s * (open + long / 2) : 0;
@@ -144,7 +145,7 @@ export function* pagodaCourt(k: Kit): Generator<void> {
       for (const x of [2.6, 5.6, 8.6]) k.box(C.red, 0.2, 1, 0.2, s * x, 1.45, out - 0.5);
     }
   });
-  for (const [x, z] of [[-4.6, 17.2], [4.6, 17.2], [-4.6, 36], [4.6, 36]]) k.stoneLantern(x, k.floor(x, z), z, z > 30 ? 3.6 : 4.2);
+  for (const [x, z] of [[-6.2, 17.2], [6.2, 17.2], [-6.2, 36], [6.2, 36]]) k.stoneLantern(x, k.floor(x, z), z, z > 30 ? 3.6 : 4.2);
   // The great burner stands in the middle of the way, and one passes it on either side.
   const y = k.floor(0, PAGODA.burner);
   k.taper(C.stone, 2.3, 2.3, 1.9, 1.9, 0.6, 0, y - 0.1, PAGODA.burner);
@@ -265,12 +266,13 @@ function climbLamp(k: Kit): void {
 }
 
 /** The lamps and the red cloth of the quarter, for landmarks.ts to put with whatever else stands near them. */
-export function templeThings(land: ValleyLand): TempleThing[] {
+export function* templeThings(land: ValleyLand): Slow<TempleThing[]> {
   const out: TempleThing[] = [];
   for (const { x, z, dx, dz, lane } of laneMouths(land)) {
     const y = land.height(x, z);
     out.push({ x, y, z, r: 3, work: (k) => void (k.stand(x, y, z, alongRoad(dx, dz)), mouthLamp(k, lane)) });
   }
+  yield;
   const climb = land.roads.find((road) => road.name === 'The cherry climb')!;
   for (const { x, z, dx, dz, side } of climbLamps(land)) {
     const y = land.height(x, z);
@@ -319,9 +321,9 @@ export function* farLamps(k: Kit, land: ValleyLand): Generator<void> {
     k.box(C.lamp, size, size * 1.25, size, x, land.height(x, z) + up, z);
   };
   k.plain(() => {
-    for (const { x, z } of climbLamps(land)) light(x, z, CLIMB_LIGHT, 0.95);
-    for (const { x, z } of laneMouths(land)) light(x, z, MOUTH_LIGHT, 1.1);
-    for (const [dx, dz] of [[2.4, 2.4], [-2.4, 2.4], [2.4, -2.4], [-2.4, -2.4]]) light(FESTIVAL.x + dx, FESTIVAL.z + dz, 5.6, 1.1);
+    for (const { x, z } of climbLamps(land)) light(x, z, CLIMB_LIGHT, 2.2);
+    for (const { x, z } of laneMouths(land)) light(x, z, MOUTH_LIGHT, 2);
+    for (const [dx, dz] of [[2.4, 2.4], [-2.4, 2.4], [2.4, -2.4], [-2.4, -2.4]]) light(FESTIVAL.x + dx, FESTIVAL.z + dz, 5.6, 2.2);
   });
   yield;
 }

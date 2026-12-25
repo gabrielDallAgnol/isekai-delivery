@@ -111,8 +111,7 @@ export async function makeLandmarks({ land, light, obstacles, pace }: ValleyAsks
   if (pace.due) await pace.rest();
   for (const bridge of bridges) small.push({ x: bridge.x, y: bridge.y, z: bridge.z, r: bridge.r + 4, work: (k) => buildBridge(k, land, bridge, k.tells ? decks : null) });
   for (const wall of castleWalls(land)) small.push(wall);
-  if (pace.due) await pace.rest();
-  small.push(...templeThings(land));
+  small.push(...(await paced(pace, templeThings(land))));
   // The small things, by the square of ground they are on.
   const squares = new Map<string, typeof small>();
   for (const thing of small) {
