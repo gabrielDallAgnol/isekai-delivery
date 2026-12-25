@@ -5,6 +5,9 @@ import type { Car } from './car';
 import { carNamed, type CarName, type CarSpec } from './cars';
 import { bolt, SHAPED, type Stuff } from './kit';
 import { measure, type Shape } from './measure';
+import { BONNET, cutOf, darkArches, fit, fitsBeside, makeFair, outBy, reshape } from './fitted';
+import { drawLines } from './linework';
+import { atRest, tougeAsked, tougeBare, tougePart, TOUGE_LINE } from './touge';
 import { cutPanels, type Panels } from './panels';
 import { BARE, LEVEL, optionNamed, type LookName, type Stance, type Wears } from './wardrobe';
 
@@ -102,7 +105,12 @@ const FINISH: Record<string, { glint: number; flake: number; pearl: number }> = 
 const RIMS: Record<string, number> = { small: 0.232, middle: 0.268, large: 0.298 };
 
 export function dress(car: Car, name: CarName = 'coupe', opens = false): Looks {
-  const spec = carNamed(name);
+  const fits = tougeAsked() && car.which === 'generated';
+  // (On the car drawn to the model sheet the lids of the lamps are where the sheet has them, and the bonnet opens on its line.)
+  const plainSpec = carNamed(name);
+  const { made } = car;
+  const clean = tougeAsked() || !!made;
+  const spec: CarSpec = made ? { ...plainSpec, wing: null, lid: null, popups: plainSpec.popups && { x: 0.565, z: 1.88, wide: 0.27, long: 0.18 }, cuts: plainSpec.cuts && { ...plainSpec.cuts, bonnet: BONNET, boot: { ...plainSpec.cuts.boot, plan: [[-0.65, -1.73], [0.65, -1.73], [0.64, -2.2], [-0.64, -2.2]] } } } : fits ? { ...plainSpec, popups: plainSpec.popups && { x: 0.565, z: 1.9, wide: 0.27, long: 0.18 }, cuts: plainSpec.cuts && { ...plainSpec.cuts, bonnet: BONNET } } : plainSpec;
   const body = car.group.getObjectByName('body') ?? car.group;
   const root = body.parent ?? car.group;
   const wheels = root.children.filter((c) => c.name.startsWith('Wheel_'));
@@ -110,7 +118,10 @@ export function dress(car: Car, name: CarName = 'coupe', opens = false): Looks {
   const RADIUS = 0.366;
   const HALF = 0.108;
   const ownWing = (x: number, y: number, z: number): boolean => !!spec.wing && y > spec.wing.y - (Math.abs(x) > 0.62 ? 0.045 : 0) + Math.max(0, z - spec.wing.z) * 9 && z < spec.wing.z + 0.02 && Math.abs(x) < 2;
+  // (It is measured without what can be taken off it.)
+  made?.wear({ wing: 'none', exhaust: 'none', mirrors: 'none' });
   const shape = measure(body, spots, RADIUS, HALF, ownWing);
+  made?.wear({});
 
   // ---- The body stands on its springs by a frame of its own, so how it is set and how it leans do not meet.
   const stand = new THREE.Group();
@@ -133,6 +144,8 @@ export function dress(car: Car, name: CarName = 'coupe', opens = false): Looks {
       if (material.color.getHex() === 0xc94539) plain.push(material);
       return;
     }
+    // (Two meshes may share one paint: it is taught this once.)
+    if (glossy.includes(material)) return;
     glossy.push(material);
     const inner = material.onBeforeCompile;
     const key = material.customProgramCacheKey();
@@ -150,6 +163,9 @@ export function dress(car: Car, name: CarName = 'coupe', opens = false): Looks {
             float red = smoothstep(0.30, 0.52, (was.r - max(was.g, was.b)) / max(was.r, 0.02)) * smoothstep(0.02, 0.10, was.r);
             float shade = (was.r * 0.5 + was.g * 0.35 + was.b * 0.15) / ${LIGHT.toFixed(4)};
             ${KEEP_LAMPS}
+            #ifdef TOUGE
+              lampKeep = 0.0; // (its lamps are drawn over the paint, not in it)
+            #endif
             vec3 coat = sprayed(vBodyAt, mix(uPaint, uPaint2, second));
             // (A very dark paint would lose the painter's lighter tones altogether: they are given back as a sheen.)
             vec3 now = coat * min(shade, 1.0) + (coat * 0.55 + 0.10) * max(shade - 1.0, 0.0);
@@ -162,7 +178,7 @@ export function dress(car: Car, name: CarName = 'coupe', opens = false): Looks {
     material.needsUpdate = true;
   });
   /** The same two colours, for what is bolted on: it has no drawing under it. */
-  const coat = toonMaterial({ bare: true, color: 0xffffff, glint: 0.35, rimStrength: 0.2, side: THREE.DoubleSide });
+  const coat = clean ? tougePart() : toonMaterial({ bare: true, color: 0xffffff, glint: 0.35, rimStrength: 0.2, side: THREE.DoubleSide });
   glossy.push(coat);
   const inner = coat.onBeforeCompile;
   coat.onBeforeCompile = (shader, renderer) => {
@@ -171,11 +187,19 @@ export function dress(car: Car, name: CarName = 'coupe', opens = false): Looks {
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBodyAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBodyAt = position;');
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBodyAt;').replace('void main() {', `${SPRAY}\nvoid main() {`).replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = sprayed(vBodyAt, mix(uPaint, uPaint2, secondHere(vBodyAt)));');
   };
-  coat.customProgramCacheKey = () => 'coat';
+  coat.customProgramCacheKey = () => (clean ? 'coat-touge' : 'coat');
 
   // ---- Cut so that it opens. (After the paint, which the pieces share; only the shell the lines were measured on.)
   const shell = body.children.find((c) => (c as THREE.Mesh).isMesh && !c.userData.ink) as THREE.Mesh | undefined;
-  const panels = opens && spec.cuts && car.which === 'generated' && shell?.geometry.index ? cutPanels(body, shell, shape, spec.cuts, ownWing) : null;
+  if (fits && shell) {
+    const { attributes } = shell.geometry;
+    makeFair(shape, attributes.position.array as Float32Array, attributes.normal.array as Float32Array);
+    attributes.position.needsUpdate = attributes.normal.needsUpdate = true;
+    for (const was of ['aRest', 'aFaces']) shell.geometry.deleteAttribute(was);
+    atRest(shell.geometry);
+    darkArches(shape, attributes.position.array, attributes.aFaces.array as Float32Array);
+  }
+  const panels = opens && spec.cuts && (made || car.which === 'generated') && shell?.geometry.index ? cutPanels(body, shell, shape, spec.cuts, ownWing, made) : null;
 
   // ---- The wing that is part of the body: which of the body's faces it is, so it can be left out.
   const wings: Array<{ mesh: THREE.Mesh; all: THREE.BufferAttribute; without: THREE.BufferAttribute }> = [];
@@ -193,32 +217,63 @@ export function dress(car: Car, name: CarName = 'coupe', opens = false): Looks {
     if (keep.length < index.count) wings.push({ mesh, all: index, without: new THREE.BufferAttribute(new Uint32Array(keep), 1) });
   });
 
+  // ---- What a kit moves (fitted.ts): the body and whatever has been cut out of it, and what is bolted on to it.
+  let cut = cutOf({ ...BARE });
+  interface Moves { geometry: THREE.BufferGeometry; at: Float32Array; faces: Float32Array | null; shell: boolean; as: string }
+  const moving = new Map<THREE.BufferGeometry, Moves>();
+  const canMove = (geometry: THREE.BufferGeometry, isShell: boolean): void => {
+    if (moving.has(geometry)) return;
+    atRest(geometry);
+    moving.set(geometry, { geometry, at: Float32Array.from(geometry.getAttribute('aRest').array), faces: geometry.getAttribute('normal') ? Float32Array.from(geometry.getAttribute('normal').array) : null, shell: isShell, as: '' });
+  };
+  const move = (geometry: THREE.BufferGeometry): void => {
+    const m = moving.get(geometry);
+    const as = JSON.stringify(m?.shell ? cut : cut.arches);
+    if (!m || m.as === as) return;
+    m.as = as;
+    const [at, faces] = [geometry.getAttribute('position'), geometry.getAttribute('normal')];
+    reshape(shape, cut, m.shell, m.at, m.faces, at.array as Float32Array, m.faces && (faces.array as Float32Array));
+    at.needsUpdate = faces.needsUpdate = true;
+    geometry.computeBoundingSphere();
+  };
+  const shells: THREE.BufferGeometry[] = [];
+  if (fits) {
+    body.children.forEach((c) => (c as THREE.Mesh).isMesh && !c.userData.ink && shells.push((c as THREE.Mesh).geometry));
+    body.traverse((c) => c.userData.cut && c.children.forEach((piece) => shells.push((piece as THREE.Mesh).geometry)));
+    for (const geometry of shells) canMove(geometry, true);
+  }
+
   // ---- Shapes: made the first time each is worn.
   const flat = (color: number, rim = 0.1): THREE.Material => toonMaterial({ bare: true, color, rimStrength: rim, side: THREE.DoubleSide });
   const lit = (color: number): THREE.Material => new THREE.MeshBasicMaterial({ color });
   const stuffs: Record<Stuff, THREE.Material> = {
     paint: coat, dark: flat(0x2a2a2f, 0.12), mesh: flat(0x111114, 0), iron: flat(0x565b63, 0.22), brass: flat(0xd6a545, 0.3), wood: flat(0xb0814c, 0.08), steel: flat(0xb4bac0, 0.25),
     pale: flat(0xe9e6dc, 0), red: flat(0xc9402c, 0.12), copper: flat(0xb9713f, 0.25), lens: lit(0xfff6d8), amber: lit(0xffc23e), paper: lit(0xffd98e),
+    skin: fits ? (shell!.material as THREE.Material) : coat, darkskin: fits ? tougeBare(0x2a2a2f) : coat, ironskin: fits ? tougeBare(0x565b63) : coat,
   };
   const shapes = new Map<string, THREE.Group | null>();
   const worn = new Map<LookName, THREE.Group>();
   const put = (look: LookName, option: string): void => {
-    const id = `${look}/${option}`;
+    // (A car made of panels has these cut to fit it, or goes without: none of the old ones is hung on it.)
+    if (made && ['front', 'sides', 'rear', 'arches', 'lamps'].includes(look)) return;
+    const id = `${look}/${option}${fits ? fitsBeside(look, cut) : ''}`;
     if (!shapes.has(id)) {
-      const bits = bolt(look, option, shape, spec);
+      const bits = (fits && fit(look, option, shape, cut)) || bolt(look, option, shape, spec);
       const group = bits && new THREE.Group();
       if (bits && group) {
         for (const [stuff, geometry] of bits.welded()) {
           const mesh = new THREE.Mesh(geometry, stuffs[stuff]);
           mesh.userData.bolted = true;
           mesh.castShadow = true;
-          if (!['lens', 'amber', 'mesh', 'pale'].includes(stuff)) addInk(mesh, 0.011).userData.bolted = true;
+          if (!['lens', 'amber', 'mesh', 'pale'].includes(stuff)) addInk(mesh, 0.011, clean ? TOUGE_LINE.colour : undefined).userData.bolted = true;
+          if (fits) canMove(geometry, false);
           group.add(mesh);
         }
       }
       shapes.set(id, group);
     }
     const now = shapes.get(id) ?? null;
+    if (fits) now?.children.forEach((c) => move((c as THREE.Mesh).geometry));
     const was = worn.get(look);
     if (was === now) return;
     was?.removeFromParent();
@@ -321,7 +376,13 @@ export function dress(car: Car, name: CarName = 'coupe', opens = false): Looks {
       });
       calipers[i].visible = !!rim;
       const out = isRight(i) ? -1 : 1;
-      holders[i].position.x = spots[i].x + out * stance.poke * 0.01;
+      holders[i].position.x = spots[i].x + out * (stance.poke * 0.01 + (fits ? outBy(wears.arches, wheels[i].name.includes('_F')) : (made?.outBy(wears.arches, wheels[i].name.includes('_F')) ?? 0)));
+      if (made) {
+        // (Let down, the body comes over the wheel: it stands as far out as the wing has room for, and no further.)
+        const front = wheels[i].name.includes('_F');
+        const room = made.roomFor(front, -(front ? stance.front : stance.rear) * 0.01, THREE.MathUtils.degToRad(stance.lean), HALF * (now ? 1 + stance.poke * 0.035 : 1), wears.arches);
+        holders[i].position.x = out * Math.min(Math.abs(holders[i].position.x), room);
+      }
       holders[i].rotation.z = out * THREE.MathUtils.degToRad(stance.lean);
       // (Wide wheels are fat ones: the tyre grows with it, so they do not look like coins on sticks.)
       if (now) now[i].scale.x = 1 + stance.poke * 0.035;
@@ -329,7 +390,8 @@ export function dress(car: Car, name: CarName = 'coupe', opens = false): Looks {
   };
 
   // ---- Under-glow: a light laid on the ground round the car, and the tubes it comes from.
-  const shine = { uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uStrength: { value: 0 }, uTime: { value: 0 }, uPulse: { value: 0 }, uHalf: { value: new THREE.Vector2(shape.half - 0.02, (shape.front - shape.back) / 2 - 0.12) } };
+  // (`uWheels`: from the car's own frame into each wheel's, its outer side to +x, so that the light is not laid over a tyre. Far off where there is no need of it.)
+  const shine = { uWheels: { value: spots.map(() => new THREE.Matrix4().makeTranslation(-1e3, 0, 0)) }, uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uStrength: { value: 0 }, uTime: { value: 0 }, uPulse: { value: 0 }, uHalf: { value: new THREE.Vector2(shape.half - 0.02, (shape.front - shape.back) / 2 - 0.12) } };
   const PULSE = /* glsl */ `
     uniform vec3 uA; uniform vec3 uB; uniform float uStrength; uniform float uTime; uniform int uPulse; uniform vec2 uHalf;
     vec3 lightAt(vec2 p) {
@@ -343,18 +405,54 @@ export function dress(car: Car, name: CarName = 'coupe', opens = false): Looks {
     new THREE.PlaneGeometry(4.4, 7).rotateX(-Math.PI / 2).translate(0, 0, (shape.front + shape.back) / 2),
     new THREE.ShaderMaterial({
       uniforms: shine, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6,
-      vertexShader: 'varying vec2 vAt; void main() { vAt = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `varying vec2 vAt; ${PULSE}
+      vertexShader: 'varying vec2 vAt; varying vec3 vWay; void main() { vAt = position.xz; vWay = position + vec3(0.0, 0.035, 0.0) - (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `varying vec2 vAt; varying vec3 vWay; ${PULSE}
+uniform mat4 uWheels[4];
+      // Does the line of sight go through a drum of this size, before it comes to the floor? (Both as the wheel has them.)
+      bool drum(vec3 from, vec3 way, float half_, float r) {
+        vec2 slab = (vec2(-1.0, 1.0) * half_ - from.x) / (abs(way.x) < 1e-4 ? 1e-4 : way.x);
+        float a = dot(way.yz, way.yz), b = dot(from.yz, way.yz), c = dot(from.yz, from.yz) - r * r;
+        float h = b * b - a * c;
+        if (h <= 0.0) return false;
+        h = sqrt(h);
+        // (Its light lies 35 mm over the floor; it starts from above the whole wheel, so nothing on this side of the light is lit either.)
+        return max(max(min(slab.x, slab.y), (-b - h) / a), 0.0) < min(min(max(slab.x, slab.y), (-b + h) / a), 0.835);
+      }
+      /** 0 where a tyre stands in the way; less light than elsewhere in under the arch behind it. */
+      float past(mat4 wheel) {
+        vec3 at = (wheel * vec4(vAt.x, 0.035, vAt.y, 1.0)).xyz;
+        if (at.x < -1e2) return 1.0;
+        vec3 way = mat3(wheel) * (vWay / max(-vWay.y, 1e-4));
+        vec3 from = at - way * 0.8;
+        float ink = 0.009 * clamp(length(vWay) / 3.8, 0.22, 1.0);
+        // (The tyre's own shape, near enough: its shoulders are round.)
+        if (drum(from, way, ${HALF} + ink, ${RADIUS} + ink) && (drum(from, way, ${(HALF * 0.7).toFixed(4)}, ${RADIUS - 0.001} + ink) || drum(from, way, ${(HALF * 0.88).toFixed(4)}, ${RADIUS - 0.011} + ink) || drum(from, way, ${HALF} + ink, ${RADIUS - 0.027}))) return 0.0;
+        float under = (1.0 - smoothstep(0.02, 0.12, at.x)) * smoothstep(-0.45, -0.3, at.x) * (1.0 - smoothstep(0.3, 0.44, abs(at.z)));
+        return 1.0 - 0.85 * under;
+      }
       void main() {
+        float seen = 1.0;
+        for (int i = 0; i < 4; i++) seen *= past(uWheels[i]);
+        if (seen <= 0.0) discard;
         vec2 q = abs(vAt) - uHalf + 0.25;
         float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 0.25;
         float far = d > 0.0 ? exp(-d * 2.9) : exp(d * 1.6);
         far *= 1.0 - smoothstep(0.7, 1.25, d);
-        gl_FragColor = vec4(lightAt(vAt) * far * uStrength * 1.25, 1.0);
+        gl_FragColor = vec4(lightAt(vAt) * far * uStrength * 1.25 * seen, 1.0);
       }`,
     })
   );
   pool.position.y = 0.035;
+  /** Where the wheels are now: how far out, how they lean, how they are steered. (Not how far they have rolled.) */
+  const wheelFrames = (): void => {
+    if (!made) return;
+    wheels.forEach((wheel, i) => {
+      holders[i].updateMatrix();
+      const turn = new THREE.Matrix4().makeRotationY(wheel.rotation.y + (isRight(i) ? Math.PI : 0)).setPosition(wheel.position);
+      const wide = new THREE.Matrix4().makeScale(wheel.children.find((c) => c.name === 'made' && c.visible)?.scale.x ?? 1, 1, 1);
+      shine.uWheels.value[i].copy(holders[i].matrix).multiply(turn).multiply(wide).invert();
+    });
+  };
   pool.renderOrder = 2;
   pool.visible = false;
   root.add(pool);
@@ -365,8 +463,9 @@ export function dress(car: Car, name: CarName = 'coupe', opens = false): Looks {
     fragmentShader: `varying vec2 vAt; ${PULSE} void main() { gl_FragColor = vec4(lightAt(vAt) * 1.5 + 0.25, 1.0); }`,
   });
   const long = shape.axles.front - shape.axles.rear - 2 * RADIUS - 0.3;
-  for (const s of [-1, 1]) tubes.add(new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, long).translate(s * (shape.half - 0.05), shape.sill - 0.005, 0), tubeStuff));
-  for (const z of [shape.front - 0.2, shape.back + 0.2]) tubes.add(new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.03, 0.03).translate(0, (z > 0 ? shape.chin : shape.hem) - 0.005, z), tubeStuff));
+  for (const s of [-1, 1]) tubes.add(new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, long).translate(s * (shape.half - (made ? 0.16 : 0.05)), shape.sill + (made ? 0.02 : -0.005), 0), tubeStuff));
+  // (The one at the back lies in front of the opening a kit may have under the tail.)
+  for (const z of [shape.front - 0.2, shape.back + (made ? 0.44 : 0.2)]) tubes.add(new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.03, 0.03).translate(0, (z > 0 ? shape.chin : shape.hem) - 0.005, z), tubeStuff));
   tubes.visible = false;
   tubes.traverse((o) => (o.userData.bolted = true));
   body.add(tubes);
@@ -421,6 +520,8 @@ export function dress(car: Car, name: CarName = 'coupe', opens = false): Looks {
   dark.userData.bolted = true;
   corner.add(dark);
 
+  /** A part made for this car, the one it came with, or an empty place for an older one to be bolted on. */
+  const madeOr = (slot: string, name: string): string => (name === 'own' || made?.has(slot, name) ? name : 'none');
   let open = false;
   let carries = false;
   let lamps = 'own';
@@ -440,7 +541,13 @@ export function dress(car: Car, name: CarName = 'coupe', opens = false): Looks {
       uniforms.uPearl.value = finish.pearl;
       for (const m of glossy) (m.userData.uniforms as { uGlint: { value: number } }).uGlint.value = finish.glint;
       for (const material of plain) material.color.set(hex);
-      for (const look of SHAPED) put(look, wears[look]);
+      if (fits) {
+        cut = cutOf(wears);
+        for (const geometry of shells) move(geometry);
+        drawLines(cut);
+      }
+      made?.wear({ wing: madeOr('wing', wears.wing), exhaust: madeOr('exhaust', wears.exhaust), lamps: wears.lamps, bonnet: wears.bonnet, front: wears.front, sides: wears.sides, rear: wears.rear, arches: wears.arches });
+      for (const look of SHAPED) put(look, made?.has(look, wears[look]) ? 'own' : wears[look]);
       for (const { mesh, all, without } of wings) mesh.geometry.setIndex(wears.wing === 'own' ? all : without);
       if (panels) panels.topless = (open = wears.top === 'off' && wears.roof === 'none') && !carries;
       shoe(wears, stance, rim);
@@ -450,6 +557,7 @@ export function dress(car: Car, name: CarName = 'coupe', opens = false): Looks {
       stand.rotation.x = -Math.atan((front - rear) / (shape.axles.front - shape.axles.rear));
       const neon = optionNamed('neon', wears.neon)?.hex;
       pool.visible = tubes.visible = neon !== undefined;
+      if (neon !== undefined) wheelFrames();
       if (neon !== undefined) {
         shine.uA.value.set(neon);
         shine.uB.value.set(wears.neon === 'gate' ? 0x2f8cff : neon);
@@ -476,6 +584,7 @@ export function dress(car: Car, name: CarName = 'coupe', opens = false): Looks {
     glow(dt, strength) {
       shine.uTime.value += dt;
       shine.uStrength.value = strength;
+      if (pool.visible) wheelFrames();
     },
     hub(front, left, into) {
       const i = Math.max(0, wheels.findIndex((w) => w.name === `Wheel_${front ? 'F' : 'R'}${left ? 'L' : 'R'}`));

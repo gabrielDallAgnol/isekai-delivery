@@ -456,6 +456,8 @@ export class Home {
     const nod = this.bounce > 0.004 ? Math.sin(this.clock * 17) * this.bounce * 0.022 * soft : 0;
     this.clock += dt;
     car.setLean(drive.lean.side, drive.lean.fore);
+    // (Home again with its lights off, its lamps go down.)
+    car.made?.lights(dt, false);
     this.looks.body.rotation.z += nod;
     this.dimmed += (this.dark - this.dimmed) * (1 - Math.exp(-dt * 3.5));
     const bright = 1 - this.dimmed;

@@ -173,11 +173,11 @@ export function makeValleyMap({ land, drive, go }: ValleyMapAsks): ValleyMap {
   let reach = REACH.still;
   const slide = (dt: number) => {
     place();
-    const fast = Math.min(1, Math.abs(drive.speed) / 39);
+    const fast = Math.min(1, drive.going / 39);
     if (Math.hypot(drive.x - last.x, drive.z - last.z) > 60) (turn = drive.heading), (reach = REACH.still);
     reach += (REACH.still + (REACH.fast - REACH.still) * fast - reach) * Math.min(1, dt * 1.2);
     // (By where the car is going, and a little late: a slide would else swing the whole map.)
-    const off = drive.heading + drive.slip * 0.8 - turn;
+    const off = drive.follow - turn;
     turn += Math.atan2(Math.sin(off), Math.cos(off)) * Math.min(1, dt * 7);
     if (!anew && Math.hypot(drive.x - last.x, drive.z - last.z) < 0.3 && Math.abs(turn - last.turn) < 0.004 && Math.abs(reach - last.reach) < 0.3) return;
     anew = false;

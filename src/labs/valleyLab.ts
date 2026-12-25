@@ -292,10 +292,10 @@ export async function startValleyLab(asks: URLSearchParams): Promise<void> {
   if (light || wantsTouch()) button(() => 'To the road', back);
   document.body.appendChild(bar);
 
-  // ---- How to drive, said once, until the first turn of the wheel or for a moment: at the foot, clear of the pedals.
+  // ---- How to drive, said once, until the first turn of the wheel or for a moment: high up, clear of the pedals and of the dial.
   let hint: HTMLElement | null = document.createElement('div');
   hint.textContent = wantsTouch() ? 'Slide your left thumb to steer. The map takes you anywhere.' : 'Arrow keys to drive, M for the map, R to be put back on the road.';
-  hint.style.cssText = 'position:fixed;left:50%;bottom:14px;transform:translateX(-50%);width:max-content;max-width:240px;box-sizing:border-box;padding:8px 14px;border-radius:8px;background:rgba(16,18,26,.72);color:#efe7d6;font:14px/1.35 ui-sans-serif,system-ui,sans-serif;text-align:center;pointer-events:none;z-index:4';
+  hint.style.cssText = 'position:fixed;left:50%;top:24%;transform:translateX(-50%);width:max-content;max-width:240px;box-sizing:border-box;padding:8px 14px;border-radius:8px;background:rgba(16,18,26,.72);color:#efe7d6;font:14px/1.35 ui-sans-serif,system-ui,sans-serif;text-align:center;pointer-events:none;z-index:4';
   document.body.appendChild(hint);
   let hinted = 0;
 

@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { addInk, toonMaterial } from '../look/toon';
+import { TOUGE_LINE, tougeAsked } from './touge';
 import type { CutSpec } from './cars';
+import type { Made } from './maker/made';
 import type { Shape } from './measure';
 
 /**
@@ -129,7 +131,7 @@ function rim(geometry: THREE.BufferGeometry, deep: number, skip: (x: number, y: 
   return strip;
 }
 
-export function cutPanels(body: THREE.Object3D, whole: THREE.Mesh, shape: Shape, cuts: CutSpec, isWing: (x: number, y: number, z: number) => boolean): Panels {
+export function cutPanels(body: THREE.Object3D, whole: THREE.Mesh, shape: Shape, cuts: CutSpec, isWing: (x: number, y: number, z: number) => boolean, made?: Made): Panels {
   const src = whole.geometry;
   const [at, facing, uv] = ['position', 'normal', 'uv'].map((n) => src.getAttribute(n));
   const index = src.index!;
@@ -154,7 +156,8 @@ export function cutPanels(body: THREE.Object3D, whole: THREE.Mesh, shape: Shape,
   const bootFrom = Math.max(...cuts.boot.plan.map((p) => p[1]));
   const cut = new Map<Part | 'rest', Corner[][]>();
   const put = (part: Part | 'rest', piece: Corner[]) => (cut.get(part) ?? cut.set(part, []).get(part)!).push(piece);
-  for (let i = 0; i < index.count; i += 3) {
+  // (A car made of panels was never whole: there is nothing to cut.)
+  for (let i = 0; !made && i < index.count; i += 3) {
     const face: Corner[] = [0, 1, 2].map((k) => {
       const n = index.getX(i + k);
       return [at.getX(n), at.getY(n), at.getZ(n), facing.getX(n), facing.getY(n), facing.getZ(n), uv.getX(n), uv.getY(n)];
@@ -206,11 +209,26 @@ export function cutPanels(body: THREE.Object3D, whole: THREE.Mesh, shape: Shape,
   body.add(open);
   const piece = (part: Part | 'rest', deep: number, into: THREE.Object3D): THREE.Group => {
     const group = new THREE.Group();
+    if (made && part !== 'well') {
+      const inside = new THREE.Mesh(new THREE.BufferGeometry(), lining);
+      const strip = new THREE.Mesh(new THREE.BufferGeometry(), edge);
+      const mesh = made.piece(part === 'rest' ? 'shell' : part, (geometry, edges) => {
+        inside.geometry = geometry;
+        strip.geometry.dispose();
+        strip.geometry = edges;
+      });
+      for (const each of [mesh, inside, strip]) each.userData.bolted = true;
+      group.add(mesh, inside, strip);
+      into.add(group);
+      return group;
+    }
+    group.userData.cut = part;
     const geometry = toGeometry(cut.get(part) ?? []);
     const mesh = new THREE.Mesh(geometry, whole.material);
     mesh.castShadow = true;
     mesh.userData.panel = part;
-    addInk(mesh, 0.02);
+    if (tougeAsked()) addInk(mesh, TOUGE_LINE.thick, TOUGE_LINE.colour);
+    else addInk(mesh, 0.02);
     const inner = new THREE.Mesh(geometry, lining);
     // (The model's own open edges, at its underside and in its arches, are left as they were.)
     const strip = new THREE.Mesh(rim(geometry, deep, (_x, y) => part === 'rest' && y < 0.3), edge);
@@ -380,8 +398,9 @@ export function cutPanels(body: THREE.Object3D, whole: THREE.Mesh, shape: Shape,
   // The engine, lengthwise, behind its radiator.
   const bay = new THREE.Group();
   body.add(bay);
-  block(bay, [1.3, 0.04, 1.2], [0, 0.32, 1.45], 'black', 0);
-  for (const s of [-1, 1]) block(bay, [0.03, 0.42, 1.2], [s * 0.63, 0.52, 1.42], 'black', 0);
+  // (Its floor and walls stop short of the nose, which draws in at the corners.)
+  block(bay, [1.3, 0.04, 0.99], [0, 0.32, 1.345], 'black', 0);
+  for (const s of [-1, 1]) block(bay, [0.03, 0.42, 1.0], [s * 0.63, 0.52, 1.32], 'black', 0);
   block(bay, [1.24, 0.6, 0.03], [0, 0.62, 0.9], 'black', 0);
   block(bay, [0.3, 0.26, 0.66], [0, 0.52, 1.34], 'iron');
   block(bay, [0.27, 0.06, 0.62], [0, 0.67, 1.34], 'steel');
@@ -413,8 +432,10 @@ export function cutPanels(body: THREE.Object3D, whole: THREE.Mesh, shape: Shape,
   }
   round(bay, 0.055, 0.56, [0.34, 0.58, 1.34], 'steel', 'z');
   for (const [x, r] of [[0, 0.085], [0.1, 0.05], [-0.11, 0.05]]) round(bay, r, 0.035, [x, 0.5 + (x ? 0.1 : 0), 1.7], 'black', 'z');
-  block(bay, [0.98, 0.3, 0.06], [0, 0.55, 1.92], 'black');
-  block(bay, [1.0, 0.035, 0.085], [0, 0.71, 1.92], 'steel');
+  // (On the car made of panels it ends between the lamps, whose lids stay on the body.)
+  const across = made ? 0.8 : 0.98;
+  block(bay, [across, 0.3, 0.06], [0, 0.55, 1.92], 'black');
+  block(bay, [across + 0.02, 0.035, 0.085], [0, 0.71, 1.92], 'steel');
   block(bay, [0.2, 0.18, 0.15], [0.47, 0.64, 1.02], 'black');
   for (const x of [0.42, 0.52]) round(bay, 0.013, 0.02, [x, 0.74, 1.02], 'brass', 'y', 0.003);
   const plainBox = block(bay, [0.22, 0.2, 0.26], [-0.45, 0.6, 1.62], 'black');

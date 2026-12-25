@@ -389,7 +389,7 @@ export async function startHouseLab(asks: URLSearchParams, change: (lab: string)
   button('cut-out turns to face you', () => ((settings.turning = !settings.turning), keep()), () => settings.turning);
   button('names', () => ((settings.labels = !settings.labels), keep(), (labelLayer.style.display = mode === 'road' && settings.labels ? 'block' : 'none')), () => settings.labels);
   button('grade', () => ((gradeOn = !gradeOn), (grade.on = gradeOn)), () => gradeOn);
-  button('drift handling', () => setHandling(drive, !drive.easy), () => !drive.easy);
+  button('drift handling', () => setHandling(drive, drive.easy ? 'drift' : 'easy'), () => !drive.easy);
   button('fit', () => ((fitting = !fitting), layOut()), () => fitting);
   button('grid', () => (rooms.inside.grid.visible = painted.grid.visible = !painted.grid.visible), () => painted.grid.visible);
   button('stand-ins', () => ((settings.standIns = !settings.standIns), keep(), rebuild()), () => settings.standIns);
@@ -548,7 +548,7 @@ export async function startHouseLab(asks: URLSearchParams, change: (lab: string)
     const missing = SLOT_NAMES.filter((slot) => !drawn.has(slot) && slot !== 'inside');
     const lines: string[] = [];
     if (missing.length) lines.push(`Not drawn yet: ${missing.join(', ')}${settings.standIns ? ' (stand-ins made in code are shown in their place)' : ' (a paper note stands in its place; "stand-ins" shows the lab working)'}.`);
-    lines.push(wantsTouch() ? 'Left thumb steers. Right thumb: GAS, BRAKE (held: reverse); roll up onto DRIFT and hold to slide.' : 'Arrows or WASD drive, hold Space with the throttle to slide, R puts the car back.');
+    lines.push(wantsTouch() ? 'Left thumb steers. Right thumb on the stick: the middle is GAS, down is BRAKE (held: reverse), in is the HANDBRAKE.' : 'Arrows or WASD drive, hold Space with the throttle to slide, R puts the car back.');
     if (mode === 'scene') lines.push('The picture never moves. Drive along the road and into the yard: does the car stand on the ground, at the right size, with its shadow where shadows fall?');
     else lines.push('Drive past the near houses, then round the back of each, then look across the field at the far ones.');
     // (The painted scene has a second picture, behind the house's door.)
@@ -604,7 +604,7 @@ export async function startHouseLab(asks: URLSearchParams, change: (lab: string)
     if (mode === 'road') {
       // The camera sits behind the car and swings round after it, a little late.
       const lag = 1 - Math.exp(-dt * 3.2);
-      let turn = drive.heading + drive.slip * 0.8 - behind;
+      let turn = drive.follow - behind;
       turn = Math.atan2(Math.sin(turn), Math.cos(turn));
       behind += turn * lag;
       // On a tall screen (a phone held upright) the view is narrow, and the car would fill it: the camera stands

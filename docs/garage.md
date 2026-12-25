@@ -14,7 +14,7 @@ The room, the parts, all 48 decorations, and the page's signs and shelf are the 
 - `&purse` lets the money tag be tapped for ¥100,000, to try things without earning them. The build made for a phone has it on by itself; **it must come off before the game is given to players**.
 - `&fresh` starts with a new save and forgets the old one. `&quality=low` is what a phone gets by itself.
 - On a phone held upright: tap Computer, Car or Garage, or the computer, the rack, the car or a hook itself. Slide a thumb along the wall to look along the room, and over the car to turn it on its turntable. On the road it drives as the town does ([docs/town.md](town.md), "The drive").
-- For a phone: `npm run build:portable -- dist-portable garage` makes a page that opens the garage by itself, or use the artifact the owner was given.
+- For a phone: `npm run build:portable -- dist-portable garage` makes a page that opens the garage by itself, or use the artifact the owner was given. With `touge` after `garage` the car wears the trial look by itself ([car.md](car.md), "Less of a cartoon"), since an artifact's address keeps no switches.
 - From a command, with pictures of every step in `scratch/shots/garage_*.jpg`: the line is at the top of `scripts/runs/garage.js`. The whole game's loop, with an errand taken from somebody in the street, in `scratch/shots/world_*.jpg`: the line is at the top of `scripts/runs/world.js`. Out with no job: `scripts/runs/roam.js`. Every page of the shop, and one receipt for all of it, checked to the yen: `scripts/runs/garage_shop.js`. The car opened and shut: `scripts/runs/garage_open.js`. The computer, with both its games played until their prizes are won: `scripts/runs/garage_computer.js`. The night job with everything lit, and the ECU opened on the road: `scripts/runs/garage_night.js`. What parts and dials do, measured: `scripts/runs/garage_parts.js`. The guide picture: `npm run play -- "?garage" run=scripts/runs/garage_guide.js`.
 
 ## The loop
@@ -100,7 +100,7 @@ There are twelve errands, and every word of them is in `src/garage/errands.ts`, 
 | The trouble marks | Under the paper, only when there is trouble |
 | ECU, Go home, Back on road | Top right |
 | The pointer | Under the kite; or on the edge of the middle of the page, never in the bottom's middle where the car is |
-| The pedals (`src/input.ts`) | Bottom right, as in the town |
+| The wheel and the stick (`src/input.ts`, `src/car/dial.ts`) | Bottom left and bottom right, as in the town |
 | A card (an errand offered, a load received) | The bottom half; the car is held still and the camera moves it into the half that is left |
 
 **What a run showed** (`scripts/runs/world.js`, 390 × 844, low quality, a simple driver who keeps to the middle of the road at no more than 15 m/s and never slides):
@@ -141,10 +141,10 @@ Nine kinds, three stages each, from ¥3,000 to ¥58,000; the best of everything 
 | Turbo | Small, middling, big | A shove that wakes after a moment, and a little top speed |
 | Brakes | Pads, discs, calipers | Stops shorter |
 | Suspension | Dampers, matched springs, coilovers | Flatter, and kinder to the load |
-| Differential | Tightened, plate, two-way | A deeper, steadier slide, and a better pull out of the bend |
+| Differential | Tightened, plate, two-way | A slide that can go deeper, and a better pull out of the bend |
 | Steering | Bushes, quick rack, rally rack | Answers sooner, turns further |
 | Weight | Back seat out, stripped, light panels | A little of everything |
-| Nitro | Small bottle, big bottle, twin bottles | The burst under the NITRO pedal. **The car as found has none** |
+| Nitro | Small bottle, big bottle, twin bottles | The burst at the top of the stick (Shift on keys). **The car as found has none** |
 
 **Nitro is bought (25 December 2026).** The owner: turbo "as in the other games should be something unlockable on the shop and has its levels", and of the two things that could mean, it is the NITRO pedal. Until a bottle is on the car there is no pedal, no bar on the dial, and the keys do nothing. A car saved before this has none either, until one is bought.
 
@@ -156,16 +156,16 @@ Nine kinds, three stages each, from ¥3,000 to ¥58,000; the best of everything 
 
 The bottle lies in the boot, which opens when nitro is chosen. Its place in the garage is the floor at the rack's left end, because the shelves are full. Its picture is a stand-in drawn in code until [prompt 9](#9-the-nitro-bottle) is drawn.
 
-**The differential and the turbo were made stronger the same day**, because the [test bench](bench.md) said that neither was worth its price. The three differentials now deepen a slide by 6, 10 and 14% (they were 2, 4 and 6), and the three turbos shorten 60 to 120 km/h by 18, 34 and 47% (9, 17 and 26).
+**The differential and the turbo were made stronger the same day**, because the [test bench](bench.md) said that neither was worth its price. The three differentials now deepen a slide by 13, 18 and 26% (they were 2, 4 and 6; street handling was [changed again](town.md#a-tap-is-a-drift) since, which doubled it), and the three turbos shorten 60 to 120 km/h by 18, 34 and 47% (9, 17 and 26).
 
 Measured on flat, open ground with the same hands on the same pedals:
 
 | | 10 to 18 m/s | Stops from 15 m/s | Nose comes round in 0.6 s | Slide with half the steering | Radius of a full slide | A knock reaching the load |
 |---|---|---|---|---|---|---|
-| **Street handling**, as it came | 1.0 s | 6.8 m | 30° | 17° | 12.1 m | 100% |
-| Everything at stage 1 | 0.8 s | 6.2 m | 33° | 20° | 11.3 m | 88% |
-| Everything at stage 2 | 0.6 s | 5.7 m | 37° | 22° | 10.6 m | 75% |
-| Everything at stage 3 | 0.5 s | 5.1 m | 41° | 25° | 9.7 m | 62% |
+| **Street handling**, as it came | 1.0 s | 6.8 m | 35° | 26° | 11.4 m | 100% |
+| Everything at stage 1 | 0.8 s | 6.2 m | 38° | 31° | 10.7 m | 88% |
+| Everything at stage 2 | 0.6 s | 5.7 m | 42° | 33° | 10.2 m | 75% |
+| Everything at stage 3 | 0.5 s | 5.1 m | 45° | 35° | 9.5 m | 62% |
 | **Drift handling**, as it came | 1.7 s | 13.2 m | 18° | 22° | 8.2 m | 100% |
 | Everything at stage 3 | 1.0 s | 10.1 m | 25° | 31° | 3.7 m | 62% |
 
@@ -189,13 +189,15 @@ What the presets do to the best car, in street handling:
 
 | Preset | Slide with half the steering | Radius of a full slide | 10 to 18 m/s | A knock reaching the load |
 |---|---|---|---|---|
-| Workshop | 25° | 9.7 m | 0.5 s | 62% |
-| On rails | 19° | 11.7 m | 0.5 s | 76% |
-| Sideways | 31° | 9.7 m | 0.5 s | 62% |
-| Long slide | 36° | 9.3 m | 0.5 s | 50% |
-| Carrying eggs | 25° | 9.4 m | 0.6 s | 37% |
-| Hairpins | 27° | 9.2 m | 0.5 s | 94% |
-| Wet night | 21° | 9.9 m | 0.6 s | 50% |
+| Workshop | 35° | 9.5 m | 0.5 s | 62% |
+| On rails | 28° | 10.2 m | 0.5 s | 76% |
+| Sideways | 39° | 10.1 m | 0.5 s | 62% |
+| Long slide | 42° | 9.8 m | 0.5 s | 50% |
+| Carrying eggs | 35° | 9.3 m | 0.6 s | 37% |
+| Hairpins | 37° | 9.4 m | 0.5 s | 94% |
+| Wet night | 31° | 9.5 m | 0.6 s | 50% |
+
+(Those are from when a slide was held at its angle. In street handling the tail is now [free](town.md#a-free-tail), and what is set here is how far out it can be let go: 45 degrees as found, 62 at most. What each part and preset does to starting, keeping and ending a slide, and to a corner on grip, is `npm run bench -- handling`.)
 
 ### The one change to `src/car/labDrive.ts`
 
@@ -220,7 +222,7 @@ Looks touch nothing the drive reads, so there can be as many as anyone cares to 
 
 | Mark on the car | What is there |
 |---|---|
-| Body | Five kits (Street, Pass, Broad, Trail, Smith's), bought whole or mixed: front, skirts, rear, arches |
+| Body | Six kits (Street, Pass, Broad, Trail, Smith's, Super sport; three of them so far made for the game's car), bought whole or mixed: front, skirts, rear, arches |
 | Bonnet | Five bonnets, four ways with the lamps |
 | Roof | The open top, and seven things to put on a roof |
 | Paint | 24 colours; gloss, satin, matt, metal flake, pearl; nine patterns in a second colour |
@@ -235,7 +237,7 @@ The bodies alone can be mixed in more than seven million ways, though nobody wil
 
 How it is made:
 
-- **Shapes** (`src/car/kit.ts`) are built in code to fit the car, not modelled by hand. `src/car/measure.ts` reads the body: where its nose, sills, arches, roof and tail are.
+- **Shapes** (`src/car/kit.ts`) are built in code to fit the car, not modelled by hand. The game's car is made of panels, and its bumpers, skirts and arches are cut from its own body ([car.md](car.md), "The kits"): so far Street, Broad and the super sport, and the shop sells no others for it (`CUT` in `src/garage/shop.ts`). What follows is how things are fitted to the older cars, and how wings, exhausts and roofs still are to every car. `src/car/measure.ts` reads the body: where its nose, sills, arches, roof and tail are. With the trial look (`&carlook=touge`) bumpers, skirts and arches are made by `src/car/fitted.ts` instead, in the car's own joints ([car.md](car.md), "Kits that keep her shape").
 - **Paint.** The car's colours are a drawing wrapped round its body. Wherever that is the car's red, the red is taken out, how light or dark the painter made it is kept, and the new colour is put in. Everything bolted on is sprayed with the same two colours.
 - **Wheels.** A real tyre with a flat drawing of a rim on it. The dark gaps between the spokes are cut out, and a brake disc stands behind them.
 - **The shop's pictures** are photographs of the real car, taken as the shop is opened (`src/garage/studio.ts`), so they never need drawing and are right for any car.

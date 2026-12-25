@@ -7,6 +7,7 @@
  *   npm run bench -- cars          each car as found and with every part at each stage
  *   npm run bench -- parts         each part on its own, and what the best car loses without it
  *   npm run bench -- jobs          how long each job takes each driver in each car, and marks to set by it
+ *   npm run bench -- handling      whether the car does what the hands asked: slides started, kept and ended, and corners, for every part and ECU preset
  *   npm run bench -- roads         record the game's roads again, after moving a road, a building or a door (needs a browser)
  *   npm run bench -- page out.html the page as one file that opens anywhere
  *   ... drift                      in the drift handling and not the street one
@@ -111,6 +112,15 @@ async function report() {
       const odd = it.rows.filter((r) => r.odd.length);
       console.log(odd.length ? `\nLook at these:\n${odd.map((r) => `  ${r.kind.title} ${r.stage}: ${r.odd.join('; ')}`).join('\n')}` : '\nNothing odd.');
     }
+    if (what === 'all' || what === 'handling') {
+      const { FEELS } = await load('handling');
+      const rows = R.all(R.handlingReport('coupe', easy));
+      title('HANDLING: whether it does what the hands asked, on keys (a dot: within a hair of the car as found)');
+      const found = rows[0].feel;
+      const cell = (r, f) => (r !== rows[0] && Math.abs(r.feel[f.name] - found[f.name]) < Math.abs(found[f.name]) * 0.02 ? '.' : r.feel[f.name].toFixed(f.digits));
+      table(['', ...FEELS.map((f) => f.name)], rows.map((r) => [r.title, ...FEELS.map((f) => cell(r, f))]));
+      console.log(`\n${FEELS.map((f) => `  ${f.name.padEnd(8)} ${f.title}, ${f.unit}`).join('\n')}`);
+    }
     if (what === 'all' || what === 'jobs') {
       const rows = R.all(R.jobsReport('coupe', easy));
       title('JOBS: seconds, for each driver in the car as found, and in the best one');
@@ -130,7 +140,7 @@ async function report() {
 
 if (what === 'roads') await roads();
 else if (what === 'page') await page(where ?? 'scratch/bench.html');
-else if (['all', 'cars', 'parts', 'jobs'].includes(what)) await report();
+else if (['all', 'cars', 'parts', 'handling', 'jobs'].includes(what)) await report();
 else {
   console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').match(/\/\*\*([\s\S]*?)\*\//)[1].replace(/^ \* ?/gm, ''));
   process.exit(1);

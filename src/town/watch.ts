@@ -438,10 +438,10 @@ export function makeWatch(world: World): Watch {
   words.style.cssText = 'position:fixed;left:8px;right:8px;text-align:center;pointer-events:none;z-index:4;display:none';
   // Where the line stands: 136 px down, which is nobody's on a page wider than it is tall. On a phone held upright
   // that is the job's paper and its buttons (on the town's own page, the instructions), and everything from there
-  // down to the pedals is somebody's: the toast's, the pointer's, the car's. So there it stands at the foot of the
-  // page, under the pedals, which nothing else uses while the car is out.
+  // down to the pedals is somebody's: the toast's, the pointer's, the car's. So there it stands just over
+  // the wheel and the stick, under the car, which nothing else uses while the car is out.
   const placing = document.createElement('style');
-  placing.textContent = '#watch-words{top:136px}@media (orientation:portrait) and (pointer:coarse){#watch-words{top:auto;bottom:calc(28px + env(safe-area-inset-bottom))}}';
+  placing.textContent = '#watch-words{top:136px}@media (orientation:portrait) and (pointer:coarse){#watch-words{top:auto;bottom:calc(232px + env(safe-area-inset-bottom))}}';
   document.head.appendChild(placing);
   const line = document.createElement('span');
   line.style.cssText = 'display:inline-block;padding:6px 12px;border-radius:8px;background:rgba(20,22,30,.78);color:#fff;font:600 14px/1.35 ui-sans-serif,system-ui,sans-serif';
@@ -726,7 +726,7 @@ export function makeWatch(world: World): Watch {
     stats.hooks++;
     if (!hinted) {
       hinted = true;
-      say(wantsTouch() ? 'Hooked! Slide: DRIFT + steer' : 'Hooked! Slide: Space + steer', 3);
+      say(wantsTouch() ? 'Hooked! Slide: handbrake + steer' : 'Hooked! Slide: Space + steer', 3);
     }
   };
   /** A man lets go, or has landed, and shakes his fist after the car. */

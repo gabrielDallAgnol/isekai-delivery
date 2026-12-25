@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { loadCar } from '../car/car';
 import { carNamed } from '../car/cars';
 import { makeDial } from '../car/dial';
-import { chosenHandling, setHandling } from '../car/handling';
+import { chosenHandling, chosenSpins, setHandling, type Handling } from '../car/handling';
 import { LabDrive, STOCK } from '../car/labDrive';
 import { dress } from '../car/looks';
 import { OPENS, type Opens } from '../car/panels';
@@ -23,7 +23,7 @@ import { Pointer } from '../garage/pointer';
 import { Road } from '../garage/road';
 import { garageView } from '../garage/room';
 import { fresh, owns, readSave, writeSave, type CarSave, type Save } from '../garage/save';
-import { basket, GROUPS, kitOf, PART_PINS, POSES, shelvesOf, wornLines, type GroupName, type Shelf } from '../garage/shop';
+import { basket, fitting, GROUPS, kitOf, PART_PINS, POSES, shelvesOf, wearKit, wornLines, type GroupName, type Shelf } from '../garage/shop';
 import { Studio } from '../garage/studio';
 import { bars, DIALS, dialNamed, OWN_SETUPS, PRESETS, setUp, tidy } from '../garage/tuning';
 import { Turbo } from '../garage/turbo';
@@ -75,7 +75,8 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
   const mine = (): CarSave => save.cars[save.car]!;
   /** A build made to be tried out can fill the tin for nothing. */
   const trial = asks.has('purse') || !!import.meta.env.VITE_LAB;
-  const s: Showing = { panel: null, side: 'looks', group: null, shelf: 'paint', kind: null, app: null, peek: null, place: null, spot: 'poster', wears: { ...mine().wears }, picks: { parts: {}, hung: {} }, leaving: false, opens: false, fit: null, easy: chosenHandling(asks), trial, note: null };
+  for (const car of Object.values(save.cars)) if (car) fitting(car.wears);
+  const s: Showing = { panel: null, side: 'looks', group: null, shelf: 'paint', kind: null, app: null, peek: null, place: null, spot: 'poster', wears: { ...mine().wears }, picks: { parts: {}, hung: {} }, leaving: false, opens: false, fit: null, easy: chosenHandling(asks), spins: chosenSpins(asks), trial, note: null };
 
   // ---- What the car wears: what is saved, or what is being tried on.
   const rimOf = (wears: Wears) => (wears.wheel === 'own' ? null : (art.wheels.get(wears.wheel) ?? null));
@@ -474,7 +475,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
       if (stage > (mine().bought[s.kind] ?? 0)) s.picks.parts[s.kind] = stage;
       else fitted({ kind: s.kind, stage });
     } else if (what === 'wear' || what === 'kit') {
-      if (what === 'kit') Object.assign(s.wears, kitOf(with_));
+      if (what === 'kit') wearKit(s.wears, with_);
       else {
         const [look, option] = with_.split(':');
         s.wears[look as LookName] = option;
@@ -487,9 +488,10 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
       wear();
     } else if (what === 'handling') {
       // (The same choice as the town's own button, and remembered with it.)
-      setHandling(home.drive, with_ !== 'drift');
+      setHandling(home.drive, with_ as Handling);
       s.easy = home.drive.easy;
-      if (road) road.drive.easy = s.easy;
+      s.spins = home.drive.spins;
+      if (road) [road.drive.easy, road.drive.spins] = [s.easy, s.spins];
     } else if (what === 'dial' || what === 'stance') {
       // (Under the thumb: nothing is drawn again but what it changes. It is kept when the thumb lets go.)
       const [name, to] = with_.split(':');
@@ -823,7 +825,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
           size.set(0, 0);
           home.driving = false;
           home.opens = false;
-          road!.drive.easy = s.easy;
+          [road!.drive.easy, road!.drive.spins] = [s.easy, s.spins];
           road!.enter(job(), driven(), x - (DOOR.left + DOOR.right) / 2, speed, steer);
           paint();
           const j = job();
@@ -896,6 +898,8 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     /** For measuring what parts and dials do: the drive, and their numbers, on their own. */
     bench: { LabDrive, STOCK, fittedFrom, Turbo, KINDS, DIALS, PRESETS, setUp, bars },
     looks,
+    /** Photograph the car as the shop does, from anywhere round it: a canvas. */
+    photo: (pose: Parameters<Studio['shoot']>[1], width: number, height: number) => studio.shoot(car.group, pose, width, height, 0xc4ad82),
     wanted: () => wanted.length,
     state: () => ({
       mode,

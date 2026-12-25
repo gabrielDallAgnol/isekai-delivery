@@ -1,6 +1,8 @@
 import { CARS, type CarName } from '../car/cars';
 import { KINDS, type Job, type Kind, type KindName, type Stage } from '../garage/goods';
+import { PRESETS } from '../garage/tuning';
 import { drive, once, SKILLS, skillNamed, type SkillName } from './driver';
+import { feel, type Feel } from './handling';
 import { measure, MEASURES, type MeasureName, type Pad } from './pad';
 import { allAt, plain, type Build } from './rig';
 import { RATED, WORK, type Route } from './roads';
@@ -128,6 +130,29 @@ export function* partsReport(car: CarName = 'coupe', easy = true): Slowly<PartsR
     }
   }
   return { found, best, without, rows };
+}
+
+// ---- The handling.
+export interface HandlingRow {
+  title: string;
+  build: Build;
+  feel: Feel;
+}
+/** How the car answers as found, with everything at each stage, with each kind of part alone at its best, and with each of the ECU's presets on the best car. */
+export function* handlingReport(car: CarName = 'coupe', easy = true): Slowly<HandlingRow[]> {
+  const base: Build = { ...plain(car), easy };
+  const builds: Array<[string, Build]> = [
+    ['As found', base],
+    ...[1, 2, 3].map((stage): [string, Build] => [`Everything at ${stage}`, { ...base, stages: allAt(stage) }]),
+    ...KINDS.map((kind): [string, Build] => [`${kind.title} 3`, { ...base, stages: { [kind.name]: 3 } }]),
+    ...PRESETS.slice(1).map((preset): [string, Build] => [`All 3, ${preset.title.toLowerCase()}`, { ...base, stages: allAt(3), dials: preset.dials }]),
+  ];
+  const out: HandlingRow[] = [];
+  for (const [title, build] of builds) {
+    out.push({ title, build, feel: feel(build) });
+    yield out.length / builds.length;
+  }
+  return out;
 }
 
 // ---- The jobs.

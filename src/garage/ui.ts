@@ -8,7 +8,7 @@ import type { Free } from './home';
 import { Pins, PIN_CSS } from './pins';
 import { PLACES, SPOT_NAMES, SPOTS, type PlaceName, type SpotName } from './place';
 import { owns, type Save } from './save';
-import { basket, GROUPS, KIT_CHOICES, kitOf, kitWorn, SHELVES, shelvesOf, wornLines, type GroupName, type Line, type Picks, type Shelf } from './shop';
+import { basket, GROUPS, KIT_CHOICES, kitOf, kitWorn, SHELVES, shelvesOf, sold, wornLines, type GroupName, type Line, type Picks, type Shelf } from './shop';
 import { layOutSkin } from './skin';
 import { bars, DIALS, PRESETS, same, setUp, type Dials } from './tuning';
 
@@ -48,6 +48,8 @@ export interface Showing {
   fit: { kind: KindName; stage: number; tight: number; turn: number; more: number } | null;
   /** How the car is handled: easy, or drift (src/car/handling.ts). */
   easy: boolean;
+  /** And whether street handling is without its limit. */
+  spins: boolean;
   /** A build made to be tried out: the tin can be filled for nothing. */
   trial: boolean;
   /** A paper with words on it: an errand offered in the street, the receipt at a door, the pay when it comes home. `face` is whose words they are: a picture, a name and where they are. */
@@ -528,15 +530,15 @@ export class Ui {
     if (shelf === 'kit') {
       const worn = kitWorn(s.wears);
       const at = KIT_CHOICES.find((k) => k.name === worn);
-      return deep(group.title, at ? `<b>${at.title}</b>` : 'A mixture', among, `<div class="row">${KIT_CHOICES.map((k) => {
-        const more = wornLines(save, { ...mine.wears, ...kitOf(k.name) }).filter((l) => ['front', 'sides', 'rear', 'arches'].includes(l.look)).reduce((sum, l) => sum + l.price, 0);
+      return deep(group.title, at ? `<b>${at.title}</b>` : 'A mixture', among, `<div class="row">${KIT_CHOICES.filter((k) => sold('kit', k.name)).map((k) => {
+        const more = wornLines(save, { ...mine.wears, ...kitOf(k.name) }).filter((l) => l.look in kitOf(k.name)).reduce((sum, l) => sum + l.price, 0);
         return `<button class="one ${k.name === worn ? (more ? 'pick' : 'on') : ''}" data-act="kit" data-with="${k.name}">${photo(k.name)}${k.title}<em class="price">${more ? yen(more) : k.name === 'own' ? 'Free' : 'Yours'}</em></button>`;
       }).join('')}</div>`);
     }
     const look = shelf as LookName;
     const now = s.wears[look];
     const says = (name: string, price: number) => (isFree(look, name) ? 'Free' : owns(save, look, name) ? 'Yours' : yen(price));
-    const options = optionsOf(look);
+    const options = optionsOf(look).filter((o) => sold(look, o.name));
     const chosen = options.find((o) => o.name === now)!;
     const cls = (name: string) => (name === now ? (owns(save, look, name) ? 'on' : 'pick') : '');
     const words = `<b>${chosen.title}</b>, ${says(chosen.name, chosen.price).replace(/^[FY]/, (c) => c.toLowerCase())}`;
@@ -615,8 +617,8 @@ export class Ui {
       return [
         'ECU',
         `<div id="g-setups">${this.setupsHead(save)}</div>
-        <div class="tabs"><button class="${s.easy ? 'on' : ''}" data-act="handling" data-with="easy" aria-pressed="${s.easy}">Street handling</button><button class="${s.easy ? '' : 'on'}" data-act="handling" data-with="drift" aria-pressed="${!s.easy}">Drift handling</button></div>
-        <p class="says">${s.easy ? 'Fast, and she holds her line. Tap the handbrake in a bend and she drifts for as long as you steer.' : 'No help: firm steering with the throttle down is enough to slide.'}</p>
+        <div class="tabs"><button class="${s.easy && !s.spins ? 'on' : ''}" data-act="handling" data-with="easy" aria-pressed="${s.easy && !s.spins}">Street handling</button><button class="${s.spins ? 'on' : ''}" data-act="handling" data-with="free" aria-pressed="${s.spins}">Street, no limit</button><button class="${s.easy ? '' : 'on'}" data-act="handling" data-with="drift" aria-pressed="${!s.easy}">Drift handling</button></div>
+        <p class="says">${s.spins ? 'A try-out. As street handling, but nothing holds the tail back: keep the steering right over in a drift and she spins. Let go or steer the other way in time to save her.' : s.easy ? 'Fast, and she holds her line. Tap the handbrake in a bend and she drifts for as long as you steer; steer across and she swings to the other side. Hold it and she goes right round.' : 'No help: firm steering with the throttle down is enough to slide.'}</p>
         ${DIALS.map((d) => {
           const head = d.group === group ? '' : `<h3>${(group = d.group)}</h3>`;
           const idle = !!d.needs && !mine.fitted[d.needs];

@@ -1,3 +1,4 @@
+import { madeAsked } from '../car/touge';
 import { KITS, LOOK_NAMES, optionNamed, type LookName, type Wears } from '../car/wardrobe';
 import { decorNamed, KINDS, type DecorName, type Hung, type KindName } from './goods';
 import { SPOT_NAMES, SPOTS } from './place';
@@ -61,13 +62,29 @@ export const SHELVES: Record<Shelf, { title: string; as: 'photo' | 'dab' | 'rim'
   stand: { title: 'Stance', as: 'photo' },
 };
 
-/** What each family's whole kit is made of: its own three pieces, and the arches that go with them. */
-export const kitOf = (name: string): Partial<Wears> => ({ front: name, sides: name, rear: name, arches: { own: 'own', street: 'own', pass: 'flare', broad: 'box', trail: 'bolted', smith: 'smith' }[name] ?? 'own' });
+/** What each family's whole kit is made of: its own three pieces, and the arches that go with them. The super sport brings more. */
+export const kitOf = (name: string): Partial<Wears> => ({ front: name, sides: name, rear: name, arches: { own: 'own', street: 'own', pass: 'flare', broad: 'box', trail: 'bolted', smith: 'smith', sport: 'gt' }[name] ?? 'own', ...(name === 'sport' ? { bonnet: 'race', wing: 'race', exhaust: 'race' } : {}) });
+/** Put a whole kit on. What came with the one before it, and is not in this one, goes with it. */
+export function wearKit(wears: Wears, name: string): void {
+  const was = kitWorn(wears);
+  const kit = kitOf(name);
+  if (was) for (const look of Object.keys(kitOf(was)) as LookName[]) if (!(look in kit)) wears[look] = 'own';
+  Object.assign(wears, kit);
+}
 export const KIT_CHOICES = [{ name: 'own', title: 'As it came' }, ...KITS.map((k) => ({ name: k.name as string, title: k.title as string }))];
 export const kitWorn = (wears: Wears): string | null => KIT_CHOICES.find((k) => Object.entries(kitOf(k.name)).every(([look, option]) => wears[look as LookName] === option))?.name ?? null;
 
 /** Is this one seen at all? A second colour with no pattern, or the metal of the wheels it came with, is not. */
 export const counts = (wears: Wears, look: LookName): boolean => (look === 'paint2' ? wears.split !== 'none' : look === 'metal' || look === 'size' || look === 'tyre' ? wears.wheel !== 'own' : look === 'pulse' ? wears.neon !== 'none' : true);
+/** (The car made of panels has its kits cut for it from nothing, one at a time: car/maker/kits.ts. What it has not got yet is not in its shop.) */
+const CUT: Partial<Record<Shelf, string[]>> = { kit: ['own', 'street', 'broad', 'sport'], front: ['own', 'street', 'broad', 'sport'], sides: ['own', 'street', 'broad', 'sport'], rear: ['own', 'street', 'broad', 'sport'], arches: ['own', 'box', 'gt'] };
+/** And these are made for no other car. */
+const ITS_OWN = ['sport', 'gt', 'race'];
+export const sold = (shelf: Shelf, option: string): boolean => (madeAsked() ? (CUT[shelf]?.includes(option) ?? true) : !ITS_OWN.includes(option));
+/** What a car wore that this one cannot (a kit not yet made for it) is left off. It stays his: what he owns is not touched. */
+export function fitting(wears: Wears): void {
+  for (const look of LOOK_NAMES) if (!sold(look, wears[look])) wears[look] = 'own';
+}
 /** The rows of a group that have something to show on this car now. */
 export const shelvesOf = (group: GroupName, wears: Wears): Shelf[] => GROUPS.find((g) => g.name === group)!.shelves.filter((s) => s === 'kit' || s === 'stand' || counts(wears, s));
 
