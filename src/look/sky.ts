@@ -106,13 +106,17 @@ export interface Sky {
   update(dt: number, camera: THREE.Camera): void;
 }
 
-export function addSky(scene: THREE.Scene): Sky {
+/**
+ * @param order when it is drawn. Left out, it is drawn first, and everything over it. Later than the ground, it is drawn
+ * at the far end of what the camera sees, and only where nothing stands before it.
+ */
+export function addSky(scene: THREE.Scene, order = -10): Sky {
   const dome = new THREE.Mesh(
     new THREE.SphereGeometry(600, 32, 20),
     new THREE.ShaderMaterial({
       name: 'Sky',
       uniforms: { ...skyUniforms },
-      vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);' + (order > 0 ? ' gl_Position.z = gl_Position.w * 0.999999;' : '') + ' }',
       fragmentShader: `varying vec3 vDir;\n${SKY_PARS}\nvoid main() { gl_FragColor = linearToOutputTexel(vec4(skyAt(normalize(vDir)), 1.0)); }`,
       side: THREE.BackSide,
       depthWrite: false,
@@ -121,7 +125,7 @@ export function addSky(scene: THREE.Scene): Sky {
     })
   );
   dome.name = 'Sky';
-  dome.renderOrder = -10;
+  dome.renderOrder = order;
   dome.frustumCulled = false;
   scene.add(dome);
   return {

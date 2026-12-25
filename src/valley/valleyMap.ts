@@ -1,0 +1,515 @@
+import type { LabDrive } from '../car/labDrive';
+import { DISTRICTS, QUARTERS, SIGHTS, VALLEY, VIEWS, WILDS, type PlaceName } from '../map/valley';
+import { drawnSights } from '../map/sights';
+import type { ValleyLand } from './valleyLand';
+import { drawDot, drawLand, INK, LOOKOUT_PAINT, makeInk, makeSheet, nearestRoad, PAPER } from './valleyMapPaint';
+
+export interface ValleyMapAsks {
+  land: ValleyLand;
+  drive: LabDrive;
+  base: string;
+  /** Put the car somewhere, facing a way (radians, as LabDrive.heading: 0 is north, growing to the left). */
+  go(x: number, z: number, heading: number): void;
+}
+export interface ValleyMap {
+  /** The small map in the corner. */
+  el: HTMLElement;
+  /** Whether the large one is open (the car should stand still meanwhile). */
+  readonly open: boolean;
+  show(open: boolean): void;
+  update(dt: number): void;
+}
+
+/**
+ * Where the car is, and a way to be somewhere else.
+ *
+ * THE SMALL MAP is a round hole over one large sheet, which is painted once at the start. The sheet is only slid and
+ * turned under the hole (one CSS transform, done by the graphics chip), so it costs next to nothing while driving. It
+ * turns with the car: at 140 km/h a bend to the left has to be a bend to the left on the map too, and nobody has time
+ * to turn it round in the head. North is a letter on its rim. The car stands below the middle and the map draws back as
+ * it goes faster, so that about nine seconds of road are seen ahead.
+ *
+ * THE LARGE MAP is north up, and drawn again only when it is moved. A tap puts the car on the nearest road.
+ */
+
+// ---- The small one.
+/** Pixels of the sheet to a metre: 4.5 km come to about 2,000. */
+const SHEET = 0.45;
+/** How far it shows to its rim, metres: standing, and at full speed. */
+const REACH = { still: 185, fast: 270 };
+/** The car stands this much of the way from the middle to the lower rim. */
+const LOW = 0.34;
+const RIM = 3;
+
+// ---- The large one.
+/** Pixels to a metre at the nearest. */
+const NEAREST = 1.6;
+/** Nearer than this, everything has its name if there is room for it. */
+const PICTURES = 0.13;
+/** A finger that moved less than this has tapped, pixels. */
+const A_TAP = 9;
+
+interface Quick {
+  title: string;
+  /** Near here, on the road of this name if one is given, looking this way. */
+  x: number;
+  z: number;
+  to: { x: number; z: number };
+  road?: string;
+  /** A lookout: the car stands on it, and not on the road beside it, and faces what there is to see. */
+  faces?: boolean;
+}
+const quick = (title: string, x: number, z: number, dx: number, dz: number, road?: string): Quick => ({ title, x, z, to: { x: x + dx, z: z + dz }, road });
+const PLACES: Array<{ title: string; places: Quick[] }> = [
+  { title: 'Lookouts', places: VIEWS.map((v) => ({ title: v.title, x: v.x, z: v.z, to: v.to, faces: true })) },
+  {
+    title: 'The city',
+    places: [
+      quick('Castle Square', 0, -640, 0, -1, 'The great avenue'),
+      quick('The great ring', -655, -900, 0, -1, 'The great ring'),
+      quick('Harbour quay', 948, -1100, 0, 1, 'Quay Street'),
+      quick('Temple quarter', -200, -1482, 1, 0, 'Temple Street'),
+      quick('Post town', 0, 150, 0, -1),
+    ],
+  },
+  {
+    title: 'Bridges',
+    places: [
+      quick('The five arches', 0, -335, 0, -1, 'The great avenue'),
+      quick('Across the bay', 1098, 960, 0, -1, 'The valley ring'),
+      quick('The harbour bridge', 960, -590, 1, 0, 'The harbour bridge'),
+      quick('The long bridge', 965, -975, 1, 0, 'The long bridge'),
+      quick('The vine bridge', -1060, -560, 0, -1, 'Over the vine bridge'),
+    ],
+  },
+  {
+    title: 'Roads',
+    places: [
+      quick('The white mountain', -1197, -1500, 0, -1, 'The white mountain road'),
+      quick('The cloud road', -1240, -1600, -1, 0, 'The cloud road'),
+      quick('The shrine touge', -1250, 500, -1, 0, 'The shrine touge'),
+      quick('The maple hairpins', -335, 1290, 0, 1, 'The maple hairpins'),
+      quick('The cliff shrine', -1760, 845, -1, 0, 'The cliff shrine road'),
+      quick('The north cliffs', 300, -2242, 1, 0, 'The cliff road'),
+      quick('The high terraces', -1700, 24, -1, 0, 'The high terraces'),
+      quick('The fishing cove', 905, -85, 1, 0, 'Fish Market Street'),
+      quick('Over the sand', 1130, 1060, 0, 1, 'Over the sand'),
+    ],
+  },
+];
+
+const CSS = `
+#v-mini { position:fixed; top:calc(8px + env(safe-area-inset-top)); right:calc(8px + env(safe-area-inset-right)); z-index:4; padding:0; margin:0; border:0; border-radius:50%; background:${PAPER}; overflow:hidden; cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent; contain:strict; }
+#v-mini canvas { position:absolute; left:0; top:0; transform-origin:0 0; will-change:transform; }
+#v-mini svg { position:absolute; pointer-events:none; }
+#v-mini i { position:absolute; inset:0; border-radius:50%; box-shadow:inset 0 0 0 ${RIM}px ${INK}, inset 0 0 0 ${RIM + 1.5}px #d9b566; }
+#v-mini b { position:absolute; left:50%; top:50%; width:16px; height:16px; margin:-8px; border-radius:50%; background:${INK}; color:#fff1d6; font:800 10px/16px ui-sans-serif,system-ui,sans-serif; text-align:center; will-change:transform; }
+#v-map { position:fixed; inset:0; z-index:30; display:none; grid-template:100% / minmax(0,1fr) 206px; background:${PAPER}; color:${INK}; font:14px/1.25 ui-sans-serif,system-ui,sans-serif; }
+#v-map.open { display:grid; }
+#v-map .field { position:relative; overflow:hidden; }
+#v-map canvas { position:absolute; inset:0; width:100%; height:100%; touch-action:none; cursor:pointer; }
+#v-map button { font:inherit; color:inherit; margin:0; border:0; cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+#v-map .near { position:absolute; left:calc(8px + env(safe-area-inset-left)); top:calc(8px + env(safe-area-inset-top)); display:flex; flex-direction:column; gap:6px; align-items:flex-start; }
+#v-map .near button { min-width:42px; height:42px; padding:0 11px; border-radius:8px; background:${INK}; color:#fff1d6; font-weight:600; }
+#v-map .near .sign { font-size:22px; padding:0; }
+#v-map .side { display:flex; flex-direction:column; min-height:0; background:#efe5c6; border-left:2px solid ${INK}; padding-right:env(safe-area-inset-right); }
+#v-map .side header { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:7px 8px 7px 12px; border-bottom:1px solid rgba(51,38,31,.3); font-size:13px; line-height:1.2; }
+#v-map .side header button { height:38px; padding:0 14px; border-radius:8px; background:#c8412f; color:#fff; font-weight:700; }
+#v-map .list { overflow-y:auto; touch-action:pan-y; overscroll-behavior:contain; padding:2px 8px calc(12px + env(safe-area-inset-bottom)); flex:1; min-height:0; }
+#v-map h3 { margin:10px 4px 5px; font-size:12px; font-weight:700; opacity:.75; }
+#v-map .list div { display:flex; flex-direction:column; gap:5px; }
+#v-map .list button { min-height:38px; padding:5px 11px; border-radius:7px; background:#fffaf0; box-shadow:0 0 0 1px rgba(51,38,31,.28); text-align:left; }
+#v-map .wait { position:absolute; left:50%; bottom:14px; transform:translateX(-50%); max-width:calc(100% - 24px); padding:8px 15px; border-radius:8px; background:${INK}; color:#fff1d6; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; pointer-events:none; }
+#v-map .wait:empty { display:none; }
+@media (max-aspect-ratio:1/1) {
+  #v-map { grid-template:minmax(0,1fr) 41% / 100%; }
+  #v-map .near { flex-direction:row; }
+  #v-map .side { border-left:0; border-top:2px solid ${INK}; }
+  #v-map .list div { flex-direction:row; flex-wrap:wrap; }
+}
+`;
+
+export function makeValleyMap({ land, drive, go }: ValleyMapAsks): ValleyMap {
+  const style = document.createElement('style');
+  style.textContent = CSS;
+  document.head.appendChild(style);
+  const ink = makeInk(land);
+
+  // ==== The small map ================================================================================================
+  const el = document.createElement('button');
+  el.id = 'v-mini';
+  el.setAttribute('aria-label', 'Open the map');
+  const sheet = makeSheet(land, ink, SHEET, 0.27 / SHEET);
+  const north = document.createElement('b');
+  north.textContent = 'N';
+  el.append(sheet, document.createElement('i'), north);
+  el.insertAdjacentHTML('beforeend', `<svg viewBox="-10 -10 20 20" width="20" height="20"><path d="M0-8 6 7 0 3.6-6 7Z" fill="#e0402c" stroke="#fffaf0" stroke-width="2.4" stroke-linejoin="round" paint-order="stroke"/></svg>`);
+  const arrow = el.lastElementChild as SVGElement;
+  let size = 0;
+  let seat = '';
+  /** Clear of the pedals under it, which on a phone held sideways reach to within 200 pixels of the top (input.ts). */
+  const place = () => {
+    const now = `${innerWidth} ${innerHeight}`;
+    if (now === seat) return;
+    seat = now;
+    const sideways = innerWidth > innerHeight;
+    size = Math.round(innerWidth > 1100 && innerHeight > 560 ? 176 : sideways ? Math.min(132, Math.max(84, innerHeight - 214)) : 124);
+    el.style.width = el.style.height = `${size}px`;
+    arrow.style.left = `${size / 2 - 10}px`;
+    arrow.style.top = `${size / 2 + (size / 2) * LOW - 10}px`;
+    last.x = Infinity;
+  };
+  const last = { x: Infinity, z: 0, turn: 0, reach: 0 };
+  let turn = drive.heading;
+  let reach = REACH.still;
+  const slide = (dt: number) => {
+    place();
+    const fast = Math.min(1, Math.abs(drive.speed) / 39);
+    if (Math.hypot(drive.x - last.x, drive.z - last.z) > 60) (turn = drive.heading), (reach = REACH.still);
+    reach += (REACH.still + (REACH.fast - REACH.still) * fast - reach) * Math.min(1, dt * 1.2);
+    // (By where the car is going, and a little late: a slide would else swing the whole map.)
+    const off = drive.heading + drive.slip * 0.8 - turn;
+    turn += Math.atan2(Math.sin(off), Math.cos(off)) * Math.min(1, dt * 7);
+    if (Math.hypot(drive.x - last.x, drive.z - last.z) < 0.3 && Math.abs(turn - last.turn) < 0.004 && Math.abs(reach - last.reach) < 0.3) return;
+    Object.assign(last, { x: drive.x, z: drive.z, turn, reach });
+    const mid = size / 2;
+    const scale = (mid - RIM) / reach / SHEET;
+    sheet.style.transform = `translate(${mid}px,${mid + mid * LOW}px) rotate(${turn.toFixed(4)}rad) scale(${scale.toFixed(4)}) translate(${((land.x0 - drive.x) * SHEET).toFixed(2)}px,${((land.z0 - drive.z) * SHEET).toFixed(2)}px)`;
+    north.style.transform = `translate(${(Math.sin(turn) * (mid - 9)).toFixed(1)}px,${(-Math.cos(turn) * (mid - 9)).toFixed(1)}px)`;
+  };
+
+  // ==== The large map ================================================================================================
+  const big = document.createElement('div');
+  big.id = 'v-map';
+  big.setAttribute('role', 'dialog');
+  big.setAttribute('aria-label', 'Map of the valley');
+  big.innerHTML = '<div class="field"><canvas></canvas><div class="near"><button class="sign" data-do="in" aria-label="Nearer">+</button><button class="sign" data-do="out" aria-label="Further">−</button><button data-do="me">My car</button><button data-do="all">All</button></div><div class="wait"></div></div><div class="side"><header><span>Tap the map to go there, or:</span><button data-do="shut">Close</button></header><div class="list"></div></div>';
+  const field = big.querySelector<HTMLElement>('.field')!;
+  const canvas = big.querySelector('canvas')!;
+  const near = big.querySelector<HTMLElement>('.near')!;
+  const wait = big.querySelector<HTMLElement>('.wait')!;
+  const list = big.querySelector<HTMLElement>('.list')!;
+  const g = canvas.getContext('2d')!;
+  for (const { title, places } of PLACES) {
+    const those = document.createElement('div');
+    for (const at of places) {
+      const b = document.createElement('button');
+      b.textContent = at.title;
+      b.onclick = () => {
+        // (A lookout is stood on, and not the road beside it.)
+        if (at.faces) jump({ x: at.x, z: at.z, heading: Math.atan2(-(at.to.x - at.x), -(at.to.z - at.z)) }, at.title);
+        else jump(nearestRoad(land, at.x, at.z, { x: at.to.x - at.x, z: at.to.z - at.z }, at.road), at.title);
+      };
+      those.appendChild(b);
+    }
+    list.append(Object.assign(document.createElement('h3'), { textContent: title }), those);
+  }
+  document.body.appendChild(big);
+
+  let open = false;
+  let stale = true;
+  /** What is in the middle, and the page's pixels to a metre. 0: not looked at yet. */
+  const eye = { x: 0, z: 0, scale: 0 };
+  const page = { w: 0, h: 0, sharp: 1 };
+  /** Where the car is being taken, until it is there. */
+  let going: { x: number; z: number } | null = null;
+  let sights: Map<PlaceName, HTMLCanvasElement> | null = null;
+  const least = () => (Math.min(page.w, page.h) - 8) / VALLEY.size;
+  const look = (x: number, z: number, scale: number) => {
+    eye.scale = Math.min(NEAREST, Math.max(least(), scale));
+    // (Never past the edge of the map by more than what does not fit it.)
+    const [halfW, halfH] = [page.w / 2 / eye.scale, page.h / 2 / eye.scale];
+    const hold = (v: number, from: number, to: number, half: number) => (to - from < half * 2 ? (from + to) / 2 : Math.min(to - half, Math.max(from + half, v)));
+    eye.x = hold(x, VALLEY.x0, VALLEY.x1, halfW);
+    eye.z = hold(z, VALLEY.z0, VALLEY.z1, halfH);
+    stale = true;
+  };
+  const measure = () => {
+    const box = field.getBoundingClientRect();
+    const sharp = Math.min(2, devicePixelRatio || 1);
+    if (box.width === page.w && box.height === page.h && sharp === page.sharp) return;
+    const whole = !eye.scale || eye.scale <= least() * 1.01;
+    Object.assign(page, { w: box.width, h: box.height, sharp });
+    canvas.width = Math.round(page.w * sharp);
+    canvas.height = Math.round(page.h * sharp);
+    look(eye.x, eye.z, whole ? 0 : eye.scale);
+  };
+  /** The middle of the picture stays, or this place on the page does. */
+  const nearer = (by: number, px = page.w / 2, py = page.h / 2) => {
+    const at = { x: eye.x + (px - page.w / 2) / eye.scale, z: eye.z + (py - page.h / 2) / eye.scale };
+    const scale = Math.min(NEAREST, Math.max(least(), eye.scale * by));
+    look(at.x - (px - page.w / 2) / scale, at.z - (py - page.h / 2) / scale, scale);
+  };
+
+  const show = (on: boolean) => {
+    if (on === open) return;
+    open = on;
+    big.classList.toggle('open', on);
+    if (!on) return fingers.clear();
+    sights ??= drawnSights(120);
+    wait.textContent = '';
+    measure();
+    stale = true;
+  };
+  /** Building everything round the new place takes a moment, so the page says so first. */
+  const jump = (to: { x: number; z: number; heading: number }, title: string) => {
+    if (going) return;
+    going = to;
+    stale = true;
+    wait.textContent = `Going to ${title.replace(/^The /, 'the ')}`;
+    requestAnimationFrame(() =>
+      setTimeout(() => {
+        try {
+          go(to.x, to.z, to.heading);
+        } finally {
+          going = null;
+          show(false);
+        }
+      }, 40)
+    );
+  };
+
+  big.addEventListener('click', (e) => {
+    const does = (e.target as HTMLElement).closest<HTMLElement>('[data-do]')?.dataset.do;
+    if (does === 'in' || does === 'out') nearer(does === 'in' ? 1.6 : 1 / 1.6);
+    else if (does === 'me') look(drive.x, drive.z, Math.max(eye.scale, 0.42));
+    else if (does === 'all') look(0, 0, 0);
+    else if (does === 'shut') show(false);
+  });
+  addEventListener('keydown', (e) => {
+    if (e.target instanceof HTMLTextAreaElement || e.repeat) return;
+    if (e.code === 'KeyM') show(!open);
+    else if (e.code === 'Escape' && open) show(false);
+  });
+  el.onclick = () => (show(true), el.blur());
+
+  // ---- Fingers: one drags, two pinch, a short one that stays where it is goes there.
+  const fingers = new Map<number, { x: number; y: number }>();
+  let moved = 0;
+  const spread = (): [number, number, number] => {
+    const [a, b] = [...fingers.values()];
+    return [Math.hypot(a.x - b.x, a.y - b.y), (a.x + b.x) / 2, (a.y + b.y) / 2];
+  };
+  const spot = (e: PointerEvent | WheelEvent) => {
+    const box = canvas.getBoundingClientRect();
+    return { x: e.clientX - box.left, y: e.clientY - box.top };
+  };
+  canvas.addEventListener('pointerdown', (e) => {
+    canvas.setPointerCapture(e.pointerId);
+    if (!fingers.size) moved = 0;
+    else moved = Infinity;
+    fingers.set(e.pointerId, spot(e));
+    e.preventDefault();
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    const was = fingers.get(e.pointerId);
+    if (!was) return;
+    const now = spot(e);
+    if (fingers.size === 1) {
+      moved += Math.hypot(now.x - was.x, now.y - was.y);
+      fingers.set(e.pointerId, now);
+      if (moved > A_TAP) look(eye.x - (now.x - was.x) / eye.scale, eye.z - (now.y - was.y) / eye.scale, eye.scale);
+    } else if (fingers.size === 2) {
+      const [d0, x0, y0] = spread();
+      fingers.set(e.pointerId, now);
+      const [d1, x1, y1] = spread();
+      look(eye.x - (x1 - x0) / eye.scale, eye.z - (y1 - y0) / eye.scale, eye.scale);
+      nearer(d1 / Math.max(1, d0), x1, y1);
+    }
+  });
+  const lift = (e: PointerEvent) => {
+    const was = fingers.get(e.pointerId);
+    fingers.delete(e.pointerId);
+    if (e.type !== 'pointerup' || !was || fingers.size || moved > A_TAP) return;
+    const [x, z] = [eye.x + (was.x - page.w / 2) / eye.scale, eye.z + (was.y - page.h / 2) / eye.scale];
+    // (Of the two ways along the road, the one nearer to how the car is pointing now.)
+    const to = nearestRoad(land, x, z, { x: -Math.sin(drive.heading), z: -Math.cos(drive.heading) });
+    jump(to, to.road.name);
+  };
+  canvas.addEventListener('pointerup', lift);
+  canvas.addEventListener('pointercancel', lift);
+  canvas.addEventListener('wheel', (e) => {
+    const at = spot(e);
+    nearer(Math.exp(-e.deltaY * 0.0016), at.x, at.y);
+    e.preventDefault();
+  }, { passive: false });
+
+  // ---- The drawing.
+  /** What is written already, and the marks: [left, top, right, bottom]. */
+  let taken: Array<[number, number, number, number]> = [];
+  const widths = new Map<string, number>();
+  const wide = (text: string, font: string): number => {
+    const key = font + text;
+    let w = widths.get(key);
+    if (w === undefined) {
+      g.font = font;
+      widths.set(key, (w = g.measureText(text).width));
+    }
+    return w;
+  };
+  /**
+   * Write a name by its mark if there is room for all of it: on the page, on nothing else that is written, and on no
+   * other mark. Each of the places in `tries` (sideways and down from the mark, in halves of the name's own size) is
+   * tried in turn. A second, smaller line may go under it.
+   */
+  const name = (x: number, y: number, away: number, text: string, px: number, paint: string, tries: ReadonlyArray<readonly [number, number]>, under = ''): boolean => {
+    const font = `700 ${px}px ui-sans-serif,system-ui,sans-serif`;
+    const small = `500 ${Math.max(11, px - 5)}px ui-sans-serif,system-ui,sans-serif`;
+    const w = Math.max(wide(text, font), under ? wide(under, small) : 0) + 6;
+    const h = px * 1.2 + (under ? Math.max(11, px - 5) * 1.25 : 0);
+    for (const [sx, sy] of tries) {
+      const mx = x + sx * (w / 2 + away);
+      const my = y + sy * (h / 2 + away);
+      const [a, b, c, d] = [mx - w / 2, my - h / 2, mx + w / 2, my + h / 2];
+      if (a < 4 || b < 4 || c > page.w - 4 || d > page.h - 4) continue;
+      if (taken.some((t) => a < t[2] && c > t[0] && b < t[3] && d > t[1])) continue;
+      taken.push([a - 4, b - 2, c + 4, d + 2]);
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.lineJoin = 'round';
+      g.strokeStyle = 'rgba(255,250,236,.92)';
+      const line = (words: string, how: string, at: number, thick: number) => {
+        g.font = how;
+        g.lineWidth = thick;
+        g.strokeText(words, mx, at);
+        g.fillStyle = paint;
+        g.fillText(words, mx, at);
+      };
+      line(text, font, b + px * 0.62, 4);
+      if (under) line(under, small, d - Math.max(11, px - 5) * 0.62, 3.4);
+      return true;
+    }
+    return false;
+  };
+  const BESIDE = [[0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]] as const;
+  const ABOUT = [[0, 0], [0, 0.4], [0, -0.4], [0.3, 0], [-0.3, 0], [0.3, 0.6], [-0.3, 0.6], [0, 1], [0, -1], [0.6, 0], [-0.6, 0], [0, 2], [0, -2], [0.6, 1.4], [-0.6, 1.4], [0.6, -1.4], [-0.6, -1.4]] as const;
+  const draw = () => {
+    const { scale } = eye;
+    const { w, h, sharp } = page;
+    const at = (x: number, z: number): [number, number] => [w / 2 + (x - eye.x) * scale, h / 2 + (z - eye.z) * scale];
+    const seen = (x: number, y: number, by: number) => x > -by && y > -by && x < w + by && y < h + by;
+    g.setTransform(sharp, 0, 0, sharp, 0, 0);
+    g.fillStyle = PAPER;
+    g.fillRect(0, 0, w, h);
+    const k = scale * sharp;
+    g.setTransform(k, 0, 0, k, (w / 2 - eye.x * scale) * sharp, (h / 2 - eye.z * scale) * sharp);
+    drawLand(g, land, ink, scale);
+    g.lineWidth = 2 / scale;
+    g.strokeStyle = INK;
+    g.strokeRect(VALLEY.x0, VALLEY.z0, VALLEY.size, VALLEY.size);
+    g.setTransform(sharp, 0, 0, sharp, 0, 0);
+
+    // What nothing may be written on: the page's own buttons and the car; then the names of the districts; then every mark.
+    const from = field.getBoundingClientRect();
+    taken = [...near.children].map((b) => {
+      const r = b.getBoundingClientRect();
+      return [r.left - from.left - 3, r.top - from.top - 3, r.right - from.left + 3, r.bottom - from.top + 3];
+    });
+    const pictures = scale > PICTURES;
+    const [cx, cy] = at(drive.x, drive.z);
+    taken.push([cx - 11, cy - 11, cx + 11, cy + 11]);
+    for (const view of VIEWS) {
+      const [x, y] = at(view.x, view.z);
+      const r = scale > PICTURES ? 6 : 4.4;
+      taken.push([x - r, y - r, x + r, y + r]);
+    }
+    /** Half of how large each sight's picture is. */
+    const large = (wide: number) => (pictures ? Math.min(30, Math.max(11, wide * scale * 0.4)) : 3.2);
+    const theirs: typeof taken = [];
+    if (pictures) {
+      for (const sight of SIGHTS) {
+        const [x, y] = at(sight.x, sight.z);
+        const r = sight.name === 'snow_mountain' ? 5 : large(sight.wide);
+        theirs.push([x - r, y - r, x + r, y + r]);
+      }
+    }
+    const before = taken.length;
+    for (const d of DISTRICTS) {
+      const [x, y] = at(d.label.x, d.label.z);
+      if (!seen(x, y, 0)) continue;
+      const write = () => name(x, y, 2, d.title, pictures ? 19 : 15, '#8a2417', ABOUT, d.kind);
+      // (Clear of the pictures if it can be; but a district without its name is worse than a roof with a letter on it.)
+      const alone = taken;
+      taken = [...alone, ...theirs];
+      const clear = write();
+      const last = taken[taken.length - 1];
+      taken = alone;
+      if (clear) taken.push(last);
+      else write();
+    }
+    // (Seen from far off, a mark that would lie under a district's name is left out. Nearer there is room for both.)
+    const names = taken.slice(before);
+    const under = (x: number, y: number) => !pictures && names.some((t) => x > t[0] - 3 && x < t[2] + 3 && y > t[1] - 3 && y < t[3] + 3);
+    taken.push(...theirs);
+    const marks: Array<{ x: number; y: number; r: number; title: string; lookout: boolean }> = [];
+    for (const sight of [...SIGHTS].sort((a, b) => a.z - b.z)) {
+      const [x, y] = at(sight.x, sight.z);
+      if (!seen(x, y, 40) || under(x, y)) continue;
+      const r = sight.name === 'snow_mountain' ? 4 : large(sight.wide);
+      // (The mountain is on the ground already, and needs no picture of itself.)
+      if (pictures && sight.name !== 'snow_mountain') {
+        const from = sights!.get(sight.name)!;
+        const fit = (r * 2) / Math.max(from.width, from.height);
+        g.drawImage(from, x - (from.width * fit) / 2, y - (from.height * fit) / 2, from.width * fit, from.height * fit);
+      } else drawDot(g, x, y, 3.2, false);
+      marks.push({ x, y, r, title: sight.title, lookout: false });
+    }
+    for (const view of VIEWS) {
+      const [x, y] = at(view.x, view.z);
+      if (!seen(x, y, 20)) continue;
+      const r = pictures ? 6 : 4.4;
+      drawDot(g, x, y, r, true);
+      marks.push({ x, y, r, title: view.title, lookout: true });
+    }
+    for (const m of marks) if (!pictures && !m.lookout) taken.push([m.x - m.r, m.y - m.r, m.x + m.r, m.y + m.r]);
+
+    const px = pictures ? 13 : 11.5;
+    for (const m of marks) if (m.lookout) name(m.x, m.y, m.r + 1, m.title, px, LOOKOUT_PAINT, BESIDE);
+    for (const m of marks) if (!m.lookout) name(m.x, m.y, m.r + 1, m.title, px, INK, BESIDE);
+    if (scale > 0.18) {
+      for (const q of QUARTERS) {
+        const [x, y] = at(q.x, q.z);
+        if (seen(x, y, 0)) name(x, y, 0, q.title, 13, '#8a4a30', ABOUT);
+      }
+      for (const wild of WILDS) {
+        const [x, y] = at(wild.x, wild.z);
+        if (seen(x, y, 0)) name(x, y, 0, wild.title, 13, '#4c5a34', ABOUT);
+      }
+    }
+    if (going) {
+      const [x, y] = at(going.x, going.z);
+      g.beginPath();
+      g.arc(x, y, 13, 0, 7);
+      g.lineWidth = 4;
+      g.strokeStyle = '#e0402c';
+      g.stroke();
+    }
+    g.save();
+    g.translate(cx, cy);
+    g.rotate(-drive.heading);
+    g.beginPath();
+    for (const [x, y] of [[0, -11], [8, 9], [0, 4.6], [-8, 9]]) g.lineTo(x, y);
+    g.closePath();
+    g.lineWidth = 4;
+    g.strokeStyle = '#fffaf0';
+    g.stroke();
+    g.fillStyle = '#e0402c';
+    g.fill();
+    g.restore();
+  };
+
+  return {
+    el,
+    get open() {
+      return open;
+    },
+    show,
+    update(dt) {
+      if (!open) return slide(dt);
+      measure();
+      if (!stale) return;
+      stale = false;
+      draw();
+    },
+  };
+}

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { loadCar } from '../car/car';
+import { carNamed } from '../car/cars';
 import { makeDial } from '../car/dial';
 import { chosenHandling, setHandling } from '../car/handling';
 import { LabDrive, STOCK } from '../car/labDrive';
@@ -94,7 +95,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     wear();
   };
   /** The car as it drives: its parts, and what the ECU makes of them. */
-  const driven = (): Fitted => setUp(fittedFrom(mine().fitted), mine().dials);
+  const driven = (): Fitted => setUp(fittedFrom(mine().fitted, carNamed(save.car).tune), mine().dials);
 
   // ---- Photographs for the shop, one a frame while the shop is open, each taken once for each paint.
   const album = new Map<string, string>();
@@ -212,7 +213,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     if (looks.panels) for (const name of OPENS) looks.panels.want[name] = swung(name) ? 1 : 0;
     // A stage that is being tried is shown in its place, before it is bought.
     const seen_ = { ...mine().fitted, ...s.picks.parts, ...(s.fit ? { [s.fit.kind]: s.fit.stage } : {}) };
-    looks.panels?.fill({ engine: seen_.engine ?? 0, turbo: seen_.turbo ?? 0, springs: seen_.springs ?? 0, shell: seen_.shell ?? 0 });
+    looks.panels?.fill({ engine: seen_.engine ?? 0, turbo: seen_.turbo ?? 0, springs: seen_.springs ?? 0, shell: seen_.shell ?? 0, nitro: seen_.nitro ?? 0 });
     home.wheelOff = { want: on?.wheelOff ? 1 : 0, brakes: seen_.brakes ?? 0, springs: seen_.springs ?? 0 };
     home.steer = on?.steer ?? 0;
     home.jack = on?.jack ? 0.09 : 0;
@@ -264,7 +265,8 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     load.show(!!job()?.load);
     home.aim = 0;
     home.opens = true;
-    home.drive.tune = { ...driven().tune };
+    home.drive.fit(driven().tune, driven().nitro);
+    input.nitrous = !!driven().nitro;
     input.rest();
     paint();
   };

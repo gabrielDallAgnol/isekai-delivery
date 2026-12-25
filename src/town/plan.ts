@@ -4,10 +4,13 @@ import type { RoadPoint } from '../look/ground';
 import type { TreeSpot } from '../look/trees';
 import { widthOf, type BayAsk } from './bays';
 import type { BuildingSpec, Footprint, TownBuilder } from './builder';
-import { Land, winding } from './land';
+import { Land } from './land';
 import { raiseLandmarks, type Landmark } from './landmarks';
 import { DYES, dress, farmyard, gate, handcart, noticeBoard, stoneLantern, teaSeat, townGround, watchTower, well, type Stack } from './props';
+import { CORNER, CROSS, CROSS_REACH, CROSS_WIDE, EAST, LANE, LOOP, loopRoad, NORTH, passRoad, SOUTH, STREET, WEST } from './streets';
 import { layWalks, type Walks } from './walks';
+
+export { STREET };
 
 /**
  * The town: a post town on a highway, laid out once from a number, so it is the same town on every visit.
@@ -24,42 +27,6 @@ import { layWalks, type Walks } from './walks';
  * corners, and a loop of open road with no square corner in it runs right round the town and its two gates, meeting
  * every way out: docs/town.md, "Room to drive".
  */
-
-export const STREET = 12;
-/** The cross street, the lanes behind, and the loop round the town. */
-const CROSS_WIDE = 11;
-const LANE = 8;
-const LOOP = 13;
-/** Nothing is built this near a corner where two streets meet, past the streets' own edges: it is seen round, and cut. */
-const CORNER = 4.5;
-/** The built-up stretch of the main street, the cross street's place on it, and how far that street runs each way. */
-const SOUTH = 96;
-const NORTH = -124;
-const CROSS = -12;
-const CROSS_REACH = 80;
-/** The loop, as places it passes through: out of each gate and across each end of the cross street, swinging in and out on the way so that no stretch of it is only straight. */
-const LOOP_BY: RoadPoint[] = [
-  { x: 0, z: 119 },
-  { x: 42, z: 116 },
-  { x: 78, z: 96 },
-  { x: 92, z: 58 },
-  { x: 86, z: 20 },
-  { x: 91, z: -16 },
-  { x: 98, z: -58 },
-  { x: 88, z: -104 },
-  { x: 72, z: -140 },
-  { x: 36, z: -160 },
-  { x: 0, z: -156 },
-  { x: -36, z: -162 },
-  { x: -72, z: -146 },
-  { x: -90, z: -108 },
-  { x: -86, z: -66 },
-  { x: -93, z: -24 },
-  { x: -88, z: 18 },
-  { x: -94, z: 56 },
-  { x: -80, z: 94 },
-  { x: -44, z: 114 },
-];
 
 export interface TownPlan {
   footprints: Footprint[];
@@ -188,8 +155,6 @@ export function buildTown(builder: TownBuilder, seed = 1603, most = 170, cells =
   };
   const crossKind = (x: number) => (Math.abs(x) < 42 ? (r() < 0.2 ? 'rowhouse' : r() < 0.8 ? 'shop' : 'merchant') : r() < 0.55 ? 'rowhouse' : 'farmhouse');
   const laneKind = (t: number) => (centre(t, 40) && r() < 0.3 ? 'merchant' : r() < 0.42 ? 'rowhouse' : r() < 0.5 ? 'farmhouse' : r() < 0.6 ? 'storehouse' : r() < 0.6 ? 'shed' : 'longhouse');
-  const WEST = -50;
-  const EAST = 58;
   const streets: Street[] = [
     { along: 'z', at: 0, from: SOUTH, to: NORTH, width: STREET, kind: mainKind },
     { along: 'x', at: CROSS, from: -CROSS_REACH, to: CROSS_REACH, width: CROSS_WIDE, kind: crossKind },
@@ -215,7 +180,7 @@ export function buildTown(builder: TownBuilder, seed = 1603, most = 170, cells =
     if (o.at > Math.max(s.from, s.to) + 1 || o.at < Math.min(s.from, s.to) - 1 || s.at < Math.min(o.from, o.to) - 1 || s.at > Math.max(o.from, o.to) + 1) continue;
     kept.push({ x: s.at, z: o.at, hx: s.width / 2 + CORNER, hz: o.width / 2 + CORNER });
   }
-  const loop = winding([...LOOP_BY, LOOP_BY[0]], 4, true);
+  const loop = loopRoad();
   for (const p of loop) kept.push({ x: p.x, z: p.z, hx: LOOP / 2 + 1.5, hz: LOOP / 2 + 1.5 });
   const built: Array<{ x: number; z: number; hx: number; hz: number }> = [];
   const fits = (x: number, z: number, hx: number, hz: number, room = 0.35) => ![...kept, ...built].some((k) => Math.abs(k.x - x) < k.hx + hx + room && Math.abs(k.z - z) < k.hz + hz + room);
@@ -418,24 +383,7 @@ export function buildTown(builder: TownBuilder, seed = 1603, most = 170, cells =
   const roads: TownPlan['roads'] = [];
   // The highway comes down to the south gate from a pass in the hills, in bends: the one stretch of road in this
   // lab that is a road to drive and not a street to look at.
-  const pass = winding([
-    { x: 0, z: SOUTH },
-    { x: 0, z: SOUTH + 26 },
-    { x: 0, z: SOUTH + 56 },
-    { x: 9, z: SOUTH + 88 },
-    { x: 36, z: SOUTH + 112 },
-    { x: 60, z: SOUTH + 142 },
-    { x: 46, z: SOUTH + 176 },
-    { x: 8, z: SOUTH + 194 },
-    { x: -34, z: SOUTH + 206 },
-    { x: -58, z: SOUTH + 234 },
-    { x: -44, z: SOUTH + 268 },
-    { x: -8, z: SOUTH + 284 },
-    { x: 28, z: SOUTH + 298 },
-    { x: 42, z: SOUTH + 330 },
-    { x: 24, z: SOUTH + 364 },
-    { x: 0, z: SOUTH + 396 },
-  ]);
+  const pass = passRoad();
   for (const s of streets) {
     // (The two old roads run on out of the town; the lanes stop at its edge.)
     const old = s.width >= CROSS_WIDE;

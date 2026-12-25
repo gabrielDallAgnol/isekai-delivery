@@ -496,6 +496,9 @@ export class Ui {
       const best = car.bought[kind.name] ?? 0;
       const now = bars(setUp(fittedFrom(car.fitted), car.dials));
       const gains = (stage: number) => {
+        // (A burst is not a bar: it is said as how long it lasts and how much faster it goes.)
+        const burst = stage ? kind.stages[stage - 1].nitro : undefined;
+        if (burst) return `<em class="gain">${burst.lasts} s burst<br>Top speed +${Math.round((burst.reach - 1) * 100)}%</em>`;
         const then = bars(setUp(fittedFrom({ ...car.fitted, [kind.name]: stage }), car.dials));
         const by = then.map(([name, v], i) => [name, Math.round((v / now[i][1] - 1) * 100)] as const).filter(([, d]) => Math.abs(d) > 1).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 2);
         return by.length ? `<em class="${by[0][1] > 0 ? 'gain' : ''}">${by.map(([name, d]) => `${name} ${d > 0 ? '+' : '&minus;'}${Math.abs(d)}%`).join('<br>')}</em>` : '';

@@ -34,6 +34,7 @@ export const PART_PINS: Record<KindName, { at: At; lead: 'up' | 'down' }> = {
   brakes: { at: [-0.88, 0.32, -1.28], lead: 'down' },
   tyres: { at: [-0.88, 0.16, 1.28], lead: 'down' },
   diff: { at: [0, 0.3, 1.7], lead: 'down' },
+  nitro: { at: [0, 0.98, 1.85], lead: 'up' },
 };
 
 export const SHELVES: Record<Shelf, { title: string; as: 'photo' | 'dab' | 'rim' | 'word' }> = {

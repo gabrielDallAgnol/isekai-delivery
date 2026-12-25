@@ -26,7 +26,8 @@ export const SCREEN = { x: DESK.x + 0.12, y: 1.1, z: DESK.z + 0.17, wide: 0.5, h
 
 /** The rack of parts, against the door's wall on the right: two shelves of four places, and a top board for keepsakes. */
 export const RACK = { x: 3.06, z: ROOM.far + 0.32, wide: 2.36, deep: 0.54, shelves: [0.22, 0.9], top: 1.58 };
-export const rackPlace = (index: number): THREE.Vector3 => new THREE.Vector3(RACK.x + ((index % 4) - 1.5) * 0.57, RACK.shelves[Math.floor(index / 4)], RACK.z + 0.14);
+/** The ninth part, the nitro bottle, is on the floor at the rack's left end, against the wall: the shelves are full. */
+export const rackPlace = (index: number): THREE.Vector3 => index > 7 ? new THREE.Vector3(RACK.x - 1.33, 0, ROOM.far + 0.2) : new THREE.Vector3(RACK.x + ((index % 4) - 1.5) * 0.57, RACK.shelves[Math.floor(index / 4)], RACK.z + 0.14);
 
 /** The living corner on the left: a raised floor of mats, two hands high, with paper doors along the wall behind it. */
 export const STEP = { near: -5.6, far: -8.7, out: 1.25, high: 0.36 };

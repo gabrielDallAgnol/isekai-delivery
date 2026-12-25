@@ -173,6 +173,9 @@ export const ERRANDS: Errand[] = [
   },
 ];
 
+/** The marks hot food is given when its errand names none: by how far it is along the streets, metres. (Set by the test bench, docs/bench.md, for the car as it was found.) */
+export const marksFor = (far: number): [number, number, number] => [Math.round(far / 25 + 3.2), Math.round(far / 20 + 3.6), Math.round(far / 15 + 4.4)];
+
 /** An errand as a job, for the delivery to count: the same paper the computer's jobs are written on. */
 export function errandJob(errand: Errand, marks?: [number, number, number]): Job {
   const kind = errand.kind ?? 'careful';
