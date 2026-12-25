@@ -12,6 +12,8 @@ export interface Best {
   /** The best figure it was done in, whatever it paid (`figureOf`); and for the ice, the best time by each way. An older record has neither. */
   figure?: number;
   ways?: Partial<Record<Way, number>>;
+  /** How many times it has been done. An older record does not say: once, then. */
+  times?: number;
 }
 export type Bests = Partial<Record<ValleyJobName, Best>>;
 
@@ -23,10 +25,11 @@ export function readBests(): Bests {
   try {
     const kept = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Record<string, Partial<Best> | null> | null;
     for (const { name } of VALLEY_JOBS) {
-      const { mark, paid, figure, ways } = kept?.[name] ?? {};
+      const { mark, paid, figure, ways, times } = kept?.[name] ?? {};
       if (!Number.isInteger(mark) || !fair(mark) || mark > 3 || !fair(paid)) continue;
       const best: Best = (out[name] = { mark, paid });
       if (fair(figure)) best.figure = figure;
+      if (Number.isInteger(times) && fair(times)) best.times = times;
       for (const [way] of WAYS) if (fair(ways?.[way])) (best.ways ??= {})[way] = ways[way];
     }
   } catch {
@@ -41,6 +44,8 @@ export function keepBests(bests: Bests): void {
     // (A browser that keeps nothing: they last as long as the page.)
   }
 }
+/** How many deliveries that makes in all: by this the further ones open (jobsList.ts, `after`). */
+export const doneIn = (bests: Bests): number => Object.values(bests).reduce((sum, best) => sum + (best.times ?? 1), 0);
 /** Whether this is better than what there was: by its mark, and then by what it paid. */
 export const better = (now: Best, was: Best | undefined): boolean => !was || now.mark < was.mark || (now.mark === was.mark && now.paid > was.paid);
 /** The better of two figures of a job: the shorter time, or the more of anything else. */
@@ -51,5 +56,5 @@ export const time = (seconds: number): string => {
   return `${Math.floor(tenths / 600)}:${((tenths % 600) / 10).toFixed(1).padStart(4, '0')}`;
 };
 /** A job's figure in words: what there is to beat when all its marks have been had. */
-export const figureOf = (kind: ValleyJob['kind'], figure: number): string =>
-  kind === 'clock' ? time(figure) : kind === 'careful' ? `${Math.round(figure * 100)}% whole` : kind === 'sideways' ? `${figure} clean ${figure === 1 ? 'slide' : 'slides'}` : `${figure} pots’ worth`;
+export const figureOf = ({ kind, unit }: Pick<ValleyJob, 'kind' | 'unit'>, figure: number): string =>
+  kind === 'clock' ? time(figure) : kind === 'careful' ? `${Math.round(figure * 100)}% ${unit ?? 'whole'}` : kind === 'sideways' ? `${figure} clean ${figure === 1 ? 'slide' : 'slides'}` : `${figure} pots’ worth`;

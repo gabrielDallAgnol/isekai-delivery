@@ -1,4 +1,4 @@
-import { BELL, KETTLE, SHARES, VALLEY_JOBS, type ValleyJob, type ValleyJobName } from '../valley/jobsList';
+import { SHARES, VALLEY_JOBS, type ValleyJob, type ValleyJobName } from '../valley/jobsList';
 import { clock } from '../valley/clock';
 import { JOBS, yen, type DecorName, type Job } from './goods';
 
@@ -13,23 +13,22 @@ export const OLD_TOWN = typeof location !== 'undefined' && new URLSearchParams(l
 const KEEPSAKES: Partial<Record<ValleyJobName, DecorName>> = { bowls: 'bowl', eel: 'lantern', umbrellas: 'sandals' };
 
 /** What a load is called among others, in the note at home. */
-const SHORT: Record<ValleyJobName, string> = { bowls: 'tea bowls', eel: 'grilled eel', umbrellas: 'umbrellas', market: 'making room at the market', ice: 'mountain ice' };
+const SHORT: Record<ValleyJobName, string> = { bowls: 'tea bowls', eel: 'grilled eel', umbrellas: 'umbrellas', market: 'making room at the market', ice: 'mountain ice', letter: 'a loud letter', candle: 'a lit lantern', storm: 'a storm', rake: 'raked sand', carp: 'the carp', eggs: 'soft eggs' };
 export const inShort = (name: ValleyJobName): string => SHORT[name];
 
 /** What it is, from where to where; what it pays; and what can go wrong with it. */
 function linesOf(job: ValleyJob): string[] {
-  return [`${job.load || 'No load'}, from ${job.from.called} to ${job.to.called}`, ...paysOf(job), RULES[job.kind]];
+  return [`${job.load || 'No load'}, from ${job.from.called} to ${job.to.called}`, ...paysOf(job), ...(job.kind === 'careful' || job.kind === 'trouble' ? [] : [RULES[job.kind]!])];
 }
-const RULES: Record<ValleyJob['kind'], string> = {
-  careful: 'Knocks break them, and so do the arches taken fast',
+const RULES: Partial<Record<ValleyJob['kind'], string>> = {
   sideways: 'Knocks cost you',
   clock: 'The clock starts with your wheels. Too late pays a fifth, and knocks cost you',
-  trouble: `A barrel is two pots, a cart five, a roof twelve. Be back over the river by the bell, at ${clock(BELL)}`,
 };
 function paysOf(job: ValleyJob): string[] {
-  if (job.kind === 'careful') return [`${yen(job.pays)} if nothing breaks; the best mark is before the kettle boils, at ${clock(KETTLE)}`];
+  if (job.kind === 'careful') return [`Up to ${yen(job.pays)}. ${job.rule}`];
   if (job.kind === 'sideways') return [`${yen(job.slide)} a clean slide, up to ${job.most}`, `${yen(job.pays)} for arriving`];
-  return job.marks!.map((mark, k) => `${job.words[k]}: ${job.kind === 'clock' ? `under ${clock(mark)}` : `${mark} pots’ worth`}, ${yen(job.pays * SHARES[k])}`);
+  const marks = job.marks!.map((mark, k) => `${job.words[k]}: ${job.kind === 'clock' ? `under ${clock(mark)}` : `${mark} pots’ worth`}, ${yen(job.pays * SHARES[k])}`);
+  return job.rule && job.kind === 'trouble' ? [...marks, job.rule] : marks;
 }
 
 export const WORK: Job[] = OLD_TOWN

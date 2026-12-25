@@ -72,6 +72,35 @@ const LOADS: Partial<Record<Load, () => THREE.BufferGeometry[]>> = {
     box(0xbfe6f2, 0.8, 0.52, 0.98, 0, 0.3, 0), box(0xeefafd, 0.62, 0.03, 0.8, 0, 0.565, 0), box(STRAW, 0.9, 0.34, 0.8, 0, 0.18, -0.1), box(0xb8923f, 0.96, 0.05, 0.86, 0, 0.35, -0.1),
     ...[-0.32, 0.12].map((z) => box(ROPE, 0.94, 0.6, 0.05, 0, 0.3, z)), box(ROPE, 0.05, 0.6, 1.02, 0, 0.3, 0),
   ],
+  // A long lacquered letter box with a red cord round it, far too fine for having nothing in it.
+  letter: () => [
+    box(0x2b1a18, 0.5, 0.2, 1.1, 0, 0.18, 0), box(0xd9a441, 0.53, 0.035, 1.13, 0, 0.25, 0), box(0x2b1a18, 0.52, 0.06, 1.12, 0, 0.3, 0), box(WOOD, 0.7, 0.07, 0.12, 0, 0.035, -0.36), box(WOOD, 0.7, 0.07, 0.12, 0, 0.035, 0.36),
+    box(RED, 0.56, 0.3, 0.07, 0, 0.19, 0), box(RED, 0.07, 0.3, 1.16, 0, 0.19, 0), box(RED, 0.3, 0.1, 0.1, -0.13, 0.4, 0, [0, 0, 0.45]), box(RED, 0.3, 0.1, 0.1, 0.13, 0.4, 0, [0, 0, -0.45]),
+  ],
+  // A tall lantern of paper in a frame, roped upright, and lit: its paper is as bright as this paint gets.
+  candle: () => [
+    box(DARK, 0.72, 0.08, 0.72, 0, 0.04, 0), box(0xffdf94, 0.5, 0.72, 0.5, 0, 0.46, 0), box(0xfff6cf, 0.52, 0.3, 0.3, 0, 0.36, 0), box(0xfff6cf, 0.3, 0.3, 0.52, 0, 0.36, 0),
+    ...[[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([x, z]) => box(DARK, 0.07, 0.84, 0.07, x * 0.27, 0.46, z * 0.27)),
+    ...[0.12, 0.6, 0.85].map((y) => box(DARK, 0.6, 0.05, 0.6, 0, y, 0)), round(DARK, 0.12, 0.56, 0.2, 0, 0.98, 0, 4, [0, Math.PI / 4, 0]), round(RED, 0.05, 0.05, 0.12, 0, 1.12, 0, 6),
+    ...[-0.62, 0.62].map((x) => box(ROPE, 0.75, 0.035, 0.035, x * 0.8, 0.42, 0, [0, 0, x > 0 ? -1.05 : 1.05])),
+  ],
+  // The head of a wide wooden rake with half its teeth, on what is left of its pole.
+  rake: () => [
+    box(WOOD, 1.25, 0.1, 0.12, 0, 0.3, 0.5), ...[-0.56, -0.42, -0.14, 0.28, 0.56].map((x) => box(DARK, 0.06, 0.34, 0.06, x, 0.14, 0.52)), round(WOOD, 0.035, 0.035, 1.5, 0, 0.33, -0.22, 6, [Math.PI / 2, 0, 0]), round(WOOD, 0.035, 0.035, 0.7, 0.32, 0.08, -0.4, 6, [Math.PI / 2, 0, 0.25]),
+    box(0x2f5f7f, 0.42, 0.16, 0.34, -0.32, 0.1, -0.35), box(ROPE, 0.2, 0.12, 0.09, 0, 0.36, 0.45), box(ROPE, 1, 0.05, 0.06, 0, 0.37, -0.3),
+  ],
+  // A shallow tub with its hoops, water to the brim, a wet cloth over half of it and a lily leaf.
+  carp: () => [
+    round(WOOD, 0.56, 0.5, 0.42, 0, 0.21, 0, 16), round(DARK, 0.575, 0.565, 0.05, 0, 0.33, 0, 16), round(DARK, 0.535, 0.53, 0.05, 0, 0.12, 0, 16), round(0x4f93a6, 0.5, 0.5, 0.02, 0, 0.425, 0, 16), round(0xb9dfe2, 0.2, 0.2, 0.01, 0.18, 0.44, 0.16, 10),
+    round(0x5d8a4a, 0.17, 0.17, 0.02, 0.24, 0.45, -0.16, 9), box(0x2f4f8f, 0.62, 0.04, 0.5, -0.26, 0.45, 0, [0, 0.2, 0]), box(ROPE, 1.2, 0.04, 0.06, 0, 0.2, 0.42), box(ROPE, 1.2, 0.04, 0.06, 0, 0.2, -0.42),
+  ],
+  // A round basket lined with straw, eggs to the top of it.
+  eggs: () => [
+    round(0xa8793f, 0.5, 0.38, 0.34, 0, 0.17, 0, 14), round(0x7a5528, 0.525, 0.5, 0.06, 0, 0.33, 0, 14), round(STRAW, 0.45, 0.45, 0.06, 0, 0.36, 0, 12),
+    ...[[0, 0], [0.24, 0], [-0.24, 0.02], [0.12, 0.21], [-0.12, 0.21], [0.12, -0.21], [-0.13, -0.2]].map(([x, z]) => piece(new THREE.SphereGeometry(0.105, 8, 6).scale(1, 1.25, 1), CREAM, x, 0.45, z, [0.3 * z * 4, 0, 0.3])),
+    ...[[0.06, 0.06], [-0.09, -0.04]].map(([x, z]) => piece(new THREE.SphereGeometry(0.105, 8, 6).scale(1, 1.25, 1), 0xe9d2b0, x, 0.58, z, [0.5, 0, 0.7])),
+    ...[0, Math.PI / 2].map((turn) => box(ROPE, 1.1, 0.04, 0.05, 0, 0.12, 0, [0, turn + 0.4, 0])),
+  ],
 };
 
 /** How wide and high the doorway is, and how far its door slides. */
