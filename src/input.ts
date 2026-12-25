@@ -30,6 +30,8 @@ const HOPS = 450;
 const PEDALS = ['GAS', 'BRAKE', 'DRIFT', 'NITRO'] as const;
 type Pedal = (typeof PEDALS)[number];
 
+/** How far the pedals stand off the foot of an upright page, CSS pixels: the speed dial is under them (car/dial.ts). */
+export const PEDALS_UP = 106;
 /** How far a thumb slides for full lock, in CSS pixels. */
 const FULL_LOCK = 95;
 
@@ -95,7 +97,7 @@ export class Input {
     if (this.pedals) return;
     const box = document.createElement('div');
     box.id = 'pedals';
-    box.style.cssText = 'position:fixed;right:14px;bottom:92px;z-index:20;display:flex;align-items:flex-end;gap:12px;user-select:none;-webkit-user-select:none;touch-action:none';
+    box.style.cssText = 'position:fixed;right:14px;bottom:12px;z-index:20;display:flex;align-items:flex-end;gap:12px;user-select:none;-webkit-user-select:none;touch-action:none';
     const rest = 'rgba(18,20,28,0.55)';
     const lit = 'rgba(214,150,52,0.8)';
     const pedal = (name: Pedal, small: string, width: number, height: number) => {
@@ -110,7 +112,7 @@ export class Input {
       el.append(words, less);
       return el;
     };
-    const els: Record<Pedal, HTMLElement> = { BRAKE: pedal('BRAKE', 'hold: reverse', 96, 84), GAS: pedal('GAS', '', 82, 122), DRIFT: pedal('DRIFT', 'tap and steer', 82, 50), NITRO: pedal('NITRO', '', 96, 50) };
+    const els: Record<Pedal, HTMLElement> = { BRAKE: pedal('BRAKE', 'hold: reverse', 96, 84), GAS: pedal('GAS', '', 82, 122), DRIFT: pedal('DRIFT', 'tap, hold: spin', 82, 50), NITRO: pedal('NITRO', '', 96, 50) };
     const show = () => {
       const down = this.pedalsDown();
       for (const name of PEDALS) els[name].style.background = down[name] ? lit : rest;
@@ -170,9 +172,9 @@ export class Input {
     document.body.appendChild(box);
     this.pedals = box;
     this.nitrous = this.has;
-    // (A phone on its side has no height to spare: 92 px up, the handbrake lay over the buttons at the top right. On a
+    // (A phone on its side has no height to spare: as far up as on an upright page, the handbrake lay over the buttons at the top right. On a
     // page wider than it is tall the pedals sit at the foot.)
-    const sit = () => (box.style.bottom = innerWidth >= innerHeight ? '12px' : '92px');
+    const sit = () => (box.style.bottom = innerWidth >= innerHeight ? '12px' : `${PEDALS_UP}px`);
     addEventListener('resize', sit, { signal: this.until });
     sit();
   }

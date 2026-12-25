@@ -70,13 +70,13 @@ export class Chase {
     // (A car that has been put somewhere else is stood behind at once: the camera does not fly there.)
     if (!this.view && Math.hypot(camera.position.x - drive.x, camera.position.z - drive.z) > 90) this.snap(drive.x, drive.z, drive.heading);
     const lag = 1 - Math.exp(-dt * 3.2);
-    let turn = drive.heading + drive.slip * 0.8 - this.behind;
+    let turn = drive.follow - this.behind;
     turn = Math.atan2(Math.sin(turn), Math.cos(turn));
     this.behind += turn * lag;
     // (On an upright phone the view is narrow: the camera stands further back and a little higher.)
     const tall = Math.min(1.9, Math.max(1, 1 / camera.aspect)) ** 0.85;
     // What the car is doing, eased: a camera that jumps with the pedal is a camera nobody can look through.
-    const going = Math.abs(drive.speed) / drive.top;
+    const going = drive.going / drive.top;
     this.pace += (Math.min(1.25, going) + (drive.burning ? 0.22 : 0) - this.pace) * Math.min(1, dt * 3);
     this.pull += (THREE.MathUtils.clamp(drive.lean.fore, -1.2, 1) - this.pull) * Math.min(1, dt * 4);
     this.clock = (this.clock + dt) % 1000;

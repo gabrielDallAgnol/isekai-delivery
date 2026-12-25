@@ -604,7 +604,7 @@ export async function startHouseLab(asks: URLSearchParams, change: (lab: string)
     if (mode === 'road') {
       // The camera sits behind the car and swings round after it, a little late.
       const lag = 1 - Math.exp(-dt * 3.2);
-      let turn = drive.heading + drive.slip * 0.8 - behind;
+      let turn = drive.follow - behind;
       turn = Math.atan2(Math.sin(turn), Math.cos(turn));
       behind += turn * lag;
       // On a tall screen (a phone held upright) the view is narrow, and the car would fill it: the camera stands

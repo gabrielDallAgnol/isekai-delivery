@@ -6,7 +6,7 @@ import { Rig, STEP, type Build } from './rig';
  * what a thumb or a key really does, all of it or none of it: a short tap of the handbrake a little before or after
  * the steering, a correction in the middle of a slide, the steering let go at the end of one, a street corner.
  */
-export type FeelName = 'starts' | 'soon' | 'keeps' | 'deep' | 'steers' | 'exit' | 'snap' | 'round' | 'corner' | 'fast' | 'drifted' | 'nudge' | 'steady';
+export type FeelName = 'starts' | 'soon' | 'keeps' | 'deep' | 'steers' | 'exit' | 'snap' | 'round' | 'corner' | 'fast' | 'drifted' | 'across' | 'spin' | 'after' | 'nudge' | 'steady';
 export interface FeelTest {
   name: FeelName;
   title: string;
@@ -28,6 +28,9 @@ export const FEELS: FeelTest[] = [
   { name: 'corner', title: 'Room for a street corner, on grip', unit: 'm', better: -1, digits: 1, says: 'A right angle at 50 km/h with the throttle held: how far down the old street it gets.' },
   { name: 'fast', title: 'Room for a right angle at 80 km/h, on grip', unit: 'm', better: -1, digits: 1, says: 'The same, faster.' },
   { name: 'drifted', title: 'Room for a right angle at 80 km/h, sliding', unit: 'm', better: -1, digits: 1, says: 'The same with a tap of the handbrake as the steering goes over.' },
+  { name: 'across', title: 'From one slide into the other', unit: 's', better: -1, digits: 2, says: 'The steering thrown over in a slide, with no second tap, until the tail is 20 degrees out the other side.' },
+  { name: 'spin', title: 'Right round, and driving on', unit: 's', better: -1, digits: 2, says: 'At 65 km/h, the handbrake held for 0.9 s with the steering over, then let go with the throttle down: until the car has gone all the way round and is in hand again.' },
+  { name: 'after', title: 'Speed left after going round', unit: '%', better: 1, digits: 0, says: 'Of what it had when the handbrake went up.' },
   { name: 'nudge', title: 'Turned by one tap of a key', unit: '°', better: -1, digits: 1, says: 'The steering held for a twelfth of a second, at 40 or at 110 km/h, whichever turns it more. Too much and it is nervous.' },
   { name: 'steady', title: 'Most the tail steps out on its own', unit: '°', better: -1, digits: 0, says: 'Full steering and throttle at 36 to 130 km/h, with no slide asked for.' },
 ];
@@ -140,6 +143,21 @@ export function feel(build: Build): Feel {
   out.corner = rightAngle(build, 50 / KMH, 0).far;
   out.fast = rightAngle(build, 80 / KMH, 0).far;
   out.drifted = rightAngle(build, 80 / KMH, 0.1).far;
+
+  const crossed: number[] = [];
+  for (const speed of SPEEDS) {
+    const rig = sliding(build, speed);
+    const side = Math.sign(rig.drive.slip);
+    crossed.push(rig.hold({ ...GO, steer: -1 }, 3, () => -side * deg(rig.drive.slip) < 20));
+  }
+  out.across = mean(crossed);
+  const round = at(build, 18);
+  const [nose, had] = [round.drive.heading, round.going];
+  round.hold({ ...GO, steer: 1, handbrake: 1 }, 0.9);
+  const rest = round.hold({ ...GO, steer: 1 }, 4, () => round.drive.round);
+  const whole = Math.abs(deg(round.drive.heading - nose)) > 270 && !round.drive.round;
+  out.spin = whole ? 0.9 + rest : Infinity;
+  out.after = whole ? (100 * round.going) / had : 0;
 
   out.nudge = Math.max(...[40, 110].map((speed) => {
     const tapped = at(build, speed / KMH);

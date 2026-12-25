@@ -9,7 +9,7 @@
 - It starts in a golden evening, for now. **dusk** turns that into the day and back, over about four seconds; `&hour=day` starts by day. **glow** leaves out the evening's glow alone, for a slow phone. See [The evening](#the-evening).
 - The button with a season's name on it goes on to the next one: spring, summer, autumn, winter, turning over about four seconds. It starts in summer; `&season=winter` starts elsewhere. See [The seasons](#the-seasons).
 - **from above** lifts the camera to look down on the town. **names** says what each building is.
-- Arrows or WASD: up to go, down to brake and then reverse, Space for the handbrake (tap it with the steering held to start a drift), Shift or N for nitro, R to be put back. On a phone the left thumb steers and the right thumb has four pedals: GAS; BRAKE (held at a standstill, it reverses); on top of GAS a smaller one, DRIFT, which is the handbrake (the thumb rolls up from GAS onto it and back); and on top of BRAKE, NITRO, which holds the gas down as well. A gamepad: left stick, the two triggers, A or the right bumper for the handbrake, B or X for nitro, Y to be put back. The car does nothing by itself (it used to drive on its own on a phone; the owner asked for this instead).
+- Arrows or WASD: up to go, down to brake and then reverse, Space for the handbrake (tap it with the steering held to start a drift, hold it to go right round), Shift or N for nitro, R to be put back. On a phone the left thumb steers and the right thumb has four pedals: GAS; BRAKE (held at a standstill, it reverses); on top of GAS a smaller one, DRIFT, which is the handbrake (the thumb rolls up from GAS onto it and back); and on top of BRAKE, NITRO, which holds the gas down as well. A gamepad: left stick, the two triggers, A or the right bumper for the handbrake, B or X for nitro, Y to be put back. The car does nothing by itself (it used to drive on its own on a phone; the owner asked for this instead).
 - The car is quick and can be drifted: see [Street handling](#street-handling). The dial shows its speed, its gear and how much nitro there is.
 - Most of the small things break when the car hits them, a shop's lean-to and a shed can be brought down, and paper screens tear: see [Things break](#things-break). `&proving` puts a yard of things to break in place of the town.
 - People live in it, on walkways along the two old roads: see [Walkways and people](#walkways-and-people). `&people=0` leaves them out, `&people=40` says how many there are, and `&standins` shows the figures drawn in code whatever the owner has drawn.
@@ -133,7 +133,7 @@ So the car had an **easy handling** unless asked otherwise, and the old tuning b
 - **Drifting fills the nitro.** Two and a half seconds of drift is about two thirds of the bar; going fast fills it too, slowly. A full bar burns for 3 s and takes the car to 177 km/h (212 with every part). (That is here and in `street.mjs`. In the garage's game nitro is a [part from the shop](garage.md#upgrades-better-plainly) in three sizes, and a car without it has no pedal, no bar and no burst. This is the middle size.)
 - **A wall is scraped, not hit.** Into a wall 15, 30 and 60 degrees off its line at 28 m/s with the throttle held, the car was doing 36, 32 and 23 m/s a second or two later.
 - **The camera shows it** (`src/world/chase.ts`). It drops and closes in as the car speeds up, the view widens from 54 to about 76 degrees, more on nitro, it hangs back a little under power, looks further ahead, and trembles near top speed (not for whoever has asked their machine for less motion). The speed lines go by the car's own top speed.
-- **A dial** (`src/car/dial.ts`): km/h, gear, revs and nitro. Bottom right, or bottom left where thumbs drive. The gears are for show and for a small dip in the pull at each change. **Flames** at the back while nitro burns (`src/car/flames.ts`).
+- **A dial and a steering wheel** (`src/car/dial.ts`). The dial: km/h, gear, revs and nitro, at the foot of the page in the middle. The wheel, on the right, shows how far over the hands have the steering (not the road wheels, which the car works by itself in a slide); over the pedals on an upright phone, beside them on one on its side. The gears are for show and for a small dip in the pull at each change. **Flames** at the back while nitro burns (`src/car/flames.ts`).
 
 `node --experimental-strip-types --no-warnings scripts/runs/street.mjs` measures all of that in a second, with no page:
 
@@ -155,13 +155,23 @@ So the car had an **easy handling** unless asked otherwise, and the old tuning b
 |---|---|
 | The handbrake had to be held an eighth of a second **with** the steering already well over. A quick tap, or one just before the steering, started nothing | Any tap asks for a slide, and the asking stands for 0.3 s, so the steering may come before, with or after it. A short tap starts the same slide as a long one (`ASKS`, `SWINGS_IN`) |
 | A thumb that came off GAS and tapped DRIFT, as the pedal itself says to, had let the throttle go, and nothing slides without it | Within 0.45 s of leaving GAS it is still on it (`HOPS`, `src/input.ts`) |
-| The steering let go for 0.12 s, or held the other way for 0.3 s, or any lift of the throttle, ended it | 0.35 s, 0.6 s and 0.45 s (`LETS_GO`, `TURNS_BACK`, `LIFTS`): a correction is not the end |
+| The steering let go for 0.12 s, or held the other way for 0.3 s, or any lift of the throttle, ended it | 0.35 s let go or 0.45 s lifted (`LETS_GO`, `LIFTS`): a correction is not the end. Held the other way, it does not end at all: see [Across, and right round](#across-and-right-round) |
 | The other way only ended it | Steering says how deep: right in about 31 degrees, let go about 21, half way out about 14, and it widens the line |
 | The tyres took hold again all at once, and threw the car straight | They take hold over 0.4 s (`TAKES_HOLD`); steer in again before that and it slides on |
 | A slide swung out to 47 degrees and back to 20 before it settled | It is steadied at its angle, and never deeper than 48 whatever the parts and the ECU say (`STEADIES`, `EASY_DEEPEST`) |
 | A slide thrown over to the other side was still taken for the old one, and ended | Each tap says anew which way |
 | On grip, hard cornering hung the tail out 5 to 7 degrees, which was taken for the start of a spin: the wheels were turned straight and the power cut, in the middle of the bend | That much is let be (`EASY_HANGS`) |
 | The engine pushed on in a tight bend, so a stronger engine ran wider | With the wheel far over it pushes only so hard, whatever is bolted on (`BEND_PUSH`) |
+
+##### Across, and right round
+
+25 December 2026, later again. The owner: "to be able to start going to the other side if I'm to fast during drift I can only do by pressing drift again", and "I cannot do a 360 middle drift or do a drift with the car backwards to then go forward again". And: "I want to feel natural, in a similar way people do in real life." So neither is a trick with a button of its own. Both come of what the hands do:
+
+- **Across.** The steering held right over the other way for longer than a correction (0.35 s, `CROSSES`) swings the car through straight and into a slide to that side, as a driver throws its weight over. No second tap. Let go on the way across, and it is over.
+- **Right round.** The handbrake locks the rear wheels for as long as it is held, with the clutch down. Past 0.36 s with the steering over (`FREE_AFTER`) nothing steadies the tail any more, and the car goes on turning while it travels the way it was going, sideways, backwards and round. What it is let go at is what the driver has: with the throttle down, a tail within 98 degrees is caught into a slide (`CATCHES`); past that the turn carries on through backwards to the front, or steering the other way brings the nose back the way it came. With the throttle up nothing is caught.
+- **What it costs.** Four sliding tyres scrub speed off: about a quarter of it for one turn at 65 km/h. A car that runs out of way stops turning (`ROUND_FADES`).
+- **A tap is still a tap.** Held for 0.35 s or less it is the same slide as before, to the degree.
+- **The camera and the valley's map** follow the way the car is going while it turns, not its nose (`follow`).
 
 The pattern is the one [other games were seen to use](research/real-places-and-games.md#1-drifting-on-a-mountain-road): one clear trigger, then a state of its own in which the steering places the car and does not spin it.
 
