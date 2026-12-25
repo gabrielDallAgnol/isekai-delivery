@@ -96,8 +96,8 @@ export function bars(f: Fitted): Array<[string, number]> {
     ['Go', t.push * (f.boost ? 0.35 + 0.65 * f.boost.full : 1) * t.top ** 0.5],
     ['Grip', (t.front + t.rear) / 2],
     ['Turn', t.turnIn * t.quick ** 0.35 * (t.front / t.rear) ** 0.7],
-    // (Half as much again to hold a slide with is a slide about an eighth deeper: measured, docs/bench.md.)
-    ['Slide', t.hold ** 0.35 * t.handbrake ** 0.4 * (t.front / t.rear)],
+    // (Half as much again to hold a slide with is a slide about a quarter deeper: measured, docs/bench.md.)
+    ['Slide', t.hold ** 0.5 * t.handbrake ** 0.4 * (t.front / t.rear)],
     ['Stop', t.brakes],
     ['Load', (1 / f.cargo) ** 0.7],
   ];

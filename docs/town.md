@@ -128,8 +128,8 @@ So the car had an **easy handling** unless asked otherwise, and the old tuning b
 25 December 2026. The owner asked for "the game feeling in terms of driving to be more like a nfs game", and said the town's space did not help. Street handling takes the easy handling's place (in the code and in what is saved it is still `easy`). It is an arcade car, and not a real one: far more grip than a dirt road has, all four wheels pulling, a slide that one tap starts and the steering keeps, and nitro.
 
 - **It is quick.** 100 km/h in 3.9 s and 140 km/h at most, where it was 72 km/h. With every part bolted on, 2.1 s and 166 km/h.
-- **It holds its line.** With no slide asked for, full lock at any speed never put the tail out more than 8 degrees. Below about 60 km/h the steering is held to about 50 degrees of turn a second: the tyres could hold more, but a tap of a key then put the car across the road.
-- **A drift is started with a tap.** Steer and tap the handbrake (Space, or roll the thumb up from GAS onto DRIFT and back). The slide goes on by itself, at 22 to 41 degrees, for as long as the throttle is down and the steering is held in. It turns the car half as far again as grip does and costs almost no speed. Let the steering go, or hold it the other way, or lift, and the car is straight in half a second. Brushing the pedal for less than an eighth of a second starts nothing.
+- **It holds its line.** With no slide asked for, full lock at any speed never put the tail out more than 10 degrees. Below about 50 km/h the steering is held to about 80 degrees of turn a second: the tyres could hold more, but a tap of a key then put the car across the road.
+- **A drift is started with a tap.** Steer and tap the handbrake (Space, or roll the thumb up from GAS onto DRIFT and back). The slide goes on by itself, at about 30 degrees, for as long as the throttle is down. It turns the car half as far again as grip does and costs little speed. See [A tap is a drift](#a-tap-is-a-drift).
 - **Drifting fills the nitro.** Two and a half seconds of drift is about two thirds of the bar; going fast fills it too, slowly. A full bar burns for 3 s and takes the car to 177 km/h (212 with every part). (That is here and in `street.mjs`. In the garage's game nitro is a [part from the shop](garage.md#upgrades-better-plainly) in three sizes, and a car without it has no pedal, no bar and no burst. This is the middle size.)
 - **A wall is scraped, not hit.** Into a wall 15, 30 and 60 degrees off its line at 28 m/s with the throttle held, the car was doing 36, 32 and 23 m/s a second or two later.
 - **The camera shows it** (`src/world/chase.ts`). It drops and closes in as the car speeds up, the view widens from 54 to about 76 degrees, more on nitro, it hangs back a little under power, looks further ahead, and trembles near top speed (not for whoever has asked their machine for less motion). The speed lines go by the car's own top speed.
@@ -142,12 +142,30 @@ So the car had an **easy handling** unless asked otherwise, and the old tuning b
 | 0 to 100 km/h; at most; with nitro | 3.9 s; 140 km/h; 177 km/h |
 | The same with every part | 2.1 s; 166 km/h; 212 km/h |
 | Braking from 140 km/h | 2.4 s, 47 m |
-| Circle on full lock from 10, 20, 30 and 36 m/s | 18, 35, 58 and 79 m radius |
-| 0.3 s of handbrake at 18 m/s, steering held: turned in 2.5 s | 147 degrees (96 on grip); the tail out 28 to 34; never under 18.4 m/s |
-| Straight again once let go | 0.5 s |
-| One slide straight into another | 39 degrees one way to 48 the other |
+| Circle on full lock from 10, 20, 30 and 36 m/s | 11, 27, 57 and 75 m radius |
+| A tap (0.06 s) of handbrake at 18 m/s, steering held: turned in 2.5 s | 147 degrees; the tail out 30 to 31; never under 18.1 m/s |
+| Straight again once let go | 0.7 s |
+| One slide straight into another | 31 degrees one way to 31 the other |
 
-The clumsy driver of the table above, down the real pass, with the handling before and now (the same run on both):
+#### A tap is a drift
+
+25 December 2026, later. The owner: "when I tap to drift and go sideways the car come back straight. Some time it does not turn properly." Both were true, and are measured in [bench.md](bench.md#the-handling-the-same-evening). Why, and what was done:
+
+| What was wrong | What it does now |
+|---|---|
+| The handbrake had to be held an eighth of a second **with** the steering already well over. A quick tap, or one just before the steering, started nothing | Any tap asks for a slide, and the asking stands for 0.3 s, so the steering may come before, with or after it. A short tap starts the same slide as a long one (`ASKS`, `SWINGS_IN`) |
+| A thumb that came off GAS and tapped DRIFT, as the pedal itself says to, had let the throttle go, and nothing slides without it | Within 0.45 s of leaving GAS it is still on it (`HOPS`, `src/input.ts`) |
+| The steering let go for 0.12 s, or held the other way for 0.3 s, or any lift of the throttle, ended it | 0.35 s, 0.6 s and 0.45 s (`LETS_GO`, `TURNS_BACK`, `LIFTS`): a correction is not the end |
+| The other way only ended it | Steering says how deep: right in about 31 degrees, let go about 21, half way out about 14, and it widens the line |
+| The tyres took hold again all at once, and threw the car straight | They take hold over 0.4 s (`TAKES_HOLD`); steer in again before that and it slides on |
+| A slide swung out to 47 degrees and back to 20 before it settled | It is steadied at its angle, and never deeper than 48 whatever the parts and the ECU say (`STEADIES`, `EASY_DEEPEST`) |
+| A slide thrown over to the other side was still taken for the old one, and ended | Each tap says anew which way |
+| On grip, hard cornering hung the tail out 5 to 7 degrees, which was taken for the start of a spin: the wheels were turned straight and the power cut, in the middle of the bend | That much is let be (`EASY_HANGS`) |
+| The engine pushed on in a tight bend, so a stronger engine ran wider | With the wheel far over it pushes only so hard, whatever is bolted on (`BEND_PUSH`) |
+
+The pattern is the one [other games were seen to use](research/real-places-and-games.md#1-drifting-on-a-mountain-road): one clear trigger, then a state of its own in which the steering places the car and does not spin it.
+
+The clumsy driver of the table above, down the real pass, with the handling before and now (the same run on both; since the pass and the handling have changed, he now hits 4, 5, 4 and 11 things, where just before this change he hit 3, 5, 4 and 16, and reaches the foot each time):
 
 | | Easy handling, just before | Street handling |
 |---|---|---|

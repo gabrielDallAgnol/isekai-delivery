@@ -10,9 +10,11 @@ There is a test bench that drives the game's real cars with no world built. Use 
 |---|---|
 | How fast is each car, found and with parts | `npm run bench -- cars` |
 | What is each part worth, and is one too weak | `npm run bench -- parts` |
+| Does the car do what the hands asked: slides started, kept and ended, corners, with every part and ECU preset | `npm run bench -- handling` |
 | How long does each job take, and which marks are fair | `npm run bench -- jobs` |
 | Look at it, compare two cars, try numbers, drive the road | `npm run dev`, then `/?bench` |
 | Does the bench still agree with the real game | the line at the top of `scripts/runs/bench_check.js` |
+| Does a tap start a slide in the game itself, by keys and by thumb | the line at the top of `scripts/runs/tap.js` |
 | Street handling on open ground | `node --experimental-strip-types --no-warnings scripts/runs/street.mjs` |
 
 - How it measures, and what it cannot know: [docs/bench.md](docs/bench.md).

@@ -25,6 +25,8 @@ export interface DriveInput {
   keys?: boolean;
 }
 
+/** A thumb off the accelerator and down on the handbrake within this long (milliseconds) has hopped across, and is still on the accelerator. */
+const HOPS = 450;
 const PEDALS = ['GAS', 'BRAKE', 'DRIFT', 'NITRO'] as const;
 type Pedal = (typeof PEDALS)[number];
 
@@ -39,6 +41,8 @@ export class Input {
   private keys = new Set<string>();
   private steerTouch: { id: number; from: number; now: number } | null = null;
   /** Each thumb that is down on the pedals: the accelerator or brake it has, and whether it is on the handbrake or the nitro. */
+  /** When a thumb last came off the accelerator, milliseconds. */
+  private gasUp = -Infinity;
   private thumbs = new Map<number, { foot: 'GAS' | 'BRAKE' | null; on: 'DRIFT' | 'NITRO' | null }>();
   private resetAsked = false;
   private pedals: HTMLElement | null = null;
@@ -138,13 +142,17 @@ export class Input {
       const el = els[name];
       el.addEventListener('pointerdown', (e) => {
         this.touching = true;
-        this.thumbs.set(e.pointerId, name === 'DRIFT' || name === 'NITRO' ? { foot: null, on: name } : { foot: name, on: null });
+        // (A thumb that hops from the accelerator to the handbrake means to go on driving, the same as one that rolls up to it.)
+        const hopped = name === 'DRIFT' && performance.now() - this.gasUp < HOPS;
+        this.thumbs.set(e.pointerId, name === 'DRIFT' || name === 'NITRO' ? { foot: hopped ? 'GAS' : null, on: name } : { foot: name, on: null });
         el.setPointerCapture(e.pointerId);
         show();
         e.preventDefault();
       });
       el.addEventListener('pointermove', place);
       const up = (e: PointerEvent) => {
+        const thumb = this.thumbs.get(e.pointerId);
+        if (thumb?.foot === 'GAS' && !thumb.on) this.gasUp = performance.now();
         if (this.thumbs.delete(e.pointerId)) show();
       };
       el.addEventListener('pointerup', up);
@@ -174,7 +182,7 @@ export class Input {
     const down = { GAS: false, BRAKE: false, DRIFT: false, NITRO: false };
     for (const thumb of this.thumbs.values()) {
       if (thumb.on) down[thumb.on] = true;
-      // (A thumb on the handbrake alone is not on the accelerator: only one that came up from it. Nitro is nothing without it, so that goes down with it.)
+      // (A thumb on the handbrake alone is not on the accelerator: only one that came from it, rolling up or hopping across. Nitro is nothing without it, so that goes down with it.)
       if (thumb.foot) down[thumb.foot] = true;
       else if (thumb.on === 'NITRO') down.GAS = true;
     }

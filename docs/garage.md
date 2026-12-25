@@ -156,16 +156,16 @@ Nine kinds, three stages each, from ¥3,000 to ¥58,000; the best of everything 
 
 The bottle lies in the boot, which opens when nitro is chosen. Its place in the garage is the floor at the rack's left end, because the shelves are full. Its picture is a stand-in drawn in code until [prompt 9](#9-the-nitro-bottle) is drawn.
 
-**The differential and the turbo were made stronger the same day**, because the [test bench](bench.md) said that neither was worth its price. The three differentials now deepen a slide by 6, 10 and 14% (they were 2, 4 and 6), and the three turbos shorten 60 to 120 km/h by 18, 34 and 47% (9, 17 and 26).
+**The differential and the turbo were made stronger the same day**, because the [test bench](bench.md) said that neither was worth its price. The three differentials now deepen a slide by 13, 18 and 26% (they were 2, 4 and 6; street handling was [changed again](town.md#a-tap-is-a-drift) since, which doubled it), and the three turbos shorten 60 to 120 km/h by 18, 34 and 47% (9, 17 and 26).
 
 Measured on flat, open ground with the same hands on the same pedals:
 
 | | 10 to 18 m/s | Stops from 15 m/s | Nose comes round in 0.6 s | Slide with half the steering | Radius of a full slide | A knock reaching the load |
 |---|---|---|---|---|---|---|
-| **Street handling**, as it came | 1.0 s | 6.8 m | 30° | 17° | 12.1 m | 100% |
-| Everything at stage 1 | 0.8 s | 6.2 m | 33° | 20° | 11.3 m | 88% |
-| Everything at stage 2 | 0.6 s | 5.7 m | 37° | 22° | 10.6 m | 75% |
-| Everything at stage 3 | 0.5 s | 5.1 m | 41° | 25° | 9.7 m | 62% |
+| **Street handling**, as it came | 1.0 s | 6.8 m | 35° | 26° | 11.4 m | 100% |
+| Everything at stage 1 | 0.8 s | 6.2 m | 38° | 31° | 10.7 m | 88% |
+| Everything at stage 2 | 0.6 s | 5.7 m | 42° | 33° | 10.2 m | 75% |
+| Everything at stage 3 | 0.5 s | 5.1 m | 45° | 35° | 9.5 m | 62% |
 | **Drift handling**, as it came | 1.7 s | 13.2 m | 18° | 22° | 8.2 m | 100% |
 | Everything at stage 3 | 1.0 s | 10.1 m | 25° | 31° | 3.7 m | 62% |
 
@@ -189,13 +189,15 @@ What the presets do to the best car, in street handling:
 
 | Preset | Slide with half the steering | Radius of a full slide | 10 to 18 m/s | A knock reaching the load |
 |---|---|---|---|---|
-| Workshop | 25° | 9.7 m | 0.5 s | 62% |
-| On rails | 19° | 11.7 m | 0.5 s | 76% |
-| Sideways | 31° | 9.7 m | 0.5 s | 62% |
-| Long slide | 36° | 9.3 m | 0.5 s | 50% |
-| Carrying eggs | 25° | 9.4 m | 0.6 s | 37% |
-| Hairpins | 27° | 9.2 m | 0.5 s | 94% |
-| Wet night | 21° | 9.9 m | 0.6 s | 50% |
+| Workshop | 35° | 9.5 m | 0.5 s | 62% |
+| On rails | 28° | 10.2 m | 0.5 s | 76% |
+| Sideways | 39° | 10.1 m | 0.5 s | 62% |
+| Long slide | 42° | 9.8 m | 0.5 s | 50% |
+| Carrying eggs | 35° | 9.3 m | 0.6 s | 37% |
+| Hairpins | 37° | 9.4 m | 0.5 s | 94% |
+| Wet night | 31° | 9.5 m | 0.6 s | 50% |
+
+(In street handling a slide past 36 degrees deepens by less than half as much for the asking, and stops at 48. What each part and preset does to starting, keeping and ending a slide, and to a corner on grip, is `npm run bench -- handling`.)
 
 ### The one change to `src/car/labDrive.ts`
 

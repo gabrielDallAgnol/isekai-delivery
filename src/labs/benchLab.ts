@@ -4,18 +4,19 @@ import { HEAT, kindNamed, KINDS, type KindName, type Stage } from '../garage/goo
 import { PRESETS } from '../garage/tuning';
 import { drive, SKILLS, skillNamed, type Run, type SkillName, type Trace } from '../bench/driver';
 import { KMH, measure, MEASURES, type Pad } from '../bench/pad';
-import { earns, forgetRating, gain, jobsReport, marksFrom, MEANT_FOR, partsReport, priceAt, rate, SHAKE, type JobRow, type PartsReport, type Slowly } from '../bench/reports';
+import { earns, forgetRating, gain, handlingReport, jobsReport, marksFrom, MEANT_FOR, partsReport, priceAt, rate, SHAKE, type HandlingRow, type JobRow, type PartsReport, type Slowly } from '../bench/reports';
 import { allAt, type Build } from '../bench/rig';
 import { RATED, routeNamed, WORK, type Route } from '../bench/roads';
+import { FEELS, type FeelTest } from '../bench/handling';
 import { drawLines, valueAt } from '../bench/page/chart';
 import { LOOK, note, plus, safe, secs, yen } from '../bench/page/look';
 import { drawMap, whole, type View } from '../bench/page/map';
 import { driveIt, type Own } from '../bench/page/own';
 
 /**
- * The test bench's page (`?bench`, docs/bench.md). Three questions, a tab each: which of two cars is quicker and
- * where on the road (Drive), what each part is worth and what a change to it would do (Parts), and how long a job
- * takes and what its marks should be (Missions). Everything it shows is worked out here in the page, from the game's
+ * The test bench's page (`?bench`, docs/bench.md). Four questions, a tab each: which of two cars is quicker and
+ * where on the road (Drive), what each part is worth and what a change to it would do (Parts), whether the car does
+ * what the hands asked (Handling), and how long a job takes and what its marks should be (Missions). Everything it shows is worked out here in the page, from the game's
  * own numbers, by src/bench/.
  */
 interface Side {
@@ -39,7 +40,7 @@ interface State {
   own: Array<Own & { road: string; car: string }>;
 }
 const SAVE = 'isekai-bench';
-const TABS = [['drive', 'Drive'], ['parts', 'Parts'], ['missions', 'Missions']] as const;
+const TABS = [['drive', 'Drive'], ['parts', 'Parts'], ['handling', 'Handling'], ['missions', 'Missions']] as const;
 const WORDS: Record<keyof Tune | 'cargo' | 'idle' | 'full' | 'lag' | 'lasts' | 'shove' | 'reach' | 'price', string> = {
   front: 'Front grip', rear: 'Rear grip', push: 'Engine push', top: 'Top speed', coast: 'Engine braking', settles: 'How fast weight settles', hold: 'Depth of a slide', turnIn: 'How far it turns', quick: 'How fast it answers', brakes: 'Brakes', balance: 'Brake share, front', handbrake: 'Handbrake',
   cargo: 'Knock reaching the load', idle: 'Push before boost', full: 'Push on full boost', lag: 'Seconds to wake', lasts: 'Seconds a tank burns', shove: 'Push while it burns', reach: 'Top speed while it burns', price: 'Price, yen',
@@ -421,6 +422,37 @@ export function startBenchLab(): void {
     return `${kindNamed(kind)!.title} ${stage} (${kindNamed(kind)!.stages[Number(stage) - 1].title}), ${field}: ${theirs.get(name)} -> ${v}`;
   }).join('\n'));
 
+  // ---- Handling.
+  tabs.handling.innerHTML = '<section class="band sea" style="padding-top:clamp(16px,2vw,24px)"><div class="stackd" data-answers></div></section><section class="band"><div class="stackd" data-feels></div></section>';
+  let feels: HandlingRow[] | null = null;
+  let feelsOf = '';
+  /** How many per cent better a car is at one of these than the car as found; a matter of taste is neither. */
+  const kinder = (f: FeelTest, was: number, is: number) => (!f.better || !was || !Number.isFinite(was + is) ? 0 : (is / was - 1) * 100 * f.better);
+  const drawHandling = () => {
+    if (!feels) return;
+    const found = feels[0].feel;
+    const weakest = [...feels].sort((a, b) => Math.min(a.feel.starts, a.feel.keeps) - Math.min(b.feel.starts, b.feel.keeps))[0];
+    const low = Math.min(weakest.feel.starts, weakest.feel.keeps);
+    inTab('handling', 'answers').innerHTML = `<h2>${low >= 90 ? 'It slides when asked, and keeps sliding, whatever is bolted on' : low >= 70 ? `Mostly it slides when asked. Weakest: ${safe(weakest.title.toLowerCase())}` : `It often does not slide when asked. Worst: ${safe(weakest.title.toLowerCase())}`}</h2>
+      <p>The car as found, driven with keys: all of the steering or none of it.</p>
+      <div>${FEELS.map((f) => `<div class="row" style="justify-content:space-between;gap:12px;padding-block:8px;border-bottom:1px solid var(--line, currentColor)"><span style="flex:1 1 240px">${f.title}<br><span class="small">${safe(f.says)}</span></span><strong class="num">${found[f.name].toFixed(f.digits)}${f.unit === '°' || f.unit === '%' || f.unit === '°/s' ? '' : ' '}${f.unit}</strong></div>`).join('')}</div>`;
+    inTab('handling', 'feels').innerHTML = `<h3>What the parts and the ECU do to it</h3><p class="small">Blue is better than the car as found and the other colour is worse, by more than 3%. Plain is the same, or a matter of taste.</p>
+      <div class="scroll"><table style="min-width:1120px"><tr><th>Car</th>${FEELS.map((f) => `<th>${f.title}, ${f.unit}</th>`).join('')}</tr>${feels.map((r) => `<tr><td>${safe(r.title)}</td>${FEELS.map((f) => {
+        const by = kinder(f, found[f.name], r.feel[f.name]);
+        return `<td class="cell"${Math.abs(by) < 3 ? '' : ` style="background:color-mix(in oklab,var(--${by > 0 ? 'a' : 'b'}) ${Math.round(Math.min(45, 6 + Math.abs(by)))}%,var(--land))"`}>${r.feel[f.name].toFixed(f.digits)}</td>`;
+      }).join('')}</tr>`).join('')}</table></div>`;
+  };
+  const rehandling = () => {
+    if (feels && feelsOf === triesNow()) return drawHandling();
+    inTab('handling', 'answers').innerHTML = waits('Tapping, steering and letting go, in every car.');
+    inTab('handling', 'feels').innerHTML = '';
+    const mineIs = triesNow();
+    slowly('handling', handlingReport(CARS[0].name), (share) => tabs.handling.querySelectorAll<HTMLElement>('.progress i').forEach((i) => (i.style.width = `${share * 100}%`)), (it) => {
+      [feels, feelsOf] = [it, mineIs];
+      drawHandling();
+    });
+  };
+
   // ---- Missions.
   tabs.missions.innerHTML = '<section class="band sea" style="padding-top:clamp(16px,2vw,24px)"><div class="stackd" data-clock></div></section><section class="band"><div class="stackd" data-jobs></div></section>';
   let jobs: JobRow[] | null = null;
@@ -499,6 +531,7 @@ export function startBenchLab(): void {
     root.querySelectorAll('nav a').forEach((a) => (a.getAttribute('href') === `#${at}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
     if (at === 'drive') redrive();
     else if (at === 'parts') reparts();
+    else if (at === 'handling') rehandling();
     else remissions();
   };
   addEventListener('hashchange', show);
