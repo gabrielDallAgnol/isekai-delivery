@@ -141,7 +141,7 @@ Nine kinds, three stages each, from ¥3,000 to ¥58,000; the best of everything 
 | Turbo | Small, middling, big | A shove that wakes after a moment, and a little top speed |
 | Brakes | Pads, discs, calipers | Stops shorter |
 | Suspension | Dampers, matched springs, coilovers | Flatter, and kinder to the load |
-| Differential | Tightened, plate, two-way | A deeper, steadier slide, and a better pull out of the bend |
+| Differential | Tightened, plate, two-way | A slide that can go deeper, and a better pull out of the bend |
 | Steering | Bushes, quick rack, rally rack | Answers sooner, turns further |
 | Weight | Back seat out, stripped, light panels | A little of everything |
 | Nitro | Small bottle, big bottle, twin bottles | The burst at the top of the stick (Shift on keys). **The car as found has none** |
@@ -197,7 +197,7 @@ What the presets do to the best car, in street handling:
 | Hairpins | 37° | 9.4 m | 0.5 s | 94% |
 | Wet night | 31° | 9.5 m | 0.6 s | 50% |
 
-(In street handling a slide past 36 degrees deepens by less than half as much for the asking, and stops at 48. What each part and preset does to starting, keeping and ending a slide, and to a corner on grip, is `npm run bench -- handling`.)
+(Those are from when a slide was held at its angle. In street handling the tail is now [free](town.md#a-free-tail), and what is set here is how far out it can be let go: 45 degrees as found, 62 at most. What each part and preset does to starting, keeping and ending a slide, and to a corner on grip, is `npm run bench -- handling`.)
 
 ### The one change to `src/car/labDrive.ts`
 

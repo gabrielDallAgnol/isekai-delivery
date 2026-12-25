@@ -192,16 +192,26 @@ const SWINGS_IN = 5;
 /** (How far ahead it looks at where the tail is swinging to, seconds.) */
 const SWINGS_ON = 0.15;
 const SWUNG = (22 * Math.PI) / 180;
-/** The slide it settles to with the steering let go, and how much deeper or shallower it is with the steering held right in or right out. */
+/** The slide the kick goes for, and the one a car that has been right round is caught into: it is closed on this fast (a second). */
 const EASY_HELD = (21 * Math.PI) / 180;
-const EASY_SWING = (12 * Math.PI) / 180;
-/** However it is tuned: past the first of these it deepens by less than half as much for the asking, and past the second not at all. */
-const EASY_DEEP = (36 * Math.PI) / 180;
-const EASY_DEEPEST = (48 * Math.PI) / 180;
-/** And a hand no real car has steadies it there, so that it does not swing far past and back: this hard, toward closing what it is off by this fast (a second), and never faster than so many radians a second. */
-const STEADIES = 7;
 const CLOSES = 4;
-const CLOSES_MOST = 1.6;
+/**
+ * From there the tail is free. No angle is held: the steering pushes it further out or brings it in, and how far it has
+ * got is the driver's doing. The front wheels follow the way the car is going, as they do in a driver's loose hands,
+ * and are turned from there by this much of what the tyres can use (WHEELS); the hands push the tail this hard with the
+ * throttle down, and by the second number of it with the throttle up (HANDS, HANDS_LIFTED; radians a second, each
+ * second). The tyres pull it back in, the more the further out it is (PULLS_IN), and it loses its swing (SWING_FADES),
+ * both a second.
+ */
+const WHEELS = 0.8;
+const HANDS = 5;
+const HANDS_LIFTED = 0.3;
+const PULLS_IN = 2;
+const SWING_FADES = 5;
+/** And only very far out is there anything to lean on, so that the steering held right in does not spin it: past this it is pushed back this hard. (The handbrake held is the way right round.) */
+const LEANS_FROM = (45 * Math.PI) / 180;
+const LEANS_MOST = (62 * Math.PI) / 180;
+const LEANS = 12;
 /**
  * The slide goes on until the driver has clearly done with it, and not at the first correction: the steering let go,
  * or the throttle lifted, each for this long (seconds). Or the car is slow. Held right over the other way for longer
@@ -234,16 +244,33 @@ const ROUND_DIES = 0.9;
 const CATCHES = (98 * Math.PI) / 180;
 const CAUGHT = (42 * Math.PI) / 180;
 /** All four tyres are sliding, on dirt: their grip then, as a share of the drift tuning's; and how much of what they scrub off is given back with the throttle down. */
-const ROUND_GRIP = 0.72;
+const ROUND_GRIP = 1.45;
 const ROUND_CARRY = 0.12;
 /** A car that is running out of way stops turning too: it turns ever less between these speeds. */
 const ROUND_FADES = [1.5, 9];
 /** It is over when the car has all but stopped. */
 const ROUND_ENDS = 2.5;
+/**
+ * Holding the road, the car stops turning when the hands do. By its tyres alone it went on for most of a second after
+ * the steering was let go, and 25 degrees further, which feels like a floor with no friction. So what it turns beyond
+ * what is asked is taken off it, this much of it a second. A little steering (ASKS_ALL of the way over) asks for all
+ * the turning the tyres can give (TURNS_G, metres a second, each second), so a bend that is being steered is left alone.
+ */
+const STOPS_TURNING = 14;
+const ASKS_ALL = 0.4;
+const TURNS_G = 18;
 /** In a slide the car is pushed on along the way it is going, up to this hard, so that it costs little speed: metres a second, each second. */
 const CARRY = 11;
-/** And its path is drawn round into the turn, this hard, the more with the steering held in: a slide has to get the car round a bend that grip alone would not, or nobody would slide. */
-const DRAWN = 11;
+/** And its path is drawn round into the turn, this hard, the more the further out the tail is: a slide has to get the car round a bend that grip alone would not, or nobody would slide. */
+const DRAWN = 9;
+/**
+ * What it costs: tyres going sideways bite, and a car that changes its way for nothing feels as if it were on ice. So
+ * the slide takes this much off it, by how far out the tail is (metres a second, each second, if it were side on),
+ * between these speeds. It is still the quicker way round a bend, and the slower way out of it.
+ */
+const SCRUBS = 3;
+const SCRUBS_FROM = 7;
+const SCRUBS_FULL = 15;
 /** How much of what a part adds to the push reaches the road, and to the top speed: less of the one and more of the other, since here there is grip to spare and road to use it on. */
 const PARTS_PUSH = 0.65;
 const PARTS_TOP = 1.5;
@@ -724,18 +751,19 @@ export class LabDrive {
     const powered = Math.max(this.gas, handbrake);
     // (In street handling the handbrake does not deepen the slide.)
     const deeper = easy ? 0 : handbrake * DEEPER;
-    // (In a street slide the steering says how deep, all the way from right out to right in. A slide thrown over to
-    // the other side goes through nought on its way there; and with none asked for, a hard bend may hang the tail out.)
-    const deep = this.latched ? (-way === this.slideWay ? EASY_HELD + EASY_SWING * into : -EASY_HELD) : EASY_HANGS * Math.max(0, into);
-    const hung = this.tune.hold /* PARTS */ * deep;
-    const settle = easy ? Math.min(EASY_DEEPEST, hung > EASY_DEEP ? EASY_DEEP + (hung - EASY_DEEP) * 0.4 : hung) : this.tune.hold /* PARTS */ * asked * (powered * (HELD + SWING * into) + deeper + (1 - powered) * LIFTED * Math.max(0, Math.sign(into)));
-    const caught = smooth(out - deeper, CATCH_FROM, CATCH_FULL);
+    // (What the kick swings it to; and with no slide asked for, a hard bend may hang the tail out a little.)
+    /** The tail is out and the hands have it: nothing holds it at an angle. */
+    const free = this.latched && !round && this.kicking <= 0;
+    const leansFrom = Math.min(LEANS_MOST, LEANS_FROM * this.tune.hold /* PARTS */);
+    const deep = this.latched ? (-way === this.slideWay ? EASY_HELD : -EASY_HELD) : EASY_HANGS * Math.max(0, into);
+    const settle = easy ? this.tune.hold /* PARTS */ * deep : this.tune.hold /* PARTS */ * asked * (powered * (HELD + SWING * into) + deeper + (1 - powered) * LIFTED * Math.max(0, Math.sign(into)));
+    const caught = free ? smooth(out, leansFrom + 0.25, leansFrom + 0.6) : smooth(out - deeper, CATCH_FROM, CATCH_FULL);
     this.swinging += ((out - this.outBefore) / dt - this.swinging) * Math.min(1, dt * 25);
     this.outBefore = out;
     // (With no slide asked for, the wheels may be turned outside the car's way whichever way the steering is held:
     // the car is being brought back, not placed.)
     const outsideMost = wanted ? OUTSIDE_MOST * Math.max(0, -into) : OUTSIDE_MOST;
-    const inside = Math.min(INSIDE_MOST, Math.max(-outsideMost, (GAIN * (settle - out - STEADY * this.swinging)) / REF_ANGLE)) - CATCH * caught;
+    const inside = free ? WHEELS * into - CATCH * caught : Math.min(INSIDE_MOST, Math.max(-outsideMost, (GAIN * (settle - out - STEADY * this.swinging)) / REF_ANGLE)) - CATCH * caught;
     const byHelp = frontGoes + way * inside * REF_ANGLE;
     // (Going round, the wheels point the way the car is going as far as they can, once the handbrake is let go.)
     const follows = round && handbrake <= 0.2 ? (Math.abs(over) < Math.PI / 2 ? over : -Math.sign(over) * (Math.PI - Math.abs(over))) : -steerAsked * LOCK_MOST;
@@ -857,7 +885,11 @@ export class LabDrive {
     aside += (pushSide + downSide - turning * was) * dt;
     // (Going round, how fast it turns has been settled already, but for a little of what the tyres say.)
     turning += (twist / TURNING) * dt * (round ? 0.12 : 1);
-    if (this.latched && !round && this.kicking <= 0) turning -= way * rolling * STEADIES * (this.swinging - Math.max(-CLOSES_MOST, Math.min(CLOSES_MOST, CLOSES * (settle - out)))) * dt;
+    if (free) {
+      const hands = HANDS * into * (HANDS_LIFTED + (1 - HANDS_LIFTED) * throttle);
+      const leans = LEANS * Math.max(0, out - leansFrom) * (1 + Math.max(0, this.swinging));
+      turning += way * rolling * (hands - PULLS_IN * out - SWING_FADES * this.swinging - leans) * dt;
+    }
     // (The nose swung in, to start a slide.)
     if (!round && this.kicking > 0 && (out + SWINGS_ON * Math.max(0, this.swinging) < SWUNG || -way !== this.slideWay)) turning -= this.slideWay * SWINGS_IN * dt;
     if (round) {
@@ -875,13 +907,25 @@ export class LabDrive {
       ahead += ahead * fore;
       aside += aside * fore;
       // (The speeds are the car's own, along it and across it: turning the car turns the way it is going with it, and the slide keeps its angle.)
-      this.heading += (way * DRAWN * smooth(out, 0.12, 0.35) * smooth(going, 5, 10) * (0.5 + 0.5 * into) * Math.max(0, 1 - this.loose / LETS_GO) * dt) / Math.max(going, 1);
+      this.heading += (way * DRAWN * Math.min(1.15, Math.sin(Math.min(out, Math.PI / 2)) / 0.5) * smooth(going, 5, 10) * Math.max(0, 1 - this.loose / LETS_GO) * dt) / Math.max(going, 1);
+    }
+    if (easy && !round) {
+      const going = Math.hypot(ahead, aside);
+      const kept = Math.max(0, 1 - (SCRUBS * this.letGo * Math.sin(Math.min(out, Math.PI / 2)) * smooth(going, SCRUBS_FROM, SCRUBS_FULL) * dt) / Math.max(going, 1));
+      ahead *= kept;
+      aside *= kept;
     }
     this.fill(dt, out, Math.hypot(ahead, aside));
     const slowed = Math.max(0, 1 - this.drag * dt);
     ahead *= slowed;
     aside *= slowed;
     if (!round) turning -= way * rolling * caught * (CATCH_TURN + CATCH_STEADY * Math.max(0, this.swinging)) * dt;
+    // (Only what turns the nose further off its way: coming back in line, it is let.)
+    if (easy && !round && turning * aside <= 0) {
+      const asked = Math.min(1, Math.max(0, -this.hand * Math.sign(turning)) / ASKS_ALL) * (TURNS_G / Math.max(Math.hypot(ahead, aside), 6));
+      const beyond = Math.max(0, Math.abs(turning) - asked);
+      turning -= Math.sign(turning) * beyond * (1 - Math.exp(-STOPS_TURNING * (1 - this.letGo) * rolling * dt));
+    }
     const most = round ? ROUND * 1.1 : easy ? Math.max(YAW_MOST, Math.abs(this.turning) - ROUND_CAUGHT * dt) : YAW_MOST;
     turning = Math.min(most, Math.max(-most, turning));
     // (Held on the handbrake at a standstill it stays put, slope or no slope.)
