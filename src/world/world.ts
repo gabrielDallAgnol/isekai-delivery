@@ -28,6 +28,7 @@ import { makePeople } from '../town/people';
 import { makePieces } from '../town/pieces';
 import { buildTown } from '../town/plan';
 import { buildProving } from '../town/proving';
+import { loadRoofArt } from '../town/roofs';
 import { trouble } from '../town/trouble';
 import { makeWatch } from '../town/watch';
 import { WATCH_KINDS } from '../town/watchKinds';
@@ -107,6 +108,8 @@ export async function buildWorld(asks: WorldAsks) {
     asks.car && typeof asks.car !== 'string' ? asks.car : loadCar(base, asks.car ?? null),
     loadTrees(base).catch(() => null as TreeModels | null),
     loadFolder(),
+    // (The owner's roof tiles and roof boards, when he has drawn them: until then the roofs wear stand-ins. roofs.ts.)
+    loadRoofArt(base, light),
   ]);
   const walls = pictures.get('walls')?.walls;
   if (!walls?.front) throw new Error('the town needs the wall sheet (public/art/house/walls.jpg)');

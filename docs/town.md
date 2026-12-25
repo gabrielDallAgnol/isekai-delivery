@@ -684,12 +684,83 @@ In still pictures (`scratch/shots/town_*.jpg`); the owner has to judge it moving
 - With the small things made properly a shop reads as a shop from the street: its curtain's crests, its signboard and the goods under its lean-to. The lanes and the farmyards changed most, having had nothing.
 - A flat mark on cloth (a crest) is read at once in a picture shrunk to the size a phone shows it. Persimmons on strings and clogs on a stone are only seen from a stopped car.
 - The side of a street turned from the sun went too dark to read, so each wall is lifted a little by its own picture.
-- From far off the roofs are what is seen, and they are all one thatch. That is the first thing a new drawing would change.
+- From far off the roofs are what is seen, and they are all one thatch. That is the first thing a new drawing would change. (Changed on 25 December: see the next section.)
+
+## Three roofs, white storehouses, a shrine and a castle
+
+25 December 2026. The owner, before going to sleep: "I want the city better looking. I want more life on it", and of the look, "anime looking but richer". This is the first part of that: what the town is roofed with, its storehouses, and two things to know the valley by. Nothing that was there has moved (the proof is at the end of this section). The rest of what was asked for is listed under "Left out".
+
+### What was added
+
+| Thing | Where it is made | What it is made from | A stand-in? |
+| --- | --- | --- | --- |
+| Board roofs weighted with stones, on every row house and every gabled shop | `src/town/roofs.ts` | The owner's own boards from the foot of his walls, laid in six courses and weathered grey in code; poles and river stones are flat colour (the kerbs' two greys) | The boards are his. The greying and the shade under each course are code. A drawn square saved as `public/art/house/shingles.jpg` replaces it |
+| Dark tile with a heavy ridge and end tiles, on the storehouses, the inn and the merchants' houses, and on the skirt of roof round an upper storey | `src/town/roofs.ts` | A repeating square painted in code, in the manner of the rice field's | **Yes.** It stands in for drawing B below. Save the owner's as `public/art/house/tiles.jpg` (or .png, .webp) and every tiled roof wears it; nothing else has to change |
+| Thatch kept on farmhouses, sheds, the tea house and the hipped shops (the town's oldest houses) | `src/town/builder.ts` | The owner's thatch, as before | No |
+| A little difference from roof to roof: a few degrees of pitch, a hand's width of eave | `roofSet` in `roofs.ts` | Worked out from where the building stands, so it throws no dice | |
+| Storehouses as kura: plaster to the corners with no timber showing, a dark foot, a small high window with two open shutters in each end and the back | `src/town/kura.ts` | The owner's plaster bays made pale (as before), with flat colour and an ink line over them | Flat colour, as the small things are |
+| The shrine, outside the south gate on the east side of the road from the pass (x 19.5, z 122): a stone terrace 2.6 m high, thirteen steps, a red gate, two stone lanterns, a small tiled hall, and a great pine with a straw rope and folded papers | `src/town/landmarks.ts` | Flat colour and ink; the lanterns are the town's own (`stoneLantern` in props.ts, so whatever lights those lights these); the pine is one of the valley's own drawn pines at three times the size | Flat colour |
+| The castle: a keep of three roofs on a wooded hill, 1,500 m north of the middle of the land, straight up the main street | `src/town/landmarks.ts` | Flat shapes in four colours wearing the far mountains' air (`hazed` in look/horizon.ts). One thing to draw | It is meant to be flat: it is scenery, and the car's box ends more than a kilometre short of it |
+
+The inn and the merchants' houses already had a low upper storey with a lattice front; it now stands under tile, with a tiled skirt, and that is what makes them read as the rich houses.
+
+Which roof a building gets is `coverFor` in `roofs.ts`, by its name and roof shape. `plan.landmarks` says where the shrine and the castle are.
+
+### What was seen
+
+Pictures: `scratch/pairs/` has before and after side by side; `npm run play -- "?town&hour=day" run=scripts/runs/looks.js` takes the valley, a street, a storehouse, the shrine and the castle.
+
+- From the hill over the valley the town is no longer one brown mass. Three roofs can be told apart at a glance: straw, grey boards with their lines of stones, dark blue tile. The white storehouses are the brightest things in it.
+- From the car in the main street the board roofs read as boards, and the two-storeyed tiled houses stand out along the street.
+- The first tile stand-in was too blue from far off and the boards too pale; both were toned down once.
+- The shrine reads at once: red gate, steps, the pine over everything. Its terrace is plain grey stone with an ink line, which is clean and a little bare. A drawn stone wall would do more for it than more code.
+- The castle is small (about a twentieth of the picture's height from the town) and reads as a keep on a hill at the end of the main street. It was made a third larger after the first look.
+- From the car's start at the top of the pass neither the castle nor the shrine is in the picture: the castle is seen from the gate, the main street and the square, and the shrine was looked at from close by only. Whether its pine shows over the roofs from inside the town was not checked.
+- Not judged moving, not judged by evening or in the other seasons, and not on a real phone. The far air tints the castle with the season as it does the nearer mountains (a little orange in autumn).
+
+### What it costs
+
+Measured from the car by day, in the main street (x 0, z 60) and in the middle of the town (x 0, z 8), with `scripts/runs/cost.js`.
+
+| Where | Before: draw calls | After | Before: triangles | After |
+| --- | --- | --- | --- | --- |
+| Phone settings (`&quality=low`, 390 x 844), main street | 253 | 280 | 457,776 | 496,821 |
+| Phone settings, middle of the town | 250 | 276 | 455,556 | 494,377 |
+| A desk (1280 x 720), the last view of `scripts/runs/town.js`, over the rice fields | 842 | 873 | 759,627 | 798,448 |
+
+On a phone that is 27 more things to draw and about 39,000 more triangles, a twelfth more. Each new material is one thing to draw, and one more where it throws a shadow: the boards, the tiles, the ridge clay, the stones, the kura's white and dark, the shrine's red, black, moss and rope, the castle.
+
+The roofs' stones are the dear part: about thirteen triangles each, and there are some thousands of them. The stand-in pictures are 512 pixels square on a desk and 256 on a phone.
+
+### Nothing that was there moved
+
+`scripts/runs/unmoved.js` prints a fingerprint of what the other parts of the game stand by, for seed 1603.
+
+| What | Before | After |
+| --- | --- | --- |
+| Footprints (every building's name, place, box, turn): 103 | `0f09ea96` | `0f09ea96` |
+| Fronts (walls, bays, doors, lean-to posts) | `4fc00968` | `4fc00968` |
+| The first 700 circles the car is kept out of | `82f8457d` | `82f8457d` |
+| Roads | `768440f3` | `768440f3` |
+| Walkway sides | `b03ade1a` | `b03ade1a` |
+| Walkway fronts and terraces | `a3edfe71` | `a3edfe71` |
+| The square's spots, the car's start | `9f71b937`, `5543f0ec` | the same |
+| Circles in all | 886 | 899 |
+| Trees | 277, `71f5a99c` | 278, `4e5d4417` |
+| Yards (trodden earth) | `8a9b933b` | `b2c9f69f` |
+
+Three things changed, each by adding to the END of a list. Thirteen circles keep the car off the shrine (nine over the terrace, two down the steps, one for each pillar of its gate). One tree is the shrine's great pine. One yard is the trodden earth from the road to the shrine's steps. The landmarks are raised last in `buildTown` and throw none of its dice.
+
+A building's height is left out of the fingerprint on purpose (a roof changes it). `Frontage.eaves` is still the eave the plan asked for, so whatever is stood by an eave stands where it did.
+
+### Left out
+
+Cut for time, in the order they were asked for: hanging signs in the shape of the thing sold (the cloth is already a set of four dyes with crests: indigo, madder, moss, persimmon); an open shop front and firebreak walls; a fire bell, a stream with its bridge and water wheel, a row of stone figures and a mile mound; washing lines, stalls and casks in straw; trees in the town, fruit and blossom by the season, bamboo, vegetable plots and drying racks.
 
 ## Known limits
 
 - **One sheet, one look.** Every wall is some arrangement of six bays. A merchant's house and a farmhouse differ in shape and roof, not in what their walls are made of.
-- **Thatch on everything.** Storehouses and town houses had tile or board roofs. The dark tone is the thatch drawing tinted, and reads as old thatch.
+- **The tile is a stand-in.** Since 25 December the town has three roofs ([above](#three-roofs-white-storehouses-a-shrine-and-a-castle)), but the tile is a picture made in code until the owner draws B below, and the board roofs are his wall boards turned grey.
 - **No animals.** The people are stand-ins drawn in code, and they do not yet react to anything but the car and to being told there is trouble: see [Walkways and people](#walkways-and-people).
 - The back of a building is its front the other way round. Nothing can be driven into.
 - The car is kept out of buildings by a circle round itself and a box round each building; narrow gaps between houses cannot be driven through. Small things are circles. (Most of them now break: [Things break](#things-break).)
@@ -772,4 +843,4 @@ No text, no labels, no watermark.
 Return one finished image.
 ```
 
-Neither has a slot in the lab yet. When they are drawn, the town's code has to be taught to use them: a second sheet of bays, and a second roof picture.
+The walls sheet has no slot yet: the town's code has to be taught to use a second sheet of bays. The roof tiles have one since 25 December: save the picture as `public/art/house/tiles.jpg` and every tiled roof wears it in place of the stand-in (`src/town/roofs.ts`).

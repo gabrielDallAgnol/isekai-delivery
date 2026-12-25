@@ -5,6 +5,8 @@ import { mirrorWater } from '../look/water';
 import { pictureTexture } from '../labs/house/pictures';
 import { baysOf, boards, plasterColour, wallStrip, type BayAsk, type BayKind, type StripOptions, type WallKit } from './bays';
 import { curtain, paperLantern, within } from './props';
+import { dressKura, KURA_WHITE } from './kura';
+import { coverFor, roofSet, roofWear, type RoofCover } from './roofs';
 import { Things, type Thing } from './things';
 
 /**
@@ -374,8 +376,13 @@ export class TownBuilder {
     this.add(geo, material, at, ink);
   }
 
-  /** A roof, its eave rectangle centred on (0, 0): returns the height of its ridge. */
-  roof(at: THREE.Matrix4, kind: RoofKind, a: number, b: number, eave: number, pitch: number, tone: number, ridgeCap = true, thick = 0.42, wall?: { halfLong: number; halfShort: number; top: number }): number {
+  /**
+   * A roof, its eave rectangle centred on (0, 0): returns the height of its ridge. `cover` is what it is roofed with:
+   * the thatch, or boards weighted with stones, or tile (roofs.ts), which bring their own thickness and ridge.
+   */
+  roof(at: THREE.Matrix4, kind: RoofKind, a: number, b: number, eave: number, pitch: number, tone: number, ridgeCap = true, thick = 0.42, wall?: { halfLong: number; halfShort: number; top: number }, cover: RoofCover = 'thatch'): number {
+    const wear = cover === 'thatch' ? null : roofWear(this, cover);
+    if (wear) thick = wear.thick;
     // (The ridge runs along the longer side.)
     const turned = b > a;
     const place = turned ? at.clone().multiply(new THREE.Matrix4().makeRotationY(Math.PI / 2)) : at;
@@ -384,8 +391,8 @@ export class TownBuilder {
     const hipped = kind === 'gable' ? 0 : kind === 'hipgable' ? 0.52 : 1;
     const shapes = roofShapes(long, short, eave, pitch, hipped, thick);
     const [top, edge, ridge] = ROOF_TONES[tone % ROOF_TONES.length];
-    this.add(shapes.top, this.straw(top, 0.1), place, 0.05);
-    this.add(shapes.edge, this.straw(edge, 0), place);
+    this.add(shapes.top, wear?.top ?? this.straw(top, 0.1), place, 0.05);
+    this.add(shapes.edge, wear?.edge ?? this.straw(edge, 0), place);
     this.add(shapes.under, this.flat(UNDER, 0), place);
     if (shapes.ends) this.add(shapes.ends, this.flat(0x33261e, 0.04), place);
     if (kind === 'gable' && wall) {
@@ -400,6 +407,7 @@ export class TownBuilder {
       for (const s of [1, -1]) this.box(this.flat(TIMBER, 0.08), place, 0.14, peak - wall.top - 0.25, 0.16, s * (wall.halfLong + 0.03), wall.top, 0);
     }
     const peak = eave + thick + shapes.rise;
+    if (wear) return wear.crown(place, { kind, long, short, eave: eave + thick, rise: shapes.rise, ridge: shapes.ridge, hipped, cap: ridgeCap });
     if (ridgeCap) {
       const radius = Math.min(0.5, short * 0.16);
       const cap = ridgeShape(shapes.ridge * 2 + Math.min(1.1, short * 0.4), radius);
@@ -434,8 +442,14 @@ export class TownBuilder {
     const d = side.width;
     const h = front.height * tall;
     const timber = this.flat(TIMBER, 0.08);
-    const overhang = spec.overhang ?? 0.9;
-    const pitch = spec.pitch ?? 42;
+    // (A storehouse's walls are plaster to the corners: no timber shows on a kura. kura.ts.)
+    const kura = spec.name === 'storehouse';
+    const frame = kura ? this.flat(KURA_WHITE, 0.05, 0.2) : timber;
+    // What it is roofed with, and that roof's own slope and eave (roofs.ts). `eaves` below stays as the plan asked,
+    // so whatever is stood by a building's eaves stands where it did.
+    const cover = coverFor(spec.name, spec.roof);
+    const asked = spec.overhang ?? 0.9;
+    const { pitch, overhang } = roofSet(cover, spec.pitch ?? 42, asked, x, z);
 
     const storey = (walls: { front: THREE.Material; back: THREE.Material; side: THREE.Material }, sw: number, sd: number, y0: number, sh: number) => {
       const shapes = wallShapes(sw, sd, y0, sh);
@@ -455,8 +469,8 @@ export class TownBuilder {
       // Corner posts and the beam the roof sits on: real timber, a hand's width proud of the paint.
       const post = 0.2;
       const proud = 0.05;
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) this.box(timber, at, post, sh, post, sx * (sw / 2 - post / 2 + proud), y0, sz * (sd / 2 - post / 2 + proud), 0.03);
-      this.box(timber, at, sw + proud * 2 + 0.08, 0.22, sd + proud * 2 + 0.08, 0, y0 + sh - 0.22, 0);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) this.box(frame, at, post, sh, post, sx * (sw / 2 - post / 2 + proud), y0, sz * (sd / 2 - post / 2 + proud), 0.03);
+      this.box(frame, at, sw + proud * 2 + 0.08, 0.22, sd + proud * 2 + 0.08, 0, y0 + sh - 0.22, 0);
     };
     storey({ front: front.material, back: back.material, side: side.material }, w, d, 0, h);
 
@@ -468,7 +482,7 @@ export class TownBuilder {
       // The skirt: a low roof all round the first storey, which the second rises through.
       const low = 24;
       const reach = 0.75;
-      this.roof(at, 'hip', w / 2 + reach, d / 2 + reach, h - reach * Math.tan(THREE.MathUtils.degToRad(low)), low, 3, false, 0.2);
+      this.roof(at, 'hip', w / 2 + reach, d / 2 + reach, h - reach * Math.tan(THREE.MathUtils.degToRad(low)), low, 3, false, 0.2, undefined, cover);
       const uf = this.wall(spec.upper.front, { whiten, storey: 'upper' });
       const us = this.wall(spec.upper.side, { whiten, storey: 'upper' });
       tw = Math.min(uf.width, w - 1.2);
@@ -477,7 +491,7 @@ export class TownBuilder {
       top = h + 0.12 + uf.height;
     }
     // The roof's underside meets the top of the wall at the wall, so the eave hangs lower by the overhang's fall.
-    const height = this.roof(at, spec.roof, tw / 2 + overhang, td / 2 + overhang, top - overhang * tan, pitch, spec.roofTone ?? 0, true, spec.roof === 'pyramid' ? 0.3 : 0.42, { halfLong: Math.max(tw, td) / 2, halfShort: Math.min(tw, td) / 2, top });
+    const height = this.roof(at, spec.roof, tw / 2 + overhang, td / 2 + overhang, top - overhang * tan, pitch, spec.roofTone ?? 0, true, spec.roof === 'pyramid' ? 0.3 : 0.42, { halfLong: Math.max(tw, td) / 2, halfShort: Math.min(tw, td) / 2, top }, cover);
 
     // Where each bay of the front is, for whatever is hung or stood by the door.
     const bays: Frontage['bays'] = [];
@@ -491,6 +505,7 @@ export class TownBuilder {
     }
     const door = bays.find((b) => b.kind === 'door')?.x ?? 0;
     let leanTo: Frontage['leanTo'];
+    if (kura) dressKura(this, at, w, d, h, bays);
 
     let reach = overhang;
     if (spec.awning) {
@@ -560,7 +575,7 @@ export class TownBuilder {
       const hangs = within(at, bay ? door + side * (bay.width / 2 + this.kit.postWidth / 2) : w / 2 - 0.5, d / 2, 0, h - 0.74);
       this.things.one(() => paperLantern(this, hangs, 0.5), { at: hangs, out: 0.5, radius: 0.22, slight: true, low: h - 1.34 });
     }
-    const print: Footprint = { name: spec.name, x, z, halfW: w / 2 + 0.15, halfD: d / 2 + (spec.awning ? 0.95 : 0.15), angle, height, front: { w, d, h, eaves: overhang, bays, leanTo, forward: spec.awning ? 0.8 : 0 } };
+    const print: Footprint = { name: spec.name, x, z, halfW: w / 2 + 0.15, halfD: d / 2 + (spec.awning ? 0.95 : 0.15), angle, height, front: { w, d, h, eaves: asked, bays, leanTo, forward: spec.awning ? 0.8 : 0 } };
     if (spec.awning) {
       // (The awning stands out at the front only: the footprint is moved that way.)
       print.x += Math.sin(angle) * 0.8;
