@@ -23,11 +23,13 @@ import { takeApart } from '../town/bays';
 import { makeBreaking } from '../town/breaking';
 import { TownBuilder } from '../town/builder';
 import { CarWay } from '../town/carWay';
+import { makeAnimals } from '../town/animals';
 import { buildPass, loadPass } from '../town/pass';
 import { makePeople } from '../town/people';
 import { makePieces } from '../town/pieces';
 import { buildTown } from '../town/plan';
 import { buildProving } from '../town/proving';
+import { loadRoofArt } from '../town/roofs';
 import { trouble } from '../town/trouble';
 import { makeWatch } from '../town/watch';
 import { WATCH_KINDS } from '../town/watchKinds';
@@ -107,6 +109,8 @@ export async function buildWorld(asks: WorldAsks) {
     asks.car && typeof asks.car !== 'string' ? asks.car : loadCar(base, asks.car ?? null),
     loadTrees(base).catch(() => null as TreeModels | null),
     loadFolder(),
+    // (The owner's roof tiles and roof boards, when he has drawn them: until then the roofs wear stand-ins. roofs.ts.)
+    loadRoofArt(base, light),
   ]);
   const walls = pictures.get('walls')?.walls;
   if (!walls?.front) throw new Error('the town needs the wall sheet (public/art/house/walls.jpg)');
@@ -349,6 +353,7 @@ export async function buildWorld(asks: WorldAsks) {
   // ---- PARTS: whatever lives in the world, one line each. (`import` its maker at the top of this file.)
   if (asks.watch !== false) world.add(makeWatch(world));
   world.add(makeRichLook(world, asks));
+  world.add(await makeAnimals(world));
 
   return world;
 }

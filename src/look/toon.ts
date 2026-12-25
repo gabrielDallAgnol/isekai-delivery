@@ -195,7 +195,8 @@ export function toonMaterial(o: ToonOptions = {}): THREE.MeshToonMaterial {
             // (Only along what faces up, the roof, the bonnet and the tops of the wings: on an upright panel they are a muddle.)
             float glossPass = smoothstep(0.62, 0.70, sin(dot(glossAt.xz, vec2(0.83, 0.56)) * 1.15) * 0.5 + 0.5) * smoothstep(-0.12, -0.04, glossSees.y) * (1.0 - smoothstep(0.55, 0.65, glossSees.y)) * smoothstep(0.25, 0.6, (glossWorld * rimN).y);
             vec3 glossLamp = mix(glossSky, vec3(1.0, 0.62, 0.26), uLamp * uNight);
-            float glossMost = uGloss * min(uGlint * 3.0, 1.0);
+            // (By plain day it is halved: under a high sun the edge of light took the whole roof to near white, seen from behind.)
+            float glossMost = uGloss * min(uGlint * 3.0, 1.0) * mix(0.5, 1.0, max(uNight, uGolden));
             gl_FragColor.rgb = mix(gl_FragColor.rgb, glossSky, 0.30 * glossBand * glossMost);
             gl_FragColor.rgb += glossLamp * 0.20 * glossPass * glossMost * (1.0 - 0.6 * glossBand);
             // And an edge of light all round, harder than the soft rim everything has.
