@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Car } from '../car/car';
 import { braking, makeCarLamps, swinging } from '../car/lamps';
 import { makeTownLights, type Lamp, type TownLights } from '../town/lights';
 import type { Part, World } from '../world/world';
@@ -148,6 +149,7 @@ export function makeRichLook(world: World, asks: RichAsks = {}): RichLook {
       const brake = kinds.car ? braking(drive) : 0;
       const swing = swinging(drive);
       glossUniforms.uGloss.value = kinds.car ? 1 : 0;
+      (world.car as Partial<Car>).made?.lights(dt, kinds.car && lit > 0.02);
       carLamps.update(dt, world.car.group, kinds.car ? lit : 0, deep, brake, swing);
 
       // Speed.
