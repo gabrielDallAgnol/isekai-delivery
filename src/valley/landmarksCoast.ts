@@ -223,7 +223,7 @@ function seaBoat(k: Kit, long: number, cloth: Paint | null): void {
 /**
  * A gap in Boat House Lane: down a slip of trunks one looks out of the street onto the bay, and may drive
  * there. One boat lies beside it, drawn up, with the winch that draws her; on the other side stay five metres of open sand.
- * The street is behind (-z), the sea ahead (+z). Each has a cloth of its own, high enough to be seen over the roofs.
+ * The street is behind (-z), the sea ahead (+z). A tall cloth at the street's edge is seen from down the lane.
  */
 export function* boatSlip(k: Kit, _far: boolean, site: Site): Generator<void> {
   const own = Math.round(site.x) % 5;
@@ -266,8 +266,10 @@ export function* boatSlip(k: Kit, _far: boolean, site: Site): Generator<void> {
   const fy = k.floor(fx, -10.4);
   k.rod(C.timberPale, 0.13, 0.07, 8.6, fx, fy - 0.3, -10.4, 5, false);
   k.stopPost(fx, -10.4, 0.2);
-  k.beam(C.timberPale, [fx, fy + 8, -10.4], [fx + side * 1.3, fy + 8, -10.4], 0.08, 0.08);
-  for (let i = 0; i < 4; i++) k.sheet([fx + side * 0.05, fy + 3.2 + i * 1.2, -10.4], [fx + side * 1.2, fy + 3.2 + i * 1.2, -10.4], [fx + side * 1.2, fy + 4.4 + i * 1.2, -10.4], [fx + side * 0.05, fy + 4.4 + i * 1.2, -10.4], i === 1 ? C.ivoryDim : cloth);
+  // (It hangs out over the street's edge, square across the way of whoever comes down the lane: indigo and white at every one
+  // of the five, so that after the first a driver knows what it says.)
+  k.beam(C.timberPale, [fx, fy + 8.05, -10.4], [fx, fy + 8.05, -12.1], 0.08, 0.08);
+  for (let i = 0; i < 4; i++) k.sheet([fx, fy + 3.6 + i * 1.1, -10.5], [fx, fy + 3.6 + i * 1.1, -12], [fx, fy + 4.7 + i * 1.1, -12], [fx, fy + 4.7 + i * 1.1, -10.5], i % 2 ? C.ivoryDim : INDIGO);
 }
 
 // ---- Salt.
