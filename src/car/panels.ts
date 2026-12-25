@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { addInk, toonMaterial } from '../look/toon';
+import { TOUGE_LINE, tougeAsked } from './touge';
 import type { CutSpec } from './cars';
 import type { Shape } from './measure';
 
@@ -209,7 +210,8 @@ export function cutPanels(body: THREE.Object3D, whole: THREE.Mesh, shape: Shape,
     const mesh = new THREE.Mesh(geometry, whole.material);
     mesh.castShadow = true;
     mesh.userData.panel = part;
-    addInk(mesh, 0.02);
+    if (tougeAsked()) addInk(mesh, TOUGE_LINE.thick, TOUGE_LINE.colour);
+    else addInk(mesh, 0.02);
     const inner = new THREE.Mesh(geometry, lining);
     // (The model's own open edges, at its underside and in its arches, are left as they were.)
     const strip = new THREE.Mesh(rim(geometry, deep, (_x, y) => part === 'rest' && y < 0.3), edge);

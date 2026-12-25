@@ -68,7 +68,78 @@ Known limits of the generated car:
 - **The licence.** Hunyuan3D 2.0 and 2.1 say their licence does not apply in the European Union, the United Kingdom or South Korea ([research/reuse-from-evolution.md](research/reuse-from-evolution.md)). The owner has to check it covers him before this file ships in a game. The built car has no such question.
 - From above it is plain, as the built car is: there is no drawn view from above.
 
-## The prompt
+## Less of a cartoon (25 December 2026, a trial)
+
+The owner finds the car too cartoonish and named the racing anime Initial D as a place to start. What is taken from it is how a car is drawn and lit, not one of its cars: those are real makers' models, and this one stays an original design.
+
+**Why it looks like a cartoon**, from close-up pictures, the largest cause first:
+
+| Cause | Where it is | Can code mend it? |
+|---|---|---|
+| The sheet was asked for as a cartoon: "anime cel-shaded look, clean dark ink outlines". Its ink and shade are baked into the car's paint, and tear where two views meet (bumpers, number plate, mirrors, over the wheel arches) | The drawing | No: a new sheet |
+| The shape is soft all over: no crisp shoulder or panel edge, and the boot's edge is ragged when it opens | The generated shape | No: a new shape |
+| Glass, lamps and paint are one skin, so nothing is really glass or a lamp | How it is built | When it is rebuilt |
+| A thick black line all round | The game's look | Yes, in the trial |
+| One bright orange-red, lit almost evenly; its shine is spots, not what stands round it | The game's look | Yes, in the trial |
+
+**The trial.** Add `&carlook=touge` to any page's address (`?town&carlook=touge`, `?garage&carlook=touge`). It is `src/car/touge.ts`, and without the switch the car is drawn as it was. The line is a hair in a dark tone of the paint; the paint is deeper and loses the drawing's own shine; it reflects a pale sky and dark land with a hard edge between them, so a horizon runs along the flank; the glass has a slanting streak of sky; and the lumps of the shape are evened out of the light. It also has none of the white rings the usual look puts round the wheels at night (the lining of the arches taking the paint's shine). Parts bolted on in the garage still have the usual look.
+
+**What is next**, in order:
+
+1. The owner says whether the trial goes the right way. If so it becomes the usual look.
+2. The owner draws the new sheet below.
+3. The car is rebuilt from it in code, as `built` is, not by the image-to-3D service: clean surfaces, with glass, lamps, mirrors, wing, doors, bonnet and boot as parts of their own. The view from above, which the first sheet lacked, is what makes that possible. It also leaves behind the question of the generated shape's licence (above).
+
+### The new sheet's prompts
+
+Attach `art/reference/car/sheet.jpg`. Two images, the second asked for in the same chat as the first.
+
+```text
+Draw a technical model sheet of ONE car, for a game. It will be turned into a 3D model, so accuracy and agreement between the views matter more than a beautiful composition.
+
+The attached picture shows the car's DESIGN only: keep its layout (long bonnet, fastback roof, closed pop-up headlamps, four round tail lamps, low wing on two posts, five-spoke wheels, twin exhaust on the right). Do NOT copy its drawing style. It is a cartoon, and this must not be.
+
+STYLE
+The way cars are painted in serious Japanese street-racing anime and manga of the 1990s: a real, believable machine drawn by someone who knows cars. Real proportions, precise surfaces, correct construction. NOT cute, NOT rounded like a toy, NOT chibi, NOT a cartoon.
+- NO ink outline round the car and no thick black lines anywhere. Panel gaps (doors, bonnet, boot, bumpers, headlamp lids, fuel flap) are thin, even, dark grey lines.
+- Flat, even colour: NO painted shadows, NO highlights, NO reflections, NO gradients. The game adds all light itself.
+
+THE CAR
+An original Japanese rear-wheel-drive sports coupe of about 1990, NOT a copy of any real car.
+- Low, lean and taut. A crisp shoulder line runs from the headlamp to the tail lamp, with a second, fainter crease low on the doors. Slightly flared wheel arches with a clean rolled edge.
+- Real size: 4.40 m long, 1.73 m wide without mirrors, 1.28 m tall, 2.55 m between the wheels' centres. Wheels with their tyres are 0.62 m across, with low tyres and little gap under the arch.
+- Slim roof pillars, thin black window rubbers, flush door handles, small door mirrors on the doors.
+- Body in one plain deep red all over. Glass one flat, nearly black blue-grey. Tyres dark grey. Wheels plain silver. Lamps clearly drawn, with their inner rings and lenses.
+- Ordinary road car with a small front lip and low side sills. No wide body kit, stripes, stickers, badges, letters or numbers. Blank number plates. Nobody inside.
+
+LAYOUT
+One square image, 4096 x 4096 (or the largest you can make), with exactly SIX drawings, in two columns and three rows: FIVE of the same car and ONE of its wheel:
+- Top left: LEFT side, nose pointing LEFT. Top right: RIGHT side, nose pointing RIGHT.
+- Middle left: straight from ABOVE, nose pointing LEFT. Middle right: one WHEEL alone, seen square from outside, large.
+- Bottom left: FRONT. Bottom right: BACK.
+The five drawings of the car are all at exactly the SAME scale: the side views and the view from above are equally long, and the front and back are as tall as the side views.
+
+RULES
+- Every view is flat and square on (orthographic): no perspective, no three-quarter view, no tilt.
+- Doors, bonnet, boot and headlamps closed. Front wheels straight.
+- Plain pure white background (#FFFFFF). NO ground, NO shadow under the car, NO divider lines, NO borders, NO text, NO labels. Nothing is cut off and nothing touches.
+
+Return one finished image.
+```
+
+Then, in the same chat:
+
+```text
+Now draw the SAME car, with nothing about it changed, as FOUR three-quarter views in one square image of the same size, two rows and two columns, all at one scale:
+- Top left: from the front left corner. Top right: from the front right corner.
+- Bottom left: from the back left corner. Bottom right: from the back right corner.
+The camera is at the height of the door handles, far away, so there is almost no perspective. Same style, same flat even colour, no outline, no shadows, no reflections, plain white background, no text.
+Return one finished image.
+```
+
+For a squarer car, nearer the middle of the 1980s, add to the first: "Make the body boxier: flat panels, straight lines, a squarer cabin and a blunt nose."
+
+## The first sheet's prompt
 
 Attach the hero's style sheet (evolution's `public/assets/reference/outfits/hero_start/sheet.png`).
 
