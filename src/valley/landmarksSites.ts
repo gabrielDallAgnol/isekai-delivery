@@ -48,11 +48,23 @@ const STANDING: Array<[string, number, number, number, number, number, string?]>
   ['rope_rocks', 1568, 905, -107, 26, 12],
   ['dunes', 985, 1478, 35, 4, 8],
   ['boat_houses', 800, 560, 90, 130, 16],
+  // The harbour's light, at the end of Anchor Street and at the head of the long bridge.
+  ['harbour_light', 972, -1022, -78, 3.6, 3.6],
   // Traders moored along the quay, clear of the long bridge: their masts say from inside the quarter where the water is.
-  ['harbour_ship', 990, -1112, 0, 4, 11],
-  ['harbour_ship', 991, -1030, 180, 4, 11],
-  ['harbour_ship', 996, -888, 0, 4, 11],
-  ['harbour_ship', 996, -768, 180, 4, 11],
+  ['harbour_ship', 990, -1172, 0, 4, 12],
+  ['harbour_ship', 986.5, -1108, 180, 4, 12],
+  ['harbour_ship', 991, -1026, 0, 4, 12],
+  ['harbour_ship', 997, -936, 180, 4, 12],
+  ['harbour_ship', 997.5, -894, 180, 4, 12],
+  ['harbour_ship', 997, -830, 0, 4, 12],
+  ['harbour_ship', 996.5, -762, 180, 4, 12],
+  // The quay's edge, in lengths, on either side of the long bridge.
+  ['quay_edge', 978, -1165, 0, 5, 45],
+  ['quay_edge', 978, -1079, 0, 5, 41],
+  ['quay_edge', 981, -1012, 0, 4, 26],
+  ['quay_edge', 985, -919, 0, 4, 45],
+  ['quay_edge', 987, -834, 0, 4, 40],
+  ['quay_edge', 986, -751, 0, 4, 43],
   // The end of the cliff shrine road: a hall at the foot of the rock that the court goes round, and a small one on the top of it.
   ['cliff_shrine', -2326, 1608, 90, 7, 5],
   ['cliff_top', -2350, 1610, 90, 6, 6],
@@ -176,6 +188,27 @@ export function gateSites(land: ValleyLand): Array<{ x: number; y: number; z: nu
   return out;
 }
 
+/** The lanterns over the canal: one every 25 m on its east bank, which the short cut runs along; none where a street crosses it or its hiding place stands. */
+function canalLamps(land: ValleyLand): Site[] {
+  const canal = land.rivers[2];
+  const hide = OVER.find(([name]) => name === 'hide_canal')!;
+  const out: Site[] = [];
+  let next = 0;
+  for (let i = 0, along = 0; i + 1 < canal.x.length; i++) {
+    const [dx, dz] = [canal.x[i + 1] - canal.x[i], canal.z[i + 1] - canal.z[i]];
+    const long = Math.hypot(dx, dz) || 1;
+    for (; next < along + long; next += 25) {
+      const t = (next - along) / long;
+      const off = canal.width / 2 + 0.8;
+      const [x, z] = [canal.x[i] + dx * t - (dz / long) * off, canal.z[i] + dz * t + (dx / long) * off];
+      if (z > -640 || z < -1150 || Math.abs(z - hide[3]) < 13 || offRoad(land, x, z) < 1.6) continue;
+      out.push({ name: 'canal_lamp', x, y: canal.level[i], z, turn: alongRoad(dz / long, -dx / long), halfW: 0.5, halfD: 0.5 });
+    }
+    along += long;
+  }
+  return out;
+}
+
 /** Everything that stands somewhere, but the bridges and the tunnel of gates. */
 export function landmarkSites(land: ValleyLand): Site[] {
   return [
@@ -184,6 +217,7 @@ export function landmarkSites(land: ValleyLand): Site[] {
       const { x, y, z, turn } = onRoad(land, road, nx, nz);
       return { name, x, y, z, turn, halfW, halfD };
     }),
+    ...canalLamps(land),
     ...lookoutSites(land),
     ...mouthSites(land),
   ];

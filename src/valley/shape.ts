@@ -578,6 +578,35 @@ function openViews(roads: RoadLine[], heights: Float32Array, count: number, step
   }
 }
 
+/** The great quay: from where to where it is laid level, and how high its edge stands, all along it. */
+const QUAY = { z0: -1226, z1: -700, edge: -1 };
+/**
+ * The ground between Quay Street and the sea falls evenly to the quay's edge, which is as high at one end as at the other. As it
+ * lay it rose by two metres toward the sea, and from the street one saw neither the water nor the ships.
+ */
+function layQuay(roads: RoadLine[], heights: Float32Array, count: number, step: number): void {
+  const street = roads.find((road) => road.way.name === 'Quay Street')!;
+  const bridge = roads.find((road) => road.way.name === 'The long bridge')!;
+  const [cx, cz] = [bridge.x[bridge.x.length - 1], bridge.z[bridge.z.length - 1]];
+  // (Its long straight side, which runs beside the water: x and height by z.)
+  const side = Array.from(street.x, (x, i) => ({ x, y: street.y[i], z: street.z[i] })).filter((p) => p.x > 940);
+  for (let j = 0; j < count; j++) {
+    const z = VALLEY.z0 + j * step;
+    if (z < QUAY.z0 || z > QUAY.z1) continue;
+    const at = side.reduce((best, p) => (Math.abs(p.z - z) < Math.abs(best.z - z) ? p : best));
+    const from = at.x + street.way.width / 2 + 1.5;
+    // (Where the long bridge comes in, its own ramp is the ground.)
+    const share = ease(QUAY.z0, QUAY.z0 + 26, z) * ease(QUAY.z1, QUAY.z1 - 26, z) * ease(bridge.way.width / 2 + 2, bridge.way.width / 2 + 14, Math.abs(z - cz));
+    for (let i = Math.ceil((Math.max(cx, from) - VALLEY.x0) / step); VALLEY.x0 + i * step < from + 60; i++) {
+      const x = VALLEY.x0 + i * step;
+      const sea = offShore(x, z);
+      if (sea > 0) break;
+      const fall = clamp((x - from) / Math.max(1, x - from - sea - 4));
+      heights[j * count + i] = Math.min(heights[j * count + i], mix(heights[j * count + i], mix(at.y, QUAY.edge, fall), share));
+    }
+  }
+}
+
 export function shapeLand(roads: RoadLine[], step = STEP): { count: number; heights: Float32Array } {
   const count = Math.round(VALLEY.size / step) + 1;
   const heights = new Float32Array(count * count);
@@ -635,6 +664,7 @@ export function shapeLand(roads: RoadLine[], step = STEP): { count: number; heig
     }
   }
   for (let at = 0; at < heights.length; at++) if (say[at] > 0) heights[at] = mix(heights[at], sum[at] / say[at], most[at]);
+  layQuay(roads, heights, count, step);
   // And under every bridge it is pressed down, or a corner of the bank would stand up through the planks.
   for (const road of roads) {
     const n = road.x.length;
