@@ -1,5 +1,17 @@
 import * as THREE from 'three';
-import type { World } from './world';
+import type { Block, LabDrive } from '../car/labDrive';
+
+/** What the camera has to know of the world it is in. */
+export interface ChaseWorld {
+  drive: LabDrive;
+  scene: THREE.Scene;
+  land: { height(x: number, z: number): number };
+  /** What stands near the car: the camera does not go into those that are taller than it. */
+  walls?: readonly Block[];
+}
+
+/** The camera keeps this far out of a wall, metres, clear of the eaves; nearer only where the car itself is nearer. */
+const CLEAR = 1.3;
 
 /**
  * The camera that follows the car: behind it and a little above, swinging round to where the car is going more than
@@ -16,6 +28,10 @@ export class Chase {
   above = false;
   /** Look from [x, y, z] at [x, y, z] (six numbers), or null to follow the car. */
   view: number[] | null = null;
+  /** Something worth looking at while the car stands: the camera turns to it, and back when this is null again. */
+  glance: { x: number; y: number; z: number } | null = null;
+  private glancing = 0;
+  private toward = new THREE.Vector3();
   /** How fast the car is going, 0 to 1 of what it can do and past 1 on nitro, eased; how hard it is pulling, eased; and the time, for the tremble. */
   private pace = 0;
   private pull = 0;
@@ -27,7 +43,7 @@ export class Chase {
   private spot = new THREE.Vector3();
   private ahead = new THREE.Vector3();
 
-  constructor(private world: World) {
+  constructor(private world: ChaseWorld) {
     const { drive } = world;
     this.snap(drive.x, drive.z, drive.heading, 7);
   }
@@ -35,7 +51,7 @@ export class Chase {
   /** Stand behind the car at once, with no swing. */
   snap(x: number, z: number, heading: number, back = 6.4): void {
     this.behind = heading;
-    this.pace = this.pull = 0;
+    this.pace = this.pull = this.glancing = 0;
     this.was.x = x;
     this.was.z = z;
     this.camera.position.set(x + Math.sin(heading) * back, 2.35 + this.world.land.height(x, z), z + Math.cos(heading) * back);
@@ -88,7 +104,9 @@ export class Chase {
       spot.set(drive.x + Math.sin(this.behind) * back, (2.3 - 0.45 * fast) * (1 + 0.3 * (tall - 1)), drive.z + Math.cos(this.behind) * back);
       // (Over the land: as high above its own ground as it would be on the flat, and never under a rise behind the car.)
       spot.y += Math.max(high, land.height(spot.x, spot.z) - 1.2);
+      spot.y += 0.9 * this.glancing;
       camera.position.lerp(spot, 1 - Math.exp(-dt * 9));
+      this.keepOut();
       const look = 3.2 + 4.5 * fast;
       ahead.set(drive.x - Math.sin(drive.heading + drive.slip) * look, 1.05 + 0.15 * fast, drive.z - Math.cos(drive.heading + drive.slip) * look);
       ahead.y += land.height(ahead.x, ahead.z);
@@ -98,6 +116,9 @@ export class Chase {
         ahead.y += tremble * (Math.sin(this.clock * 67 + 1) + 0.5 * Math.sin(this.clock * 31));
         ahead.z += tremble * Math.sin(this.clock * 59 + 2);
       }
+      this.glancing += ((this.glance ? 1 : 0) - this.glancing) * (1 - Math.exp(-dt * (this.glance ? 1.6 : 5)));
+      if (this.glance) this.toward.copy(this.glance as THREE.Vector3).sub(camera.position).setLength(look);
+      if (this.glancing > 0.002) ahead.lerp(spot.copy(camera.position).add(this.toward), this.glancing);
       camera.lookAt(ahead);
     }
     // (From above the haze is pushed back, or it would hide the far half of the town.)
@@ -108,5 +129,38 @@ export class Chase {
       camera.updateProjectionMatrix();
     }
     camera.updateMatrixWorld();
+  }
+
+  /** Out of the houses: where a wall stands between the car and the camera, the camera comes up to it, and higher over the car the nearer it is. */
+  private keepOut(): void {
+    const { camera, world } = this;
+    if (!world.walls?.length) return;
+    const { x, z } = world.drive;
+    const [dx, dz] = [camera.position.x - x, camera.position.z - z];
+    let free = 1;
+    for (const wall of world.walls) {
+      if (!wall.tall) continue;
+      const [cos, sin] = [Math.cos(wall.angle), Math.sin(wall.angle)];
+      const [ax, az] = [x - wall.x, z - wall.z];
+      // The line from the car to the camera, in the wall's own frame.
+      const [px, pz] = [ax * cos - az * sin, ax * sin + az * cos];
+      const [wx, wz] = [dx * cos - dz * sin, dx * sin + dz * cos];
+      const clear = Math.min(CLEAR, Math.max(Math.abs(px) - wall.halfW, Math.abs(pz) - wall.halfD) - 0.05);
+      let [from, to] = [0, free];
+      for (const [p, w, half] of [[px, wx, wall.halfW + clear], [pz, wz, wall.halfD + clear]]) {
+        if (Math.abs(w) < 1e-6) {
+          if (Math.abs(p) > half) to = -1;
+          continue;
+        }
+        from = Math.max(from, Math.min((-half - p) / w, (half - p) / w));
+        to = Math.min(to, Math.max((-half - p) / w, (half - p) / w));
+      }
+      if (from < to) free = from;
+    }
+    if (free === 1) return;
+    const lost = (1 - free) * Math.hypot(dx, dz);
+    camera.position.x = x + dx * free;
+    camera.position.z = z + dz * free;
+    camera.position.y += 0.3 * lost;
   }
 }

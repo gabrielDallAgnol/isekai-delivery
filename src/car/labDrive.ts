@@ -39,6 +39,8 @@ export interface Block {
   angle: number;
   /** It may give way: the car asks `gives` before it is stopped on it. */
   soft?: boolean;
+  /** Higher than the camera: it is kept out of this. */
+  tall?: boolean;
 }
 
 export interface DriveLimits {
@@ -881,7 +883,7 @@ export class LabDrive {
       const dx = this.x - block.x;
       const dz = this.z - block.z;
       // (Only those near enough to matter.)
-      if (Math.abs(dx) + Math.abs(dz) > block.halfW + block.halfD + BODY * 2) continue;
+      if (dx * dx + dz * dz > (Math.hypot(block.halfW, block.halfD) + BODY) ** 2) continue;
       const cos = Math.cos(block.angle);
       const sin = Math.sin(block.angle);
       // The car's place in the block's own frame.

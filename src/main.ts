@@ -8,6 +8,7 @@
  *   ?town             the town and the valley on their own, with a lab's buttons (docs/town.md)
  *   ?pass             a real mountain pass: the real road and the real land (docs/real-pass.md)
  *   ?house            the house look test (docs/house-look-test.md); ?house=scene starts in the painted scene
+ *   ?valley           the whole valley to come, bare: every road of the map, to be driven (docs/valley-plan.md, step 1)
  *   ?bench            the test bench: what the car, its parts and the jobs come to, measured (docs/bench.md)
  *   ?people           the people's sheets, drawn or stand-in, as the town will show them (docs/people.md)
  *
@@ -15,7 +16,7 @@
  * that change lab remember the choice for the visit.
  */
 const asks = new URLSearchParams(location.search);
-const LABS = ['town', 'pass', 'house', 'garage', 'people', 'bench'] as const;
+const LABS = ['town', 'pass', 'house', 'garage', 'people', 'valley', 'bench'] as const;
 type Lab = (typeof LABS)[number];
 
 function remembered(): string | null {
@@ -56,6 +57,9 @@ async function start(): Promise<void> {
   } else if (chosen() === 'people') {
     const { startPeopleLab } = await import('./labs/peopleLab');
     await startPeopleLab(asks);
+  } else if (chosen() === 'valley') {
+    const { startValleyLab } = await import('./labs/valleyLab');
+    await startValleyLab(asks);
   } else if (chosen() === 'bench') {
     const { startBenchLab } = await import('./labs/benchLab');
     startBenchLab();

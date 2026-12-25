@@ -14,14 +14,18 @@ import { NOISE_PARS } from './sky';
 export const TILE = 2.6;
 const PX = 1024;
 
-/** Three tiles that repeat, painted by hand as the drawings are: 0.5 grey on the whole, since they are laid over the ground's own colour. */
-export function groundTiles(): { turf: THREE.Texture; earth: THREE.Texture; mould: THREE.Texture } {
+/**
+ * Three tiles that repeat, painted by hand as the drawings are: 0.5 grey on the whole, since they are laid over the ground's own colour.
+ * @param side how many points across: the same strokes, painted smaller, for a phone that shows no more of them
+ */
+export function groundTiles(side = PX): { turf: THREE.Texture; earth: THREE.Texture; mould: THREE.Texture } {
   let seed = 5521;
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const tile = (draw: (g: CanvasRenderingContext2D, each: (count: number, reach: number, one: (g: CanvasRenderingContext2D) => void) => void) => void): THREE.Texture => {
     const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = PX;
+    canvas.width = canvas.height = side;
     const g = canvas.getContext('2d')!;
+    if (side !== PX) g.scale(side / PX, side / PX);
     /** Draw so many, each somewhere on the tile and again across its edges. */
     const each = (count: number, reach: number, one: (g: CanvasRenderingContext2D) => void) => {
       for (let i = 0; i < count; i++) {
@@ -43,11 +47,11 @@ export function groundTiles(): { turf: THREE.Texture; earth: THREE.Texture; moul
     // Brought to the middle, so that the tile changes nothing from far off.
     // (By tables of the 256 values a channel can have: the same numbers as working each pixel out, at a fraction of
     // the time. Worked out per pixel it was 0.7 s of the game's start: docs/loading.md.)
-    const image = g.getImageData(0, 0, PX, PX);
+    const image = g.getImageData(0, 0, side, side);
     const linear = new Float64Array(256).map((_, v) => (v / 255) ** 2.2);
     const mean = [0, 0, 0];
     for (let i = 0; i < image.data.length; i += 4) for (let c = 0; c < 3; c++) mean[c] += linear[image.data[i + c]];
-    const lift = mean.map((m) => (0.5 ** 2.2 * 1) / (m / (PX * PX)));
+    const lift = mean.map((m) => (0.5 ** 2.2 * 1) / (m / (side * side)));
     const out = [0, 1, 2].map((c) => {
       const k = 0.4 * lift[c] + 0.2 * (lift[0] + lift[1] + lift[2]);
       return new Uint8ClampedArray(256).map((_, v) => Math.min(255, (linear[v] * k) ** (1 / 2.2) * 255));

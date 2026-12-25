@@ -19,6 +19,8 @@ npm run dev          # then open http://127.0.0.1:5174/ (the game), /?town (the 
 | Things to break | `?town&proving` | In place of the town, a yard with rows of barrels, a fence, one of each small thing, two shops and a shed, to drive through and see broken | [docs/town.md](docs/town.md#things-break) |
 | The people of the town | `?people` (`&who=porter`, `&standins`); in the town itself, `&people=0` leaves them out | Every kind of person who lives on the town's walkways, in each of its poses from the front and from behind: the owner's drawing where there is one, a stand-in drawn in code where there is not | [docs/people.md](docs/people.md) |
 | The animals and the traffic | in the town and on the real pass; `&animals=0` leaves them out | Hens in the farmyards, pack horses and ox carts at a walk on the roads, a dog at a door: all stand-ins drawn in code until the owner draws their four sheets | [docs/animals.md](docs/animals.md) |
+| The bare valley | `?valley` (`&quality=low`, `&hour=evening`, `&season=autumn`, `&at=x,z,degrees`) | The whole valley to come, 4.5 by 4.5 km, to be driven before it is dressed: every road, the city, the white mountain, six lookouts. Tap the map to jump anywhere; the readout copies its numbers | [docs/valley-plan.md](docs/valley-plan.md) |
+| Its land and its roads, checked | `node scripts/bake_valley.mjs`; `npm run play -- "?valley&quality=low&without=terrain,water&blind" run=scripts/runs/valley_roads.js` | The first makes `public/land/valley.json` from the plan and refuses roads too steep or ends that do not meet; the second drives every road and lists what is wrong, dull or tight | [docs/valley-plan.md](docs/valley-plan.md) |
 | A real pass | `?pass`, or the town's **real pass** button | 1.6 km of a real Japanese mountain road on the real shape of its hills, to see whether real land is good to drift on | [docs/real-pass.md](docs/real-pass.md) |
 | The house look test | `?house` (`?house=scene`, `&standins`, `&quality=low`, `&car=built`) | One drawn farmhouse four ways beside the car: a generated shape, a painted shell, a cut-out, a painted scene. To judge whether buildings can be drawn pictures | [docs/house-look-test.md](docs/house-look-test.md) |
 | Play from a command | `npm run play -- "?house" run=scripts/runs/house.js` | A lab with no window: set views saved in `scratch/shots/`, frame times | The top of `scripts/play.mjs` |
@@ -30,6 +32,7 @@ npm run dev          # then open http://127.0.0.1:5174/ (the game), /?town (the 
 | Image to 3D | `tools/image_to_3d.sh art/reference/car scratch/car/shape_white.glb` | A 3D shape from drawn views, by an outside service. Needs a Hugging Face key | [docs/car.md](docs/car.md) |
 
 - [docs/concept.md](docs/concept.md): the proposed concept, what to build first, and the decisions still open
+- [docs/valley-plan.md](docs/valley-plan.md): how the painted map of the whole valley becomes the real one, step by step, and the pictures it needs
 - [docs/design-review.md](docs/design-review.md): how the concept was argued, and what was checked
 - [docs/house-look-test.md](docs/house-look-test.md): the lab, the pictures it needs and their prompts, and what the first drawings showed
 - [docs/car.md](docs/car.md): the car's model sheet, its prompt, and the car built from it
