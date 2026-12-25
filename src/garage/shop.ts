@@ -76,12 +76,10 @@ export const kitWorn = (wears: Wears): string | null => KIT_CHOICES.find((k) => 
 
 /** Is this one seen at all? A second colour with no pattern, or the metal of the wheels it came with, is not. */
 export const counts = (wears: Wears, look: LookName): boolean => (look === 'paint2' ? wears.split !== 'none' : look === 'metal' || look === 'size' || look === 'tyre' ? wears.wheel !== 'own' : look === 'pulse' ? wears.neon !== 'none' : true);
-/** (The car made of panels has its kits cut for it from nothing, one at a time: car/maker/kits.ts. What it has not got yet is not in its shop.) */
-const CUT: Partial<Record<Shelf, string[]>> = { kit: ['own', 'street', 'broad', 'sport'], front: ['own', 'street', 'broad', 'sport'], sides: ['own', 'street', 'broad', 'sport'], rear: ['own', 'street', 'broad', 'sport'], arches: ['own', 'box', 'gt'] };
-/** And these are made for no other car. */
+/** Made for the car of panels alone (car/maker/kits.ts): no other car's shop has them. */
 const ITS_OWN = ['sport', 'gt', 'race'];
-export const sold = (shelf: Shelf, option: string): boolean => (madeAsked() ? (CUT[shelf]?.includes(option) ?? true) : !ITS_OWN.includes(option));
-/** What a car wore that this one cannot (a kit not yet made for it) is left off. It stays his: what he owns is not touched. */
+export const sold = (_: Shelf, option: string): boolean => madeAsked() || !ITS_OWN.includes(option);
+/** What a car wore that this one cannot (a kit made for another) is left off. It stays his: what he owns is not touched. */
 export function fitting(wears: Wears): void {
   for (const look of LOOK_NAMES) if (!sold(look, wears[look])) wears[look] = 'own';
 }

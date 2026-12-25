@@ -151,16 +151,23 @@ It is read from no file. The body is one smooth surface made of a few curves tra
 
 **The kits** are drawn from nothing on the car's own joints. The cabin, glass, doors and lamps are never touched, and only the super sport brings a bonnet.
 
+**The rear bumper reaches the wheel.** Its upper joint is one line (`tailTop`, then `tailSide`): the boot's lower edge across the middle, down the inner side of each tail lamp, along the lamp's foot, and from its outer corner level round to the rear wheel's arch. No strip of body is left between bumper, lamps and boot. The drawing has such a strip, and cuts the bumper straight down beside the lamp; the owner drew this line on 25 December 2026, and all bumpers have it, because any bumper meets any arch. `tailEnd` draws the bumper's end at the wheel: joint, arch, and the edge or band of a wide arch.
+
 **No line along the side.** The skirt and the wings meet at the height of the old crease, and that joint is not inked: the owner wants the side as one smooth panel, on every kit. Where a wing swells, its edge is one unbroken line from the bumper's foot over the wheel to the skirt (`swell`, `EDGE`), and the bumper's joint stops at it. Because that joint has no ink to hide a crack, a joint on a swelling has a place every half centimetre (`lay` in `bodyOf`).
 
 | Kit | What it does | New lines on the body |
 |---|---|---|
 | Street | Wider mouth and lamp slots in the same bumper, an opening with fins under the tail, and a painted lip hung all the way round | None: only the lip's own joint |
 | Broad | The body itself swells over the wheels (46 mm in front, 60 mm behind) and the wheels move out with it. Square open nose with a cooler, deep skirts, taller fins, black blades along the ground | The edge of the swelling; the slots behind the front wheel, before the rear wheel and in the skirt |
-| Super sport (`sport`) | A racing car's body on the same joints. Wider again (74 mm and 90 mm); a mouth widest at its top beside openings widest at their foot; a blade along the ground held by two rods; everything under the number plate open, with eight fins. It brings a bonnet with two vents, a tall wing hung from two necks, and two pipes in the middle | The edge of the swelling; openings behind the front wheel and on both sides of the rear one; five slats over the front wheel; the two vents |
+| Pass | Deep, smooth bumpers inside the original joints: a mouth widest at its foot, a narrow eye over a gill, a black splitter, fins behind. The body fills out softly over the wheels (24 mm and 32 mm), with no edge | None |
+| Trail | Black bumpers in the same joints that end higher up, a holed steel plate under the nose and one under the tail, tubes in front, along the sides and behind, two spare lamps on the front tube. Black arches with steel bolts (34 mm and 40 mm). Best raised | The bolted arches; the lower edge of the paint, level with the doors' foot |
+| Smith's (`smith`) | Plates of iron in the same joints, held with brass rivets: a barred mouth, three plates under each door, and iron hoops round the wheels (36 mm and 42 mm) | The hoops; the seams between the plates |
+| Super sport (`sport`) | A racing car's body on the same joints. Wider again (74 mm and 90 mm); a mouth widest at its top beside openings widest at their foot; a blade along the ground held by two rods; everything under the number plate open, with eight fins. It brings a bonnet with two vents, a tall wing hung from two necks, and two pipes in the middle | The edge of the swelling; openings behind the front wheel and before the rear one, and one in the bumper behind it; five slats over the front wheel; the two vents |
 
 - `bodyOf(arches)` is the body a part is cut from. Wide arches change it, and front, sides and rear are then cut from that same body, so any bumper meets any arch. That is why the four rows can be mixed.
-- A new wide arch is a line in `FLARES`; a new part is an entry in `CHOICES` and its name in `CUT` (`src/garage/shop.ts`), or the shop does not sell it.
+- A new wide arch is a line in `FLARES`; a new part is an entry in `CHOICES`. If no other car has it, its name goes into `ITS_OWN` (`src/garage/shop.ts`).
+- Bolted arches are the swollen body with a band laid over the edge of the swelling (`BANDS`, `band`). Each part lays its own stretch, so a band runs on over whatever bumper and skirt stand beside it.
+- Joints without ink show every crack. Two things in `Sheet.panel` keep them shut: where a cell cuts a joint, its corner stays on the straight line between the joint's places, and a row of those places is never cut into triangles among itself (`bowed`).
 - The swelling must die away slowly toward the nose and the tail (`FLARE`). When it stopped short, the edge of the shadow broke into patches there, and cutting the panels finer did not mend it.
 - The super sport's bonnet, wing and exhaust are sold by themselves too (`race`). Bought as a kit they come and go with it (`wearKit` in `src/garage/shop.ts`). None of it changes how the car drives.
 - Slats at the very top of a wing are laid on, not cut: as holes there they broke the car's outline. They lie between the arch and the edge of the swelling, so they cross no line.
@@ -168,9 +175,9 @@ It is read from no file. The body is one smooth surface made of a few curves tra
 
 **The scoop** on the bonnet is the first bolt-on made anew for this car.
 
-**What is there and what is not.** Doors, bonnet and boot open, the roof comes off, and paint, patterns, wheels, stance and lamps work. Of the kits Street, Broad and the super sport are made; the garage does not sell the other three on this car, and a car saved with one of them on opens as it came (`fitting` in `src/garage/shop.ts`; what was bought stays bought). Wings, exhausts and the other two bonnets are still the old ones, set on it by measure, until they are made anew. The sheet has no view from above, so how the bonnet and roof curve across is an estimate. With its ink it is about 79,000 triangles to draw, 81,000 with Street, 100,000 with Broad and 99,000 as the super sport (43,000 for the generated car, 59,000 for the first trial), and has not been timed on a phone.
+**What is there and what is not.** Doors, bonnet and boot open, the roof comes off, and paint, patterns, wheels, stance and lamps work. All six kits are made. Wings, exhausts and the other two bonnets are still the old ones, set on it by measure, until they are made anew. The sheet has no view from above, so how the bonnet and roof curve across is an estimate. With its ink it is about 79,000 triangles to draw, 82,000 with Street, 95,000 with Pass, 100,000 with Broad, 99,000 as the super sport, 106,000 with Smith's and 107,000 with Trail (43,000 for the generated car, 59,000 for the first trial), and has not been timed on a phone.
 
-**What is next**: the owner likes the shape, Street and Broad. They look at the super sport; then Pass, Trail and Smith's; the old wings, exhausts and bonnets made anew; a second car.
+**What is next**: the owner likes the shape, Street and Broad. They look at Pass, Trail and Smith's; then the old wings, exhausts and bonnets made anew; a second car.
 
 ### The new sheet's prompts
 
