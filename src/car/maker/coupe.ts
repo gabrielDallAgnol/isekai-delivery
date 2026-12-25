@@ -79,7 +79,8 @@ export const last = (p: Path): V3 => p[p.length - 1];
 /** An arch, seen from the side: from one height to another, over the wheel. `way` 1 begins at the side of the nose. */
 export const ARCH = { y: 0.362, r: 0.402 };
 export function arch(axle: number, y0: number, way0: number, y1: number, way1: number, r = ARCH.r, side = S): Path {
-  const a0 = Math.atan2(y0 - ARCH.y, way0 * Math.sqrt(r * r - (y0 - ARCH.y) ** 2));
+  let a0 = Math.atan2(y0 - ARCH.y, way0 * Math.sqrt(r * r - (y0 - ARCH.y) ** 2));
+  if (way0 < 0 && a0 < 0) a0 += Math.PI * 2;
   let a1 = Math.atan2(y1 - ARCH.y, way1 * Math.sqrt(r * r - (y1 - ARCH.y) ** 2));
   if (way1 < 0 && a1 < 0) a1 += Math.PI * 2;
   const many = Math.max(3, Math.ceil((Math.abs(a1 - a0) * r) / (side === S ? 0.022 : 0.012)));
@@ -166,9 +167,10 @@ const lampLow = on(B(0.8, 0.668), B(0.7, 0.665), B(0.55, 0.664), B(0.46, 0.665),
 const bootSide = on(last(rearSide), T(0.655, -1.78), B(0.643, 0.925), B(0.632, 0.8625));
 const bootLine = on(B(0, LEVEL.boot), B(0.2, LEVEL.boot), B(0.363, LEVEL.boot));
 const tailTop = on(B(0, LEVEL.tail), B(0.3, LEVEL.tail), B(0.6, LEVEL.tail), B(0.75, LEVEL.tail), S(-1.985, LEVEL.tail));
-const tailCut = on(last(tailTop), S(-1.985, 0.5), S(-1.982, 0.38), S(-1.972, 0.252));
+// (The bumper's upper joint runs on round the corner, level, to the rear wheel, as the front one's does.)
+const tailSide = on(last(tailTop), S(-1.8, LEVEL.tail), S(along(-AXLE, LEVEL.tail, -1), LEVEL.tail));
 const hem = on(B(0, LEVEL.hem), B(0.3, LEVEL.hem), B(0.58, LEVEL.hem), S(-1.972, 0.252));
-const quarterHem = on(last(tailCut), S(-1.8, 0.242), S(along(-AXLE, LEVEL.quarter, -1), LEVEL.quarter));
+const quarterHem = on(last(hem), S(-1.8, 0.242), S(along(-AXLE, LEVEL.quarter, -1), LEVEL.quarter));
 const lampDrop = on(last(lampOut), last(tailTop));
 /** Not joints: where two panels that look like one meet, with no line. */
 const seamWing = chain([last(bonnetBack)], on(last(screenFoot), T(0.715, 0.59), S(0.53, 0.912)));
@@ -283,7 +285,11 @@ export interface Body {
   lay(path: Path): Path;
 }
 /** The swelling over the wheels, for each kind of arch that has one: how far it stands out, front and rear. */
-const FLARES: Record<string, readonly [number, number]> = { box: [0.046, 0.06], gt: [0.074, 0.09] };
+const FLARES: Record<string, readonly [number, number]> = { box: [0.046, 0.06], gt: [0.074, 0.09], flare: [0.024, 0.032], bolted: [0.034, 0.04], smith: [0.036, 0.042] };
+/** Arches that are something bolted on over the swollen body: what of, and what with. */
+const BANDS: Record<string, { as: Stuff; stud: Stuff }> = { bolted: { as: STUFF.frame, stud: STUFF.steel }, smith: { as: STUFF.iron, stud: STUFF.brass } };
+/** Has the swelling an edge to draw? A soft one has none: it only fills out what is there. */
+export const edged = (b: Body, end: 0 | 1): boolean => !!b.out[end] && b.arches !== 'flare';
 /** How far out from the wheel's middle it begins, and where it has come all the way out: it is gone before the door, the lamps and the tail. */
 export const FLARE = { from: 0.592, to: 0.44, further: 0.16 };
 export const flareOf = ([front, rear]: readonly [number, number]) => (z: number, y: number): number => {
@@ -320,7 +326,7 @@ export function bodyOf(arches: string): Body {
   return body;
 }
 /** All the joints a changeable part may meet. */
-export const JOINTS = { noseLine, lidTop, bonnetBack, lidFoot, lidOut, wingDrop, wingFoot, chin, bonnetSide, seamWing, doorTop, doorFrontUp, doorFrontLow, doorFoot, doorBackLow, doorBackUp, beltBack: beltDoor[0], creaseFront, creaseBack, sill, seamQuarter, bootSide, lampOut, lampDrop, tailTop, tailCut, hem, quarterHem };
+export const JOINTS = { noseLine, lidTop, bonnetBack, lidFoot, lidOut, wingDrop, wingFoot, chin, bonnetSide, seamWing, doorTop, doorFrontUp, doorFrontLow, doorFoot, doorBackLow, doorBackUp, beltBack: beltDoor[0], creaseFront, creaseBack, sill, seamQuarter, bootSide, lampOut, lampDrop, tailTop, tailSide, hem, quarterHem };
 /** The same car's joints, on that body. */
 const laid = new Map<Body, typeof JOINTS>();
 export function jointsOn(b: Body): typeof JOINTS {
@@ -338,13 +344,62 @@ export const EDGE = { wide: 0.0055, off: -0.0015 };
 export function swell(b: Body, axle: number, y0: number, way0: number, y1: number, way1: number): Path {
   return b.on(...arch(axle, y0, way0, y1, way1, CREASE, b.S).filter((_, i, all) => i % 3 === 0 || i === all.length - 1));
 }
-/** It goes on over whatever stands beside the arch: down the bumper before the wheel, and down the skirt to `foot`. */
-export function swellNose(sheet: Sheet, b: Body): void {
-  if (b.out[0]) sheet.line(swell(b, AXLE, LEVEL.wing, 1, LEVEL.chin + 0.01, 1), b.skin, EDGE.wide, undefined, EDGE.off);
+/** A small round head of a bolt or a rivet, lying on the skin at `p`. */
+export function stud(sheet: Sheet, skin: Skin, p: V3, r: number, as: Stuff, off = 0.002): void {
+  const n = facing(skin, p);
+  const turn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...n));
+  for (const [size, by, of] of [[r + 0.0035, off, STUFF.dark], [r, off + 0.002, as]] as const) {
+    const disc = new THREE.CircleGeometry(size, 10).applyQuaternion(turn).translate(p[0] + n[0] * by, p[1] + n[1] * by, p[2] + n[2] * by);
+    for (const s of p[0] < 0.001 ? [false] : [false, true]) sheet.solid(disc, of, s, false);
+  }
+}
+/** A stretch of a band that is bolted on round a wheel, from the arch to the edge of the swelling. It lies over any joint in its way. */
+export function band(sheet: Sheet, b: Body, axle: number, y0: number, way0: number, y1: number, way1: number): void {
+  const kind = BANDS[b.arches];
+  if (!kind) return;
+  const HIGH = -0.006;
+  const [outer, inner, middle] = [CREASE, ARCH.r, (CREASE + ARCH.r) / 2].map((r) => arch(axle, y0, way0, y1, way1, r, b.S));
+  sheet.panel(chain(outer, back(inner)), VIEWS.side, { skin: b.skin, as: kind.as, cell: FINE, deep: HIGH });
+  // (Its thickness, on the side of the wheel: or the paint under it shows there.)
+  const off = (by: number): Path => inner.map((p) => { const n = facing(b.skin, p); return [p[0] - n[0] * by, p[1] - n[1] * by, p[2] - n[2] * by]; });
+  sheet.strip(off(HIGH), off(0.004).map((p): V3 => { const far = Math.hypot(ARCH.y - p[1], axle - p[2]); return [p[0], p[1] + ((ARCH.y - p[1]) / far) * 0.002, p[2] + ((axle - p[2]) / far) * 0.002]; }), { skin: b.skin, as: STUFF.dark }, (t) => { const p = inner[Math.round(t * (inner.length - 1))]; const far = Math.hypot(ARCH.y - p[1], axle - p[2]); return [0, (ARCH.y - p[1]) / far, (axle - p[2]) / far]; });
+  sheet.line(outer, b.skin, INK.joint, undefined, HIGH - 0.0012);
+  sheet.line(inner, b.skin, INK.bold, undefined, HIGH - 0.0012);
+  const EVERY = Math.PI / 9;
+  const turn = (p: V3) => (Math.atan2(p[1] - ARCH.y, p[2] - axle) + Math.PI * 2.5) % (Math.PI * 2);
+  for (let i = 1; i < middle.length; i++) {
+    const [u, v] = [turn(middle[i - 1]) / EVERY, turn(middle[i]) / EVERY];
+    if (Math.floor(u) === Math.floor(v) || Math.abs(u - v) > 1) continue;
+    const a = Math.floor(Math.max(u, v)) * EVERY - Math.PI * 2.5;
+    const r = (CREASE + ARCH.r) / 2;
+    // (None half over the edge at its foot.)
+    if (ARCH.y + Math.sin(a) * r < Math.min(y0, y1) + 0.018 && Math.min(y0, y1) < 0.3) continue;
+    stud(sheet, b.skin, b.S(axle + Math.cos(a) * r, ARCH.y + Math.sin(a) * r), 0.0095, kind.stud, 0.009);
+  }
+}
+/** It goes on over whatever stands beside the arch: down the bumper before the wheel, and down the skirt, each to its `foot`. */
+export function swellNose(sheet: Sheet, b: Body, foot = LEVEL.chin): void {
+  if (edged(b, 0)) sheet.line(swell(b, AXLE, LEVEL.wing, 1, foot + 0.01, 1), b.skin, EDGE.wide, undefined, EDGE.off);
+  band(sheet, b, AXLE, LEVEL.wing, 1, foot, 1);
+}
+/** Where the rear bumper ends: its joint round the corner, and the stretch of the wheel's arch that is its own, down to `foot`. */
+export function tailEnd(sheet: Sheet, b: Body, foot = LEVEL.quarter): Path {
+  const j = jointsOn(b);
+  const side = arch(-AXLE, LEVEL.tail, -1, foot, -1, ARCH.r, b.S);
+  // (The joint stops at a swelling, whose edge runs on over it in one piece.)
+  const stop = Math.sqrt(CREASE ** 2 - (LEVEL.tail - ARCH.y) ** 2);
+  sheet.line(edged(b, 1) ? part(j.tailSide, (p) => -AXLE - p[2] - stop)[0] : j.tailSide, b.skin, INK.joint);
+  sheet.line(side, b.skin, INK.joint, undefined, EDGE.off);
+  lip(sheet, side, -AXLE, 0.12 + b.out[1]);
+  if (edged(b, 1)) sheet.line(swell(b, -AXLE, LEVEL.tail, -1, foot + 0.004, -1), b.skin, EDGE.wide, undefined, EDGE.off);
+  band(sheet, b, -AXLE, LEVEL.tail, -1, foot, -1);
+  return side;
 }
 export function swellFoot(sheet: Sheet, b: Body, foot: number): void {
-  if (b.out[0]) sheet.line(swell(b, AXLE, LEVEL.crease, -1, foot + 0.006, -1), b.skin, EDGE.wide, undefined, EDGE.off);
-  if (b.out[1]) sheet.line(swell(b, -AXLE, LEVEL.crease, 1, foot + 0.006, 1), b.skin, EDGE.wide, undefined, EDGE.off);
+  if (edged(b, 0)) sheet.line(swell(b, AXLE, LEVEL.crease, -1, foot + 0.006, -1), b.skin, EDGE.wide, undefined, EDGE.off);
+  if (edged(b, 1)) sheet.line(swell(b, -AXLE, LEVEL.crease, 1, foot + 0.006, 1), b.skin, EDGE.wide, undefined, EDGE.off);
+  band(sheet, b, AXLE, LEVEL.crease, -1, foot, -1);
+  band(sheet, b, -AXLE, LEVEL.crease, 1, foot, 1);
 }
 
 /** The parts that can be changed, as the car came with them. Each takes its place between the same joints. */
@@ -366,14 +421,12 @@ export const OWN: Record<Slot, Make> = {
     const over = arch(AXLE, LEVEL.wing, 1, LEVEL.crease, -1, ARCH.r, S);
     shell.panel(chain(j.bonnetSide, j.seamWing, j.doorTop, j.doorFrontUp, back(j.creaseFront), back(over), back(j.wingFoot), back(j.wingDrop), back(j.lidOut)), LOOK.front, paint);
     shell.line(chain(j.wingDrop, j.wingFoot), skin, INK.joint);
-    const rear = arch(-AXLE, LEVEL.crease, 1, LEVEL.quarter, -1, ARCH.r, S);
-    shell.panel(chain(j.doorBackUp, back(j.beltBack), j.seamQuarter, j.bootSide, j.lampOut, j.lampDrop, j.tailCut, j.quarterHem, back(rear), back(j.creaseBack)), LOOK.rear, turning);
+    const rear = arch(-AXLE, LEVEL.crease, 1, LEVEL.tail, -1, ARCH.r, S);
+    shell.panel(chain(j.doorBackUp, back(j.beltBack), j.seamQuarter, j.bootSide, j.lampOut, j.lampDrop, j.tailSide, back(rear), back(j.creaseBack)), LOOK.rear, turning);
     for (const [path, axle] of [[over, AXLE], [rear, -AXLE]] as Array<[Path, number]>) {
       shell.line(path, skin, INK.joint);
       lip(shell, path, axle, 0.12 + (axle > 0 ? b.out[0] : b.out[1]));
     }
-    shell.line(j.quarterHem, skin, INK.joint);
-    turnIn(shell, j.quarterHem, [-0.08, 0.01, 0], [0, -1, 0]);
   },
   sides({ shell }, b = bodyOf('own')) {
     const { skin, S, F, B, on } = b;
@@ -439,13 +492,15 @@ export const OWN: Record<Slot, Make> = {
     const [near] = part(j.hem, (p) => p[0] - 0.395);
     const [, far] = part(j.hem, (p) => p[0] - 0.64);
     const foot = chain(near, notch, far);
+    const side = tailEnd(shell, b);
     for (const [s, edge] of [[1, j.hem], [-1, foot]] as Array<[Side, Path]>) {
-      shell.panel(chain(j.tailTop, j.tailCut, back(edge)), LOOK.tail, { ...turning, sides: [s] });
+      shell.panel(chain(j.tailTop, j.tailSide, side, back(j.quarterHem), back(edge)), LOOK.tail, { ...turning, sides: [s] });
       shell.line(edge, skin, INK.joint, [s]);
       turnIn(shell, edge, [0, 0.008, 0.1], [0, -1, 0], STUFF.dark, [s]);
     }
     shell.line(j.tailTop, skin, INK.joint);
-    shell.line(j.tailCut, skin, INK.joint);
+    shell.line(j.quarterHem, skin, INK.joint);
+    turnIn(shell, j.quarterHem, [-0.08, 0.01, 0], [0, -1, 0]);
     // The hollow the number plate sits in.
     const hollow = on(B(0, 0.514), B(0.17, 0.514), B(0.2, 0.509), B(0.215, 0.49), B(0.217, 0.44), B(0.208, 0.39), B(0.198, 0.362));
     shell.line(hollow, skin, INK.joint);
