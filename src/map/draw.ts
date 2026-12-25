@@ -1,6 +1,6 @@
 import type { TownPlan } from '../town/plan';
 import { INK, TODAY, trace } from './paint';
-import { WAYS, lineOf, type Spot, type WayKind } from './valley';
+import { SQUARES, WAYS, lineOf, type Spot, type WayKind } from './valley';
 
 /** What is drawn over the land, roads, houses, and the marks for whoever is where. */
 type G = CanvasRenderingContext2D;
@@ -13,8 +13,8 @@ export interface Mark extends Spot {
 }
 export const MARK_PAINT: Record<MarkKind, string> = { home: '#2f6a4c', door: '#e9573c', sender: '#dd9a22', watch: '#2f4f9a', pin: '#7a4fa0' };
 
-const FILL: Record<WayKind, string> = { highway: '#f0b659', road: '#fbf1d3', cut: '#c8412f' };
-const LEAST: Record<WayKind, number> = { highway: 3.6, road: 2.4, cut: 1.8 };
+const FILL: Record<WayKind, string> = { highway: '#f0b659', road: '#fbf1d3', street: '#fbf1d3', cut: '#c8412f' };
+const LEAST: Record<WayKind, number> = { highway: 3.6, road: 2.4, street: 1.6, cut: 1.8 };
 
 /** The roads that are still to be built. `scale`: pixels to a metre, for a road is never drawn too thin to see. */
 export function drawWays(g: G, scale: number, cuts: boolean): void {
@@ -22,7 +22,7 @@ export function drawWays(g: G, scale: number, cuts: boolean): void {
   const wide = (kind: WayKind, width: number) => Math.max(width, LEAST[kind] / scale);
   const edge = Math.max(3, 1.7 / scale);
   for (const pass of ['edge', 'fill'] as const) {
-    for (const kind of ['road', 'highway'] as const) {
+    for (const kind of ['street', 'road', 'highway'] as const) {
       for (const way of WAYS) {
         if (way.kind !== kind) continue;
         g.beginPath();
@@ -32,6 +32,15 @@ export function drawWays(g: G, scale: number, cuts: boolean): void {
         g.stroke();
       }
     }
+  }
+  g.fillStyle = FILL.road;
+  g.strokeStyle = INK;
+  g.lineWidth = edge * 0.6;
+  for (const q of SQUARES) {
+    g.beginPath();
+    g.roundRect(q.x - q.wide / 2, q.z - q.deep / 2, q.wide, q.deep, 8);
+    g.stroke();
+    g.fill();
   }
   if (!cuts) return;
   g.lineCap = 'butt';

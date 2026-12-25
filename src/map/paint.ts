@@ -1,4 +1,4 @@
-import { HILLS, RIVERS, SIGHTS, VALLEY, WAYS, coastAt, coastLine, districtAt, lineOf, smooth, type Spot } from './valley';
+import { HILLS, ISLAND, KEEP, RIVERS, SIGHTS, SQUARES, VALLEY, WAYS, coastAt, coastLine, districtAt, lineOf, smooth, type Spot } from './valley';
 
 /**
  * The land of the map, painted: paper, sea, hills, woods, fields and rivers, in the manner of an old picture map that
@@ -107,15 +107,24 @@ function tree(g: G, x: number, z: number, s: number, kind: 'pine' | 'round' | 'p
   g.stroke();
 }
 
-/** Which roads have houses along them: from and to how far along (0 to 1), how thickly, and the colour of the roofs. */
+/** Which roads outside the city have houses along them: from and to how far along (0 to 1), how thickly, and the colour of the roofs. The city's streets all have. */
 const TILE = '#59677a';
 const THATCH = '#a98a58';
+const INN = '#7a5d4b';
 const STREETS: Array<[string, number, number, number, string]> = [
-  ["Merchants' street", 0, 1, 0.95, TILE], ['East gate street', 0, 0.8, 0.95, TILE], ['West gate street', 0, 0.8, 0.95, TILE], ["Dyers' street", 0, 1, 0.9, TILE], ['The castle avenue', 0, 0.9, 0.95, TILE], ['The moat ring', 0.02, 0.98, 0.5, TILE],
-  ['The ring road', 0, 0.045, 0.85, TILE], ['The ring road', 0.93, 1, 0.85, TILE], ['Fish market street', 0, 1, 0.95, '#6f7f86'], ['The headland road', 0, 0.5, 0.45, '#6f7f86'],
-  ['Steam lane', 0, 1, 0.95, '#7a5d4b'], ['The springs ring', 0.12, 0.6, 0.45, '#7a5d4b'], ['The dike road', 0.1, 0.32, 0.6, THATCH], ['Through the open barns', 0.1, 0.55, 0.5, THATCH], ['The tea road', 0.35, 0.95, 0.22, THATCH],
-  ['The gate road', 0.4, 0.9, 0.4, '#7a5d4b'], ['The west highway', 0.2, 0.8, 0.3, THATCH], ['The east highway', 0.2, 0.9, 0.35, THATCH], ['The north highway', 0.1, 0.5, 0.35, THATCH], ['The river road', 0.1, 0.9, 0.25, THATCH], ['The cape road', 0.2, 0.7, 0.25, THATCH],
+  ['The headland road', 0, 0.5, 0.45, '#6f7f86'], ['Steam Street', 0, 1, 0.9, INN], ['The springs ring', 0, 0.9, 0.45, INN], ['The terrace sweep', 0.12, 0.42, 0.45, THATCH], ['Through the open barns', 0.1, 0.8, 0.5, THATCH],
+  ['The gate road', 0.5, 1, 0.3, INN], ['The west highway', 0.35, 0.95, 0.3, THATCH], ['The east highway', 0.35, 0.95, 0.35, THATCH], ['The river road', 0.03, 0.97, 0.4, THATCH], ['The great avenue', 0, 0.2, 0.95, TILE],
+  ['The mill road', 0.25, 0.75, 0.5, THATCH], ['The salt road', 0.1, 0.9, 0.3, THATCH], ['The west fields road', 0.1, 0.9, 0.12, THATCH], ['The east fields road', 0.1, 0.9, 0.14, THATCH],
 ];
+/** Whether a place is inside this ring. */
+function within(ring: Spot[], x: number, z: number): boolean {
+  let is = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [a, b] = [ring[i], ring[j]];
+    if (a.z > z !== b.z > z && x < ((b.x - a.x) * (z - a.z)) / (b.z - a.z) + a.x) is = !is;
+  }
+  return is;
+}
 /** A house from the side, its foot at (x, z). */
 function house(g: G, x: number, z: number, s: number, paint: string): void {
   g.strokeStyle = 'rgba(51,38,31,.8)';
@@ -199,17 +208,24 @@ export function paintLand(size: number, guide = false): HTMLCanvasElement {
   sea(-16);
   g.fillStyle = '#efe0b4';
   g.fill();
-  // ---- The rivers.
-  for (const river of RIVERS) {
-    const line = smooth(river.through);
-    for (const [paint, more] of [['rgba(51,38,31,.7)', 7], ['#7db4bb', 0], ['rgba(244,246,232,.5)', -river.width * 0.82]] as const) {
+  // ---- The rivers, the canal and the moats.
+  const wet = (line: Spot[], width: number) => {
+    for (const [paint, more] of [['rgba(51,38,31,.7)', 7], ['#7db4bb', 0], ['rgba(244,246,232,.5)', -width * 0.86]] as const) {
       g.strokeStyle = paint;
-      g.lineWidth = river.width + more;
+      g.lineWidth = width + more;
       g.beginPath();
       trace(g, line);
       g.stroke();
     }
-  }
+  };
+  for (const river of RIVERS) wet(smooth(river.through), river.width);
+  const round = (r: number) => Array.from({ length: 73 }, (_, i) => ({ x: KEEP.x + Math.cos((i * Math.PI) / 36) * r, z: KEEP.z + Math.sin((i * Math.PI) / 36) * r }));
+  g.fillStyle = '#b9c48a';
+  g.beginPath();
+  g.arc(KEEP.x, KEEP.z, KEEP.outer - 22, 0, 7);
+  g.fill();
+  wet(round(KEEP.outer - 34), 30);
+  wet(round(KEEP.inner - 26), 24);
   const deep = g.createLinearGradient(700, 0, VALLEY.x1, 0);
   deep.addColorStop(0, '#8fc0bd');
   deep.addColorStop(0.5, '#5f9fae');
@@ -245,6 +261,25 @@ export function paintLand(size: number, guide = false): HTMLCanvasElement {
   }
   g.restore();
 
+  // ---- The island made by hand, and the quays.
+  g.beginPath();
+  for (const [x, z] of ISLAND) g.lineTo(x, z);
+  g.closePath();
+  g.fillStyle = '#e6d3a8';
+  g.strokeStyle = 'rgba(51,38,31,.8)';
+  g.lineWidth = 9;
+  g.stroke();
+  g.fill();
+  g.lineWidth = 8;
+  g.strokeStyle = '#8a6a48';
+  for (let z = -1160; z < -560; z += 62) {
+    if (Math.abs(z + 975) < 40 || Math.abs(z + 600) < 30) continue;
+    g.beginPath();
+    g.moveTo(coastAt(z) - 4, z);
+    g.lineTo(coastAt(z) + 46, z);
+    g.stroke();
+  }
+
   // ---- The fields: rice in steps, tea in rows, sand in waves, and squares of rice round the villages.
   const fields = (x0: number, z0: number, rows: number, wide: number, bend: number) => {
     for (let r = 0; r < rows; r++) {
@@ -263,14 +298,15 @@ export function paintLand(size: number, guide = false): HTMLCanvasElement {
       g.stroke();
     }
   };
-  fields(-1080, -310, 8, 210, 34);
-  fields(-1330, -270, 9, 150, 26);
+  fields(-1185, -270, 6, 170, 30);
+  fields(-1185, -110, 5, 200, 30);
+  fields(-930, -250, 4, 74, 14);
   g.lineWidth = 9;
-  for (const [cx, cz] of [[-560, -640], [-450, -560], [-640, -590], [-480, -700]]) {
-    for (let r = 0; r < 6; r++) {
+  for (const [cx, cz] of [[-880, -240], [-890, -160], [-930, -90]]) {
+    for (let r = 0; r < 5; r++) {
       g.strokeStyle = r % 2 ? '#7ea052' : '#93b35c';
       g.beginPath();
-      g.arc(cx, cz + 60, 26 + r * 12, Math.PI * 1.12, Math.PI * 1.88);
+      g.arc(cx, cz + 60, 20 + r * 11, Math.PI * 1.12, Math.PI * 1.88);
       g.stroke();
     }
   }
@@ -281,7 +317,7 @@ export function paintLand(size: number, guide = false): HTMLCanvasElement {
     for (let x = 620; x <= 880; x += 20) g.lineTo(Math.min(x, coastAt(850 + r * 26) - 24), 850 + r * 26 + Math.sin(x * 0.035 + r) * 9);
     g.stroke();
   }
-  for (const [cx, cz, n] of [[470, -170, 6], [540, 130, 5], [-520, 90, 5], [170, -480, 5], [180, 620, 5], [-180, 620, 5], [560, 470, 4], [-560, -330, 5], [330, -980, 4], [-200, -880, 0]] as const) {
+  for (const [cx, cz, n] of [[600, -90, 4], [560, 150, 5], [-590, 130, 4], [-560, -90, 0], [170, 610, 6], [-180, 610, 5], [560, 430, 4], [-350, 560, 0], [-560, 240, 0], [330, 620, 0], [60, 720, 6], [-330, 420, 0], [600, 260, 0], [690, -170, 0], [500, -250, 5], [-420, -250, 5], [180, -315, 0], [640, 480, 3]] as const) {
     for (let i = 0; i < n; i++) {
       for (let j = 0; j < 4; j++) {
         if (roll() < 0.16) continue;
@@ -297,7 +333,7 @@ export function paintLand(size: number, guide = false): HTMLCanvasElement {
   }
 
   // ---- What stands up, from the back of the map to the front of it, so that the near hides the far.
-  const roads = WAYS.flatMap((way) => lineOf(way).filter((_, i) => i % 3 === 0).map((p) => ({ ...p, room: way.width / 2 + 24 })));
+  const roads = WAYS.flatMap((way) => lineOf(way).filter((_, i) => i % 4 === 0).map((p) => ({ ...p, room: way.width / 2 + 24 })));
   const waters = RIVERS.flatMap((river) => smooth(river.through, false, 25).map((p) => ({ ...p, room: river.width / 2 + 14 })));
   const kept = [...roads, ...waters];
   // (In squares, so that ten thousand trees need not each ask every road.)
@@ -307,8 +343,9 @@ export function paintLand(size: number, guide = false): HTMLCanvasElement {
     const key = `${Math.floor(p.x / square)},${Math.floor(p.z / square)}`;
     (grid.get(key) ?? grid.set(key, []).get(key)!).push(p);
   }
+  const walls = lineOf(WAYS[0]);
   const free = (x: number, z: number): boolean => {
-    if (x > coastAt(z) - 34 || inside(x, z, 6)) return false;
+    if (x > coastAt(z) - 34 || inside(x, z, 6) || (within(walls, x, z) && !((x - 628) ** 2 + (z + 1470) ** 2 < 150 ** 2 || (x - KEEP.x) ** 2 + (z - KEEP.z) ** 2 < (KEEP.outer - 60) ** 2))) return false;
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const p of grid.get(`${Math.floor(x / square) + i},${Math.floor(z / square) + j}`) ?? []) if (Math.hypot(p.x - x, p.z - z) < p.room) return false;
     return !SIGHTS.some((s) => Math.abs(s.x - x) < s.wide * 0.4 && z > s.z - s.wide * 0.55 && z < s.z + s.wide * 0.34);
   };
@@ -323,47 +360,59 @@ export function paintLand(size: number, guide = false): HTMLCanvasElement {
       if (free(px, pz)) things.push({ z: pz, x: px, draw: () => tree(g, px, pz, big, kind, roll) });
     }
   };
-  wood(-1020, 560, 330, 420, 330, 'pine', 20);
-  wood(-620, 560, 150, 330, 130, 'pine', 20);
-  wood(-450, 1040, 330, 170, 130, 'round', 19);
-  wood(-1240, 980, 260, 230, 110, 'pine', 20);
-  wood(-1330, 60, 170, 260, 90, 'pine', 19);
-  wood(-545, -140, 130, 110, 210, 'bamboo', 19);
-  wood(-1290, -600, 180, 200, 80, 'pine', 19);
-  wood(-1060, -1330, 330, 260, 150, 'pine', 18);
-  wood(-560, -1330, 200, 190, 90, 'pine', 18);
-  wood(560, -1290, 170, 150, 190, 'pink', 19);
-  wood(790, -1370, 120, 150, 40, 'round', 18);
-  wood(-430, -1390, 110, 110, 40, 'pine', 17);
-  wood(320, 1050, 300, 180, 90, 'round', 19);
-  wood(480, 560, 170, 170, 80, 'round', 18);
-  wood(-440, 600, 140, 170, 60, 'pine', 18);
-  wood(560, -360, 170, 130, 70, 'round', 18);
-  wood(-330, -800, 170, 80, 50, 'round', 17);
-  wood(360, -740, 160, 80, 40, 'round', 17);
-  wood(0, 0, 1400, 1400, 260, 'round', 16);
+  wood(-1080, 580, 330, 400, 380, 'pine', 20);
+  wood(-660, 480, 130, 330, 130, 'pine', 20);
+  wood(-1240, 1090, 260, 140, 100, 'pine', 20);
+  wood(-600, 1050, 300, 150, 120, 'pine', 20);
+  wood(-200, 1040, 170, 130, 150, 'round', 18);
+  wood(-1330, 130, 170, 130, 60, 'pine', 19);
+  wood(-585, -180, 120, 95, 230, 'bamboo', 19);
+  wood(-1330, -640, 120, 180, 60, 'pine', 19);
+  wood(-1000, -1230, 380, 370, 260, 'pine', 18);
+  wood(-780, -1480, 160, 190, 110, 'pine', 18);
+  wood(628, -1470, 150, 130, 230, 'pink', 18);
+  wood(KEEP.x, KEEP.z, 270, 270, 210, 'pine', 14);
+  wood(KEEP.x, KEEP.z, 270, 270, 70, 'pink', 14);
+  wood(400, 1060, 300, 140, 130, 'round', 19);
+  wood(620, 580, 190, 190, 110, 'round', 18);
+  wood(620, -190, 140, 100, 70, 'round', 18);
+  wood(-560, 330, 100, 140, 40, 'round', 18);
+  wood(0, 200, 1400, 1000, 420, 'round', 16);
   // Rows of houses along the streets of each town, whatever the roads leave room for.
-  const built: Spot[] = [];
-  for (const [name, from, to, gap, paint] of STREETS) {
+  const plots = new Map<string, Spot[]>();
+  const beside = (x: number, z: number, wide: number, deep: number): boolean => {
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const b of plots.get(`${Math.floor(x / 50) + i},${Math.floor(z / 50) + j}`) ?? []) if (Math.abs(b.x - x) < wide && Math.abs(b.z - z) < deep) return true;
+    return false;
+  };
+  const onRoad = (x: number, z: number): boolean => {
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const p of grid.get(`${Math.floor(x / square) + i},${Math.floor(z / square) + j}`) ?? []) if (Math.hypot(p.x - x, p.z - (z - 7)) < p.room - 12) return true;
+    return false;
+  };
+  const rows: typeof STREETS = [...WAYS.filter((way) => way.city && way.name !== 'The great avenue').map((way): (typeof STREETS)[number] => [way.name, 0, 1, 1, TILE]), ['The great avenue', 0.55, 1, 1, TILE], ['The great ring', 0, 1, 0.8, TILE], ...STREETS];
+  for (const [name, from, to, gap, paint] of rows) {
+    const city = gap >= 0.8 && paint === TILE;
     const way = WAYS.find((w) => w.name === name)!;
     const line = lineOf(way);
     for (let i = Math.round(from * (line.length - 1)); i < to * (line.length - 1); i++) {
       const [p, q] = [line[i], line[Math.min(line.length - 1, i + 1)]];
       const long = Math.hypot(q.x - p.x, q.z - p.z) || 1;
-      for (const row of [1, 2]) {
+      for (const row of city ? [1, 2, 3] : [1, 2]) {
         for (const side of [-1, 1]) {
-          if (roll() > gap / row) continue;
-          const out = side * (way.width / 2 + 4 + row * 19);
+          if (roll() > (city ? gap : gap / row)) continue;
+          const out = side * (way.width / 2 + 1 + row * (city ? 20 : 19));
           const [x, z] = [p.x - ((q.z - p.z) / long) * out, p.z + ((q.x - p.x) / long) * out + 7];
-          if (x > coastAt(z) - 26 || inside(x, z, 10) || built.some((b) => Math.abs(b.x - x) < 25 && Math.abs(b.z - z) < 21)) continue;
-          if (roads.some((r) => Math.hypot(r.x - x, r.z - 7 - z + 7) < r.room - 7) || SIGHTS.some((t) => Math.abs(t.x - x) < t.wide * 0.4 && z > t.z - t.wide * 0.6 && z < t.z + t.wide * 0.42)) continue;
-          built.push({ x, z });
-          things.push({ z, draw: () => house(g, x, z, 10 + roll() * 3, paint) });
+          if ((x > coastAt(z) - 26 && !within(ISLAND.map(([ix, iz]) => ({ x: ix, z: iz })), x, z)) || inside(x, z, 10) || beside(x, z, city ? 23 : 25, 20)) continue;
+          if (onRoad(x, z) || Math.hypot(x - KEEP.x, z - KEEP.z) < KEEP.outer - 4 || (x - 628) ** 2 + (z + 1470) ** 2 < 125 ** 2) continue;
+          if (SQUARES.some((t) => Math.abs(t.x - x) < t.wide / 2 + 12 && z > t.z - t.deep / 2 && z < t.z + t.deep / 2 + 18)) continue;
+          if (SIGHTS.some((t) => Math.abs(t.x - x) < t.wide * 0.4 && z > t.z - t.wide * 0.6 && z < t.z + t.wide * 0.42)) continue;
+          const plot = `${Math.floor(x / 50)},${Math.floor(z / 50)}`;
+          (plots.get(plot) ?? plots.set(plot, []).get(plot)!).push({ x, z });
+          things.push({ z, draw: () => house(g, x, z, city ? 8.6 + roll() * 2.4 : 10 + roll() * 3, city && roll() < 0.18 ? '#7b6152' : paint) });
         }
       }
     }
   }
-  const crowded = (t: { z: number; x?: number }) => t.x !== undefined && built.some((b) => Math.abs(b.x - t.x!) < 24 && t.z > b.z - 26 && t.z < b.z + 24);
+  const crowded = (t: { z: number; x?: number }) => t.x !== undefined && beside(t.x, t.z, 24, 25);
   for (let i = things.length - 1; i >= 0; i--) if (crowded(things[i])) things.splice(i, 1);
   things.sort((a, b) => a.z - b.z).forEach((thing) => thing.draw());
   if (guide) return canvas;
