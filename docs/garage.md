@@ -4,7 +4,7 @@
 
 The owner played the first slice the same day and changed its direction: parts should simply be better, with "some kind of ECU configuration where you can fine-tune it" afterwards, "with some presets, but also you can customize every part of the handling"; the garage should be seen wider; and there should be "the most customizations we can make": wheels, neons, spoilers, body kits, heights, with more cars to come. This page describes what stands now. Where [docs/concept.md](concept.md) says that every fitting has a cost, the owner's newer word is the rule.
 
-The room, the parts and the first decorations are the owner's pictures; the wheels are stand-ins made in code until they are drawn: [the prompts](#the-prompts) are at the end.
+The room, the parts and all 48 decorations are the owner's pictures; the wheels are stand-ins made in code until they are drawn: [the prompts](#the-prompts) are at the end.
 
 **25 December 2026, at night.** The owner asked for "an open world kind of", for "the deliveries, which means the races", and for "the NPCs there alive. And the interactions and everything". The other side of the roller door is now the whole valley with everyone in it, and this page is the game. [One world](#one-world-25-december-2026) says what changed; the loop, the jobs and the pay below are as they stand after it.
 
@@ -258,11 +258,23 @@ Money, parts, setups, looks, keepsakes, what hangs where, the job taken and mone
 
 **Only measured:** the tables above. That an old save becomes a new one. That pay does not depend on speed, and that a clean slide is counted (both on 24 December's first version, whose rules are unchanged).
 
-**Nobody has tried:** the upgrades, the ECU or the new shop in the hands, on a real phone. So nobody knows whether the best car is a joy or too much for this short road, whether a preset can be felt, whether the prices are right, or how many frames a second a phone gives. A real drawing has not been through the sheets of wheels yet, nor sheets 3 to 7 of the big prompt.
+**Nobody has tried:** the upgrades, the ECU or the new shop in the hands, on a real phone. So nobody knows whether the best car is a joy or too much for this short road, whether a preset can be felt, whether the prices are right, or how many frames a second a phone gives. A real drawing has not been through the sheets of wheels yet.
 
 **The owner's painting (25 December 2026).** The guide's lines were laid over it: the door, desk, rack, turntable and posts lie on them, so nothing was moved. Seen in the game on an upright and a wide page: the car on the turntable, the parts on the painted shelves, the words on the painted screen, the door rolled up. The 18 places were seen filled with plain coloured blocks in place of drawings.
 
 **Sheets 1 and 2 (25 December 2026),** made with the prompt below and brought in from the branch `art/garage-sheets`. All 17 things were cut out and are in their right places, looked at one by one on a bright ground and then in the room. White paper showed through the holes in the steering wheel, the brake disc and the fan; the game now clears such holes itself. The fan came back as a table fan, so it stands on a shelf and not on the floor. The sheets are 1152 × 864, which is enough for small things. **The door pictures and turntable tops (sheets 6 and 7) are shown much larger and should be 2K or more.**
+
+**Sheets 3 to 7 (25 December 2026),** brought in from the branch `art/garage-parts-and-decor`. All 39 things were cut out in the right order, and each was looked at in a place of its own in the room, and two doors and two turntable tops on an upright phone page as well.
+
+Touched up by hand in the pictures, because the prompt asked for no writing and no makers' marks: a mark like a real maker's on the guitar amplifier, a gold letter on the wishing doll, and writing on the clay tanuki's flask and notebook. The glow round the string of lanterns was put back to plain paper, since it was cut out as a white haze. The pictures as they were drawn are in commit `13415f7`.
+
+Still to be settled by the owner:
+
+- **The poster of the red car** looks like a real maker's sports car, not an invented one.
+- **The turntable top "Red sun"** has come out as the rising-sun flag with its rays, which was a war flag and offends many people, in Korea and China above all. The prompt here asked for a red sun with rays, so the fault is the prompt's.
+- **The wave** on the door and on the sign is close to a famous old print. The print is long out of copyright, but it is not the owner's own picture.
+- **The wave sign** was drawn as a painted sign and not as neon tubes, so the shop calls it "Painted wave sign" and it does not shine.
+- **All the sheets are 1152 x 864.** On an upright phone page the doors are a little soft but good; they have not been judged on a large screen close to.
 
 **One world (25 December 2026, at night).** Seen, in pictures taken by a machine on an upright page: the job board with each job's kind and measure; the road's page at the red gate with the clock, the pointer and the pedals; the kite over the inn from 120 metres up the main street; the paper when a load is received, with the receiver's face and words; an errand's card with the sender's face; the page with an errand on the roof; the page with no job at all. Measured by the same run: the table under [One world](#one-world-25-december-2026). The garage's own loop, the town, the people and the breaking runs were run again afterwards and passed. **Not seen:** the careful, sideways and trouble jobs played through (they are scored by code that was read, not run tonight), the night and the ford in the new world, the watch's fines, and anything at all in the hands on a real phone.
 
@@ -286,7 +298,7 @@ Money, parts, setups, looks, keepsakes, what hangs where, the job taken and mone
 | `wheels_2.jpg` | Nine more rims | [3](#3-more-wheels) |
 | `parts.png` | Eight performance parts. **Drawn** | [4](#4-everything-that-stands-and-hangs-in-one-prompt) |
 | `decor.png` | The first nine decorations. **Drawn** | 4 |
-| `small.jpg`, `large.jpg`, `walls.jpg`, `doors.jpg`, `tables.jpg` | 39 more decorations. **No stand-ins:** what is on one of these comes into the shop when its sheet is there | 4 |
+| `small.png`, `large.png`, `walls.png`, `doors.png`, `tables.png` | 39 more decorations. **Drawn.** **No stand-ins:** what is on one of these comes into the shop when its sheet is there | 4 |
 
 `.png` and `.webp` work too. Save a picture there under that name and load the page again. Each works without the others. If something on a sheet is not found, the stand-in is used for that one thing.
 
@@ -422,17 +434,17 @@ Return one finished image.
 
 ### 4. Everything that stands and hangs, in one prompt
 
-This one prompt makes seven sheets, one at a time, in one conversation, so that all of them look painted by the hand that painted the garage. Attach **the finished garage** (`public/art/garage/room.jpg`). Landscape, 4:3. Paste it once; after each sheet write `next`. Sheets 1 and 2 are drawn. If a sheet is wrong, write what is wrong with it before going on; if the style drifts, attach the garage again.
+This one prompt makes seven sheets, one at a time, in one conversation, so that all of them look painted by the hand that painted the garage. Attach **the finished garage** (`public/art/garage/room.jpg`). Landscape, 4:3. Paste it once; after each sheet write `next`. All seven sheets are drawn. If a sheet is wrong, write what is wrong with it before going on; if the style drifts, attach the garage again.
 
 | Sheet | Save it in `public/art/garage/` as | What |
 |---|---|---|
 | 1 | `parts.jpg` | The eight parts on the rack |
 | 2 | `decor.jpg` | The first nine decorations, with the three keepsakes |
-| 3 | `small.jpg` | Nine for the shelves, the workbench and the cushion |
-| 4 | `large.jpg` | Nine for the floor |
-| 5 | `walls.jpg` | Three posters, three neon signs, three for the beams |
-| 6 | `doors.jpg` | Six pictures for the roller door |
-| 7 | `tables.jpg` | Six tops for the turntable |
+| 3 | `small.png` | Nine for the shelves, the workbench and the cushion |
+| 4 | `large.png` | Nine for the floor |
+| 5 | `walls.png` | Three posters, three neon signs, three for the beams |
+| 6 | `doors.png` | Six pictures for the roller door |
+| 7 | `tables.png` | Six tops for the turntable |
 
 ```text
 You are drawing the things that stand and hang in ONE painted garage, for an anime-style game. There are SEVEN sheets. Draw ONE sheet for each answer, as one image. Draw SHEET 1 now. Each time I write "next", draw the next sheet, in exactly the same style as the sheets before it. Do not put two sheets in one image.

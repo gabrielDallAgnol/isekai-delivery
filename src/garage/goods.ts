@@ -268,7 +268,7 @@ export const DECOR: Decor[] = [
     ['hare_poster', 'Poster: hare and moon', 900, 0.9],
     ['rain_poster', 'Poster: red car in the rain', 1200, 0.9],
     ['sea_poster', 'Poster: the fishing cove', 900, 0.9],
-    ['wave_neon', 'Neon wave', 12000, 0.72, { wide: 1.5, lit: true }],
+    ['wave_neon', 'Painted wave sign', 12000, 0.72, { wide: 1.5 }],
     ['hare_neon', 'Neon hare', 14000, 0.72, { wide: 1.5, lit: true }],
     ['pass_neon', 'Neon mountain road', 16000, 0.72, { wide: 1.5, lit: true }],
   ]),
