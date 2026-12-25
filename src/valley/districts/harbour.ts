@@ -211,7 +211,7 @@ const BETWEEN: Piece[] = [[casks([3, 2]), 0.45], [basketPile([3, 2, 1]), 0.45], 
 function* layEast(ground: StreetGround): Steps<void> {
   yield* layRow(ground, { name: 'Long Street', axis: 'x', from: 500, to: 842, every: 22, over: 'lanterns', overEvery: 44, narrows: [[590, -1, [...put(cart('bales'), -0.6), ...put(bales([4, 3, 2]), -3.4, 0.4), ...put(tall(INDIGO), 0.7, -0.6)]], [710, 1, [...put(trunks, -0.95, 0.2), ...put(trunks, -4.7, -0.2), ...put(tall(INDIGO), 0.6, -0.7)]]], pieces: [[cart('bales'), 0.8], [trunks, 0.8], [casks([4, 3, 2]), 0.45], [stallOf('pots', INDIGO, MOSS), 1], [basketPile([4, 3, 2]), 0.45], [bales([5, 4, 3]), 0.5]] });
   yield* layRow(ground, { name: 'Paper Street', axis: 'x', from: 440, to: 806, every: 27, over: 'lanterns', overEvery: 40, pieces: [[boards, 0.95], [parasols, 0.8], [basketPile([3, 2, 1]), 0.45], [boards, 0.95], [water, 0.6]] });
-  for (const name of ['Eel Street', 'Reed Street', 'Ferry Street']) yield* layLane(ground, { name, every: 20, pieces: BETWEEN });
+  for (const name of ['Eel Street', 'Reed Street', 'Ferry Street']) yield* layLane(ground, { name, from: 14, every: 22, pieces: BETWEEN });
   yield* layLane(ground, { name: 'The diagonal', from: 200, every: 22, pieces: [[bales([4, 3, 2]), 0.5], [casks([3, 2]), 0.45], [cart('bales'), 0.8], [chests([3, 2]), 0.5]] });
   yield* layLane(ground, { name: 'Blossom Street', every: 24, pieces: [[pine, 0.55], [casks([3, 2]), 0.45], [seat, 0.6]] });
   // The rice market, beside the canal: three great walls of bales with ways between them, and a line of lanterns over all.
