@@ -68,7 +68,7 @@ export function springField(k: Kit): void {
     const a = -1.45 + (2.9 * i) / 12;
     const [x, z] = [6 + Math.cos(a) * 7.6, Math.sin(a) * 7.2];
     const r = 1 + 0.55 * chance(i, 5);
-    k.rock(i % 3 ? C.stone : CRUST, x, Math.min(k.floor(x, z), level) - 0.6, z, r, r * 0.8 + 0.75, r * 0.85, i + 30, 6, 2, 0.3, C.stonePale);
+    k.rock(i % 3 ? C.stoneDark : C.basalt, x, Math.min(k.floor(x, z), level) - 0.6, z, r * 1.15, r * 0.6 + 0.8, r, i + 30, 7, 2, 0.4, i % 4 ? C.stone : CRUST);
   }
   // Where it comes up: a deep box of timber under a roof of bark.
   const y = ends[0] - 0.4;

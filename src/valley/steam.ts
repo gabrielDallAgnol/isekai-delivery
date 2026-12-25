@@ -20,17 +20,17 @@ import type { ValleyAsks, ValleyEye, ValleyPart } from './part';
 type Cloud = readonly [x: number, z: number, from: number, wide: number, high: number, sees: number, thick: number];
 
 /** Steam Street, a cloud every thirty metres: from a roof (its hole for the steam is in the ridge) and from the gutter in turn, now on one side and now on the other. */
-const ROOF = (x: number, z: number, up: number): Cloud => [x, z, up, 5.5, 10, 420, 0.62];
-const GUTTER = (x: number, z: number): Cloud => [x, z, 0.1, 2.3, 4.2, 120, 0.5];
+const ROOF = (x: number, z: number, up: number): Cloud => [x, z, up, 6.5, 10, 420, 0.72];
+const GUTTER = (x: number, z: number): Cloud => [x, z, 0.05, 2.6, 4, 120, 0.55];
 const CLOUDS: Cloud[] = [
   ROOF(-812, -1201, 7.4), GUTTER(-838, -1186.3), ROOF(-868, -1179, 9.6), GUTTER(-896, -1193.8),
   GUTTER(-970, -1146.3), ROOF(-1000, -1161, 7.6), GUTTER(-1026, -1153.7), ROOF(-1056, -1139, 9.8), GUTTER(-1084, -1146.4),
   // Where the flumes cross the street, a little from the troughs themselves.
-  [-860, -1190, 5.7, 3, 4, 150, 0.42], [-960, -1150, 5.7, 3, 4, 150, 0.42], [-1040, -1150, 5.7, 3, 4, 150, 0.42],
+  [-860, -1190, 5.7, 3.4, 4, 150, 0.5], [-960, -1150, 5.7, 3.4, 4, 150, 0.5], [-1040, -1150, 5.7, 3.4, 4, 150, 0.5],
   // The steaming field: the spring, the troughs, and where all of it falls into the pool.
-  [-948, -1129, 2.6, 8, 15, 460, 0.8], [-938, -1127, 1.4, 7, 11, 300, 0.6], [-929, -1129, 0.6, 8, 12, 420, 0.75],
+  [-948, -1129, 2.4, 11, 17, 460, 0.85], [-938, -1127, 1.4, 9, 11, 300, 0.7], [-928.5, -1129, 0.4, 11, 13, 420, 0.85],
   // The caves in the lava, the mouth toward the road: a wisp, and all there is to find them by.
-  [-2579.5, -1778, 4.2, 3.6, 9, 330, 0.55],
+  [-2579.5, -1778, 4.2, 4.6, 9, 330, 0.65],
 ];
 
 export async function makeSteam({ land, pace }: ValleyAsks): Promise<ValleyPart> {
@@ -55,6 +55,7 @@ export async function makeSteam({ land, pace }: ValleyAsks): Promise<ValleyPart>
       attribute vec4 size;
       varying vec3 vAt;
       varying float vSeen;
+      varying float vTall;
       #include <common>
       #include <fog_pars_vertex>
       void main() {
@@ -65,6 +66,8 @@ export async function makeSteam({ land, pace }: ValleyAsks): Promise<ValleyPart>
         vec2 across = far > 0.01 ? vec2(-way.y, way.x) / far : vec2(1.0, 0.0);
         vec3 at = foot;
         if (vSeen > 0.004) at += vec3(across.x, 0.0, across.y) * position.x * size.x + vec3(0.0, position.y * size.y, 0.0);
+        // (Its puffs are as high as they are wide, however tall the cloud is.)
+        vTall = 2.5 * size.y / size.x;
         vAt = vec3(position.x * 2.0, position.y, foot.x * 0.37 + foot.z * 0.19);
         vec4 mvPosition = viewMatrix * vec4(at, 1.0);
         gl_Position = projectionMatrix * mvPosition;
@@ -73,21 +76,23 @@ export async function makeSteam({ land, pace }: ValleyAsks): Promise<ValleyPart>
     fragmentShader: /* glsl */ `
       varying vec3 vAt;
       varying float vSeen;
+      varying float vTall;
       uniform float uSkyTime;
       #include <common>
       #include <fog_pars_fragment>
       void main() {
         float up = vAt.y;
-        // It widens as it climbs, and the wind has more and more of it.
-        float sway = (0.32 * sin(uSkyTime * 0.5 + vAt.z + up * 3.0) + 0.16) * up;
-        float half_ = 0.2 + 0.6 * sqrt(up);
-        float x = (vAt.x * 1.08 - sway) / half_;
+        // It widens as it climbs, and the wind has more and more of it: first it only leans, then it is torn about.
+        vec2 q = vec2(vAt.z * 7.0, up * vTall - uSkyTime * 0.34);
+        float torn = skyNoise(q * vec2(1.0, 0.8)) - 0.5;
+        float sway = (0.22 * sin(uSkyTime * 0.4 + vAt.z) + 0.16) * up + torn * (0.2 + 0.75 * up);
+        float x = (vAt.x - sway) / (0.26 + 0.46 * sqrt(up));
         // Puffs with an edge to them, as everything here is drawn: large ones, and their own small lobes.
-        vec2 p = vec2(vAt.x * 1.5 + vAt.z * 7.0, up * 3.0 - uSkyTime * 0.42);
-        float puff = 0.62 * skyNoise(p) + 0.38 * skyNoise(p * 2.3 + vec2(3.1, -uSkyTime * 0.3));
-        float body = puff + 0.42 - 0.95 * x * x - 0.62 * up * up;
-        float a = 0.6 * smoothstep(0.34, 0.46, body) + 0.4 * smoothstep(0.56, 0.64, body);
-        a *= smoothstep(0.0, 0.1, up) * (1.0 - smoothstep(0.72, 1.0, up)) * vSeen;
+        vec2 p = vec2(vAt.x * 1.25, 0.0) + q;
+        float puff = 0.6 * skyNoise(p * 1.35) + 0.4 * skyNoise(p * 3.1 + vec2(3.1, -uSkyTime * 0.22));
+        float body = puff + 0.36 - 0.62 * x * x - 0.42 * up * up;
+        float a = 0.55 * smoothstep(0.3, 0.5, body) + 0.45 * smoothstep(0.54, 0.66, body);
+        a *= smoothstep(0.0, 0.12, up) * (1.0 - smoothstep(0.55, 1.0, up)) * (1.0 - smoothstep(0.7, 1.0, abs(vAt.x))) * vSeen;
         if (a < 0.012) discard;
         // Lit from the upper left; rose in the evening; at night the colour of the lamps below it.
         float lit = smoothstep(0.5, 0.62, body - 0.16 * x);
