@@ -82,6 +82,7 @@ export const LOOKS = {
     title: 'Wing', shared: false,
     options: [own(), none('None at all'), item('duck', 'Ducktail', 4000), item('blade', 'Tall blade', 9000), item('double', 'Two decks', 12000), item('swan', 'Swan necks', 14000), item('plank', "Carpenter's plank", 6000), item('gate', 'The red gate', 16000)],
   },
+  top: { title: 'Top', shared: false, options: [own('Roof on'), item('off', 'Open top', 18000)] },
   roof: { title: 'Roof', shared: false, options: [none('Bare'), item('vane', 'Rear lip', 3000), item('rack', "Carpenter's rack", 5000), item('scoop', 'Air scoop', 4000), item('lamps', 'Four lamps', 7000), item('sign', 'Delivery light', 5000), item('lantern', 'Paper lanterns', 6500)] },
   exhaust: { title: 'Exhaust', shared: false, options: [own(), item('single', 'One big pipe', 3000), item('twin', 'Two and two', 5000), item('centre', 'In the middle', 5500), item('bamboo', 'Bamboo, in copper', 6500), item('side', 'Out at the side', 6000)] },
   lamps: { title: 'Lamps', shared: false, options: [own('Shut'), item('up', 'Up', 0), item('sleepy', 'Half asleep', 1000), item('yellow', 'Up, yellow', 1500)] },

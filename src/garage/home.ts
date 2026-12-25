@@ -3,6 +3,7 @@ import type { Car } from '../car/car';
 import type { DriveInput } from '../input';
 import { LabDrive } from '../car/labDrive';
 import type { Looks } from '../car/looks';
+import type { Opens } from '../car/panels';
 import { poseCar } from '../car/pose';
 import { byDay, PaintedScene } from '../labs/house/paintedScene';
 import { pictureTexture } from '../labs/house/pictures';
@@ -24,7 +25,7 @@ import { DESK, DOOR, GARAGE_FIT, garageCamera, RACK, rackPlace, SCREEN, SPOT_NAM
  *
  * The car leaves by being driven, through the same door code as the painted house (rooms.ts, holdToDoor).
  */
-export type View = 'all' | 'desk' | 'rack' | 'car' | 'leave' | 'work' | { spot: SpotName };
+export type View = 'all' | 'desk' | 'rack' | 'car' | 'leave' | { car: [number, number, number]; wide: number } | { spot: SpotName };
 /** Where the page is not covered by a sheet, in pixels. */
 export interface Free { left: number; top: number; right: number; bottom: number }
 interface Box { u0: number; v0: number; u1: number; v1: number }
@@ -76,8 +77,11 @@ export class Home {
   private free: Free = { left: 0, top: 0, right: 1, bottom: 1 };
   /** How far the page has been slid sideways over the picture by a thumb, in shares of the picture. */
   slid = 0;
-  /** Where the hands are working, for the view 'work'. */
-  work = new THREE.Vector3();
+  /** The front wheels are turned, to show the steering; and how far the front left one is wanted off, with what is then seen. */
+  steer = 0;
+  wheelOff = { want: 0, brakes: 0, springs: 0 };
+  private steered = 0;
+  private off = 0;
   private shape: number;
 
   constructor(
@@ -257,7 +261,7 @@ export class Home {
 
   // ---- The window on the picture.
   look(view: View, free: Free, at_once = false): void {
-    if (view !== this.view) this.slid = 0;
+    if (view !== 'all') this.slid = 0;
     this.view = view;
     this.free = free;
     if (at_once) this.window = null;
@@ -283,7 +287,13 @@ export class Home {
       return this.round([v(-half, 0, TABLE.z + 0.9), v(half, 0, TABLE.z + 0.9), v(0, 1.45, TABLE.z)], 0.015);
     }
     if (view === 'leave') return this.round([v(-1.75, 0, TABLE.z + 2.2), v(1.75, 0, TABLE.z + 2.2), v(0, DOOR.top + 0.45, DOOR.z)], 0.01);
-    if (view === 'work') return this.round([this.work.clone().add(v(-0.75, -0.42, 0)), this.work.clone().add(v(0.75, 0.55, 0))], 0);
+    if ('car' in view) {
+      // (Reckoned from how the car will stand, not from how it stands now: so the page moves once, and does not swing about after it.)
+      const [x, y, z] = view.car;
+      const turn = this.rests;
+      const at = v(TABLE.x + x * Math.cos(turn) + z * Math.sin(turn), y + this.jack, TABLE.z - x * Math.sin(turn) + z * Math.cos(turn));
+      return this.round([at.clone().add(v(-view.wide / 2, -view.wide * 0.29, 0)), at.clone().add(v(view.wide / 2, view.wide * 0.29, 0))], 0);
+    }
     const spot = SPOTS[view.spot];
     const middle = spot.at.clone();
     if (spot.kind === 'door') return this.round([v(DOOR.left - 0.3, -0.1, DOOR.z), v(DOOR.right + 0.3, DOOR.top + 0.4, DOOR.z)], 0);
@@ -319,8 +329,8 @@ export class Home {
   // ---- The car.
   /** The way it comes to rest for the view that is being looked at. */
   get rests(): number {
-    if (this.turned !== null && this.view === 'car') return this.turned;
-    return this.view === 'car' || this.view === 'work' ? SHOWN : this.view === 'all' || this.view === 'leave' ? (innerWidth < innerHeight ? NARROW : SHOWN) : Math.PI;
+    if (this.turned !== null && (this.view === 'car' || (typeof this.view === 'object' && 'car' in this.view))) return this.turned;
+    return this.view === 'car' ? SHOWN : this.view === 'all' || this.view === 'leave' ? (innerWidth < innerHeight ? NARROW : SHOWN) : Math.PI;
   }
   private stand(): void {
     this.drive.place(TABLE.x, TABLE.z, this.yaw);
@@ -345,6 +355,8 @@ export class Home {
   /** Give the driver the car. */
   take(): void {
     this.driving = true;
+    this.steer = this.steered = this.off = this.wheelOff.want = 0;
+    this.looks.panels?.shut();
     this.yaw = this.aim = 0;
     this.stand();
   }
@@ -408,7 +420,10 @@ export class Home {
     poseCar(car.group, drive);
     this.jacked += (this.jack - this.jacked) * (1 - Math.exp(-dt * 9));
     car.group.position.y += this.jacked;
-    car.setWheels(this.driving ? drive.steer : 0, rolled * car.rollPerMetre);
+    this.steered += (this.steer - this.steered) * (1 - Math.exp(-dt * 6));
+    car.setWheels(this.driving ? drive.steer : this.steered, rolled * car.rollPerMetre);
+    this.off += Math.sign(this.wheelOff.want - this.off) * Math.min(Math.abs(this.wheelOff.want - this.off), dt / 0.8);
+    this.looks.wheelOff(this.off, this.wheelOff.brakes, this.wheelOff.springs, this.jacked);
     this.bounce *= Math.exp(-dt * 4.5);
     const nod = this.bounce > 0.004 ? Math.sin(this.clock * 17) * this.bounce * 0.022 * soft : 0;
     this.clock += dt;
@@ -425,6 +440,13 @@ export class Home {
     this.frameWindow(dt);
   }
   private clock = 0;
+
+  /** Which of the car's doors and lids a tap on the page fell on. */
+  touch(x: number, y: number): Opens | null {
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2), this.painted.camera);
+    return this.looks.panels?.hit(ray) ?? null;
+  }
 
   /** What a tap on the page fell on. */
   hit(x: number, y: number): 'desk' | 'rack' | 'car' | SpotName | null {
