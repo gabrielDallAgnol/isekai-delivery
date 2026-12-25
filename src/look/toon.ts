@@ -11,8 +11,11 @@ import { NOISE_PARS } from './sky';
 
 let sharedRamp: THREE.DataTexture | null = null;
 
-/** The four bands by day, and in the evening, when what is turned from a low sun is properly in shade. */
-const BANDS = { day: [108, 166, 222, 255], evening: [44, 84, 226, 255] };
+/**
+ * The four bands by day, and in the evening, when what is turned from a low sun is properly in shade; and at night,
+ * when the moon is weak and the shade must not go to black.
+ */
+const BANDS = { day: [108, 166, 222, 255], evening: [44, 84, 226, 255], night: [70, 112, 214, 255] };
 
 /** Light in four bands, from deep shadow to full. The floor is lifted so a painted picture never crushes to black. */
 export function toonRamp(): THREE.DataTexture {
@@ -27,11 +30,14 @@ export function toonRamp(): THREE.DataTexture {
   return tex;
 }
 
-/** Move the bands between the day's (0) and the evening's (1). Every cel material shares them. */
-export function setBands(evening: number): void {
+/** Move the bands between the day's (0) and the evening's (1), and on from there to the night's. Every cel material shares them. */
+export function setBands(evening: number, night = 0): void {
   const tex = toonRamp();
   const data = tex.image.data as Uint8Array;
-  for (let i = 0; i < 4; i++) data.fill(Math.round(BANDS.day[i] + (BANDS.evening[i] - BANDS.day[i]) * evening), i * 4, i * 4 + 3);
+  for (let i = 0; i < 4; i++) {
+    const before = BANDS.day[i] + (BANDS.evening[i] - BANDS.day[i]) * evening;
+    data.fill(Math.round(before + (BANDS.night[i] - before) * night), i * 4, i * 4 + 3);
+  }
   tex.needsUpdate = true;
 }
 
@@ -146,6 +152,8 @@ export function toonMaterial(o: ToonOptions = {}): THREE.MeshToonMaterial {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <opaque_fragment>', flat ? '#include <opaque_fragment>' : `${EVENING}\n#include <opaque_fragment>`)
       .replace('#include <color_fragment>', flat ? '#include <color_fragment>' : WEATHERED)
+      // (What a wall or a stone gives off of its own colour, to be read in the shade by day, would make it shine at night.)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= 1.0 - 0.7 * uNight;')
       .replace('#include <common>', '#include <common>\nuniform float uSnows;\nuniform float uTurns;\nuniform vec3 uAutumnColour;' + NOISE_PARS + '\nuniform vec3 uRimColor;\nuniform float uRimStrength;\nuniform float uGlint;\nuniform vec3 uFacing;\nuniform float uEdge;\nuniform float uThrough;\nuniform float uShadowed;\n#ifdef LAMP_MAP\n  uniform sampler2D uLampMap;\n#endif')
       .replace(
         '#include <normal_fragment_maps>',

@@ -1,0 +1,120 @@
+import * as THREE from 'three';
+import { makeTownLights, type Lamp, type TownLights } from '../town/lights';
+import type { Part, World } from '../world/world';
+import { airUniforms } from './air';
+import { skyUniforms } from './sky';
+
+/**
+ * The rich look: what the owner asked for as "anime looking but richer". The night beyond the evening and the town's
+ * light in it, the car lit and shining, speed drawn at the edges of the picture, wet ground, and air. It is still the
+ * painted look: nothing here is a mirror, a real lamp post or a photograph's blur. Each thing is the cheapest fake
+ * that reads as painted, and each says what it costs in docs/town.md, "The rich look".
+ *
+ * All of it is behind one switch, `on`, so that a slow phone can do without it and so that before and after can be
+ * set side by side. Each of its five kinds can also be switched by itself (`kinds`), which is how its pictures are
+ * taken. Switched off, the world is drawn exactly as it was before there was any of this, except that the night's
+ * own hour can still be asked for: it is then only dark.
+ *
+ * It is a part of the world (world.ts): `world.part('look')` finds it. A page asks it for the night
+ * (`look.night = true`, or `look.setHour(2)` at once) as it asks the world for the evening.
+ */
+export const RICH_KINDS = ['night', 'car', 'speed', 'wet', 'air'] as const;
+export type RichKind = (typeof RICH_KINDS)[number];
+
+export interface RichAsks {
+  /** Which kinds are on: all of them unless said. `false` or an empty list is none. */
+  rich?: boolean | RichKind[] | null;
+  /** Whether it starts at night. */
+  night?: boolean;
+  /** How wet the ground is, whatever the hour: 0 dry .. 1 just rained on. (At night in the town it is always a little wet.) */
+  wet?: number;
+}
+
+export interface RichLook extends Part {
+  name: 'look';
+  /** The one switch: all of it on, or all of it off. */
+  on: boolean;
+  /** Each kind by itself. */
+  kinds: Record<RichKind, boolean>;
+  /** Send the hour on into the night, or back to the evening; it turns over a few seconds. Asking for the night asks for the evening too. */
+  night: boolean;
+  /** 0 the day .. 1 the evening .. 2 the night, at once. */
+  setHour(t: number): void;
+  /** How far into the night it is now, 0 to 1. */
+  readonly dark: number;
+  /** Rain that has just stopped: 0 dry .. 1. */
+  wet: number;
+}
+
+export function makeRichLook(world: World, asks: RichAsks = {}): RichLook {
+  const { hours, scene } = world;
+  const kinds = Object.fromEntries(RICH_KINDS.map((kind) => [kind, asks.rich === undefined || asks.rich === null || asks.rich === true || (Array.isArray(asks.rich) && asks.rich.includes(kind))])) as Record<RichKind, boolean>;
+  let night = !!asks.night;
+  let dark = night ? 1 : 0;
+  let rained = Math.min(1, Math.max(0, asks.wet ?? 0));
+  if (night) world.setHour(1);
+  hours.night = dark;
+
+  // ---- The town's light on the ground (town/lights.ts).
+  const lamps = (world.town.userData.lamps as Lamp[] | undefined) ?? [];
+  const lights: TownLights | null = lamps.length || world.plan.footprints.length ? makeTownLights({ lamps, footprints: world.plan.footprints, ground: world.ground, land: world.land.height }) : null;
+  if (lights) scene.add(lights.pools, lights.smears);
+
+  const eased = (t: number) => t * t * (3 - 2 * t);
+
+  const look: RichLook = {
+    name: 'look',
+    kinds,
+    get on() {
+      return RICH_KINDS.some((kind) => kinds[kind]);
+    },
+    set on(all: boolean) {
+      for (const kind of RICH_KINDS) kinds[kind] = all;
+    },
+    get night() {
+      return night;
+    },
+    set night(to: boolean) {
+      night = to;
+      if (to) world.evening = true;
+    },
+    setHour(t) {
+      world.setHour(Math.min(1, Math.max(0, t)));
+      dark = Math.min(1, Math.max(0, t - 1));
+      night = dark >= 0.5;
+      hours.night = eased(dark);
+    },
+    get dark() {
+      return dark;
+    },
+    get wet() {
+      return rained;
+    },
+    set wet(to: number) {
+      rained = Math.min(1, Math.max(0, to));
+    },
+
+    step(dt) {
+      // The night comes once the evening has, and goes when the evening is sent back to the day.
+      if (night && !world.evening) night = false;
+      const to = night && world.hour >= 0.999 ? 1 : night ? dark : 0;
+      if (dark !== to) {
+        dark = dark < to ? Math.min(to, dark + dt / 4) : Math.max(to, dark - dt / 2.5);
+        hours.night = eased(dark);
+      }
+      const deep = airUniforms.uNight.value;
+      const lit = airUniforms.uLamp.value;
+      // The night's own dressing: stars and a moon, and the lamps' light on the ground.
+      skyUniforms.uStars.value = kinds.night ? 1 : 0;
+      // (How wet: what the rain left, and at night the town's stones are never quite dry.)
+      const wet = kinds.wet ? Math.max(rained, 0.7 * deep) : 0;
+      airUniforms.uWet.value = wet;
+      lights?.update(dt, kinds.night ? lit * (0.2 + 0.8 * deep) : 0, wet);
+    },
+
+    state() {
+      return { on: look.on, kinds: { ...kinds }, night, dark: +dark.toFixed(2), wet: +airUniforms.uWet.value.toFixed(2), lights: lights?.count ?? 0 };
+    },
+  };
+  return look;
+}

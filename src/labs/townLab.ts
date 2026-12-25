@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { chosenHandling, setHandling } from '../car/handling';
 import { Input, wantsTouch } from '../input';
 import { developPicture } from '../look/daylight';
+import { RICH_KINDS, type RichKind, type RichLook } from '../look/rich';
 import { isSeason, SEASONS, type Season } from '../look/season';
 import { Trouble } from '../town/trouble';
 import { Chase } from '../world/chase';
@@ -44,6 +45,10 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
     car: asks.get('car'),
     easy: chosenHandling(asks),
     evening: asks.get('hour') !== 'day',
+    // (`&hour=night` starts at night. `&rich=0` leaves the rich look out, `&rich=night,car` keeps only those kinds of it; `&wet=1` is the ground after rain.)
+    night: asks.get('hour') === 'night',
+    rich: asks.has('rich') ? (asks.get('rich')!.split(',').filter((kind) => (RICH_KINDS as readonly string[]).includes(kind)) as RichKind[]) : null,
+    wet: Number(asks.get('wet')) || 0,
     season: isSeason(wanted) ? wanted : 'summer',
     // (`&people=0` leaves the townspeople out, `&people=40` says how many; `&standins` draws them in code.)
     people: asks.has('people') ? Number(asks.get('people')) : null,
@@ -51,6 +56,7 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
   });
   const { plan, land, drive, grade, pass, kit, town, breaking, pieces, trouble } = world;
   const chase = new Chase(world);
+  const look = world.part<RichLook>('look')!;
 
   // ---- The page: a few buttons, the buildings' names, a line of words.
   const bar = document.createElement('div');
@@ -79,6 +85,8 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
   button('real pass', () => place !== 'pass' && change('pass'), () => place === 'pass');
   button('house test', () => change('house'));
   button('dusk', () => (world.evening = !world.evening), () => world.evening);
+  button('night', () => (look.night = !look.night), () => look.night);
+  button('rich look', () => (look.on = !look.on), () => look.on);
   button('season', () => world.setSeason(SEASONS[(SEASONS.indexOf(world.season) + 1) % 4]), undefined, () => world.season);
   button('from above', () => (chase.above = !chase.above), () => chase.above);
   button('names', () => ((names = !names), (labelLayer.style.display = names ? 'block' : 'none')), () => names);
@@ -235,8 +243,10 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
     names: (on: boolean) => ((names = on), (labelLayer.style.display = on ? 'block' : 'none')),
     grade: (on: boolean) => (grade.on = on),
     glow: (on: boolean) => (grade.glowing = on),
-    /** 0 the day .. 1 the evening, at once. */
-    hour: (t: number) => world.setHour(t),
+    /** 0 the day .. 1 the evening .. 2 the night, at once. */
+    hour: (t: number) => look.setHour(t),
+    /** The rich look (look/rich.ts): its one switch, each of its kinds, the night and the wet. */
+    look,
     /** A season by its name, at once. */
     season: (name: Season) => {
       world.setSeason(name, true);

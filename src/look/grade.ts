@@ -21,6 +21,8 @@ export interface Look {
   corners: number;
   /** How much light spills from the brightest things: 0 none, and none of its work is done. */
   glow: number;
+  /** How far what no lamp lights loses its own colour and takes the night's blue: 0 (or left out) by day. */
+  night?: number;
 }
 export const STORYBOOK_DAY: Look = { dark: [0.01, 0.018, 0.045], light: [1.05, 1.02, 0.93], colour: 1.18, contrast: 0.24, corners: 0.18, glow: 0 };
 /** The golden evening: violet in the shade, amber in the light, and a glow. */
@@ -108,6 +110,7 @@ export class Grade {
         colour: { value: 1 },
         contrast: { value: 0 },
         corners: { value: 0 },
+        night: { value: 0 },
       },
       /* glsl */ `
       uniform sampler2D seen;
@@ -120,6 +123,7 @@ export class Grade {
       uniform float colour;
       uniform float contrast;
       uniform float corners;
+      uniform float night;
       varying vec2 vUv;
       const vec3 WEIGHT = vec3(0.2126, 0.7152, 0.0722);
       void main() {
@@ -136,6 +140,14 @@ export class Grade {
           // (Laid over as light is on film: it lifts the dark and never burns the bright.)
           more = clamp(more * glow, 0.0, 0.92);
           c = 1.0 - (1.0 - min(c, 1.0)) * (1.0 - more);
+        }
+        if (night > 0.0) {
+          // By moonlight nothing keeps its own colour: grass, cloth and earth are all the night's blue, darker or
+          // lighter. What a lamp lights keeps it, and so does whatever is bright.
+          float lit = dot(c, WEIGHT);
+          float warm = clamp((c.r - c.b) * 2.6, 0.0, 1.0);
+          float keeps = max(smoothstep(0.34, 0.66, lit), warm * smoothstep(0.06, 0.3, lit));
+          c = mix(c, mix(c, vec3(0.50, 0.74, 1.45) * lit, night), 1.0 - keeps);
         }
         float l = dot(c, WEIGHT);
         // (The dark is tinted where there is something to see in it: black stays black.)
@@ -160,6 +172,7 @@ export class Grade {
     (u.dark.value as THREE.Vector3).fromArray(from.dark.map((v, i) => mix(v, to.dark[i])));
     (u.light.value as THREE.Vector3).fromArray(from.light.map((v, i) => mix(v, to.light[i])));
     for (const key of ['colour', 'contrast', 'corners', 'glow'] as const) u[key].value = mix(from[key], to[key]);
+    u.night.value = mix(from.night ?? 0, to.night ?? 0);
     this.glow = u.glow.value as number;
   }
   private glow = 0;
