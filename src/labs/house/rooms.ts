@@ -46,6 +46,69 @@ const OPENS_AT = 4.2;
 const SHUTS_BEYOND = 1.5;
 const SLIDING = 0.5;
 
+/** The two places the car is held by: the middles of its front and back, each a wheel's track from the sides. */
+function ends(length: number, drive: LabDrive): [{ x: number; z: number }, { x: number; z: number }] {
+  const reach = Math.max(0.2, length / 2 - CAR_WIDTH / 2);
+  const fx = -Math.sin(drive.heading);
+  const fz = -Math.cos(drive.heading);
+  return [
+    { x: drive.x + fx * reach, z: drive.z + fz * reach },
+    { x: drive.x - fx * reach, z: drive.z - fz * reach },
+  ];
+}
+
+/** How far to each side of the door's middle the car's own middle line may be, once in the door. */
+export function between(door: Door): [number, number] {
+  const lo = door.left + CAR_WIDTH / 2 + CLEAR;
+  const hi = door.right - CAR_WIDTH / 2 - CLEAR;
+  // (A door narrower than the car: the car goes down its middle, and the unseen wall hides what would not fit.)
+  return lo <= hi ? [lo, hi] : [(door.left + door.right) / 2, (door.left + door.right) / 2];
+}
+
+/**
+ * Keep the car out of the wall and in the door. Called after each small step of the drive.
+ *
+ * The car is held at two round ends, front and back, each as wide as the car. An end that is past the wall's plane
+ * must be between the door's posts. Coming to the wall beside the door, it is stopped there. Coming to it nearly in
+ * line, it waits at the wall and is slid across until it fits. Deep in the door it can only rub along a post, which
+ * turns the car straight.
+ */
+export function holdToDoor(door: Door, length: number, drive: LabDrive, dt: number): void {
+  const r = CAR_WIDTH / 2;
+  const [lo, hi] = between(door);
+  const at = ends(length, drive);
+  const deeper = -Math.cos(drive.heading) * drive.speed < 0;
+  let back = 0;
+  let moved = false;
+  for (const end of at) {
+    const depth = door.z - (end.z - r);
+    if (depth <= 0) continue;
+    const over = end.x - Math.min(hi, Math.max(lo, end.x));
+    if (over === 0) continue;
+    moved = true;
+    // In the door (or leaving it along a post): only a post can be touched, and it is rubbed along.
+    if (depth > SKIN || Math.abs(over) <= RUBS) end.x -= over;
+    // Beside the door: the wall.
+    else if (Math.abs(over) > NEARLY) back = Math.max(back, depth);
+    // Nearly in line: it waits at the wall, and while it pushes on it is slid across.
+    else {
+      const slid = deeper ? Math.sign(over) * Math.min(Math.abs(over), SLIDE * dt) : 0;
+      end.x -= slid;
+      if (Math.abs(over - slid) > 1e-4) back = Math.max(back, depth);
+    }
+  }
+  if (!moved) return;
+  if (back > 0) {
+    for (const end of at) end.z += back;
+    drive.speed *= Math.max(0, 1 - dt * 6);
+  }
+  // The car is where its two ends are.
+  const turned = Math.atan2(-(at[0].x - at[1].x), -(at[0].z - at[1].z)) - drive.heading;
+  drive.heading += Math.atan2(Math.sin(turned), Math.cos(turned));
+  drive.x = (at[0].x + at[1].x) / 2;
+  drive.z = (at[0].z + at[1].z) / 2;
+}
+
 export class Rooms {
   readonly inside: PaintedScene;
   room: Room = 'yard';
@@ -150,69 +213,9 @@ export class Rooms {
     return { minX: middle - 1.2, maxX: middle + 1.2, minZ: wall - 30, maxZ };
   }
 
-  /** The two places the car is held by: the middles of its front and back, each a wheel's track from the sides. */
-  private ends(drive: LabDrive): [{ x: number; z: number }, { x: number; z: number }] {
-    const reach = Math.max(0.2, this.car.length / 2 - CAR_WIDTH / 2);
-    const fx = -Math.sin(drive.heading);
-    const fz = -Math.cos(drive.heading);
-    return [
-      { x: drive.x + fx * reach, z: drive.z + fz * reach },
-      { x: drive.x - fx * reach, z: drive.z - fz * reach },
-    ];
-  }
-
-  /** How far to each side of the door's middle the car's own middle line may be, once in the door. */
-  private between(door: Door): [number, number] {
-    const lo = door.left + CAR_WIDTH / 2 + CLEAR;
-    const hi = door.right - CAR_WIDTH / 2 - CLEAR;
-    // (A door narrower than the car: the car goes down its middle, and the unseen wall hides what would not fit.)
-    return lo <= hi ? [lo, hi] : [(door.left + door.right) / 2, (door.left + door.right) / 2];
-  }
-
-  /**
-   * Keep the car out of the wall and in the door. Called after each small step of the drive.
-   *
-   * The car is held at two round ends, front and back, each as wide as the car. An end that is past the wall's plane
-   * must be between the door's posts. Coming to the wall beside the door, it is stopped there. Coming to it nearly in
-   * line, it waits at the wall and is slid across until it fits. Deep in the door it can only rub along a post, which
-   * turns the car straight.
-   */
+  /** Keep the car out of the wall and in the door. Called after each small step of the drive. */
   hold(drive: LabDrive, dt: number): void {
-    const door = this.shown.door;
-    if (!door) return;
-    const r = CAR_WIDTH / 2;
-    const [lo, hi] = this.between(door);
-    const ends = this.ends(drive);
-    const deeper = -Math.cos(drive.heading) * drive.speed < 0;
-    let back = 0;
-    let moved = false;
-    for (const end of ends) {
-      const depth = door.z - (end.z - r);
-      if (depth <= 0) continue;
-      const over = end.x - Math.min(hi, Math.max(lo, end.x));
-      if (over === 0) continue;
-      moved = true;
-      // In the door (or leaving it along a post): only a post can be touched, and it is rubbed along.
-      if (depth > SKIN || Math.abs(over) <= RUBS) end.x -= over;
-      // Beside the door: the wall.
-      else if (Math.abs(over) > NEARLY) back = Math.max(back, depth);
-      // Nearly in line: it waits at the wall, and while it pushes on it is slid across.
-      else {
-        const slid = deeper ? Math.sign(over) * Math.min(Math.abs(over), SLIDE * dt) : 0;
-        end.x -= slid;
-        if (Math.abs(over - slid) > 1e-4) back = Math.max(back, depth);
-      }
-    }
-    if (!moved) return;
-    if (back > 0) {
-      for (const end of ends) end.z += back;
-      drive.speed *= Math.max(0, 1 - dt * 6);
-    }
-    // The car is where its two ends are.
-    const turned = Math.atan2(-(ends[0].x - ends[1].x), -(ends[0].z - ends[1].z)) - drive.heading;
-    drive.heading += Math.atan2(Math.sin(turned), Math.cos(turned));
-    drive.x = (ends[0].x + ends[1].x) / 2;
-    drive.z = (ends[0].z + ends[1].z) / 2;
+    if (this.shown.door) holdToDoor(this.shown.door, this.car.length, drive, dt);
   }
 
   /** Has the car gone through the door: well past the wall, and still going deeper? */
@@ -279,7 +282,7 @@ export class Rooms {
     const heading = drive.heading + Math.PI;
     this.shown.veil = 0;
     this.room = this.room === 'yard' ? 'inside' : 'yard';
-    const [lo, hi] = this.between(to);
+    const [lo, hi] = between(to);
     const x = Math.min(hi, Math.max(lo, (to.left + to.right) / 2 - aside));
     drive.place(x, to.z - ((this.car.length / 2) * Math.abs(Math.cos(heading)) + BEYOND), heading);
     drive.speed = speed;

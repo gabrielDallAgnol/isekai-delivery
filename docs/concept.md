@@ -69,7 +69,7 @@ He is never a walkable character in the valley. People come to the window, and a
 
 - One fixed, lamp-lit view. The car is real 3D; he poses at the car and the bench and does not walk.
 - **One job a night**, chosen with tomorrow's slips pinned by the door: open the crate and read the maker's note, put the part on its socket, run the bolts, hold the key. The engine note changes with every part. The test drive is the way out.
-- **Two kinds of part.** *Keys* open a road or a cargo for good (forged springs for the shrine steps, a bamboo snorkel for the ford, lamps for the night). *Fittings* have a cost and come off again (mud tyres are worse on stone, the cooler fills the boot). The first fit is by hand; swapping a fitting he already owns is free.
+- **Two kinds of part.** *Keys* open a road or a cargo for good (forged springs for the shrine steps, a bamboo snorkel for the ford, lamps for the night). *Fittings* have a cost and come off again (mud tyres are worse on stone, the cooler fills the boot). The first fit is by hand; swapping a fitting he already owns is free. **Changed on 24 December 2026:** the owner prefers bought parts to be better, plainly, and the feel of the car to be set for free with an ECU ([docs/garage.md](garage.md)).
 - **Two tracks.** Work parts made by the villagers, and the restoration he died doing: handbrake, differential, turbo, paint. The car is clean by default and wears work fittings by choice. Colour, wheels and the car's name are the player's.
 - Wiping the mud off is free and optional.
 - The room changes only through what people gave him: a shelf of keepsakes, old parts on the wall, a villager's song on the blank cassette, the season under the door.

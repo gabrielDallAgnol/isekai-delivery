@@ -72,7 +72,7 @@ function addRoomLight(scene: THREE.Scene, mapSize: number): Daylight {
  * is shown. An indoor picture is multiplied by the same, so both are developed alike whatever lamps the room has.
  * (Read off the daylight itself, so it stays true if the daylight is changed.)
  */
-function byDay(): THREE.Color {
+export function byDay(): THREE.Color {
   const probe = new THREE.Scene();
   addDaylight(probe, 1, 16);
   const lit = new THREE.Color(0, 0, 0);
@@ -197,6 +197,23 @@ export class PaintedScene {
     this.apply();
   }
 
+  /** The picture as it hangs behind everything, for a scene that takes pieces out of it (the garage's roller door). */
+  get backdrop(): THREE.Texture | null {
+    return (this.back.material as THREE.Material & { map?: THREE.Texture | null }).map ?? null;
+  }
+
+  /**
+   * Show only part of the picture: a window on it, in shares of its width and height (left, top, width, height), which
+   * fills the page. The eye does not move, so the car still stands where the painter put the ground: this is cropping
+   * the picture, not turning the head. It may run past the picture's edges, if something covers the page there. Null
+   * goes back to showing as much of the picture as the page holds.
+   */
+  look(at: { u: number; v: number; w: number; h: number } | null): void {
+    this.window = at;
+    this.apply();
+  }
+  private window: { u: number; v: number; w: number; h: number } | null = null;
+
   /** The page's shape, width over height. */
   resize(view: number): void {
     this.view = view;
@@ -222,6 +239,12 @@ export class PaintedScene {
     this.camera.aspect = this.view;
     this.camera.position.set(0, this.fit.height, 0);
     this.camera.rotation.set(-THREE.MathUtils.degToRad(this.fit.pitch), 0, 0);
+    if (this.window) {
+      const { u, v, w, h } = this.window;
+      this.camera.fov = this.fit.fov;
+      this.camera.aspect = this.aspect;
+      this.camera.setViewOffset(1000 * this.aspect, 1000, u * 1000 * this.aspect, v * 1000, w * 1000 * this.aspect, h * 1000);
+    } else if (this.camera.view) this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
     this.back.scale.set(2 * DEEP * half * this.aspect, 2 * DEEP * half, 1);
     this.placeDoor();
