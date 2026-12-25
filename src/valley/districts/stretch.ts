@@ -8,6 +8,7 @@ import { drumStage, flatBoat, greatPine, landing, lanternTower, roundKerb } from
 import { clothFrame, flag, notices, roofedWell, scaffold, UNDYED, type Wares } from '../dressStreetThings';
 import { diceAt } from '../housesPlan';
 import type { District } from './district';
+import { layWestRoads } from './hills';
 
 /**
  * The stretch that was finished first: out of the post town, over the five arches, through the city's gate, to the castle's
@@ -360,5 +361,7 @@ export const stretch: District = {
       yield;
     }
     yield* layStreets(ground);
+    // (The west half of two of its roads belongs to the hills' story.)
+    yield* layWestRoads(ground);
   },
 };
