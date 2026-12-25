@@ -424,17 +424,39 @@ export async function makeAnimals(world: World): Promise<Animals> {
     }
   }
 
+  /** A dog running along the main street's walkway: how far to one side it must go to get on (round a barrel), or null if nothing is open. */
+  const roomAhead = (x: number, z: number, sign: number): number | null => {
+    for (const aside of [0, 0.45, -0.45, 0.9, -0.9]) {
+      const [ax, az] = [x + aside, z + sign * 0.8];
+      if (walks!.kind(ax, az) === 'walk' && !inWall(ax, az, 0.3) && !atPost(ax, az, 0.4)) return aside;
+    }
+    return null;
+  };
+
   // ---- Dogs: one or two at a door on the main street.
   const dogs: Dog[] = [];
   if (walks) {
     const doors = walks.fronts.filter((f) => f.door && f.side >= 0 && walks.sides[f.side].along === 'z' && walks.sides[f.side].at === 0);
-    for (let tries = 0; tries < 80 && dogs.length < 2 && doors.length; tries++) {
+    /** How far along the walkway a dog can run from a place before a crossing, a wall or a barrel stops it. */
+    const clearRun = (x: number, z: number, sign: number): number => {
+      let far = 0;
+      for (; far < 32; far += 0.5) {
+        const aside = roomAhead(x, z + sign * far, sign);
+        if (aside === null) break;
+        x += aside;
+      }
+      return far;
+    };
+    for (let tries = 0; tries < 160 && dogs.length < 2 && doors.length; tries++) {
       const f = doors[Math.floor(r() * doors.length)];
       const door = f.door!;
       const along = r() < 0.5 ? 1 : -1;
-      const x = door.x + f.out.x * 0.8 + -f.out.z * 1.0 * along;
-      const z = door.z + f.out.z * 0.8 + f.out.x * 1.0 * along;
+      const out = [0.8, 1.2, 0.5][tries % 3];
+      const x = door.x + f.out.x * out + -f.out.z * 1.0 * along;
+      const z = door.z + f.out.z * out + f.out.x * 1.0 * along;
       if (walks.kind(x, z) !== 'walk' || inWall(x, z, 0.3) || atPost(x, z, 0.45) || dogs.some((d) => Math.abs(d.homeZ - z) < 70)) continue;
+      // (A door with a good stretch of clear walkway each way, while there are tries left to be choosy with.)
+      if (tries < 130 && Math.min(clearRun(x, z, 1), clearRun(x, z, -1)) < 18) continue;
       const fig = figures.add('dog');
       fig.size = 1 / GROWN.dog;
       const homeHeading = Math.atan2(-f.out.x, -f.out.z);
@@ -800,19 +822,23 @@ export async function makeAnimals(world: World): Promise<Animals> {
       // Alongside on the walkway, never ahead of the car's own middle, and no further than thirty metres or the walkway's end.
       const behind = ((way.x - d.x) * d.ax + (way.z - d.z) * d.az) * d.way;
       let speed = Math.min(7.5, Math.abs(alongSpeed) * 0.9);
-      if (behind < 0.6) speed = 0;
-      const nextX = d.x + d.ax * d.way * (speed * dt + 0.7);
-      const nextZ = d.z + d.az * d.way * (speed * dt + 0.7);
-      const open = walks!.kind(nextX, nextZ) === 'walk' && !inWall(nextX, nextZ, 0.3) && !atPost(nextX, nextZ, 0.4);
+      // (Until the car has gone by, it barks where it stands.)
+      const waiting = behind < 0.6;
+      if (waiting) speed = 0;
+      const aside = roomAhead(d.x, d.z, d.way);
+      const open = aside !== null;
       if (!open || alongSpeed * d.way < 1) speed = 0;
-      d.held = speed ? 0 : d.held + dt;
+      // (Round whatever stands on the walkway.)
+      if (speed && aside) d.x += Math.sign(aside) * Math.min(Math.abs(aside), 3.5 * dt);
+      d.held = speed || (waiting && !d.ran && d.t < 5) ? 0 : d.held + dt;
       d.x += d.ax * d.way * speed * dt;
       d.z += d.az * d.way * speed * dt;
       d.ran += speed * dt;
-      fig.heading = Math.atan2(-d.ax * d.way, -d.az * d.way);
+      fig.heading = speed ? Math.atan2(-d.ax * d.way, -d.az * d.way) : Math.atan2(-(way.x - d.x), -(way.z - d.z));
       fig.pose = speed ? 'run' : 'bark';
+      if (!speed) fig.lift = Math.abs(Math.sin(d.t * 14)) * 0.05;
       fig.pace = Math.max(4, speed * 1.5);
-      if (d.ran >= 30 || d.held > 0.5 || !open) {
+      if (d.ran >= 30 || d.held > 0.5 || (!open && !waiting)) {
         d.doing = 'watch';
         d.t = 0;
         stats.dogRan = Math.max(stats.dogRan, d.ran);

@@ -113,6 +113,10 @@ if (only.includes('traffic')) {
   };
   for (const [which, name, speed] of [[cart, 'cart', 12], [horse, 'horse', 8]]) {
     if (which < 0) continue;
+    // (Whatever else is on this stretch is put further up the road, so that one is seen alone.)
+    traffic.forEach((t, i) => {
+      if (i !== which && t.route === 0) animals.put(i, Math.abs(t.s - s0) < 130 || i === cart || i === horse ? s0 + 180 + 40 * i : t.s, t.dir);
+    });
     // It goes down the list (toward the town); the car comes the same way from behind it.
     const at = animals.put(which, s0, -1);
     const back = along(s0 + 62);
@@ -181,7 +185,7 @@ if (only.includes('dog')) {
     let ahead = -Infinity;
     on(9, 8, () => {
       const now = at();
-      if (now.doing === 'chase') ahead = Math.max(ahead, drive.z - now.z);
+      if (now.doing === 'chase' && Math.abs(now.z - d0.z) > 0.05) ahead = Math.max(ahead, drive.z - now.z);
       return now.doing === 'watch';
     });
     out.dog = { ran: +Math.abs(at().z - d0.z).toFixed(1), thenWas: at().doing, furthestAheadOfTheCarsMiddle: +ahead.toFixed(2), ...round(animals.stats) };
