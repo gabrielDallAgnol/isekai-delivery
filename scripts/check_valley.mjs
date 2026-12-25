@@ -5,9 +5,8 @@ import { build } from 'esbuild';
 
 const { outputFiles } = await build({ entryPoints: ['src/map/valley.ts'], bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'error' });
 const v = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`);
-/** What can be driven today (TownPlan.limits), and where its roads end. */
-const TODAY = { x0: -378, x1: 378, z0: -288, z1: 468 };
-const ENDS = [[0, -314], [-270, -12], [270, -12]];
+/** The old town itself, with its fields: nothing new is laid over it but where its own roads end. */
+const TODAY = { x0: -168, x1: 168, z0: -172, z1: 128 };
 const AT_SEA = ['sea_gate', 'pine_islands', 'rope_rocks'];
 /** Tight enough to brake for, and wide enough to take flat out: 140 km/h round 150 m is half of what the tyres hold (labDrive.ts). */
 const TIGHT = 40;
@@ -20,14 +19,17 @@ try {
   console.log(error.message);
   process.exit(1);
 }
-const ways = v.WAYS.map((way) => ({ way, line: v.lineOf(way) }));
+const old = v.TODAY.map((way) => ({ way, line: v.lineOf(way) }));
+const ways = [...v.WAYS.map((way) => ({ way, line: v.lineOf(way) })), ...old];
 const farFrom = (line, x, z) => Math.min(...line.map((p) => Math.hypot(p.x - x, p.z - z)));
 const total = { highway: 0, road: 0, street: 0, cut: 0 };
 const how = { straight: 0, fast: 0, middling: 0, tight: 0 };
 let city = 0;
 for (const { way, line } of ways) {
+  if (way.today) continue;
   const long = v.lengthOf(line);
   total[way.kind] += long;
+  if (long < 40) wrong.push(`${way.name} is only ${long.toFixed(0)} m long`);
   if (way.city || way.name === 'The great ring' || way.name === 'Inner moat street') city += long;
   const { bends } = v.laidOut(way);
   for (const b of bends) how[b.radius >= FAST ? 'fast' : b.radius >= TIGHT ? 'middling' : 'tight'] += b.long;
@@ -36,11 +38,11 @@ for (const { way, line } of ways) {
   for (const p of line) {
     if (!way.bridge && p.x + way.width / 2 > v.coastAt(p.z)) wrong.push(`${way.name} is in the sea at ${p.x.toFixed(0)}, ${p.z.toFixed(0)}`);
     if (p.x < v.VALLEY.x0 || p.x > v.VALLEY.x1 || p.z < v.VALLEY.z0 || p.z > v.VALLEY.z1) wrong.push(`${way.name} leaves the map at ${p.x.toFixed(0)}, ${p.z.toFixed(0)}`);
-    if (p.x > TODAY.x0 + 10 && p.x < TODAY.x1 - 10 && p.z > TODAY.z0 + 10 && p.z < TODAY.z1 - 10 && !ENDS.some(([x, z]) => Math.hypot(p.x - x, p.z - z) < 120)) wrong.push(`${way.name} runs over today's town at ${p.x.toFixed(0)}, ${p.z.toFixed(0)}`);
+    if (p.x > TODAY.x0 + 10 && p.x < TODAY.x1 - 10 && p.z > TODAY.z0 + 10 && p.z < TODAY.z1 - 10 && !way.ends?.flat().some((name) => name?.startsWith('The old'))) wrong.push(`${way.name} runs over today's town at ${p.x.toFixed(0)}, ${p.z.toFixed(0)}`);
   }
   if (way.round) continue;
   for (const end of [line[0], line.at(-1)]) {
-    const near = Math.min(...ENDS.map(([x, z]) => Math.hypot(end.x - x, end.z - z)), ...ways.filter((o) => o.way !== way).map((o) => farFrom(o.line, end.x, end.z)));
+    const near = Math.min(...ways.filter((o) => o.way !== way).map((o) => farFrom(o.line, end.x, end.z)));
     if (near > 12) wrong.push(`${way.name} ends ${near.toFixed(0)} m from any other road, at ${end.x.toFixed(0)}, ${end.z.toFixed(0)}`);
   }
 }

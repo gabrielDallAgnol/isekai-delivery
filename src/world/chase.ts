@@ -1,5 +1,12 @@
 import * as THREE from 'three';
-import type { World } from './world';
+import type { LabDrive } from '../car/labDrive';
+
+/** What the camera has to know of the world it is in. */
+export interface ChaseWorld {
+  drive: LabDrive;
+  scene: THREE.Scene;
+  land: { height(x: number, z: number): number };
+}
 
 /**
  * The camera that follows the car: behind it and a little above, swinging round to where the car is going more than
@@ -27,7 +34,7 @@ export class Chase {
   private spot = new THREE.Vector3();
   private ahead = new THREE.Vector3();
 
-  constructor(private world: World) {
+  constructor(private world: ChaseWorld) {
     const { drive } = world;
     this.snap(drive.x, drive.z, drive.heading, 7);
   }

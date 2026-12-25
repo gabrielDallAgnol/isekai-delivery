@@ -1,4 +1,5 @@
-import { winding } from '../town/land';
+import { winding } from '../town/line';
+import { townRoads } from '../town/streets';
 import { arc, bend, meets, type Bent, type Corner, type Spot } from './roads';
 
 export type { Spot };
@@ -99,7 +100,7 @@ export const SIGHTS: Sight[] = [
   { name: 'monkey_pool', title: 'The monkeys\' pool', after: 'Jigokudani, Nagano', district: 'springs', x: -1330, z: -1215, wide: 120, says: 'They bathe in the snow, and they steal from open cars.' },
   { name: 'cherry_hill', title: 'The cherry hill', after: 'Mount Yoshino, Nara', district: 'castle', x: 628, z: -1440, wide: 190, says: 'A whole hill of blossom with one road over the top.' },
   { name: 'sea_gate', title: 'The gate in the sea', after: 'Itsukushima, Miyajima', district: 'cove', x: 1290, z: 110, wide: 190, says: 'At low tide the sand is hard enough to drive round it.' },
-  { name: 'boat_houses', title: 'The boat houses', after: 'the funaya of Ine, Kyoto', district: 'cove', x: 1062, z: 250, wide: 150, says: 'Houses with the sea for a ground floor. Fish leaves here at dawn.' },
+  { name: 'boat_houses', title: 'The boat houses', after: 'the funaya of Ine, Kyoto', district: 'cove', x: 800, z: 500, wide: 150, says: 'Houses with the sea for a ground floor. Fish leaves here at dawn.' },
   { name: 'pine_islands', title: 'The pine islands', after: 'Matsushima, Miyagi', district: 'castle', x: 1290, z: -1420, wide: 230, says: 'Best at sunrise, from the quay.' },
   { name: 'rope_rocks', title: 'The two rocks', after: 'Meoto Iwa, Mie', district: 'cove', x: 1568, z: 905, wide: 130, says: 'Tied together with a straw rope, for luck. The headland road goes past.' },
   { name: 'dunes', title: 'The dunes', after: 'the Tottori sand dunes', district: 'cove', x: 990, z: 1500, wide: 260, says: 'No road, no walls and no watch: just sand.' },
@@ -121,6 +122,8 @@ export interface Way {
   city?: boolean;
   /** Some of it is a bridge over the sea. */
   bridge?: boolean;
+  /** It is there in the game today: its line as the town has it (town/streets.ts), and its corners are not used. */
+  today?: Spot[];
 }
 
 const RING = 'The great ring';
@@ -148,7 +151,8 @@ const QUAY = { dx: 0.978, dz: -0.208 };
 export const WAYS: Way[] = [
   // ---- The fast roads: one ring round the city, one round the valley, and the avenue between them.
   { name: RING, kind: 'highway', width: 18, bend: 200, round: true, through: [[-600, -515, 220], [-662, -800, 500], [-585, -1130, 500], [-665, -1420, 420], [-470, -1678, 250], [-120, -1605, 700], [180, -1690, 600], [660, -1630, 300], [800, -1330, 500], [922, -1080, 420], [868, -780, 400], [895, -540, 175], [560, -535, 700], [250, -498, 800], [-150, -532, 800]] },
-  { name: VALE, kind: 'highway', width: 16, bend: 300, through: [[-634, -800], [-1000, -560, 380], [-1080, -100, 900], [-1235, 400, 900], [-1120, 1000, 520], [-560, 1345, 700], [60, 1235, 900], [560, 1400, 700], [1040, 1190, 480], [1125, 620, 800], [930, 100, 700], [900, -330, 500], [862, -640]], ends: [[RING], [RING]] },
+  // (Past the fishing cove it leaves the shore and crosses the mouth of the bay.)
+  { name: VALE, kind: 'highway', width: 16, bend: 300, bridge: true, through: [[-634, -800], [-1000, -560, 380], [-1080, -100, 900], [-1235, 400, 900], [-1120, 1000, 520], [-560, 1345, 700], [60, 1235, 900], [560, 1400, 700], [1040, 1190, 480], [1125, 620, 800], [930, 100, 700], [900, -330, 500], [862, -640]], ends: [[RING], [RING]] },
   { name: 'The great avenue', kind: 'highway', width: 18, bend: 200, city: true, through: [[0, -314], [0, -700]], ends: [null, [MOAT]] },
   { name: 'The west highway', kind: 'highway', width: 14, bend: 280, through: [[-270, -12], [-450, -12], [-680, 70], [-1100, 70]], ends: [null, [VALE]] },
   { name: 'The east highway', kind: 'highway', width: 14, bend: 280, through: [[270, -12], [450, -12], [620, 50], [920, 50]], ends: [null, [VALE]] },
@@ -181,7 +185,7 @@ export const WAYS: Way[] = [
   ...[-745, -850, -955, -1060, -1165].map((z, i) => straight(['Rope Street', 'Sail Street', 'Anchor Street', 'Tea Ship Street', 'Net Street'][i], 660, z, QUAY.dx, QUAY.dz, [BOULEVARD, RING])),
   ...[515, 625, 735, 830].map((x, i) => straight(['Sake Street', 'Barrel Street', 'Crane Street', 'Pilot Street'][i], x, -900, 0.208, 0.978, [LONG, PARK, BOULEVARD, RING])),
   ...[215 + 330, 655, 765].map((x, i) => straight(['Eel Street', 'Reed Street', 'Ferry Street'][i], x, -600, 0, 1, [LONG, RING])),
-  { name: 'The cherry climb', kind: 'street', width: 9, bend: 16, through: [[560, -1310], [560, -1370, 18], [700, -1390, 16], [695, -1436, 16], [562, -1428, 16], [562, -1480, 16], [690, -1500, 16], [672, -1552, 18], [590, -1550, 18], [590, -1620]], ends: [[PARK], [RING]] },
+  { name: 'The cherry climb', kind: 'street', width: 9, bend: 16, through: [[560, -1310], [560, -1370, 18], [700, -1390, 16], [695, -1436, 16], [562, -1428, 16], [562, -1480, 16], [652, -1500, 16], [640, -1548, 18], [585, -1552, 18], [590, -1620]], ends: [[PARK], [RING]] },
   { name: 'Fan Island street', kind: 'street', width: 9, bend: 34, round: true, city: true, bridge: true, through: [[1105, -1040], [1262, -1068], [1284, -882], [1118, -905]] },
   { name: 'The long bridge', kind: 'road', width: 12, bend: 60, bridge: true, through: [[1140, -975], [1000, -975]], ends: [['Fan Island street'], ['Quay Street']] },
   { name: 'The harbour bridge', kind: 'road', width: 12, bend: 200, bridge: true, through: [[1190, -890], [1190, -760], [1000, -590], [880, -590]], ends: [['Fan Island street'], [RING]] },
@@ -200,11 +204,33 @@ export const WAYS: Way[] = [
   { name: 'The moor road', kind: 'road', width: 12, bend: 600, through: [[-1420, -2110], [-1000, -2200], [-560, -2010], [-60, -2170], [300, -1930], [330, -1640]], ends: [[MOUNT], [RING]] },
   { name: 'Steam Street', kind: 'street', width: 8, bend: 14, through: [[-800, -1190], [-930, -1190], [-930, -1150], [-1090, -1150]], ends: [['The springs ring'], ['The springs ring']] },
   { name: 'The shrine touge', kind: 'road', width: 10, bend: 40, through: [[-1220, 500], [-1330, 500, 70], [-1390, 600, 45], [-1510, 500, 50], [-1660, 500, 70], [-1720, 670, 60], [-1560, 730, 28], [-1560, 790, 24], [-1760, 810, 24], [-1760, 880, 26], [-1560, 890, 60], [-1520, 1020, 24], [-1660, 1040, 26], [-1630, 1160, 70], [-1380, 1160, 60], [-1380, 1010, 30], [-1290, 1010, 45], [-1090, 930]], ends: [[VALE], [VALE]] },
-  { name: 'The gate road', kind: 'street', width: 7, bend: 30, through: [[-1470, 532], [-1470, 870]], ends: [['The shrine touge'], ['The shrine touge']] },
+  { name: 'The gate road', kind: 'street', width: 7, bend: 160, through: [[-1470, 575], [-1470, 700], [-1440, 860], [-1460, 1000], [-1460, 1120]], ends: [['The shrine touge'], ['The shrine touge']] },
   { name: 'The maple hairpins', kind: 'road', width: 10, bend: 17, through: [[-330, 1260], [-345, 1350, 24], [-120, 1325, 20], [-95, 1385, 22], [-335, 1410, 22], [-330, 1462, 20], [-60, 1430, 26], [-40, 1505, 30], [-250, 1530, 24], [-170, 1595, 30], [240, 1550, 110], [240, 1280]], ends: [[VALE], [VALE]] },
-  { name: 'The headland road', kind: 'road', width: 10, bend: 110, through: [[1090, 740], [1290, 700], [1430, 850], [1310, 1050], [1060, 1050]], ends: [[VALE], [VALE]] },
+  { name: 'The headland road', kind: 'road', width: 10, bend: 110, bridge: true, through: [[1090, 800], [1290, 775], [1430, 850], [1310, 1050], [1060, 1050]], ends: [[VALE], [VALE]] },
   { name: 'Fish Market Street', kind: 'street', width: 8, bend: 18, city: true, through: [[900, -85], [985, -85], [985, 175], [930, 175]], ends: [[VALE], [VALE]] },
   ...[-20, 105].map((z, i) => straight(['Squid Lane', 'Salt Pan Lane'][i], 960, z, 1, 0, [VALE, 'Fish Market Street'], { width: 7 })),
+
+  { name: 'Boat House Lane', kind: 'street', width: 8, bend: 120, city: true, through: [[1000, 236], [870, 286], [765, 390], [722, 540], [742, 670], [850, 790], [1000, 836], [1090, 836]], ends: [[VALE], [VALE]] },
+
+  // ---- What the painter of the map put in, and was right about.
+  // The post town, three times as wide: a grid on either side of the old one, down to the river road.
+  straight('Upper Post Street', 0, -215, 1, 0, ['West Gate Street', 'East Gate Street'], { width: 10 }),
+  { name: 'West Gate Street', kind: 'street', width: 10, bend: 20, city: true, through: [[-440, -200], [-440, -100]], ends: [['The river road'], ['The west highway']] },
+  { name: 'East Gate Street', kind: 'street', width: 10, bend: 20, city: true, through: [[440, -200], [440, -100]], ends: [['The river road'], ['The east highway']] },
+  ...[-325, -210].map((x, i) => straight(['Lantern Street', 'Weaver Street'][i], x, -150, 0, 1, ['The river road', 'The west highway', 'The old cross street'], { width: 8 })),
+  ...[210, 325].map((x, i) => straight(['Dyer Street', 'Potter Street'][i], x, -150, 0, 1, ['The river road', 'The east highway', 'The old cross street'], { width: 8 })),
+  straight('Lower West Street', -300, 92, 1, 0, ['The west fields road', 'The old loop'], { width: 8 }),
+  { name: 'Lower East Street', kind: 'street', width: 8, bend: 24, city: true, through: [[84, 98], [300, 98], [372, 98], [372, 20]], ends: [['The old loop'], ['The east highway']] },
+  // The road from the pass goes on south through the silver grass.
+  { name: 'The grass road', kind: 'road', width: 10, bend: 200, through: [[0, 488], [0, 700], [150, 950], [232, 1120], [232, 1240]], ends: [null, [VALE]] },
+  { name: 'The hay road', kind: 'street', width: 8, bend: 120, through: [[-300, 590], [-160, 560], [-20, 590]], ends: [['The west fields road'], ['The grass road']] },
+  // Round the high rice terraces.
+  { name: 'The high terraces', kind: 'road', width: 8, bend: 70, through: [[-1660, 20], [-1900, 40], [-2140, -90], [-2190, -330], [-2020, -500], [-1820, -430], [-1640, -390]], ends: [['The terrace sweep'], ['The terrace sweep']] },
+  // Down the cliff to the old shrine, which is as far as anyone can go: the court at the end is wide enough to slide round.
+  { name: 'The cliff shrine road', kind: 'road', width: 9, bend: 26, through: [[-1700, 845], [-1880, 845, 60], [-2010, 960, 60], [-2010, 1090, 30], [-2130, 1130, 26], [-2120, 1200, 24], [-1900, 1230, 26], [-1900, 1320, 26], [-2120, 1330, 24], [-2120, 1410, 24], [-1880, 1430, 28], [-1890, 1530, 30], [-2140, 1560, 90], [-2290, 1600]], ends: [['The shrine touge'], ['The shrine court']] },
+  { name: 'The shrine court', kind: 'road', width: 12, bend: 38, round: true, through: arc(-2350, 1610, 38, 0, 360) },
+  // Along the northern cliffs, with the sea on one side and nothing on the other.
+  { name: 'The cliff road', kind: 'road', width: 10, bend: 170, through: [[40, -2110], [260, -2240, 110], [780, -2270, 240], [980, -2130, 120], [890, -1960, 150], [870, -1760, 400], [885, -1560, 200], [780, -1440]], ends: [['The moor road'], [RING]] },
 
   // ---- The short cuts.
   { name: 'Through the bamboo', kind: 'cut', width: 5, bend: 90, through: [[-470, -12], [-560, -130], [-600, -230], [-640, -330]], ends: [['The west highway'], ['The river road']] },
@@ -227,7 +253,7 @@ export const HIDES: Array<Spot & { name: HideName; title: string }> = [
   { name: 'cave', title: 'In the sea cave', x: 1400, z: 960 },
   { name: 'barn', title: 'In the ice house', x: -1000, z: -1270 },
   { name: 'grove', title: 'In the cedars', x: -965, z: 720 },
-  { name: 'barn', title: 'In a boat house', x: 1012, z: 225 },
+  { name: 'barn', title: 'In a boat house', x: 770, z: 600 },
   { name: 'barn', title: 'In a harbour storehouse', x: 965, z: -830 },
   { name: 'grove', title: 'In the castle garden', x: -175, z: -1255 },
   { name: 'bridge', title: 'Under the canal bridge', x: 456, z: -900 },
@@ -252,7 +278,7 @@ export const WILDS: Array<Spot & { title: string }> = [
 ];
 
 /** The coast, from the north edge of the map to the south; the sea is all that lies east of it. */
-export const COAST: Array<[number, number]> = [[1180, -2500], [1100, -2330], [1130, -2130], [1020, -1930], [1000, -1750], [975, -1600], [1010, -1420], [990, -1260], [978, -1100], [990, -900], [985, -700], [955, -560], [930, -470], [935, -370], [985, -260], [1020, -130], [1030, 30], [1035, 160], [1090, 300], [1180, 450], [1330, 590], [1490, 720], [1520, 890], [1440, 1080], [1280, 1160], [1260, 1300], [1190, 1450], [1040, 1630], [860, 1760], [760, 2000]];
+export const COAST: Array<[number, number]> = [[1180, -2500], [1100, -2330], [1130, -2130], [1020, -1930], [1000, -1750], [975, -1600], [1010, -1420], [990, -1260], [978, -1100], [990, -900], [985, -700], [955, -560], [930, -470], [935, -370], [985, -260], [1020, -130], [1030, 30], [1035, 160], [1050, 262], [1000, 318], [900, 362], [825, 430], [788, 520], [790, 610], [828, 690], [905, 746], [1010, 774], [1130, 768], [1240, 742], [1330, 700], [1420, 690], [1490, 735], [1520, 890], [1440, 1080], [1280, 1160], [1260, 1300], [1190, 1450], [1040, 1630], [860, 1760], [760, 2000]];
 /** Still water, each a ring of points. The first lies at the foot of the white mountain and shows it upside down. */
 export const LAKES: Array<{ title: string; ring: Array<[number, number]> }> = [
   { title: 'Mirror Lake', ring: [[-2290, -1030], [-2150, -1110], [-1950, -1120], [-1760, -1130], [-1600, -1070], [-1590, -990], [-1740, -940], [-1930, -925], [-2130, -925], [-2260, -960]] },
@@ -295,23 +321,36 @@ export const HILLS: Array<{ x: number; z: number; wide: number; high: number; sn
   { x: -760, z: 1750, wide: 330, high: 160 },
   { x: 470, z: 1770, wide: 300, high: 150 },
   { x: -200, z: 1890, wide: 320, high: 150 },
-  { x: 690, z: 900, wide: 230, high: 110 },
+  { x: 520, z: 960, wide: 200, high: 80 },
   { x: 620, z: -150, wide: 170, high: 80 },
   { x: -790, z: 450, wide: 180, high: 90 },
   { x: -1230, z: 1640, wide: 280, high: 140 },
   { x: -700, z: -2310, wide: 300, high: 140, snow: true },
   { x: -180, z: -2370, wide: 340, high: 150, snow: true },
-  { x: 400, z: -2290, wide: 280, high: 130, snow: true },
-  { x: 800, z: -2180, wide: 220, high: 110, snow: true },
+  { x: 420, z: -2440, wide: 220, high: 120, snow: true },
+  { x: 720, z: -2440, wide: 200, high: 100, snow: true },
   { x: -2560, z: -2320, wide: 360, high: 200, snow: true },
   { x: -2670, z: -2060, wide: 260, high: 150, snow: true },
   { x: -2690, z: -960, wide: 240, high: 150, snow: true },
   { x: -1050, z: -2380, wide: 280, high: 140, snow: true },
 ];
 
+/** What can be driven in the game today, under the same names wherever a road of the plan ends on one. */
+export const TODAY: Way[] = townRoads().map((road): Way => ({ name: road.name, kind: road.width >= 11 ? 'road' : 'street', width: road.width, bend: 0, through: [], city: true, round: road.round, today: road.points }));
+/** Every road there is and is to be. */
+export const ALL_WAYS: Way[] = [...TODAY, ...WAYS];
+
+/** The same line with a point at least every six metres, as the other roads have. */
+const closely = (line: Spot[]): Spot[] => line.flatMap((p, i) => {
+  const q = line[i + 1];
+  if (!q) return [{ x: p.x, z: p.z }];
+  const k = Math.max(1, Math.ceil(Math.hypot(q.x - p.x, q.z - p.z) / 6));
+  return Array.from({ length: k }, (_, j) => ({ x: p.x + ((q.x - p.x) * j) / k, z: p.z + ((q.z - p.z) * j) / k }));
+});
 const laid = new Map<string, Bent>();
 /** Lay the roads, in their order. One that ends on another waits until that one is there. */
 function layAll(): void {
+  for (const way of TODAY) laid.set(way.name, { line: closely(way.today!), bends: [] });
   let left = [...WAYS];
   while (left.length) {
     const later: Way[] = [];
