@@ -114,6 +114,8 @@ There are twelve errands, and every word of them is in `src/garage/errands.ts`, 
 
 Twenty-nine or thirty of the thirty townspeople a phone gets were out of doors all the way, and no trouble was made. So a job is a minute or two there and back, and an evening's errands a few minutes more. The road from the red gate to the far end of the town is under 400 metres, not the kilometre it feels like. The simple driver beat the best mark of the hot buns by three seconds, so the marks are probably too kind: nobody has yet tried them with a thumb.
 
+**What it adds to a frame.** In the main street with a job on, on a phone's settings, one frame was 279 draw calls and about 464,000 triangles; with the kite and the senders' signs left out it was 276. So the kite and the signs add three draw calls and a handful of triangles, the ring one more, and nothing here adds a full-screen pass. The four people of this part are drawn with the town's people, in their draw calls. Nothing is made or thrown away while it runs; the page's words are touched only when they change. A desktop's settings were not counted.
+
 **The garage's checks.** `scripts/runs/garage.js` and `scripts/runs/garage_parts.js` were not changed and still pass: the first job still goes down the same road, now to the first door inside the town gate, 245 metres down it and not 220.
 
 ### Later

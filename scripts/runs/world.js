@@ -91,6 +91,15 @@ const town = () => {
   if (!w) return null;
   return { out: `${w.people?.out} of ${w.people?.of}`, unrest: w.people?.unrest, trouble: w.trouble.total, marks: w.trouble.marks, broken: w.broken, waving: w.errands?.sending.map((e) => `${e.who} (${e.errand})`), waited: w.errands?.waiting?.doing ?? null, watch: w.watch ?? null };
 };
+/** The pointer as the page has it, and where the kite really is: so many degrees to the right of the way the eye looks (to the left, if less than nothing). */
+const pointer = () => {
+  const el = document.querySelector('#g-point');
+  const r = g.road;
+  const e = r.chase.camera.matrixWorld.elements;
+  const k = r.kite.at;
+  const bearing = Math.atan2(-e[8] * (k.z - e[14]) + e[10] * (k.x - e[12]), -e[8] * (k.x - e[12]) - e[10] * (k.z - e[14]));
+  return { says: el?.textContent, away: el?.classList.contains('away'), at: el?.style.transform, arrow: el?.querySelector('.arrow')?.style.transform, kiteBearing: Math.round((bearing * 180) / Math.PI) };
+};
 const note = () => {
   const n = g.state().note;
   return n && { title: n.title, who: n.who, words: n.words, rows: n.rows };
@@ -113,12 +122,12 @@ const steps = [
     thumb();
     until(() => false, 1.2);
     const r = g.road;
-    return { job: JOB, kind: g.state().kind, door: g.state().place, metres: Math.round(r.length), kite: { x: +r.kite.at.x.toFixed(1), y: +r.kite.at.y.toFixed(1), z: +r.kite.at.z.toFixed(1) } };
+    return { job: JOB, kind: g.state().kind, door: g.state().place, metres: Math.round(r.length), kite: { x: +r.kite.at.x.toFixed(1), y: +r.kite.at.y.toFixed(1), z: +r.kite.at.z.toFixed(1) }, pointer: pointer() };
   },
   // 4. Down the pass.
   () => (g.pilot(driver(g.road.place, 15)), until(() => g.road.along > g.road.length * 0.45, 200), { along: Math.round(g.road.along), of: Math.round(g.road.length), seconds: +g.state().seconds }),
   // 5. Into the town: the kite over the door, from a way off.
-  () => (until(() => g.road.along > g.road.length - 118 || g.state().panel === 'note', 200), { along: Math.round(g.road.along), seconds: +g.state().seconds, frame: cost() }),
+  () => (until(() => g.road.along > g.road.length - 118 || g.state().panel === 'note', 200), { along: Math.round(g.road.along), seconds: +g.state().seconds, frame: cost(), pointer: pointer() }),
   // 6. At the door: handed over (or, for trouble, brought down).
   () => {
     const done = until(() => g.state().panel === 'note', 200);
@@ -151,7 +160,7 @@ const steps = [
     face(g.road.place);
     g.pilot(driver(g.road.place, 9));
     until(() => false, 1.5);
-    return { job: s.job, kind: s.kind, door: s.place, turnedByHand: true };
+    return { job: s.job, kind: s.kind, door: s.place, turnedByHand: true, car: { x: +g.road.drive.x.toFixed(1), z: +g.road.drive.z.toFixed(1), heading: Math.round((g.road.drive.heading * 180) / Math.PI) }, pointer: pointer() };
   },
   // 9. To the other door: thanks, and paid on the spot.
   () => {

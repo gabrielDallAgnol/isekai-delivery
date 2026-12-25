@@ -4,6 +4,7 @@ import * as THREE from 'three';
  * The pointer at the screen's edge: a small tag with a name and a distance, and in it an arrow that turns toward
  * whatever it is for when that is out of sight: the door a load goes to, somebody hailing the car, or the red gate
  * and home. When the thing itself is on the page the tag sits under it and the arrow gives way to a plain mark.
+ * (The arrow is long and thin on purpose: one as wide as it is long looks the same pointing three ways.)
  *
  * It keeps to a part of the page that is nobody's: under the papers at the top, over the pedals, and never at the
  * bottom's middle, which is where the car is. The page is touched only when what it shows has changed.
@@ -19,7 +20,7 @@ const CSS = `
 #g-point.away .tag::before { display:none; }
 #g-point .arrow { position:absolute; left:15px; top:50%; width:0; height:0; display:none; }
 #g-point.away .arrow { display:block; }
-#g-point .arrow::before { content:""; position:absolute; left:-6px; top:-7px; border:7px solid transparent; border-left:12px solid var(--mark); border-right:0; }
+#g-point .arrow::before { content:""; position:absolute; left:-8px; top:-5px; border:5px solid transparent; border-left:17px solid var(--mark); border-right:0; }
 `;
 const MARKS: Record<PointerKind, string> = { door: '#e9573c', sender: '#f2b13c', home: '#e9573c' };
 
