@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { allAt, fittedOf, plain } from '../bench/rig';
 import { makeDial } from '../car/dial';
-import { chosenHandling } from '../car/handling';
+import { chosenHandling, chosenSpins } from '../car/handling';
 import { LabDrive } from '../car/labDrive';
 import { Turbo } from '../garage/turbo';
 import { Input, wantsTouch } from '../input';
@@ -11,7 +11,8 @@ import { Chase } from '../world/chase';
  * Empty ground (`?flat`): the game's own car, hands, camera and dial, and nothing else. No model, no picture and no
  * town is loaded, so what is felt or measured here is the driving and only that, it opens at once, and there is
  * nothing to hit but a few posts to go round. The car is made of boxes, its nose yellow, and draws its line on the
- * ground. `&stage=1..3` starts with every part at that stage; `&open` leaves the posts out.
+ * ground. `&stage=1..3` starts with every part at that stage; `&open` leaves the posts out, `&handling=free` starts
+ * with the limit off.
  */
 const SQUARE = 5;
 const WIDE = 4000;
@@ -38,6 +39,7 @@ export function startFlatLab(asks: URLSearchParams): void {
 
   const drive = new LabDrive();
   drive.easy = chosenHandling(asks);
+  drive.spins = chosenSpins(asks);
   // (A row to weave through, a wide ring to slide round.)
   const posts = asks.has('open') ? [] : [...Array.from({ length: 8 }, (_, i) => ({ x: 0, z: -80 - i * 28, radius: 0.4 })), ...Array.from({ length: 12 }, (_, i) => ({ x: 90 + 12 * Math.cos((i * Math.PI) / 6), z: -60 + 12 * Math.sin((i * Math.PI) / 6), radius: 0.4 }))];
   drive.posts = posts;
@@ -81,10 +83,10 @@ export function startFlatLab(asks: URLSearchParams): void {
   let stage = Math.max(0, Math.min(3, Number(asks.get('stage')) || 0));
   let turbo = new Turbo(fittedOf(plain()));
   const bar = document.createElement('div');
-  bar.style.cssText = 'position:fixed;left:8px;top:8px;z-index:5;display:flex;gap:8px;align-items:center;font:600 14px ui-sans-serif,system-ui,sans-serif;color:#14181c';
+  bar.style.cssText = 'position:fixed;left:8px;top:8px;z-index:5;right:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;pointer-events:none;font:600 14px ui-sans-serif,system-ui,sans-serif;color:#14181c';
   const button = (does: () => void) => {
     const el = document.createElement('button');
-    el.style.cssText = 'min-height:44px;padding:4px 14px;border:0;border-radius:8px;background:#20262a;color:#f2efe6;font:inherit';
+    el.style.cssText = 'min-height:44px;padding:4px 14px;border:0;border-radius:8px;background:#20262a;color:#f2efe6;font:inherit;pointer-events:auto';
     el.onclick = () => (does(), el.blur());
     bar.appendChild(el);
     return el;
@@ -103,6 +105,9 @@ export function startFlatLab(asks: URLSearchParams): void {
   };
   const parts = button(() => ((stage = (stage + 1) % 4), fit()));
   button(() => place()).textContent = 'Start again';
+  const limit = button(() => ((drive.spins = !drive.spins), told()));
+  const told = () => (limit.textContent = drive.spins ? 'Limit: off' : 'Limit: on');
+  told();
   const says = document.createElement('div');
   bar.appendChild(says);
   document.body.appendChild(bar);

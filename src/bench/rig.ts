@@ -16,6 +16,8 @@ export interface Build {
   dials: Dials;
   /** Street handling, or the drift tuning. */
   easy: boolean;
+  /** Street handling with nothing to lean on far out (`LabDrive.spins`). */
+  spins?: boolean;
   /** For trying things: more multipliers, on top of everything. No car in the game has them. */
   extra?: Partial<Tune>;
 }
@@ -43,6 +45,7 @@ export class Rig {
     this.fitted = fittedOf(build);
     this.turbo = new Turbo(this.fitted);
     this.drive.easy = build.easy;
+    this.drive.spins = !!build.spins;
     this.drive.fit(this.fitted.tune, this.fitted.nitro);
     this.drive.nitro = this.fitted.nitro ? 0.6 : 0;
   }

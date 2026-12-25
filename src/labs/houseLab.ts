@@ -389,7 +389,7 @@ export async function startHouseLab(asks: URLSearchParams, change: (lab: string)
   button('cut-out turns to face you', () => ((settings.turning = !settings.turning), keep()), () => settings.turning);
   button('names', () => ((settings.labels = !settings.labels), keep(), (labelLayer.style.display = mode === 'road' && settings.labels ? 'block' : 'none')), () => settings.labels);
   button('grade', () => ((gradeOn = !gradeOn), (grade.on = gradeOn)), () => gradeOn);
-  button('drift handling', () => setHandling(drive, !drive.easy), () => !drive.easy);
+  button('drift handling', () => setHandling(drive, drive.easy ? 'drift' : 'easy'), () => !drive.easy);
   button('fit', () => ((fitting = !fitting), layOut()), () => fitting);
   button('grid', () => (rooms.inside.grid.visible = painted.grid.visible = !painted.grid.visible), () => painted.grid.visible);
   button('stand-ins', () => ((settings.standIns = !settings.standIns), keep(), rebuild()), () => settings.standIns);
