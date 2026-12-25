@@ -1,6 +1,6 @@
 import type { Opens } from '../car/panels';
 import type { KindName } from './goods';
-import { TABS, type Shelf, type TabName } from './shop';
+import type { Shelf } from './shop';
 
 /**
  * Where to look on the car, and what to open to see it, for every upgrade and everything it can wear: choosing a turbo
@@ -60,8 +60,8 @@ const SHELF_FOCUS: Record<Shelf, Focus> = {
   lamps: { at: [0, 0.72, -1.7], wide: 2.1, turn: NOSE_ON },
   neon: { at: [0, 0.45, 0], wide: WHOLE, turn: SIDE },
   pulse: { at: [0, 0.45, 0], wide: WHOLE, turn: SIDE },
+  stand: { at: [0, 0.6, 0], wide: WHOLE, turn: SIDE },
 };
-const STANDING: Focus = { at: [0, 0.6, 0], wide: WHOLE, turn: SIDE };
-
-/** What the shop is showing. (A tab with no shelves is the one for how the car stands.) */
-export const shopFocus = (tab: TabName, shelf: Shelf): Focus => (TABS.find((t) => t.name === tab)?.shelves.length ? SHELF_FOCUS[shelf] : STANDING);
+export const shelfFocus = (shelf: Shelf): Focus => SHELF_FOCUS[shelf];
+/** The whole car, with room round it for the pins' names: how it looks, what is in it (the bonnet up), and how it feels. */
+export const wholeCar = (side: 'looks' | 'parts' | 'feel', narrow: boolean): Focus => ({ at: [0, 0.6, 0], wide: narrow ? 4.9 : 6.6, turn: side === 'feel' ? TAIL : SIDE + 0.42, ...(side === 'parts' ? { opens: ['bonnet'] as Opens[] } : {}) });

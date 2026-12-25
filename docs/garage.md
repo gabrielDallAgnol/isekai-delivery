@@ -13,13 +13,13 @@ The room, the parts, all 48 decorations, and the page's signs and shelf are the 
 - `npm run dev`, then `http://127.0.0.1:5174/`. Since 25 December 2026 the page with no switch in its address is the game, and the garage's page is the game: `?garage` opens the same thing. (`#garage` works too, for a host that drops the `?`.) The town on its own, with a lab's buttons, is `?town`.
 - `&purse` lets the money tag be tapped for ¥100,000, to try things without earning them. The build made for a phone has it on by itself; **it must come off before the game is given to players**.
 - `&fresh` starts with a new save and forgets the old one. `&quality=low` is what a phone gets by itself.
-- On a phone held upright: tap the computer, the rack, the car or a hook to go to it, or use the five buttons. Slide a thumb along the wall to look along the room, and over the car to turn it on its turntable. On the road it drives as the town does ([docs/town.md](town.md), "The drive").
+- On a phone held upright: tap Computer, Car or Garage, or the computer, the rack, the car or a hook itself. Slide a thumb along the wall to look along the room, and over the car to turn it on its turntable. On the road it drives as the town does ([docs/town.md](town.md), "The drive").
 - For a phone: `npm run build:portable -- dist-portable garage` makes a page that opens the garage by itself, or use the artifact the owner was given.
-- From a command, with pictures of every step in `scratch/shots/garage_*.jpg`: the line is at the top of `scripts/runs/garage.js`. The whole game's loop, with an errand taken from somebody in the street, in `scratch/shots/world_*.jpg`: the line is at the top of `scripts/runs/world.js`. Out with no job: `scripts/runs/roam.js`. Every paper in the shop: `scripts/runs/garage_shop.js`. The car opened and shut: `scripts/runs/garage_open.js`. The night job with everything lit, and the ECU opened on the road: `scripts/runs/garage_night.js`. What parts and dials do, measured: `scripts/runs/garage_parts.js`. The guide picture: `npm run play -- "?garage" run=scripts/runs/garage_guide.js`.
+- From a command, with pictures of every step in `scratch/shots/garage_*.jpg`: the line is at the top of `scripts/runs/garage.js`. The whole game's loop, with an errand taken from somebody in the street, in `scratch/shots/world_*.jpg`: the line is at the top of `scripts/runs/world.js`. Out with no job: `scripts/runs/roam.js`. Every page of the shop, and one receipt for all of it, checked to the yen: `scripts/runs/garage_shop.js`. The car opened and shut: `scripts/runs/garage_open.js`. The computer, with both its games played until their prizes are won: `scripts/runs/garage_computer.js`. The night job with everything lit, and the ECU opened on the road: `scripts/runs/garage_night.js`. What parts and dials do, measured: `scripts/runs/garage_parts.js`. The guide picture: `npm run play -- "?garage" run=scripts/runs/garage_guide.js`.
 
 ## The loop
 
-1. **The computer** has six jobs. Each is of one kind and is paid for one thing done well, which the board says before the job is taken. Taking one ropes a crate to the car's roof.
+1. **The computer** has six jobs on its job board ([the computer](#the-computer-25-december-2026) has more than that). Each is of one kind and is paid for one thing done well, which the board says before the job is taken. Taking one ropes a crate to the car's roof.
 2. **Drive out.** The turntable turns the car to face the door, the door rolls up, and the pass can be seen through it, at the hour the job asks for. The driver drives out.
 3. **The valley.** The car comes out under the red gate on the pass, in the same world the town's own page drives in: the road down, the town, its people, everything that breaks. The load goes to one real door in the town. A paper kite flies over that door, a tag at the screen's edge says who it is for and how far, and a ring is chalked in the street before the door. Stop in the ring and whoever waits there takes the load, with a line of their own.
 4. **More work is found in the street.** A few townspeople at a time stand at their own doors and wave. Stop beside one and their card comes up; take it, and it is delivered and paid like any other, on the spot.
@@ -201,14 +201,16 @@ Marked `PARTS` wherever it is. An exported `Tune` (twelve numbers) and `STOCK` (
 
 ## The car's looks
 
-Looks touch nothing the drive reads, so there can be as many as anyone cares to make. Anything can be tried on for nothing; one button buys all that is being tried, and another takes it off again.
+Looks touch nothing the drive reads, so there can be as many as anyone cares to make. Anything can be tried on for nothing, and is paid for at the [checkout](#the-page-from-afar-then-closer-25-december-2026) with everything else.
 
-| Tab | What is there |
+| Mark on the car | What is there |
 |---|---|
-| Body | Five kits (Street, Pass, Broad, Trail, Smith's), bought whole or mixed: front, skirts, rear, arches; five bonnets; and an open top |
+| Body | Five kits (Street, Pass, Broad, Trail, Smith's), bought whole or mixed: front, skirts, rear, arches |
+| Bonnet | Five bonnets, four ways with the lamps |
+| Roof | The open top, and seven things to put on a roof |
 | Paint | 24 colours; gloss, satin, matt, metal flake, pearl; nine patterns in a second colour |
 | Wheels | 16 rims, nine metals, three sizes, four tyre walls |
-| Extras | Eight wings (one is none at all), seven roofs, six exhausts, four ways with the lamps |
+| Tail | Eight wings (one is none at all), six exhausts |
 | Glow | Nine under-glows, steady, breathing, running round or flickering |
 | Stance | Front and rear height from 7 cm down to 12 cm up, wheels out, wheels leaning in; five ready-made. Free |
 
@@ -237,7 +239,7 @@ How it is made:
 
 ### Next
 
-1. **Liveries:** emblems on doors and bonnet, coloured by the player ([sheet](#6-the-livery-sheet-later)).
+1. **Liveries:** emblems on doors and bonnet, coloured by the player ([sheet](#7-the-livery-sheet-later)).
 2. **The road's marks:** mud from the ford, dust, straw in the grille, until it is washed.
 3. **Kits earned, not bought:** the smith's and the carpenter's work as thanks for deliveries.
 4. **A second car,** which will show what in the list above was wrong.
@@ -258,17 +260,39 @@ The owner asked "that when selecting a part that we can have to focusing of the 
 | Differential | The tail, on the jack. The part itself is out of sight under the car |
 | Body, paint, wheels, extras, glow | Each its own side of the car, close |
 
-**Doors, bonnet and boot** open with three small photographs over the paper's edge, or by tapping them on the car. What he opens himself stays open from one paper to the next, and all of it is shut before he drives. **The open top** is a look, under Body, for ¥18,000. The roof goes back on while something is roped to it, and while a roof piece is worn.
+**Doors, bonnet and boot** open by tapping them on the car, or all together with "Open her up". What he opens himself stays open while he looks round the car, and all of it is shut before he drives. **The open top** is a look, under Roof, for ¥18,000. The roof goes back on while something is roped to it, and while a roof piece is worn.
 
 **On the libraries.** The free one already here (`docs/research/assets-cars.md`: 89 cars, no fee, no credit needed) has cars with separate doors, bonnets and boots. One was stood in this garage and looked at. It opens, but it is a plain low block, much poorer than the owner's own car, and is shaped after a real rally car. So the owner's car was cut open instead. The library is still worth using for traffic.
 
 **How it is cut** (`src/car/panels.ts`). The model is one shell. It is cut along lines given in `src/car/cars.ts` (`cuts`), which follow the door and window lines on the owner's drawing. Behind the holes are a cabin, an engine and a boot made in code. **Shut and with its roof on, the car is still the one shell it always was**, so a car that has not been opened looks and costs the same on the road as before. Another car needs its own lines; without them it stays shut.
 
-## The page: signs, tape and tins (25 December 2026)
+## The page: from afar, then closer (25 December 2026)
 
-The owner wrote: "The bubble buttons don't fit the stetics of the room and game." Everything laid over the picture is now made of what a garage has (`src/garage/skin.ts`): enamel plates bolted on for what is to be pressed, strips of tape for what is chosen between, cards with a ring of red pencil round the chosen one, a wooden board along the top of each paper, tins of paint seen from above, the old computer's own case for the jobs, and a steel box for the ECU. Along the bottom is a shelf with a real thing on it for each place to go: a computer, a toolbox, the tuning box, a lantern with a small pine, and, for the car, a photograph of the player's own.
+The owner tried the first drawn page on his phone and wrote: "the ui is a bit convoluted where I want some simple interaction that allow you to go deeper. I would really prefer some minimalist but that does not feel cheap", and that "you can see what you can customize on the garage from far and for both you can add everything and have a checkout screen at the end".
 
-**The board, the plates, the card, the steel box and four of the five things on the shelf are the owner's own drawings** ([prompt 5](#5-the-signs-and-the-shelf)), brought in the same day from the branch `art/garage-ui-sheets`. All ten were cut out in the right order. The card is given an ink line and a shadow in code, because it is nearly the colour of the paper it lies on. The tape, the price tag, the pencil ring, the brush strokes, the paint tins and the computer's case are still drawn in code; so is any of the ten if its sheet is taken away. The lettering is three free typefaces, credited in [credits.md](credits.md). The pointer and the pedals on the road still look as they did; the pedals belong to `src/input.ts`.
+So there is one bar along the bottom, and it only says where you are and what can be done there.
+
+| How deep | What is on the page |
+|---|---|
+| **Home** | Three words, **Computer**, **Car**, **Garage**, each with the owner's small drawing, and **Drive** |
+| **The car, or the room, from afar** | The bar gives way to the picture. On the car, eight marks with a thin line to a name, as on a workshop drawing; three sides to turn between (**Looks**, **Parts**, **ECU**). In the room, fifteen round marks, one on every place that takes something. A black dot: something of his is there. A red one: something is being tried there |
+| **One thing** | The eye goes in to it, and the bar becomes a single row of choices. Touching one tries it on at once. Two or more rows (a wheel's rim, metal, size and tyre) are words to turn between, never a second page |
+| **Checkout** | One receipt for the car and the room together: each thing with its picture, where it goes, its price and a cross to leave it out; the total, and what is left in the tin |
+
+- **The arrow at the left always goes one step back out.** Nothing being tried is lost by it.
+- **The red plate is the only button that looks like one.** It is always what comes next: drive, check out, pay.
+- **Driving off with something not paid for** opens the receipt first, with "Drive without them" under it.
+- **What is his goes on at once and costs nothing.** Parts just bought are bolted on by hand, one after another, or all at once with "Have it fitted for you".
+- **A row says only what a choice changes:** "Go +13%", and the price.
+- On an upright phone the room is wider than the page. It slides, and an arrow at each side says there is more that way.
+- While the roller door or the turntable is being chosen, the car is out of the way.
+- More than a row can hold is a sheet: the ECU's thirteen dials, the stance set by hand. The computer is a page of its own.
+
+The marks are in `src/garage/pins.ts`, the page in `ui.ts`, what is where on the car and what is in the basket in `shop.ts`.
+
+**The bar lies on the picture (later the same day).** The owner, of the ivory slab the bar was at first: "the white bottom bar is not looking good is to distoant from the rest." The slab is gone. The painting now runs down the whole page, and only darkens toward the bottom, as a room does away from its lamps; the words and the choices lie on that dark in the lamplight's cream. The names on the car, the checkout and the notes are the same dark, so the page is of one kind. The window over the painting is kept inside it from the top of the page to the bottom, since there is picture under the bar too.
+
+**What it is made of.** Warm darkness with cream words, two typefaces, and very few things that are drawn: the red plate, the price tag and the ECU's steel box (`src/garage/skin.ts`). The red plate, the steel plate and the box are from the owner's own sheet of signs ([prompt 5](#5-the-signs-and-the-shelf)), and so are the small computer and lantern. The board, the cream plate, the card, the toolbox and the tuning box from those sheets are not on the page any more; the drawings are kept.
 
 ## The room
 
@@ -278,9 +302,94 @@ One still picture, 4 to 3, and an eye that never moves. It is seen through a wid
 - **The roller door** is lifted out of the painting itself and slides up behind the painted wall, so whatever door the owner paints is the door that opens.
 - **What is outside** is the real pass, drawn once from where the eye would be. The hill seen through the door is the hill the car comes out on.
 - Driving through uses the painted house's door code. For that, `src/labs/house/rooms.ts` now exports its `between` and `holdToDoor`, `paintedScene.ts` exports `byDay` and gained `look` (the sliding window) and `backdrop`, and `pictures.ts` exports `clearPaper`. The farmhouse's own door was run again afterwards and still works.
-- **Eighteen places** take decorations: the roller door, the turntable, four on the walls, three on the rack, the workbench, the red cushion, three on the floor, two beams and two hooks. There are 48 things for them: three keepsakes and 45 to buy, from ¥700 to ¥42,000. Each is tried in its place before it is paid for. A picture on the roller door has the slats laid over it by the game and rolls up with the door; a top on the turntable turns with the car. A thing is one row in `DECOR` (`src/garage/goods.ts`), a place one row in `SPOTS` (`src/garage/place.ts`).
+- **Twenty-one spots in fourteen places** take decorations, and there are 48 things for them: three keepsakes, two prizes and 43 to buy, from ¥700 to ¥42,000. Each is tried in its place before it is paid for. A picture on the roller door has the slats laid over it by the game and rolls up with the door; a top on the turntable turns with the car. A thing is one row in `DECOR` (`src/garage/goods.ts`), a spot one row in `SPOTS` (`src/garage/place.ts`).
+
+### What may go where (25 December 2026)
+
+The owner: "we need to make that some items can only go in some places otherwise they look really wrong on where they are." Before, a thing went wherever its *kind* went, so a drinks machine could stand in the way of the workbench and a radio lie on the cushion. Now every thing has its own list of places (`goes`, in `src/garage/goods.ts`), and the shop shows only what suits the place that is open.
+
+| Place | What goes there |
+|---|---|
+| Beside the rack: a niche 80 cm wide, back to the wall | The tall machines: drinks machine, arcade cabinet, capsule machines; the fridge |
+| Under the window, back to the side wall | The sofa, the fridge, the guitar, the armour, the tanuki, the stove |
+| The end of the mats | The stove, the pine, the tanuki |
+| The mats | The suit of armour, the guitar, the pine, the small television, the fan |
+| The cushion | The cat, the clay fox, the lucky cat, the wishing doll |
+| The low tea table | The mended tea bowl |
+| The top of the rack | Small things that stand |
+| The workbench | The cat, the radio, the clock, the fan, the cup, the robot |
+| The hooks | The sandals, the wind-bell, the lantern: by their cord, over the tip of the hook |
+| Over the desk, two places side by side | Posters. High on the walls: signs and posters |
+| The beam | One of the three long strings |
+
+- **A thing drawn from its left side is turned round when it stands on the left**, so the fridge and the machines always show the side that faces the room.
+- What hung somewhere it may no longer go is moved to the first free place of its own when a save is read. Nothing bought is lost.
+
+### The room as a plan (25 December 2026, evening)
+
+The owner, with four pictures from his phone: "Can you treat the garage as a 3d place here things have actual size and a architectural intend because is really a mess". He was right. A sofa stood in the middle of the floor facing nothing, a guitar stood on the bare floor beside the car's ring and covered whatever was in the corner, a capsule machine stood on top of the painted barrel, and the bell hung beside its hook. The places were dots on a picture, and the things were flat drawings of whatever size looked right.
+
+**The room is now a floor plan in metres** (`PLAN`, `CLEAR` and `RING` in `src/garage/place.ts`). The painting was made over a grey model, so a dot on its floor or walls is one place in the real room: the mats, the barrel, the desk, the rack, the posts and the bench were read off it as volumes. Three things are kept clear: the car's ring, the way through the roller door, and the way through the curtained doorway.
+
+**Every place has a reason, or is gone.** Tall machines stand in the niche between the rack and the corner post. The sofa stands under the window and looks at the car. The stove stands at the end of the mats, where somebody sits. Three places went: the bare floor by the bench, the floor behind the mats (the barrel stands there, on the way to the curtain), and the second beam, whose string always hung in front of the first one's. The poster beside the rack went too, because a machine stands there, and there are now two over the desk.
+
+**Every thing has its real size:** a drinks machine is 178 cm tall, the arcade cabinet 166, the fridge 130, a poster 78, a sleeping cat 42 across. Nothing is made larger for being on the rack any more.
+
+**Boxy things are folded, not pasted** (`src/garage/solid.ts`). A drawing of a machine shows its front and one side from wherever the painter stood, and flat on the page it fights the wall behind it. So the front and the side are lifted off the drawing, folded round a real box of the right width, height and depth, and seen from the room's own eye. The sofa is ten such pieces. What no drawing shows, the tops and the sofa's near end, is made from the drawing's own colours and leather.
+
+**Shadows have the shape of the foot.** What stands has its own outline laid on the floor and seen in perspective, dark where it touches, and a breath of shade on the wall behind it. What is painted in front of a thing (the rack's end, the post, the bench, the tool chest) hides it.
+
+**The plan is proved, not judged by eye:** `scripts/runs/garage_plan.js` puts every thing in every place it may go (102 ways) and stops with an error if one stands in a wall, in something painted, in a way that is kept clear, or in another thing; if it is too large for its shelf or its piece of wall; or if one hides more than a third of another. The most that anything hides now is a quarter.
+
+A new boxy thing needs its corners written down in `solid.ts`; anything else needs only its height, width and depth in `goods.ts`.
+
+### Putting a drawing into the painting (25 December 2026)
+
+The owner, of the first decorations: "There is bad feeling when placing decorations. The image quality is to different and the items seams to no be so well positioned." He was right about both. A cut-out was as sharp as its own sheet whatever stood behind it, and close up the painting was stretched four to six times over, so a crisp sticker lay on a blur.
+
+Now a decoration is painted into the picture itself (`src/garage/dressing.ts`):
+
+- **As fine as the room, and no finer.** Its detail is brought down to about the painting's own, and it is then laid on at twice the painting's dots, so that its edges stay smooth when the page looks close. (The first way, dot for dot with the painting, made it as coarse as the painting and then stretched both: on the owner's phone the decorations came out more ragged than the room, whose own edges are soft. He wrote: "Now the assets look more pixelated then the background.")
+- **In the wall's perspective.** On a side wall it narrows as the wall does.
+- **In the light of its place:** half as much darker or lighter as the painting is there, with a little of the lamps' yellow, and darker toward its foot.
+- **With the room's ink line round it,** drawn with a soft edge, which a small thing's own thin line does not keep.
+- **With a shadow where it touches.** What shines by itself throws its own colour instead.
+- **Where it should be:** see [the plan](#the-room-as-a-plan-25-december-2026-evening).
+
+The ink line used to be drawn round the outside of the cut-out, where a hair of the sheet's white paper was left, and on the owner's phone that showed as a broken, pale line. It is now drawn along the edge itself.
+
+**The page no longer looks closer than the painting can bear.** And the painting can bear more: `room.jpg`, `doors.jpg` and `tables.jpg` were made larger (3456 across for the room, where it was 2304; 2304 for the other two, where they were 1152) with a small free network for drawings, run on our own machine, with a third of the plain picture mixed back in to keep the owner's brush. Later the same day the five sheets of parts and smaller things followed (2304 across, where they were 1152). `scripts/enlarge.py` does it and says how. (On that day it spoiled two sheets with a dark smear in the corner of every tile; it now holds each tile against the original and makes it again if it strays.) The owner's originals are in the repository's history, and a picture drawn larger to begin with is still better than one made larger.
 
 Money, parts, setups, looks, keepsakes, what hangs where, the job taken and money earned but not yet brought home are kept in the browser, under one name (`src/garage/save.ts`). They are kept on that phone only. A save from the first slice is read and turned into the new one.
+
+## The computer (25 December 2026)
+
+The owner: "can we came the computer a "real" computer like a Mac one where we can have the jobs but also some mini games and some other small features like maybe other car offers in the future or some specific decorations".
+
+Tapping the computer goes in to its screen, and it is a computer: a desktop with a bar along the top, programs with small pictures, windows that open and close, and a wallpaper. It is this game's own and copies no real one's marks. The small screen in the painted room shows the same desktop with the same wallpaper.
+
+| Program | What it is |
+|---|---|
+| **Job board** | The six jobs: a list, and the one being read beside it |
+| **Market** | *Second-hand:* three decorations at 30% off, and others after every delivery. *Only here:* nine rare things sold nowhere else, which appear when [their sheet](#6-the-computers-market-and-its-programs) is drawn. *Cars:* an empty place that says so. **This is where a second car would be sold** |
+| **Hairpins** | The red car climbs a mountain road by herself. Hold to swing right, let go to swing left. 25 bends win the **hill-climb cup** |
+| **Roof load** | Freight swings over the car on a crane. Tap to let go of it. The pile falls when what stands on a piece no longer has its weight over it. 12 pieces win the **tin robot** |
+| **Log book** | Loads brought home, things owned, the best of each game and job |
+| **Wallpaper** | Four of them |
+
+- **The games pay no money**, so nobody has to play them to tune the car: they win a thing for the shelf, once. The cup and the robot are no longer sold.
+- They are played with one thumb, start again at once, and stop when their window is shut.
+- A program is one row in `APPS` (`src/garage/computer.ts`); the games are in `src/garage/games.ts` and know nothing of the garage. What is best in each, the wallpaper and the market's three things are kept in the save.
+
+**How hard they are, measured** with a simple player who sees the right moment and is late by up to so much (41 goes each, the middle one):
+
+| Late by up to | Hairpins, bends | Roof load, pieces |
+|---|---|---|
+| 0.08 s | 42 | 20 |
+| 0.16 s | 21 | 9 |
+| 0.24 s | 12 | 5 |
+
+So a steady thumb wins both and a careless one does not. Whether they are fun, nobody knows yet.
 
 ## What was checked, and how
 
@@ -310,12 +419,20 @@ Still to be settled by the owner:
 
 **The car that opens, and the new page (25 December 2026).** Seen, in pictures taken by a machine at 390 × 844: `scripts/runs/garage_open.js` (each of its six steps also stops with an error if the wrong thing stands open), the whole loop, and every paper of the shop. Seen as well: the eight parts close up, and four papers at 360 × 640 and at 844 × 390. Touches made by a script opened a door and the bonnet, and one on a wheel opened nothing. Only measured, on the machine that made the pictures and while it was busy with others: the cut takes about 0.6 seconds and the page's materials about 0.5, once, as the garage loads. **Nobody has tried** any of it on a real phone.
 
+**From afar, then closer (25 December 2026).** Seen, in pictures taken by a machine: every step of `scripts/runs/garage_shop.js` at 360 × 640, 390 × 844 and 667 × 411 (it fills one basket from the car and the room, leaves one thing out, pays, and stops with an error if the sum, the basket or what is his afterwards is wrong); `garage.js`, `garage_open.js` and `world.js` whole; and a dozen places with something in them at the sharpness of the owner's own phone held on its side. All 48 decorations were not looked at again one by one: about half were. **Nobody has tried** any of it on a real phone.
+
+**The right places, the dark bar and the computer (25 December 2026, later).** Seen, in pictures taken by a machine: six arrangements of the whole room, with something in every spot but the tea table, at the sharpness of the owner's own phone held on its side; the cat, the drinks machine and the wind-bell close up; every program of the computer at 390 × 844 and 667 × 375, and at 360 × 640 and 667 × 411; the job, the checkout, the bolts and the road in the new dark. `garage_computer.js` plays both games with a simple player until their prizes are won, and stops with an error if a price, a prize or a place is wrong. `garage.js`, `garage_shop.js`, `garage_open.js`, `garage_night.js` and `world.js` were run whole and passed. The five enlarged sheets were measured against their originals, corner by corner. **Nobody has tried** any of it on a real phone, and nobody has played either game with a thumb.
+
+**The room as a plan (25 December 2026, evening).** Seen, in pictures taken by a machine at the sharpness of the owner's own phone held on its side: the four views he sent, again, with the same things; the five folded pieces and most of the other large ones close up; two whole arrangements of the room; four places on an upright page. Not every small thing was looked at again. `garage_plan.js` reckons all 102 ways. A save from before was read with things in every place that is gone: nothing bought was lost, but what had no free place left waits in the shop, already paid for. On the machine that makes the pictures the sofa takes about a third of a second to fold, once. **Nobody has tried** it on a real phone.
+
 ## Known limits
 
+- The near end and the back of the sofa are made up from its leather, and are plainer than what was drawn.
 - The first drive out takes a few seconds (about seven on the machine that made the pictures): the whole town is built then, and only once.
 - The road down from the red gate is the same one for every job: what differs is the door, the hour, the stream and what the job is paid for.
 - The differential cannot be seen on the car, and neither can a part's stage once everything is shut, but for the rims.
 - Where the car is cut, its edges are a little ragged close up, and its glass is painted on: an open door's window is dark, and the cabin cannot be seen through it.
+- The red-sun turntable top reads as the old war flag, and the car on the rain poster looks like a real maker's. Both want drawing again before anyone else plays.
 - The cut edges of the body show where the car's own wing comes off and where a bumper meets it, close up. The model was not made to be taken apart.
 - The best of everything takes about eighteen deliveries. The looks are on top of that.
 - No sound at all. A ratchet, a roller door and a bell would do more than any picture.
@@ -326,15 +443,27 @@ Still to be settled by the owner:
 
 | File, in `public/art/garage/` | What | Prompt |
 |---|---|---|
-| `room.jpg` | The garage, painted over the guide. **Drawn: in the game since 25 December 2026** | [1](#1-the-garage-first) |
+| `room.jpg` | The garage, painted over the guide. **Drawn: in the game since 25 December 2026; made larger the same day** | [1](#1-the-garage-first) |
 | `wheels.jpg` | The first six rims | [2](#2-the-wheels) |
 | `wheels_2.jpg` | Nine more rims | [3](#3-more-wheels) |
-| `parts.png` | Eight performance parts. **Drawn** | [4](#4-everything-that-stands-and-hangs-in-one-prompt) |
-| `decor.png` | The first nine decorations. **Drawn** | 4 |
+| `parts.jpg` | Eight performance parts. **Drawn; made larger on 25 December 2026** | [4](#4-everything-that-stands-and-hangs-in-one-prompt) |
+| `decor.jpg` | The first nine decorations. **Drawn; made larger** | 4 |
 | `icons.png`, `frames.png` | The page's own signs, papers and shelf. **Drawn** | [5](#5-the-signs-and-the-shelf) |
-| `small.png`, `large.png`, `walls.png`, `doors.png`, `tables.png` | 39 more decorations. **Drawn.** **No stand-ins:** what is on one of these comes into the shop when its sheet is there | 4 |
+| `small.jpg`, `large.jpg`, `walls.jpg`, `doors.jpg`, `tables.jpg` | 39 more decorations. **Drawn; made larger.** **No stand-ins:** what is on one of these comes into the shop when its sheet is there | 4 |
+| `rare.jpg` | Nine rare things for the computer's market. Not sold until they are drawn | [6](#6-the-computers-market-and-its-programs) |
+| `apps.jpg` | The computer's six programs. Small drawings made in code until then | 6 |
+| `turns/sofa.jpg` and eight more | The nine big things, each from six sides. **Nothing in the game reads these yet:** the game will be made to use them when the first one is there | [8](#8-the-big-things-from-every-side) |
 
 `.png` and `.webp` work too. Save a picture there under that name and load the page again. Each works without the others. If something on a sheet is not found, the stand-in is used for that one thing.
+
+### Two rules for drawings (25 December 2026)
+
+The owner: "Next time instead of fixing the assets by your self just ask me for proper ones. Also for new assets don't forget to ask for all orientations so we can have multiple uses."
+
+1. **A drawing that is wrong is asked for again, not mended.** No painting over marks, no bending a flat drawing into shape, no enlarging. The prompt says what was wrong and what is wanted. Until the new one comes, the old one or a stand-in is used, and the report says so.
+2. **A new thing that stands on its own is asked for from every side:** six views, as in [prompt 8](#8-the-big-things-from-every-side). Things with one face only (posters, signs, door pictures, turntable tops, the page's own signs) need one.
+
+**Mended by us before this rule, and still in the game:** the sofa, fridge, drinks machine, arcade cabinet and capsule machines are folded out of one view each; marks and writing were painted out on the amplifier, the wishing doll and the clay tanuki; the room and seven sheets were made larger. Prompt 8 replaces the big ones.
 
 ## The prompts
 
@@ -530,7 +659,7 @@ Draw SHEET 1 now.
 
 ### 5. The signs and the shelf
 
-Two sheets, in one conversation, for the page itself. Attach **the finished garage** (`public/art/garage/room.jpg`) and **the car parts** (`public/art/garage/parts.png`). Landscape, 4:3. After the first sheet write `next`.
+Two sheets, in one conversation, for the page itself. Attach **the finished garage** (`public/art/garage/room.jpg`) and **the car parts** (`public/art/garage/parts.jpg`). Landscape, 4:3. After the first sheet write `next`.
 
 | Sheet | Save it in `public/art/garage/` as | What |
 |---|---|---|
@@ -567,7 +696,47 @@ BOTH SHEETS
 Draw SHEET 1 now.
 ```
 
-### 6. The livery sheet (later)
+### 6. The computer's market and its programs
+
+Two sheets, in one conversation. Attach **the finished garage** (`public/art/garage/room.jpg`) and **the car parts** (`public/art/garage/parts.jpg`). Landscape, 4:3, at least 2304 × 1728. After the first sheet write `next`.
+
+| Sheet | Save it in `public/art/garage/` as | What |
+|---|---|---|
+| 1 | `rare.jpg` | Nine rare things, sold only on the computer |
+| 2 | `apps.jpg` | The computer's six programs |
+
+```text
+You are drawing the rare things that stand and hang in ONE painted garage, and the small pictures on its old computer, for an anime-style game. There are TWO sheets. Draw ONE sheet for each answer, as one image. Draw SHEET 1 now. When I write "next", draw SHEET 2, in exactly the same style. Do not put two sheets in one image.
+
+The first attached picture is the finished garage. The second is a sheet of car parts by the same painter. Everything you draw will be cut out and put into the garage, so it must look as if the SAME PAINTER painted it on the same day. Copy the style exactly:
+- Hand-drawn dark brown-black ink outlines, a little uneven, thicker outside and thin for the details inside.
+- Soft watercolour colour with visible brush texture, two or three shadow tones, and gentle warm lamplight from above.
+- Slightly faded, natural colours. Real wear: scratches, scuffs, a little rust, rubbed edges.
+- Real, believable objects with real depth and many small true details. NOT flat vector icons, NOT clip art, NOT a glossy 3D render, NOT a photograph.
+Do NOT draw the garage itself, and do not copy any object from the attached pictures.
+
+SHEET 1: RARE THINGS. Nine, three across and three down.
+Top row: 1. a small wooden model of a red shrine gate standing on a flat mossy stone base. 2. an old carved red goblin mask with a long nose, bushy cream eyebrows and gold eyes, seen exactly from the front. 3. an old wind-up gramophone standing on its flat foot: a dark wooden box with a big dull brass horn.
+Middle row, each standing on its own flat foot: 4. an old tin toy of a low sports car of an invented design, pale blue, with a wind-up key in its side, seen exactly from the side. 5. an old round-bodied motor scooter of an invented design, faded mint green and cream, on its stand, seen exactly from the side, about one and a half times as wide as it is tall. 6. a green bronze temple bell hanging in its own low, heavy wooden frame.
+Bottom row: 7. a big painted paper kite with the face of a fierce warrior, seen exactly from the front, wider than it is tall. 8. an old wooden wall clock with a round cream face, two hands and only small lines round it, a brass pendulum behind glass below. 9. a closed oiled-paper umbrella, dark red, hanging straight down by a short cord from its handle.
+
+SHEET 2: SIX SMALL PICTURES FOR A COMPUTER. Six, three across and two down. Each is about as wide as it is tall and has a bold simple shape, because it will be shown very small.
+Top row: 1. a clipboard of brown board with cream papers and a red clip, three plain grey bars on the top paper. 2. a small market stall with a red cloth roof and a wooden crate of goods. 3. a square tile showing from above a grey mountain road winding up through dark green trees, with one small red car on it.
+Bottom row: 4. a small red car of an invented design seen from the side with a tall pile of crates and straw bales roped on its roof. 5. a thick closed book with a purple cloth cover, a blank cream label and a red ribbon. 6. a small framed painting of blue hills at dusk under a round cream moon, with a brush leaning on it.
+
+BOTH SHEETS
+- Keep the number, the order and the places exactly as written, counting from the left and from the top.
+- Every object is whole, all in one piece, with one closed ink outline round it. It fills about three quarters of its place. Wide empty white space between them: none touch, nothing is cut off.
+- Seen from straight in front, at its own height, unless it says otherwise.
+- Plain pure white background (#FFFFFF) and nothing else on it: no floor, no wall, no shelf, no hook, no shadow under or behind anything, no frames, no grid lines.
+- Pale things are cream or ivory, never pure white, and no white background shows through a hole in an object: fill it with a soft dark or grey tone.
+- NO writing, letters, numbers, labels, badges or logos anywhere, no flags, and no copy of any real maker's design.
+- Landscape, 4:3, at the highest resolution you can make, at least 2304 x 1728.
+
+Draw SHEET 1 now.
+```
+
+### 7. The livery sheet (later)
 
 **Nothing in the game reads this yet.** It is here so the owner can see where the car is going, and say whether these are the right six. Square.
 
@@ -600,6 +769,53 @@ RULES
 - Plain pure white background (#FFFFFF). No labels, no numbers, no borders, no grid lines.
 
 Return one finished image.
+```
+
+### 8. The big things, from every side
+
+Nine sheets, one thing on each, in one conversation. Attach **the finished garage** (`public/art/garage/room.jpg`) and **the sheet of big things** (`public/art/garage/large.jpg`). Landscape, 3:2, at least 2304 × 1536. After each sheet write `next`. If the program cannot draw that large, ask for one view in each image; do not enlarge a small one.
+
+Save them in `public/art/garage/turns/` as `sofa.jpg`, `fridge.jpg`, `vending.jpg`, `arcade.jpg`, `capsules.jpg`, `stove.jpg`, `guitar.jpg`, `tanuki.jpg`, `armour.jpg`, in that order. The sofa is the one that needs it most.
+
+```text
+You are drawing the big things that stand in ONE painted garage, for an anime-style game. Each thing is drawn from SIX sides, so that it can stand against any wall. There are NINE sheets, one thing on each. Draw ONE sheet for each answer, as one image. Draw SHEET 1 now. When I write "next", draw the next sheet, in exactly the same style. Do not put two things in one image.
+
+The first attached picture is the finished garage. The second shows the same nine things, each from one side, by the same painter: keep their design and their colours. Everything you draw will be cut out and put into the garage, so it must look as if the SAME PAINTER painted it on the same day. Copy the style exactly:
+- Hand-drawn dark brown-black ink outlines, a little uneven, thicker outside and thin for the details inside.
+- Soft watercolour colour with visible brush texture, two or three shadow tones, and gentle warm lamplight from above.
+- Slightly faded, natural colours. Real wear: scratches, scuffs, a little rust, rubbed edges.
+- Real, believable objects with real depth and many small true details. NOT flat vector icons, NOT clip art, NOT a glossy 3D render, NOT a photograph.
+Do NOT draw the garage itself.
+
+THE SIX VIEWS, three across and two down, the same on every sheet
+Top row: 1. exactly from the front. 2. turned halfway, so that the front and the side on YOUR LEFT are both seen. 3. turned halfway the other way, so that the front and the side on YOUR RIGHT are both seen.
+Bottom row: 4. exactly from the side that was on your left in view 2. 5. exactly from the back. 6. exactly from the side that was on your right in view 3.
+
+ALL SIX VIEWS ARE THE SAME SINGLE THING
+- The same shape, the same proportions, the same colours. Every scratch, patch, button and knob is in the same place on the thing, seen or hidden as it turns.
+- The same size in every view: the same height from its foot to its top, and all feet in a row on one level.
+- Seen from the height of a standing person's eyes, a few steps away, looking very slightly down, so that a little of its top shows if the thing is lower than a person. Upright lines stay upright.
+
+THE NINE SHEETS
+SHEET 1: a worn dark green leather sofa for two with a patched seat and short wooden feet. 146 cm wide, 84 high, 84 deep. The back is plain stitched leather.
+SHEET 2: a rounded pale blue refrigerator with one door and a chrome handle. 64 cm wide, 130 high, 60 deep. The back has dark cooling pipes.
+SHEET 3: an old drinks machine, faded red and cream, with rows of plain coloured cans behind its lit window. 74 cm wide, 178 high, 66 deep. The sides are plain painted metal with some rust, the back is grey metal with an air grille.
+SHEET 4: an old upright arcade machine with a dark screen, a joystick, coloured buttons and plain painted waves on both its sides. 66 cm wide, 166 high, 70 deep. The back is a plain black board with an air grille.
+SHEET 5: two capsule-toy machines, one on top of the other, joined, with clear fronts full of coloured balls. 58 cm wide, 134 high, 46 deep. The sides and the back are plain painted metal.
+SHEET 6: a round oil stove with a glowing orange window and an iron kettle on top. 40 cm wide, 78 high, 40 deep.
+SHEET 7: a sunburst electric guitar of an invented shape leaning on a small black amplifier, joined to it. 60 cm wide, 100 high, 35 deep. No mark of any kind on the amplifier.
+SHEET 8: a big glazed clay raccoon-dog standing up, with a straw hat and a round belly, a plain flask in one paw. 55 cm wide, 95 high, 50 deep. No writing on the flask.
+SHEET 9: a suit of old Japanese armour, black and indigo with red cords, sitting on its wooden box. 80 cm wide, 130 high, 50 deep.
+
+EVERY SHEET
+- Keep the number, the order and the places of the views exactly as written, counting from the left and from the top.
+- Every view is whole, all in one piece, with one closed ink outline round it. It fills about three quarters of its place. Wide empty white space between them: none touch, nothing is cut off.
+- Plain pure white background (#FFFFFF) and nothing else on it: no floor, no wall, no shadow under or behind anything, no frames, no grid lines, no arrows.
+- Pale things are cream or ivory, never pure white, and no white background shows through a hole in an object: fill it with a soft dark or grey tone.
+- NO writing, letters, numbers, labels, badges or logos anywhere, and no copy of any real maker's design.
+- Landscape, 3:2, at the highest resolution you can make, at least 2304 x 1536.
+
+Draw SHEET 1 now.
 ```
 
 ### Why the prompts say what they say
