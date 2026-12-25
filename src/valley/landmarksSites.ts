@@ -62,6 +62,11 @@ const STANDING: Array<[string, number, number, number, number, number, string?]>
   ['wall_tower', -76, -834.5, -17, 7, 6.5],
   ['wall_tower', 50, -828, 11, 7, 6.5],
   ['fishers', 80, -393, 0, 9, 7],
+  // The samurai quarter (landmarksSamurai.ts): what is seen over the walls ahead in Spear Street and in Saddle Street, and two gates with their barracks.
+  ['spear_stand', -465, -827, 90, 4.6, 1.4],
+  ['fire_tower', -467.5, -1319.5, 0, 2.5, 2.5],
+  ['barrack_gate', -554.49, -824.58, 180, 12.3, 4.6],
+  ['barrack_gate', -505, -960.36, 0, 12.3, 4.6],
   // Hiding places that are beside a road, or far from any.
   ['hide_grove', -601, -205, 25, 6, 6],
   ['hide_cave', 1400, 960, -118, 10, 10],
@@ -71,6 +76,9 @@ const STANDING: Array<[string, number, number, number, number, number, string?]>
   ['hide_storehouse', 967, -830, 0, 6, 11],
   ['hide_lava', -2588, -1782, 70, 11, 10],
 ];
+
+/** Sights that are built round a house of the plan, which stays there with its door: they take no ground from the houses. */
+export const ROUND_A_HOUSE = new Set(['barrack_gate']);
 
 /** Gates and roofs that stand over a road, with the car going through: [name, road, near this place, half across, half deep]. */
 const OVER: Array<[string, string, number, number, number, number]> = [

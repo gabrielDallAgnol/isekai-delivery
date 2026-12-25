@@ -8,7 +8,13 @@ type Clearing = readonly [x: number, z: number, radius: number];
 
 const STRETCH: Clearing[] = [];
 
-const SAMURAI: Clearing[] = [];
+const SAMURAI: Clearing[] = [
+  // The outside of the six corners where the samurai's streets break step: straw lies there in place of the fence.
+  ...[-830, -1080, -1330].flatMap((z): Clearing[] => [[-481, z + 1, 11], [-479, z - 43, 11]]),
+  // The riding ground between the moats, and from each of its ends a way through the pines to Inner moat street.
+  ...[-44, -33, -22, -11, 0, 11, 22, 33, 44].map((u): Clearing => [-155 + u * 0.707, -925 + u * 0.707, 10]),
+  ...[[-184, -960], [-172, -968], [-159, -977], [-146, -987], [-120, -896], [-112, -908], [-103, -921], [-93, -934]].map(([x, z]): Clearing => [x, z, 8]),
+];
 
 const TEMPLES: Clearing[] = [];
 

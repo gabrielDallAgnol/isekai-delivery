@@ -1,6 +1,6 @@
 import { HIDES, KEEP, SQUARES } from '../map/valley';
 import { Once, type Steps } from '../steps';
-import { landmarkSites } from './landmarksSites';
+import { landmarkSites, ROUND_A_HOUSE } from './landmarksSites';
 import { helped } from './helper';
 import type { Pace } from './pace';
 import { thingsOf } from './table';
@@ -84,6 +84,9 @@ export interface Lot extends Design {
 
 /** THE ONE PLACE that says which lots go when today's town moves in. */
 export const inOldTown = (x: number, z: number) => Math.abs(x) < 75 && Math.abs(z) < 110;
+
+/** Where the samurai's two gates with barracks are (`barrack_gate` in landmarksSites.ts): the middle of their fronts. */
+const REAL_GATES = [[-554.49, -824.58], [-505, -960.36]] as const;
 
 // ---- Dice.
 
@@ -273,6 +276,7 @@ class Ground {
     yield;
     // (The landmarks say themselves what ground they take: a step more is left round each.)
     for (const site of landmarkSites(land)) {
+      if (ROUND_A_HOUSE.has(site.name)) continue;
       const [c, s, w, d] = [Math.cos(site.turn), Math.sin(site.turn), site.halfW + 2, site.halfD + 2];
       const corner = (u: number, v: number) => [site.x + u * w * c + v * d * s, site.z - u * w * s + v * d * c];
       const four = [corner(-1, 1), corner(1, 1), corner(1, -1), corner(-1, -1)];
@@ -528,6 +532,8 @@ function* layHouses(land: ValleyLand): Steps<Lot[]> {
           join(lot, last);
         }
         keep(lot);
+        // (Two gates of the samurai have a real one built round them, landmarksSamurai.ts: nothing of the plan's own stands out of it.)
+        if (lot.face === 'gate' && REAL_GATES.some(([gx, gz]) => Math.hypot((lot.x[0] + lot.x[1]) / 2 - gx, (lot.z[0] + lot.z[1]) / 2 - gz) < 2)) Object.assign(lot, { eave: 4.2, over: 0.05 });
         if (lot.face === 'gate') gates.push({ lot, hall: MANSION, back: 5 });
         else if (lot.face === 'templeGate') gates.push({ lot, hall: TEMPLE, back: 13 });
         last = lot;
