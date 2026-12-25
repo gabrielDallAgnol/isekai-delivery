@@ -81,7 +81,7 @@ export function arch(axle: number, y0: number, way0: number, y1: number, way1: n
   const a0 = Math.atan2(y0 - ARCH.y, way0 * Math.sqrt(r * r - (y0 - ARCH.y) ** 2));
   let a1 = Math.atan2(y1 - ARCH.y, way1 * Math.sqrt(r * r - (y1 - ARCH.y) ** 2));
   if (way1 < 0 && a1 < 0) a1 += Math.PI * 2;
-  const many = Math.max(3, Math.ceil((Math.abs(a1 - a0) * r) / 0.022));
+  const many = Math.max(3, Math.ceil((Math.abs(a1 - a0) * r) / (side === S ? 0.022 : 0.012)));
   return Array.from({ length: many + 1 }, (_, i) => { const a = a0 + ((a1 - a0) * i) / many; return side(axle + Math.cos(a) * r, ARCH.y + Math.sin(a) * r); });
 }
 export const along = (axle: number, y: number, way: number): number => axle + way * Math.sqrt(ARCH.r ** 2 - (y - ARCH.y) ** 2);
@@ -192,10 +192,10 @@ export const drop = (path: Path, deep: number): Path => path.map((p) => { const 
 export function turnIn(sheet: Sheet, path: Path, by: V3, way: V3, as: Stuff = STUFF.dark, sides?: Side[]): void {
   sheet.strip(path, path.map((p): V3 => [Math.max(0, p[0] + by[0]), p[1] + by[1], p[2] + by[2]]), { skin: SKIN, as, sides }, () => way, 1, true);
 }
-/** The same, all along a wheel's arch. */
+/** The same, all along a wheel's arch. (With ink: seen from the end of the car, the edge of a wide arch is the outline.) */
 export function lip(sheet: Sheet, path: Path, axle: number, deep = 0.12): void {
   const middle = (path.length - 1) / 2;
-  sheet.strip(path, path.map((p): V3 => [p[0] - deep, p[1], p[2]]), { skin: SKIN, as: STUFF.dark }, (t) => { const p = path[Math.round(t * middle * 2)]; const [dy, dz] = [ARCH.y - p[1], axle - p[2]]; const far = Math.hypot(dy, dz); return [0, dy / far, dz / far]; });
+  sheet.strip(path, path.map((p): V3 => [p[0] - deep, p[1], p[2]]), { skin: SKIN, as: STUFF.dark }, (t) => { const p = path[Math.round(t * middle * 2)]; const [dy, dz] = [ARCH.y - p[1], axle - p[2]]; const far = Math.hypot(dy, dz); return [0, dy / far, dz / far]; }, 1, true);
 }
 
 /** The round tail lamps: how far out their middles are, how high, how big. */
@@ -218,7 +218,6 @@ export function fixed({ shell, left, right, leftGlass, rightGlass, boot, roof }:
   for (const line of [chain(rearTop, rearSide, rearFoot), screenTop, frame]) roof.line(line, SKIN, INK.bold);
   roof.line(closed(two), SKIN, INK.fine);
   // The doors.
-  const crease = on(S(0.63, 0.462), S(0, 0.462), S(-0.565, 0.462));
   const handle = on(S(-0.405, 0.8), S(-0.408, 0.825), S(-0.43, 0.839), S(-0.48, 0.845), S(-0.54, 0.846), S(-0.568, 0.838), S(-0.577, 0.81), S(-0.572, 0.782), S(-0.55, 0.769), S(-0.48, 0.767), S(-0.43, 0.77), S(-0.41, 0.78), S(-0.405, 0.8));
   const grip = on(S(-0.417, 0.797), S(-0.45, 0.8), S(-0.515, 0.801), S(-0.543, 0.797), S(-0.54, 0.785), S(-0.515, 0.778), S(-0.45, 0.779), S(-0.425, 0.785), S(-0.417, 0.797));
   for (const [s, door, pane] of [[1, left, leftGlass], [-1, right, rightGlass]] as Array<[Side, Sheet, Sheet]>) {
@@ -227,7 +226,6 @@ export function fixed({ shell, left, right, leftGlass, rightGlass, boot, roof }:
     door.panel(chain(doorTop, doorFront, doorFoot, doorBack, beltDoor[1]), VIEWS.side, { ...paint, sides: [s] });
     door.panel(grip, VIEWS.side, { skin: SKIN, as: STUFF.shade, sides: [s], deep: -0.001 });
     door.line(chain(doorFront, doorFoot, doorBack), SKIN, INK.joint, [s]);
-    door.line(crease, SKIN, INK.fine, [s]);
     door.line(handle, SKIN, INK.joint, [s]);
   }
   // The boot's lid, the panel under it, and the lamps.
@@ -303,7 +301,19 @@ export function bodyOf(arches: string): Body {
   const plainly = !FLARES[arches];
   const skin = plainly ? SKIN : skinOf({ side: flareOf(out) });
   const views = plainly ? { side: S, front: F, back: B } : seen(skin);
-  const body: Body = { skin, arches, out, S: views.side, F: views.front, B: views.back, on: (...through) => joint(skin, through), lay: plainly ? (path) => path : (path) => path.map((p) => (Math.abs(skin(...p)) < 1e-5 ? p : views.side(p[2], p[1]))) };
+  // (Where it swells a joint needs a place every half centimetre: the panels on its two sides are cut in different views, and
+  // between two places far apart each would bulge in its own way and leave a crack.)
+  const lay = (path: Path): Path => {
+    const off = path.map((p) => Math.abs(skin(...p)) >= 1e-5);
+    return path.flatMap((p, i): Path => {
+      const own = off[i] ? views.side(p[2], p[1]) : p;
+      const next = path[i + 1];
+      if (!next || !(off[i] || off[i + 1])) return [own];
+      const many = Math.ceil(Math.hypot(next[0] - p[0], next[1] - p[1], next[2] - p[2]) / 0.005);
+      return [own, ...Array.from({ length: many - 1 }, (_, k): V3 => { const t = (k + 1) / many; return views.side(p[2] + (next[2] - p[2]) * t, p[1] + (next[1] - p[1]) * t); })];
+    });
+  };
+  const body: Body = { skin, arches, out, S: views.side, F: views.front, B: views.back, on: (...through) => joint(skin, through), lay: plainly ? (path) => path : lay };
   // (Straight out sideways: seen from the side, a joint runs just as it does on the plain car.)
   bodies.set(arches, body);
   return body;
@@ -318,6 +328,22 @@ export function jointsOn(b: Body): typeof JOINTS {
   const all = Object.fromEntries(Object.entries(JOINTS).map(([name, path]) => [name, b.lay(path)])) as typeof JOINTS;
   laid.set(b, all);
   return all;
+}
+
+/** How far from the wheel's middle the edge of a swelling is drawn, how wide, and how far off the skin (so that it is one line over every joint). */
+export const CREASE = 0.492;
+export const EDGE = { wide: 0.0055, off: -0.0015 };
+/** The edge of the swelling round a wheel, from one height to another; `way` as for an arch. */
+export function swell(b: Body, axle: number, y0: number, way0: number, y1: number, way1: number): Path {
+  return b.on(...arch(axle, y0, way0, y1, way1, CREASE, b.S).filter((_, i, all) => i % 3 === 0 || i === all.length - 1));
+}
+/** It goes on over whatever stands beside the arch: down the bumper before the wheel, and down the skirt to `foot`. */
+export function swellNose(sheet: Sheet, b: Body): void {
+  if (b.out[0]) sheet.line(swell(b, AXLE, LEVEL.wing, 1, LEVEL.chin + 0.01, 1), b.skin, EDGE.wide, undefined, EDGE.off);
+}
+export function swellFoot(sheet: Sheet, b: Body, foot: number): void {
+  if (b.out[0]) sheet.line(swell(b, AXLE, LEVEL.crease, -1, foot + 0.006, -1), b.skin, EDGE.wide, undefined, EDGE.off);
+  if (b.out[1]) sheet.line(swell(b, -AXLE, LEVEL.crease, 1, foot + 0.006, 1), b.skin, EDGE.wide, undefined, EDGE.off);
 }
 
 /** The parts that can be changed, as the car came with them. Each takes its place between the same joints. */
@@ -354,8 +380,11 @@ export const OWN: Record<Slot, Make> = {
     const paint = { skin, as: STUFF.paint };
     const turning = { ...paint, cell: FINE };
     const [fore, aft] = [arch(AXLE, LEVEL.crease, -1, LEVEL.sill, -1, ARCH.r, S), arch(-AXLE, LEVEL.crease, 1, LEVEL.sill, 1, ARCH.r, S)];
-    shell.panel(chain(j.creaseFront, j.doorFrontLow, j.doorFoot, j.doorBackLow, j.creaseBack, aft, back(j.sill), back(fore)), VIEWS.side, paint);
-    for (const line of [j.creaseFront, j.creaseBack, fore, aft, j.sill]) shell.line(line, skin, INK.joint);
+    // (Its cells are as long as those of the arches: where the two meet, their corners meet, and no crack shows.)
+    shell.panel(chain(j.creaseFront, j.doorFrontLow, j.doorFoot, j.doorBackLow, j.creaseBack, aft, back(j.sill), back(fore)), VIEWS.side, { ...paint, cell: [0.035, 0.035] });
+    // (The skirt and the wings meet with no line: the side is one smooth panel from wheel to wheel.)
+    for (const line of [fore, aft, j.sill]) shell.line(line, skin, INK.joint);
+    swellFoot(shell, b, LEVEL.sill);
     shell.line(on(S(0.583, 0.303), S(0.583, 0.24), S(0.583, LEVEL.sill + 0.012)), skin, INK.fine);
     lip(shell, fore, AXLE, 0.12 + b.out[0]);
     lip(shell, aft, -AXLE, 0.12 + b.out[1]);
@@ -390,10 +419,10 @@ export const OWN: Record<Slot, Make> = {
       shell.panel(lamp, VIEWS.front, { skin: skin, as, deep });
       if (r > 0.04) shell.line(closed(lamp), skin, INK.bold, undefined, deep);
     }
-    // The lip along its foot, and the crease in its side.
+    // The lip along its foot.
     shell.line(on(F(0, 0.205), F(0.3, 0.208), F(0.52, 0.219), F(0.7, 0.236), S(1.76, 0.256), S(1.69, 0.262)), skin, INK.fine);
-    shell.line(on(S(1.93, 0.42), S(1.8, 0.417), S(1.69, 0.417)), skin, INK.fine);
     shell.line(side, skin, INK.joint);
+    swellNose(shell, b);
     shell.line(j.chin, skin, INK.joint);
     lip(shell, side, AXLE, 0.12 + b.out[0]);
     turnIn(shell, j.chin, [-0.02, 0.012, -0.1], [0, -1, 0]);
@@ -416,11 +445,9 @@ export const OWN: Record<Slot, Make> = {
     }
     shell.line(j.tailTop, skin, INK.joint);
     shell.line(j.tailCut, skin, INK.joint);
-    // The hollow the number plate sits in, and the crease in each side.
+    // The hollow the number plate sits in.
     const hollow = on(B(0, 0.514), B(0.17, 0.514), B(0.2, 0.509), B(0.215, 0.49), B(0.217, 0.44), B(0.208, 0.39), B(0.198, 0.362));
     shell.line(hollow, skin, INK.joint);
-    shell.line(on(S(-1.69, 0.47), S(-1.85, 0.474), S(-1.975, 0.482)), skin, INK.fine);
-    shell.line(on(S(-1.99, 0.483), S(-2.07, 0.487), S(-2.13, 0.49)), skin, INK.fine);
     plate(shell, 0.41, B(0, 0.41)[2] - 0.012, -1, 0.2);
   },
   mirrors(into) {

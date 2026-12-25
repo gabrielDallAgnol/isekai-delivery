@@ -5,8 +5,7 @@
  *   npm run build:portable             # into dist-portable/
  *   npm run build:portable -- out/dir  # somewhere else
  *   npm run build:portable -- out/dir garage  # and it opens the garage when no lab is named
- *   npm run build:portable -- out/dir garage touge  # and the car wears the trial look (docs/car.md)
- *   npm run build:portable -- out/dir garage made   # or is the new one, made of panels
+ *   npm run build:portable -- out/dir garage plain  # and the car is the older, generated one (docs/car.md)
  *
  * Two things differ from `npm run build`: every address in the page is relative (so it need not sit at the top of a
  * site), and each model is written as text inside a JSON file (`<name>.glb.json`), because some hosts will not serve a

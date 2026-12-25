@@ -72,6 +72,10 @@ export const counts = (wears: Wears, look: LookName): boolean => (look === 'pain
 /** (The car made of panels has its kits cut for it from nothing, one at a time: car/maker/kits.ts. What it has not got yet is not in its shop.) */
 const CUT: Partial<Record<Shelf, string[]>> = { kit: ['own', 'street', 'broad'], front: ['own', 'street', 'broad'], sides: ['own', 'street', 'broad'], rear: ['own', 'street', 'broad'], arches: ['own', 'box'] };
 export const sold = (shelf: Shelf, option: string): boolean => !madeAsked() || (CUT[shelf]?.includes(option) ?? true);
+/** What a car wore that this one cannot (a kit not yet made for it) is left off. It stays his: what he owns is not touched. */
+export function fitting(wears: Wears): void {
+  for (const look of LOOK_NAMES) if (!sold(look, wears[look])) wears[look] = 'own';
+}
 /** The rows of a group that have something to show on this car now. */
 export const shelvesOf = (group: GroupName, wears: Wears): Shelf[] => GROUPS.find((g) => g.name === group)!.shelves.filter((s) => s === 'kit' || s === 'stand' || counts(wears, s));
 

@@ -237,7 +237,7 @@ The bodies alone can be mixed in more than seven million ways, though nobody wil
 
 How it is made:
 
-- **Shapes** (`src/car/kit.ts`) are built in code to fit the car, not modelled by hand. `src/car/measure.ts` reads the body: where its nose, sills, arches, roof and tail are. With the trial look (`&carlook=touge`) bumpers, skirts and arches are made by `src/car/fitted.ts` instead, in the car's own joints ([car.md](car.md), "Kits that keep her shape").
+- **Shapes** (`src/car/kit.ts`) are built in code to fit the car, not modelled by hand. The game's car is made of panels, and its bumpers, skirts and arches are cut from its own body ([car.md](car.md), "The kits"): so far Street and Broad, and the shop sells no others for it (`CUT` in `src/garage/shop.ts`). What follows is how things are fitted to the older cars, and how wings, exhausts and roofs still are to every car. `src/car/measure.ts` reads the body: where its nose, sills, arches, roof and tail are. With the trial look (`&carlook=touge`) bumpers, skirts and arches are made by `src/car/fitted.ts` instead, in the car's own joints ([car.md](car.md), "Kits that keep her shape").
 - **Paint.** The car's colours are a drawing wrapped round its body. Wherever that is the car's red, the red is taken out, how light or dark the painter made it is kept, and the new colour is put in. Everything bolted on is sprayed with the same two colours.
 - **Wheels.** A real tyre with a flat drawing of a rim on it. The dark gaps between the spokes are cut out, and a brake disc stands behind them.
 - **The shop's pictures** are photographs of the real car, taken as the shop is opened (`src/garage/studio.ts`), so they never need drawing and are right for any car.

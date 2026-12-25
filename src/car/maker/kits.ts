@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { arch, ARCH, AXLE, bodyOf, closed, FINE, flareOf, INK, jointsOn, last, LEVEL, lip, LOOK, MORE, part, plate, ring, skinOf, turnIn, along, type Body, type Make, type Slot } from './coupe';
+import { arch, ARCH, AXLE, bodyOf, closed, CREASE, EDGE, FINE, flareOf, INK, jointsOn, last, LEVEL, lip, LOOK, MORE, part, plate, ring, skinOf, swell, swellFoot, swellNose, turnIn, along, type Body, type Make, type Slot } from './coupe';
 import { back, beside, chain, joint, seen, Sheet, STUFF, VIEWS, type Path, type Stuff, type View } from './sheet';
 import { ease, facing, settle, type Skin, type V3 } from './skin';
 
@@ -118,7 +118,7 @@ const street: Partial<Record<Slot, Make>> = {
     }
     hollow(shell, skin, slot, VIEWS.front, true, { deep: 0.035, edge: 0.012 });
     lampIn(shell, skin, 0.588, 0.323, 0.045, 0.014, F);
-    shell.line(on(S(1.93, 0.45), S(1.8, 0.447), S(1.69, 0.447)), skin, INK.fine);
+    swellNose(shell, b);
     shell.line(side, skin, INK.joint);
     lip(shell, side, AXLE, 0.12 + b.out[0]);
     hang(shell, skin, j.chin, { out: 0.024, down: (p) => 0.036 + 0.014 * ease(p[0], 0.45, 0.8), view: LOOK.nose, under: 0.1 });
@@ -129,7 +129,8 @@ const street: Partial<Record<Slot, Make>> = {
     const j = jointsOn(b);
     const [fore, aft] = [arch(AXLE, LEVEL.crease, -1, LEVEL.sill, -1, ARCH.r, S), arch(-AXLE, LEVEL.crease, 1, LEVEL.sill, 1, ARCH.r, S)];
     shell.panel(chain(j.creaseFront, j.doorFrontLow, j.doorFoot, j.doorBackLow, j.creaseBack, aft, back(j.sill), back(fore)), VIEWS.side, { skin, as: STUFF.paint });
-    for (const line of [j.creaseFront, j.creaseBack, fore, aft]) shell.line(line, skin, INK.joint);
+    for (const line of [fore, aft]) shell.line(line, skin, INK.joint);
+    swellFoot(shell, b, LEVEL.sill);
     lip(shell, fore, AXLE, 0.12 + b.out[0]);
     lip(shell, aft, -AXLE, 0.12 + b.out[1]);
     // (The skirt climbs a little to the rear wheel, and stands out more there.)
@@ -150,7 +151,6 @@ const street: Partial<Record<Slot, Make>> = {
     for (const x of [0.13, 0.33]) fin(shell, x, 0.335, 0.185, -2.13, 0.2, STUFF.frame);
     // (What hangs under the car's corners, from the rear wheel round to the opening.)
     hang(shell, skin, chain(back(j.quarterHem), back(far)), { out: 0.022, down: (p) => 0.05 - 0.012 * ease(-p[2], 1.9, 2.1), view: LOOK.tail, under: 0.1 });
-    shell.line(on(S(-1.69, 0.47), S(-1.85, 0.474), S(-1.975, 0.482)), skin, INK.fine);
     plate(shell, 0.457, B(0, 0.457)[2] - 0.012, -1, 0.05);
   },
 };
@@ -183,8 +183,8 @@ const broad: Partial<Record<Slot, Make>> = {
     const flare = flareOf(b.out);
     // Its jaw comes forward, square, below the line of the lamps.
     const skin = skinOf({ side: flare, nose: (_, y) => 0.034 * (1 - ease(y, 0.45, 0.56)) });
-    const body: Body = { ...b, skin };
-    const { F, S, on } = viewsOf(body);
+    const body: Body = { ...b, skin, ...viewsOf({ ...b, skin }) };
+    const { F, on } = body;
     const chin = at(skin, j.chin, 0);
     const mouth = on(F(0, 0.485), F(0.3, 0.484), F(0.44, 0.48), F(0.482, 0.47), F(0.498, 0.446), F(0.5, 0.35), F(0.494, 0.25), F(0.478, 0.222), F(0.444, 0.212), F(0.2, 0.209), F(0, 0.208));
     const slot = on(F(0.592, 0.492), F(0.66, 0.489), F(0.712, 0.478), F(0.734, 0.452), F(0.738, 0.36), F(0.73, 0.262), F(0.708, 0.232), F(0.66, 0.222), F(0.598, 0.219), F(0.574, 0.234), F(0.568, 0.35), F(0.572, 0.474), F(0.592, 0.492));
@@ -200,7 +200,7 @@ const broad: Partial<Record<Slot, Make>> = {
     shell.line(on(F(0.592, 0.345), F(0.65, 0.345), F(0.714, 0.345)), skin, INK.joint, undefined, 0.03);
     shell.line(side, skin, INK.joint);
     lip(shell, side, AXLE, 0.12 + b.out[0]);
-    if (b.out[0]) shell.line(crease(on, S, AXLE, Math.asin((LEVEL.wing - ARCH.y) / CREASE), Math.asin((LEVEL.chin + 0.012 - ARCH.y) / CREASE)), skin, INK.fine);
+    swellNose(shell, body);
     // A black blade along the ground.
     hang(shell, skin, chin, { out: 0.05, down: 0.026, as: STUFF.dark, view: LOOK.nose, under: 0.1 });
     plate(shell, 0.345, F(0, 0.345)[2] + 0.004, 1, -0.06);
@@ -216,9 +216,9 @@ const broad: Partial<Record<Slot, Make>> = {
     const foot = on(last(fore), S(0.5, low), S(-0.5, low), last(aft));
     // (With a slot that feeds the rear brakes.)
     const slot = on(S(-0.5, 0.232), S(-0.66, 0.235), S(-0.757, 0.237), S(-0.775, 0.226), S(-0.768, 0.186), S(-0.752, 0.172), S(-0.62, 0.171), S(-0.55, 0.186), S(-0.49, 0.216), S(-0.485, 0.227), S(-0.5, 0.232));
-    shell.panel(chain(j.creaseFront, j.doorFrontLow, j.doorFoot, j.doorBackLow, j.creaseBack, aft, back(foot), back(fore)), VIEWS.side, { skin, as: STUFF.paint, cell: [0.028, 0.018] }, [slot]);
-    for (const line of [j.creaseFront, j.creaseBack, fore, aft]) shell.line(line, skin, INK.joint, undefined, -0.0015);
-    shell.line(on(S(along(AXLE, 0.291, -1), 0.291), S(0.4, 0.291), S(-0.4, 0.291), S(along(-AXLE, 0.291, 1), 0.291)), skin, INK.joint, undefined, -0.0015);
+    shell.panel(chain(j.creaseFront, j.doorFrontLow, j.doorFoot, j.doorBackLow, j.creaseBack, aft, back(foot), back(fore)), VIEWS.side, { skin, as: STUFF.paint, cell: [0.035, 0.018] }, [slot]);
+    for (const line of [fore, aft]) shell.line(line, skin, INK.joint, undefined, -0.0015);
+    skirtTop(shell, { ...b, skin, ...viewsOf({ ...b, skin }) }, 0.291);
     lip(shell, fore, AXLE, 0.18);
     lip(shell, aft, -AXLE, 0.18);
     hollow(shell, skin, slot, VIEWS.side, true, { deep: 0.03, edge: 0.007, bold: false });
@@ -242,7 +242,6 @@ const broad: Partial<Record<Slot, Make>> = {
     tunnel(shell, skin, cut, 0.17, 0.3);
     for (const x of [0.13, 0.27, 0.39]) fin(shell, x, 0.39, 0.165, -2.17, 0.3, STUFF.frame);
     hang(shell, skin, chain(back(j.quarterHem), back(far)), { out: 0.03, down: 0.03, as: STUFF.dark, view: LOOK.tail, under: 0.1 });
-    shell.line(on(S(-1.79, 0.482), S(-1.87, 0.481), S(-1.975, 0.482)), skin, INK.fine);
     plate(shell, 0.5, B(0, 0.5)[2] - 0.012, -1, 0.0);
   },
 };
@@ -253,35 +252,39 @@ function viewsOf(b: Body): Pick<Body, 'S' | 'F' | 'B' | 'on'> {
   return made;
 }
 const bodySkins = new Map<Skin, Pick<Body, 'S' | 'F' | 'B' | 'on'>>();
-/** The arches of the Broad kit: the wings and the panels behind the doors, swollen, and cut where air goes in and out. */
-const box: Make = ({ shell }, b = bodyOf('box')) => {
-  const { skin, S, on } = b;
+/** Arches that swell: the wings and the panels behind the doors in one piece with them, and cut where air goes in and out. */
+function wide(shell: Sheet, b: Body, holes: { front: Path[]; rear: Path[] }): void {
+  const { skin, S } = b;
   const j = jointsOn(b);
   const paint = { skin, as: STUFF.paint, cell: FINE };
   const over = arch(AXLE, LEVEL.wing, 1, LEVEL.crease, -1, ARCH.r, S);
   const rear = arch(-AXLE, LEVEL.crease, 1, LEVEL.quarter, -1, ARCH.r, S);
-  // (The openings lie against the crease, and follow it round.)
-  const vent = slotBy(on, S, AXLE, Math.PI - 0.6, Math.PI - 0.215, CREASE + 0.004, CREASE + 0.062);
-  const gill = slotBy(on, S, -AXLE, 0.6, 0.215, CREASE + 0.004, CREASE + 0.085);
-  shell.panel(chain(j.bonnetSide, j.seamWing, j.doorTop, j.doorFrontUp, back(j.creaseFront), back(over), back(j.wingFoot), back(j.wingDrop), back(j.lidOut)), LOOK.front, paint, [vent]);
-  shell.panel(chain(j.doorBackUp, back(j.beltBack), j.seamQuarter, j.bootSide, j.lampOut, j.lampDrop, j.tailCut, j.quarterHem, back(rear), back(j.creaseBack)), LOOK.rear, paint, [gill]);
-  hollow(shell, skin, vent, VIEWS.side, true, { deep: 0.03, edge: 0.008 });
-  hollow(shell, skin, gill, VIEWS.side, true, { deep: 0.04, edge: 0.01 });
-  shell.line(chain(j.wingDrop, j.wingFoot), skin, INK.joint);
+  shell.panel(chain(j.bonnetSide, j.seamWing, j.doorTop, j.doorFrontUp, back(j.creaseFront), back(over), back(j.wingFoot), back(j.wingDrop), back(j.lidOut)), LOOK.front, paint, holes.front);
+  shell.panel(chain(j.doorBackUp, back(j.beltBack), j.seamQuarter, j.bootSide, j.lampOut, j.lampDrop, j.tailCut, j.quarterHem, back(rear), back(j.creaseBack)), LOOK.rear, paint, holes.rear);
+  for (const hole of [...holes.front, ...holes.rear]) hollow(shell, skin, hole, VIEWS.side, true, { deep: 0.035, edge: 0.008 });
+  // (The joint of the bumper stops at the swelling, which runs on over it in one piece.)
+  shell.line(chain(j.wingDrop, part(j.wingFoot, (p) => p[2] - AXLE - Math.sqrt(CREASE ** 2 - (LEVEL.wing - ARCH.y) ** 2))[0]), skin, INK.joint);
   shell.line(j.quarterHem, skin, INK.joint);
   turnIn(shell, j.quarterHem, [-0.08, 0.01, 0], [0, -1, 0]);
   for (const [path, axle, out] of [[over, AXLE, b.out[0]], [rear, -AXLE, b.out[1]]] as Array<[Path, number, number]>) {
-    shell.line(path, skin, INK.bold);
+    shell.line(path, skin, INK.bold, undefined, EDGE.off);
     lip(shell, path, axle, 0.12 + out);
   }
   // The one new line on the body: the edge of the swelling, from joint to joint.
-  shell.line(crease(on, S, AXLE, Math.asin((LEVEL.wing - ARCH.y) / CREASE), Math.PI - Math.asin((LEVEL.crease - ARCH.y) / CREASE)), skin, INK.fine);
-  shell.line(crease(on, S, -AXLE, Math.asin((LEVEL.crease - ARCH.y) / CREASE), Math.PI - Math.asin((LEVEL.quarter + 0.004 - ARCH.y) / CREASE)), skin, INK.fine);
-};
-/** How far from the wheel's middle the edge of the swelling is. */
-const CREASE = 0.492;
-function crease(on: Body['on'], S: Body['S'], axle: number, from: number, to: number): Path {
-  return on(...Array.from({ length: 11 }, (_, i) => { const a = from + ((to - from) * i) / 10; return S(axle + Math.cos(a) * CREASE, ARCH.y + Math.sin(a) * CREASE); }));
+  shell.line(swell(b, AXLE, LEVEL.wing, 1, LEVEL.crease, -1), skin, EDGE.wide, undefined, EDGE.off);
+  shell.line(swell(b, -AXLE, LEVEL.crease, 1, LEVEL.quarter + 0.004, -1), skin, EDGE.wide, undefined, EDGE.off);
+}
+/** The arches of the Broad kit. (The openings lie against the edge of the swelling, and follow it round.) */
+const box: Make = ({ shell }, b = bodyOf('box')) =>
+  wide(shell, b, {
+    front: [slotBy(b.on, b.S, AXLE, Math.PI - 0.6, Math.PI - 0.215, CREASE + 0.004, CREASE + 0.062)],
+    rear: [slotBy(b.on, b.S, -AXLE, 0.6, 0.215, CREASE + 0.004, CREASE + 0.085)],
+  });
+/** The top of a skirt. Between wide arches it is one line with their edges, down the one, along, and up the other. */
+function skirtTop(shell: Sheet, b: Body, high: number): void {
+  const { S, on } = b;
+  const ends = [b.out[0] ? swell(b, AXLE, LEVEL.crease, -1, high + 0.05, -1) : [S(along(AXLE, high, -1), high)], b.out[1] ? swell(b, -AXLE, LEVEL.crease, 1, high + 0.05, 1) : [S(along(-AXLE, high, 1), high)]];
+  shell.line(on(...ends[0], S(b.out[0] ? 0.74 : 0.6, high), S(0.4, high), S(-0.4, high), S(b.out[1] ? -0.74 : -0.6, high), ...back(ends[1])), b.skin, EDGE.wide, undefined, EDGE.off);
 }
 /** An opening between two rounds about a wheel, its corners rounded and its outer edge a little shorter. */
 function slotBy(on: Body['on'], S: Body['S'], axle: number, a0: number, a1: number, r0: number, r1: number): Path {

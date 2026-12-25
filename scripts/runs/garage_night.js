@@ -11,7 +11,7 @@ const go = (steer, throttle, handbrake = 0) => () => ({ steer, throttle, brake: 
 const steps = [
   async () => {
     g.money(400000);
-    await g.act('kit', 'pass');
+    await g.act('kit', 'broad');
     for (const w of ['paint:ink', 'split:low', 'paint2:mustard', 'wing:blade', 'roof:rack', 'lamps:yellow', 'neon:ice', 'wheel:fan', 'metal:gold']) await g.act('wear', w);
     (await g.act('pay'), await g.act('buy'));
     await g.act('stand', '1');

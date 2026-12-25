@@ -7,16 +7,15 @@ import type { Made } from './maker/made';
 import { atRest, evenNormals, madeAsked, TOUGE_LINE, tougeAsked, tougeBody, trimRim } from './touge';
 
 /**
- * The car the labs drive: the owner's car, made from its drawings by tools/build_car.py (docs/car.md). There are two
- * of it, and a stand-in:
+ * The car that is driven: the owner's car, from its drawings (docs/car.md). There are three of it, and a stand-in:
  *
+ *   made       panels cut in code along the drawing's own lines (car/maker): the car of the game
  *   generated  the body is a shape an image-to-3D service made from the drawings (car_generated.glb)
  *   built      the body is shaped in code from the drawings alone (car.glb)
  *   standin    a free low-poly coupe, not the owner's car
- *   made       panels cut in code along the drawing's own lines (car/maker): a trial, for now only by asking
  *
- * `&car=built` (or `generated`, `standin` or `made`) in a lab's address says which; with nothing said it is the first of
- * the three that is there. Both of the owner's keep their paint: the drawings are their colours, lines and glass.
+ * `&car=built` (or `generated`, or `standin`) in a page's address says which. The two that are read from files keep
+ * their paint: the drawings are their colours, lines and glass.
  * Their wheels are real, and turn.
  */
 export type Car = StandInCar & { which: 'generated' | 'built' | 'standin' | 'made'; made?: Made };
