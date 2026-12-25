@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { arch, ARCH, AXLE, bodyOf, closed, CREASE, EDGE, FINE, flareOf, INK, jointsOn, last, LEVEL, lip, LOOK, MORE, part, plate, ring, skinOf, swell, swellFoot, swellNose, turnIn, along, type Body, type Make, type Slot } from './coupe';
+import { arch, ARCH, AXLE, bodyOf, closed, CREASE, EDGE, FINE, flareOf, INK, JOINTS, jointsOn, last, LEVEL, lip, LOOK, MORE, part, plate, ring, SKIN, skinOf, swell, swellFoot, swellNose, topAt, turnIn, along, type Body, type Make, type Slot } from './coupe';
 import { back, beside, chain, joint, seen, Sheet, STUFF, VIEWS, type Path, type Stuff, type View } from './sheet';
 import { ease, facing, settle, type Skin, type V3 } from './skin';
 
@@ -9,6 +9,8 @@ import { ease, facing, settle, type Skin, type V3 } from './skin';
  *
  *   street  what the car has, and a lip hung under all of it: she looks like herself, lower
  *   broad   the body itself swells over the wheels; an open mouth, deep skirts, and black blades along the ground
+ *   sport   the super sport: a racing car's body on the same joints, wider again, open wherever air wants to go, with a
+ *           bonnet, a wing and an exhaust of its own
  */
 
 // ---- Things every kit is made of.
@@ -292,6 +294,151 @@ function slotBy(on: Body['on'], S: Body['S'], axle: number, a0: number, a1: numb
   const round: Array<[number, number]> = [[0.5, 0], [0.9, 0], [0.98, 0.06], [0.99, 0.25], [0.95, 0.78], [0.9, 0.95], [0.82, 1], [0.5, 1], [0.24, 1], [0.15, 0.95], [0.09, 0.78], [0.01, 0.25], [0.02, 0.06], [0.1, 0], [0.5, 0]];
   return on(...round.map(([t, u]) => spot(t, u)));
 }
+// ---- Super sport.
+/** A flat piece standing upright along the car, `thick` through, its outline given as (along, up), at `x` on both sides. */
+function upright(sheet: Sheet, x: number, thick: number, outline: Array<[number, number]>, as: Stuff): void {
+  const flat = new THREE.Shape(outline.map(([z, y]) => new THREE.Vector2(-z, y)));
+  // (Drawn looking from the left, where along runs to the left: turned, its faces keep looking outward.)
+  const shape = new THREE.ExtrudeGeometry(flat, { depth: thick, bevelEnabled: false, curveSegments: 6 }).rotateY(Math.PI / 2).translate(x - thick / 2, 0, 0);
+  for (const s of [false, true]) sheet.solid(shape, as, s);
+}
+const sport: Partial<Record<Slot, Make>> = {
+  front({ shell }, b = bodyOf('own')) {
+    const { j, side } = front(b);
+    const skin = skinOf({ side: flareOf(b.out), nose: (_, y) => 0.05 * (1 - ease(y, 0.42, 0.57)) });
+    const body: Body = { ...b, skin, ...viewsOf({ ...b, skin }) };
+    const { F, on } = body;
+    const chin = at(skin, j.chin, 0);
+    // A mouth that is widest at its top, and beside it an opening that is widest at its foot: what is left between them is a slanting strut.
+    const mouth = on(F(0, 0.502), F(0.25, 0.501), F(0.4, 0.497), F(0.437, 0.486), F(0.443, 0.462), F(0.42, 0.38), F(0.372, 0.245), F(0.352, 0.216), F(0.32, 0.206), F(0.16, 0.203), F(0, 0.202));
+    const slot = on(F(0.53, 0.497), F(0.62, 0.493), F(0.7, 0.482), F(0.732, 0.462), F(0.742, 0.42), F(0.742, 0.28), F(0.728, 0.226), F(0.69, 0.208), F(0.56, 0.204), F(0.455, 0.204), F(0.437, 0.216), F(0.441, 0.25), F(0.488, 0.4), F(0.508, 0.475), F(0.53, 0.497));
+    shell.panel(chain(j.noseLine, back(j.lidFoot), j.wingDrop, j.wingFoot, side, back(chin), back(mouth)), LOOK.nose, { skin, as: STUFF.paint, cell: FINE }, [slot]);
+    hollow(shell, skin, mouth, VIEWS.front, false, { deep: 0.08, edge: 0.014 });
+    const cooler = on(F(0, 0.47), F(0.25, 0.47), F(0.398, 0.466), F(0.4, 0.44), F(0.375, 0.36), F(0.34, 0.262), F(0.32, 0.248), F(0.16, 0.245), F(0, 0.244));
+    shell.panel(cooler, VIEWS.front, { skin, as: STUFF.steel, deep: 0.065 });
+    shell.line(cooler, skin, INK.joint, undefined, 0.065);
+    for (let y = 0.272; y < 0.46; y += 0.028) { const far = 0.345 + (y - 0.262) * 0.29; shell.line(on(F(0, y), F(far / 2, y), F(far, y)), skin, INK.fine, undefined, 0.063); }
+    hollow(shell, skin, slot, VIEWS.front, true, { deep: 0.05, edge: 0.012 });
+    lampIn(shell, skin, 0.655, 0.418, 0.036, 0.018, F);
+    lampIn(shell, skin, 0.655, 0.322, 0.036, 0.018, F);
+    shell.line(side, skin, INK.joint);
+    lip(shell, side, AXLE, 0.12 + b.out[0]);
+    swellNose(shell, body);
+    // A broad black blade along the ground, held by two rods.
+    hang(shell, skin, chin, { out: 0.085, down: 0.022, as: STUFF.dark, view: LOOK.nose, under: 0.2 });
+    for (const s of [false, true]) {
+      const [from, to] = [new THREE.Vector3(0.21, 0.262, F(0.21, 0.262)[2] - 0.03), new THREE.Vector3(0.21, 0.158, F(0.21, 0.17)[2] + 0.066)];
+      const way = to.clone().sub(from);
+      shell.solid(new THREE.CylinderGeometry(0.0055, 0.0055, way.length(), 8).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), way.clone().normalize())).translate(...from.add(to).multiplyScalar(0.5).toArray()), STUFF.steel, s);
+    }
+  },
+  sides({ shell }, b = bodyOf('own')) {
+    const j = jointsOn(b);
+    const flare = flareOf(b.out);
+    // It leans out all the way down to a blade that is wide enough to stand on, and is drawn in at its middle.
+    const skin = skinOf({ side: (z, y) => { const f = flare(z, y); return f + (more(f, 0.03 + 0.04 * ease(Math.abs(z + 0.05), 0.1, 0.62)) - f) * (1 - ease(y, 0.2, 0.3)); } });
+    const body: Body = { ...b, skin, ...viewsOf({ ...b, skin }) };
+    const { S, on } = body;
+    const low = 0.142;
+    const [fore, aft] = [arch(AXLE, LEVEL.crease, -1, low, -1, ARCH.r, S), arch(-AXLE, LEVEL.crease, 1, low, 1, ARCH.r, S)];
+    const foot = on(last(fore), S(0.5, low), S(0, low), S(-0.5, low), last(aft));
+    shell.panel(chain(j.creaseFront, j.doorFrontLow, j.doorFoot, j.doorBackLow, j.creaseBack, aft, back(foot), back(fore)), VIEWS.side, { skin, as: STUFF.paint, cell: [0.035, 0.018] });
+    for (const line of [fore, aft]) shell.line(line, skin, INK.joint, undefined, -0.0015);
+    skirtTop(shell, body, 0.291);
+    lip(shell, fore, AXLE, 0.12 + Math.max(0.07, b.out[0]));
+    lip(shell, aft, -AXLE, 0.12 + Math.max(0.07, b.out[1]));
+    hang(shell, skin, back(foot), { out: 0.07, down: 0.02, as: STUFF.dark, view: VIEWS.side, under: 0.26 });
+    // At its back end the blade turns up in a fin.
+    const x = S(-0.68, 0.16)[0] + 0.058;
+    upright(shell, x, 0.012, [[-0.5, 0.135], [-0.79, 0.135], [-0.8, 0.236], [-0.76, 0.246], [-0.7, 0.232]], STUFF.dark);
+  },
+  rear({ shell }, b = bodyOf('own')) {
+    const j = jointsOn(b);
+    const skin = skinOf({ side: flareOf(b.out), tail: (x, y) => 0.04 * (1 - ease(y, 0.5, 0.63)) * (1 - ease(x, 0.52, 0.78)) });
+    const { B, on } = viewsOf({ ...b, skin });
+    const hem = at(skin, j.hem, 0);
+    hem[hem.length - 1] = last(j.hem);
+    // Everything under the plate is open.
+    const cut = on(B(0, 0.426), B(0.35, 0.426), B(0.6, 0.422), B(0.668, 0.406), B(0.7, 0.366), B(0.718, LEVEL.hem));
+    const [, far] = part(hem, (p) => p[0] - 0.718);
+    far[0] = last(cut);
+    shell.panel(chain(j.tailTop, j.tailCut, back(far), back(cut)), LOOK.tail, { skin, as: STUFF.paint, cell: FINE });
+    for (const line of [j.tailTop, j.tailCut]) shell.line(line, skin, INK.joint);
+    shell.line(cut, skin, INK.bold);
+    tunnel(shell, skin, cut, 0.17, 0.36);
+    for (const [x, low, end] of [[0.2, 0.165, -2.19], [0.34, 0.165, -2.18], [0.48, 0.175, -2.15], [0.61, 0.19, -2.1]]) fin(shell, x, 0.41, low, end, 0.34, STUFF.frame);
+    hang(shell, skin, chain(back(j.quarterHem), back(far)), { out: 0.03, down: 0.03, as: STUFF.dark, view: LOOK.tail, under: 0.1 });
+    plate(shell, 0.533, B(0, 0.533)[2] - 0.012, -1, 0.0);
+  },
+  bonnet({ bonnet }) {
+    const { on } = bodyOf('own');
+    const j = JOINTS;
+    // Two mouths that let the heat of the cooler out, leaning back toward the middle.
+    const mouth = on(topAt(0.15, 1.42), topAt(0.3, 1.385), topAt(0.47, 1.335), topAt(0.5, 1.315), topAt(0.503, 1.285), topAt(0.48, 1.13), topAt(0.465, 1.108), topAt(0.44, 1.105), topAt(0.3, 1.155), topAt(0.15, 1.2), topAt(0.128, 1.215), topAt(0.122, 1.245), topAt(0.122, 1.39), topAt(0.13, 1.414), topAt(0.15, 1.42));
+    bonnet.panel(chain(j.noseLine, j.lidTop, j.bonnetSide, back(j.bonnetBack)), VIEWS.top, { skin: SKIN, as: STUFF.paint }, [mouth]);
+    bonnet.line(j.noseLine, SKIN, INK.joint);
+    bonnet.line(j.bonnetSide, SKIN, INK.joint);
+    bonnet.line(j.bonnetBack, SKIN, INK.bold);
+    hollow(bonnet, SKIN, mouth, VIEWS.top, true, { deep: 0.05, edge: 0.01 });
+    // (Painted slats across it, that lean as it does.)
+    for (const back_ of [0.075, 0.145]) {
+      const [a, c] = [[0.136, 1.418 - back_], [0.488, 1.322 - back_]];
+      const edge = [0, 0.25, 0.5, 0.75, 1].map((t) => topAt(a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t));
+      const under = edge.map((p): V3 => [p[0], p[1] - 0.024, p[2] - 0.035]);
+      bonnet.strip(edge, under, { skin: SKIN, as: STUFF.paint }, () => [0, 0.85, -0.5]);
+      bonnet.line(edge, SKIN, INK.fine);
+    }
+    // And two pins that hold it down.
+    for (const [r, as, deep] of [[0.02, STUFF.steel, -0.0015], [0.007, STUFF.dark, -0.003]] as const) {
+      const pin = ring((x, z) => topAt(x, z), 0.33, 1.78, r, 18);
+      bonnet.panel(pin, VIEWS.top, { skin: SKIN, as, deep });
+      if (r > 0.01) bonnet.line(closed(pin), SKIN, INK.fine, undefined, deep);
+    }
+  },
+  /** A tall plank as wide as the car, hung from above by two necks that stand on the boot. */
+  wing({ boot }) {
+    const [HALF, HIGH, FROM] = [0.79, 1.318, -1.9];
+    const slice: Array<[number, number]> = [[0, 0], [0.006, 0.012], [0.03, 0.02], [0.09, 0.022], [0.17, 0.028], [0.25, 0.05], [0.256, 0.046], [0.2, 0.014], [0.12, -0.004], [0.05, -0.012], [0.012, -0.01]];
+    const across = new THREE.Shape(slice.map(([a, h]) => new THREE.Vector2(a, h)));
+    // (Drawn along and up, and pulled out across the car.)
+    const plank = new THREE.ExtrudeGeometry(across, { depth: HALF * 2, bevelEnabled: false }).rotateY(Math.PI / 2).translate(-HALF, HIGH, 0);
+    plank.applyMatrix4(new THREE.Matrix4().makeRotationY(Math.PI)).translate(0, 0, 0);
+    plank.computeBoundingBox();
+    plank.translate(0, 0, FROM - plank.boundingBox!.max.z);
+    boot.solid(plank, STUFF.paint);
+    upright(boot, HALF + 0.006, 0.012, [[-1.86, 1.36], [-1.85, 1.25], [-1.9, 1.215], [-2.15, 1.215], [-2.2, 1.26], [-2.2, 1.395], [-2.1, 1.39]], STUFF.dark);
+    upright(boot, 0.4, 0.018, [[-1.8, 0.985], [-1.79, 1.12], [-1.8, 1.24], [-1.835, 1.33], [-1.9, 1.378], [-1.985, 1.385], [-2.01, 1.37], [-2.01, 1.335], [-1.94, 1.342], [-1.892, 1.31], [-1.872, 1.24], [-1.885, 1.13], [-1.93, 0.97]], STUFF.dark);
+  },
+  /** Two pipes side by side in the very middle. */
+  exhaust({ shell }) {
+    const [y, z, r] = [0.262, -2.13, 0.05];
+    for (const x of [-0.06, 0.06]) {
+      shell.solid(new THREE.CylinderGeometry(r, r, 0.3, 28, 1, true).rotateX(Math.PI / 2).translate(x, y, z + 0.05), STUFF.steel);
+      shell.solid(new THREE.RingGeometry(r * 0.8, r, 28).rotateY(Math.PI).translate(x, y, z - 0.1), STUFF.steel);
+      shell.solid(new THREE.CircleGeometry(r * 0.82, 28).rotateY(Math.PI).translate(x, y, z - 0.09), STUFF.dark);
+    }
+  },
+};
+/** The arches of the super sport: wider than Broad's, with slats over the front wheels, and open before and behind every wheel. */
+const gt: Make = ({ shell }, b = bodyOf('gt')) => {
+  const { S, on } = b;
+  // (Each points at the wheel's middle, and lies between the arch and the edge of the swelling: it crosses no line.)
+  const slats = [66, 77, 88, 99, 110].map((turn) => {
+    const [a, wide] = [(turn * Math.PI) / 180, 0.0095];
+    const place = (r: number, side: number) => S(AXLE + Math.cos(a) * r - Math.sin(a) * side, ARCH.y + Math.sin(a) * r + Math.cos(a) * side);
+    return on(place(0.43, 0), place(0.434, wide), place(0.452, wide), place(0.47, wide), place(0.474, 0), place(0.47, -wide), place(0.452, -wide), place(0.434, -wide), place(0.43, 0));
+  });
+  wide(shell, b, {
+    front: [slotBy(on, S, AXLE, Math.PI - 0.86, Math.PI - 0.19, CREASE + 0.004, CREASE + 0.082)],
+    rear: [slotBy(on, S, -AXLE, 0.82, 0.18, CREASE + 0.004, CREASE + 0.112), on(S(-1.86, 0.515), S(-1.92, 0.515), S(-1.935, 0.5), S(-1.932, 0.4), S(-1.922, 0.31), S(-1.905, 0.297), S(-1.845, 0.297), S(-1.828, 0.31), S(-1.822, 0.4), S(-1.842, 0.5), S(-1.86, 0.515))],
+  });
+  // (The slats are laid on, not cut: as holes on the very top of the wing they would break the car's outline.)
+  for (const slat of slats) {
+    shell.panel(slat, VIEWS.side, { skin: b.skin, as: STUFF.dark, deep: -0.0012 });
+    shell.line(slat, b.skin, INK.joint, undefined, -0.0012);
+  }
+};
+
 function madeViews(skin: Skin): Pick<Body, 'S' | 'F' | 'B' | 'on'> {
   const { side: S, front: F, back: B } = seen(skin);
   return { S, F, B, on: (...through) => joint(skin, through) };
@@ -300,8 +447,11 @@ function madeViews(skin: Skin): Pick<Body, 'S' | 'F' | 'B' | 'on'> {
 /** Everything there is to put in a slot besides what the car came with, by the name it has in the garage. */
 export const CHOICES: Partial<Record<Slot, Record<string, Make>>> = {
   ...MORE,
-  front: { street: street.front!, broad: broad.front! },
-  sides: { street: street.sides!, broad: broad.sides! },
-  rear: { street: street.rear!, broad: broad.rear! },
-  arches: { box },
+  front: { street: street.front!, broad: broad.front!, sport: sport.front! },
+  sides: { street: street.sides!, broad: broad.sides!, sport: sport.sides! },
+  rear: { street: street.rear!, broad: broad.rear!, sport: sport.rear! },
+  arches: { box, gt },
+  bonnet: { ...MORE.bonnet, race: sport.bonnet! },
+  wing: { race: sport.wing! },
+  exhaust: { race: sport.exhaust! },
 };

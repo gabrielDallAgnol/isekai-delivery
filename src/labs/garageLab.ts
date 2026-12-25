@@ -23,7 +23,7 @@ import { Pointer } from '../garage/pointer';
 import { Road } from '../garage/road';
 import { garageView } from '../garage/room';
 import { fresh, owns, readSave, writeSave, type CarSave, type Save } from '../garage/save';
-import { basket, fitting, GROUPS, kitOf, PART_PINS, POSES, shelvesOf, wornLines, type GroupName, type Shelf } from '../garage/shop';
+import { basket, fitting, GROUPS, kitOf, PART_PINS, POSES, shelvesOf, wearKit, wornLines, type GroupName, type Shelf } from '../garage/shop';
 import { Studio } from '../garage/studio';
 import { bars, DIALS, dialNamed, OWN_SETUPS, PRESETS, setUp, tidy } from '../garage/tuning';
 import { Turbo } from '../garage/turbo';
@@ -475,7 +475,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
       if (stage > (mine().bought[s.kind] ?? 0)) s.picks.parts[s.kind] = stage;
       else fitted({ kind: s.kind, stage });
     } else if (what === 'wear' || what === 'kit') {
-      if (what === 'kit') Object.assign(s.wears, kitOf(with_));
+      if (what === 'kit') wearKit(s.wears, with_);
       else {
         const [look, option] = with_.split(':');
         s.wears[look as LookName] = option;

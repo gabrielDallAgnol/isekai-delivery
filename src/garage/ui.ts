@@ -529,7 +529,7 @@ export class Ui {
       const worn = kitWorn(s.wears);
       const at = KIT_CHOICES.find((k) => k.name === worn);
       return deep(group.title, at ? `<b>${at.title}</b>` : 'A mixture', among, `<div class="row">${KIT_CHOICES.filter((k) => sold('kit', k.name)).map((k) => {
-        const more = wornLines(save, { ...mine.wears, ...kitOf(k.name) }).filter((l) => ['front', 'sides', 'rear', 'arches'].includes(l.look)).reduce((sum, l) => sum + l.price, 0);
+        const more = wornLines(save, { ...mine.wears, ...kitOf(k.name) }).filter((l) => l.look in kitOf(k.name)).reduce((sum, l) => sum + l.price, 0);
         return `<button class="one ${k.name === worn ? (more ? 'pick' : 'on') : ''}" data-act="kit" data-with="${k.name}">${photo(k.name)}${k.title}<em class="price">${more ? yen(more) : k.name === 'own' ? 'Free' : 'Yours'}</em></button>`;
       }).join('')}</div>`);
     }

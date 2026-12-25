@@ -520,6 +520,8 @@ uniform mat4 uWheels[4];
   dark.userData.bolted = true;
   corner.add(dark);
 
+  /** A part made for this car, the one it came with, or an empty place for an older one to be bolted on. */
+  const madeOr = (slot: string, name: string): string => (name === 'own' || made?.has(slot, name) ? name : 'none');
   let open = false;
   let carries = false;
   let lamps = 'own';
@@ -544,7 +546,7 @@ uniform mat4 uWheels[4];
         for (const geometry of shells) move(geometry);
         drawLines(cut);
       }
-      made?.wear({ wing: wears.wing === 'own' ? 'own' : 'none', exhaust: wears.exhaust === 'own' ? 'own' : 'none', lamps: wears.lamps, bonnet: wears.bonnet, front: wears.front, sides: wears.sides, rear: wears.rear, arches: wears.arches });
+      made?.wear({ wing: madeOr('wing', wears.wing), exhaust: madeOr('exhaust', wears.exhaust), lamps: wears.lamps, bonnet: wears.bonnet, front: wears.front, sides: wears.sides, rear: wears.rear, arches: wears.arches });
       for (const look of SHAPED) put(look, made?.has(look, wears[look]) ? 'own' : wears[look]);
       for (const { mesh, all, without } of wings) mesh.geometry.setIndex(wears.wing === 'own' ? all : without);
       if (panels) panels.topless = (open = wears.top === 'off' && wears.roof === 'none') && !carries;

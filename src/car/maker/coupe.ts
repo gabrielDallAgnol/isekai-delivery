@@ -60,6 +60,7 @@ export const SKIN = skinOf();
 
 // ---- Its joints: every line of the drawing, as one curve on that shape.
 const { side: S, front: F, back: B, top: T } = seen(SKIN);
+export const topAt = T;
 const on = (...through: V3[]): Path => joint(SKIN, through);
 /** Where a path crosses from one side of something to the other, it is cut in two. */
 export function part(path: Path, where: (p: V3) => number): [Path, Path] {
@@ -282,7 +283,7 @@ export interface Body {
   lay(path: Path): Path;
 }
 /** The swelling over the wheels, for each kind of arch that has one: how far it stands out, front and rear. */
-const FLARES: Record<string, readonly [number, number]> = { box: [0.046, 0.06] };
+const FLARES: Record<string, readonly [number, number]> = { box: [0.046, 0.06], gt: [0.074, 0.09] };
 /** How far out from the wheel's middle it begins, and where it has come all the way out: it is gone before the door, the lamps and the tail. */
 export const FLARE = { from: 0.592, to: 0.44, further: 0.16 };
 export const flareOf = ([front, rear]: readonly [number, number]) => (z: number, y: number): number => {
@@ -319,7 +320,7 @@ export function bodyOf(arches: string): Body {
   return body;
 }
 /** All the joints a changeable part may meet. */
-export const JOINTS = { noseLine, lidFoot, lidOut, wingDrop, wingFoot, chin, bonnetSide, seamWing, doorTop, doorFrontUp, doorFrontLow, doorFoot, doorBackLow, doorBackUp, beltBack: beltDoor[0], creaseFront, creaseBack, sill, seamQuarter, bootSide, lampOut, lampDrop, tailTop, tailCut, hem, quarterHem };
+export const JOINTS = { noseLine, lidTop, bonnetBack, lidFoot, lidOut, wingDrop, wingFoot, chin, bonnetSide, seamWing, doorTop, doorFrontUp, doorFrontLow, doorFoot, doorBackLow, doorBackUp, beltBack: beltDoor[0], creaseFront, creaseBack, sill, seamQuarter, bootSide, lampOut, lampDrop, tailTop, tailCut, hem, quarterHem };
 /** The same car's joints, on that body. */
 const laid = new Map<Body, typeof JOINTS>();
 export function jointsOn(b: Body): typeof JOINTS {
