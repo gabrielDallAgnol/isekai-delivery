@@ -14,7 +14,7 @@ The owner, December 2026: "yes, connect the garage to the new valley", and "also
 
 **The loop now**
 
-1. **The computer** has the valley's five deliveries (`src/garage/work.ts` makes its rows from `src/valley/jobsList.ts`). Taking one does not put it on the roof: its load waits in the valley.
+1. **The computer** has the valley's deliveries: five near by, and six further out that open one after another as others are done, with a sentence that says what opens the next (`src/garage/work.ts` makes its rows from `src/valley/jobsList.ts`). Taking one does not put it on the roof: its load waits in the valley.
 2. **Drive.** The car turns to the door while the door flies up, pulls away by itself, and comes out under the red gate.
 3. **The load** has a kite over it. Stopping in the ring ropes it on, and the clock waits for the wheels. The valley's own Jobs button still takes any of them, from anywhere.
 4. **Home** is standing still under the red gate, or the Garage button. Driving through the gate is only driving: the road goes on south. A load that is on the roof is left behind, and its job stays taken.

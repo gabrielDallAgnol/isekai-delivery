@@ -82,3 +82,10 @@ The last line is `not as it should be`. `&road=Quay` keeps to the roads with tha
 The finished stretch has a few it complains of, which nobody has set right yet: three groups on the ring road west of the gate that stand 3.5 to 5 m from its middle, eight house fronts with a cart or a bench partly in the house next door, goods that touch in Bridge Square, two banners at the arches 30 cm in the ground, and one fence that stands on a slope of the bank. (The houses' stories in the quarters that have some do the same in eight other places: `samurai` and `harbour` begin with those.)
 
 Then `npx tsc --noEmit`, and if a street of a delivery has changed, `scripts/runs/valley_jobs.js` with `&check`.
+
+## The play that leads across all of them
+
+- **Deliveries** are rows of `src/valley/jobsList.ts`: who says what, from which door to which, what it pays, its marks, what it takes until the kettle or the bell, and how many have to be done before it is on the list (`after`). `doorAt()` in `src/valley/jobsPlace.ts` finds the real door nearest to the place; a house that stands alone has to be asked for (`alone`). Where no house is near, the ring lies at the edge of the road: that is how the ice cutters' hut is met before it is built. The marks are measured with `scripts/runs/valley_jobs.js`; after a street of a delivery has been dressed anew they are measured again.
+- **What there is to find** is in `src/valley/found.ts`: the lookouts, the hiding places and the short cuts of `src/map/valley.ts`. Nothing has to be added there for a new one but its line in the plan. `scripts/runs/found.js` finds each of them once, and with `&reach` feels whether a car can come to it from a road: ask it after anything solid has been put up near one.
+- **The way on the map** is `src/valley/wayTo.ts`. It does not send anybody over a short cut that is quicker by road, because short cuts are for whoever has found them.
+- **The board** in the garage is looked at with `scripts/runs/board.js`.

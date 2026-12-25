@@ -77,7 +77,8 @@ export interface ValleyJob extends Paid {
  * `quick`, the second by `steady`, and the third by `careful` on the slower of the ways there are: whoever brings it in
  * one piece, never over 60, has one whichever way was taken. (The candle's best has three seconds more, for turning the
  * car round in its lane: the shorter of its ways begins behind it.) Sideways, the best mark is what the bench's own slider
- * comes to, who is no artist. The storm's marks are the market's, until the harbour has things standing in it.
+ * comes to, who is no artist. Trouble is by one who drives at things: in the harbour a greedy one brings down a hundred to
+ * a hundred and eighty on his way round, and one who only takes what stands in it 34.
  */
 export const MARKS: Record<ValleyJobName, [number, number, number]> = {
   bowls: [0.94, 0.8, 0.5],
@@ -87,10 +88,10 @@ export const MARKS: Record<ValleyJobName, [number, number, number]> = {
   ice: [54, 64, 121],
   letter: [4, 2, 1],
   candle: [46, 56, 119],
-  storm: [120, 60, 25],
+  storm: [140, 70, 30],
   rake: [7, 4, 2],
   carp: [0.9, 0.75, 0.5],
-  eggs: [52, 59, 109],
+  eggs: [53, 60, 110],
 };
 
 /** What each mark pays, as a share of the price, and what is paid when none is reached. */
@@ -161,8 +162,8 @@ export const VALLEY_JOBS: ValleyJob[] = [
   {
     name: 'storm', kind: 'trouble', tag: 'WEATHER', title: 'The storm that never came', load: '',
     says: 'His letter to the lord says that a storm took the whole stock. There has been no storm. Be the storm.',
-    from: { called: 'the store on Quay Street', x: 939, z: -1146 }, to: { called: 'his house on Fan Island', x: 1184, z: -1060 }, goal: 'Fan Island', faces: { x: 0, z: -1 }, part: 'Harbour', after: 4, bell: 80, counts: { x: [430, 1010], z: [-1420, -560], out: 'On the island' },
-    rule: 'Whatever breaks in the harbour counts: a barrel is two pots’ worth, a cart five, a stall’s roof twelve. Be on the island before the bell at 1:20.', short: 'Hardly a breeze yet. The harbour is back over the bridge.',
+    from: { called: 'the store on Quay Street', x: 939, z: -1146 }, to: { called: 'his house on Fan Island', x: 1184, z: -1060 }, goal: 'Fan Island', faces: { x: 0, z: -1 }, part: 'Harbour', after: 4, bell: 90, counts: { x: [430, 1010], z: [-1420, -560], out: 'On the island' },
+    rule: 'Whatever breaks in the harbour counts: a barrel is two pots’ worth, a cart five, a stall’s roof twelve. Be on the island before the bell at 1:30.', short: 'Hardly a breeze yet. The harbour is back over the bridge.',
     pays: 28000, slide: 0, tender: 1, hour: 'day', marks: MARKS.storm,
     words: ['A famous storm', 'A proper gale', 'A stiff breeze', 'Some drizzle'],
     notes: ['Terrible weather. I had to change the date on the letter.', 'I have written “light wind”. He will not like it.'],

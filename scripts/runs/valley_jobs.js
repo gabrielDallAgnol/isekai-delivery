@@ -27,7 +27,7 @@ const WAYS = {
     'by the long bend': ['Moss Lane', 'Temple Street', 'Horse Street', 'Saddle Street', "Bowyers' Street"],
     'by the great ring': ['Moss Lane', 'The great ring', "Bowyers' Street"],
   },
-  storm: { 'through the harbour': ['Quay Street', 'The great ring', 'Net Street', 'Pilot Street', 'Tea Ship Street', 'Crane Street', 'Anchor Street', 'The great ring', ['Quay Street', [948, -975]], 'The long bridge', 'Fan Island street'] },
+  storm: { 'round by Pilot Street': ['Quay Street', 'Net Street', 'Pilot Street', 'Tea Ship Street', 'The great ring', 'Net Street', ['Quay Street', [948, -975]], 'The long bridge', 'Fan Island street'] },
   rake: { 'round the wreck': ['Boat House Lane', 'The valley ring', ['Over the sand', [1090, 1370]], [1010, 1450], [992, 1500], [955, 1492], [962, 1450], [1010, 1430], [1090, 1370], 'Over the sand', 'The valley ring', 'Boat House Lane'] },
   carp: {
     'by the hairpins': ['The shrine touge', 'The cliff shrine road'],
@@ -173,7 +173,7 @@ function sliderFor(route) {
     return { ...asked, throttle: 0, brake: 0 };
   };
 }
-/** One who drives at things: along the way, at whatever can break within reach ahead, and home. A greedy one takes all he can see, another only what stands near his way. */
+/** One who drives at things: along the way, at whatever can break within reach ahead, and home. A greedy one takes all he can see, another only what stands near his way. (In the harbour the goods lie close to the walls: there he looks further aside.) */
 function wreckerFor(route, sees) {
   const follow = followerFor(route, 9, 19);
   const { counts, bell } = valleyJob(route.name);
@@ -216,7 +216,7 @@ function deliver(job, way, by) {
   // (Whoever means to go the other way than the car was put has turned it round before he sets off.)
   const [here, ahead] = [route.line[0], route.line[8]];
   if (Math.abs(wrap(Math.atan2(-(ahead.x - here.x), -(ahead.z - here.z)) - drive.heading)) > 2) drive.heading += Math.PI;
-  const pilot = by === 'slides' ? sliderFor(route) : by === 'wrecker' ? wreckerFor(route, 0.2) : by === 'passer' ? wreckerFor(route, 0.09) : by === 'gentle' ? gentleFor(route, 45) : by === 'easy' ? gentleFor(route, 80) : driverFor(build, route, skillNamed(by));
+  const pilot = by === 'slides' ? sliderFor(route) : by === 'wrecker' ? wreckerFor(route, job === 'storm' ? 0.34 : 0.2) : by === 'passer' ? wreckerFor(route, 0.09) : by === 'gentle' ? gentleFor(route, 45) : by === 'easy' ? gentleFor(route, 80) : driverFor(build, route, skillNamed(by));
   let [knocks, whole, top] = [[], 1, 0];
   let said = null;
   // (He is stuck when he has gone nowhere for a while: he backs out, as anyone would.)
