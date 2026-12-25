@@ -14,7 +14,7 @@ import type { Thing } from '../town/things';
 import type { Watch } from '../town/watch';
 import { Chase } from '../world/chase';
 import { buildWorld, type World } from '../world/world';
-import { Delivery, type News } from './delivery';
+import { Delivery, FORD, type News } from './delivery';
 import { findDoor, RING, type Place } from './doors';
 import { fittedFrom, type Fitted, type Job } from './goods';
 import { Kite } from './kite';
@@ -37,8 +37,6 @@ import { Turbo } from './turbo';
  * the one is a metre in front of the other, so the car comes out of the gate as it went in at the door, and the view
  * through the open door can be drawn from here.
  */
-/** Where the stream crosses the road, and how wide it is. */
-const FORD = { z: 137, half: 3.6 };
 const GATE_HALF = 7.4;
 /** How near a stall trouble has to be made to be the trouble that was asked for, metres. */
 const AT_THE_STALL = 6;
@@ -150,7 +148,7 @@ export class Road {
       this.stood.x = drive.x;
       this.stood.z = drive.z;
       // The water drags: strongly at speed, hardly at all at a crawl.
-      if (this.wet) drive.speed *= Math.exp(-dt * 0.09 * Math.abs(drive.speed));
+      if (this.wet) drive.speed *= Math.exp(-dt * FORD.drag * Math.abs(drive.speed));
       const { s: along, away } = this.nearest(drive.x, drive.z);
       this.along = along;
       this.off = this.offRoad(away);
@@ -335,7 +333,7 @@ export class Road {
     const { gate, drive, world } = this;
     this.fitted = fitted;
     this.turbo = new Turbo(fitted);
-    drive.tune = { ...fitted.tune };
+    drive.fit(fitted.tune, fitted.nitro);
     world.scene.add(this.car.group);
     this.within.visible = false;
     const out = this.car.length / 2 + 0.4;
@@ -386,7 +384,7 @@ export class Road {
   retune(fitted: Fitted): void {
     this.fitted = fitted;
     this.turbo = new Turbo(fitted);
-    this.drive.tune = { ...fitted.tune };
+    this.drive.fit(fitted.tune, fitted.nitro);
     this.delivery.springs = fitted.cargo;
   }
   private settle(): void {

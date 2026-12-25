@@ -41,7 +41,7 @@ const CLOSEST = 1 / 3300;
 const SHOWN = Math.PI - 0.62;
 const NARROW = Math.PI - 0.3;
 /** How tall each part is on its shelf, metres. */
-const PART_TALL: Record<KindName, number> = { tyres: 0.58, engine: 0.54, turbo: 0.34, brakes: 0.36, springs: 0.46, diff: 0.36, steering: 0.4, shell: 0.6 };
+const PART_TALL: Record<KindName, number> = { tyres: 0.58, engine: 0.54, turbo: 0.34, brakes: 0.36, springs: 0.46, diff: 0.36, steering: 0.4, shell: 0.6, nitro: 0.62 };
 /** A decoration as it is to be put in this place. (What shows its left side is turned over where its right would be seen, and the other way about.) */
 export function thingOf(decor: Decor, drawn: HTMLCanvasElement, spot: Spot): Thing {
   const solid = SOLIDS[decor.name];

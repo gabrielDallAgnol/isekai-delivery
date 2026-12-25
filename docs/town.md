@@ -130,7 +130,7 @@ So the car had an **easy handling** unless asked otherwise, and the old tuning b
 - **It is quick.** 100 km/h in 3.9 s and 140 km/h at most, where it was 72 km/h. With every part bolted on, 2.1 s and 166 km/h.
 - **It holds its line.** With no slide asked for, full lock at any speed never put the tail out more than 8 degrees. Below about 60 km/h the steering is held to about 50 degrees of turn a second: the tyres could hold more, but a tap of a key then put the car across the road.
 - **A drift is started with a tap.** Steer and tap the handbrake (Space, or roll the thumb up from GAS onto DRIFT and back). The slide goes on by itself, at 22 to 41 degrees, for as long as the throttle is down and the steering is held in. It turns the car half as far again as grip does and costs almost no speed. Let the steering go, or hold it the other way, or lift, and the car is straight in half a second. Brushing the pedal for less than an eighth of a second starts nothing.
-- **Drifting fills the nitro.** Two and a half seconds of drift is about two thirds of the bar; going fast fills it too, slowly. A full bar burns for 3 s and takes the car to 177 km/h (212 with every part).
+- **Drifting fills the nitro.** Two and a half seconds of drift is about two thirds of the bar; going fast fills it too, slowly. A full bar burns for 3 s and takes the car to 177 km/h (212 with every part). (That is here and in `street.mjs`. In the garage's game nitro is a [part from the shop](garage.md#upgrades-better-plainly) in three sizes, and a car without it has no pedal, no bar and no burst. This is the middle size.)
 - **A wall is scraped, not hit.** Into a wall 15, 30 and 60 degrees off its line at 28 m/s with the throttle held, the car was doing 36, 32 and 23 m/s a second or two later.
 - **The camera shows it** (`src/world/chase.ts`). It drops and closes in as the car speeds up, the view widens from 54 to about 76 degrees, more on nitro, it hangs back a little under power, looks further ahead, and trembles near top speed (not for whoever has asked their machine for less motion). The speed lines go by the car's own top speed.
 - **A dial** (`src/car/dial.ts`): km/h, gear, revs and nitro. Bottom right, or bottom left where thumbs drive. The gears are for show and for a small dip in the pull at each change. **Flames** at the back while nitro burns (`src/car/flames.ts`).
@@ -158,7 +158,7 @@ The clumsy driver of the table above, down the real pass, with the handling befo
 
 So it is not the forgiving car the easy handling was. It cuts the bends more, and the pass now has to be braked for. The pass itself was not changed. A driver who never lifts has R.
 
-The drift handling did not change: `scripts/runs/drift.js` with `&handling=drift` prints what it printed before, line for line. Nitro is street handling's alone.
+The drift handling did not change: `scripts/runs/drift.js` with `&handling=drift` prints what it printed before, line for line. (Nitro burns in either handling.)
 
 All of this is numbers and pictures. Nobody has felt it with their hands yet. There is also still no engine sound, which is a large part of how fast a car feels.
 

@@ -26,6 +26,8 @@ const HELD_FOR = 0.8;
 const APART = 22;
 /** Faster than this into the water and the load feels it, m/s. */
 export const FORD_FAST = 7;
+/** Where the stream crosses the road down from the pass on the job that asks for it, how wide it is either way, and how hard its water drags: strongly at speed, hardly at all at a crawl. (The test bench reads it too: src/bench/.) */
+export const FORD = { z: 137, half: 3.6, drag: 0.09 };
 
 export type News = { kind: 'knock' | 'rough' | 'splash' | 'slide' | 'spoilt'; by: number };
 
