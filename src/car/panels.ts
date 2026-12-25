@@ -21,6 +21,7 @@ export interface Inside {
   turbo: number;
   springs: number;
   shell: number;
+  nitro: number;
 }
 
 export interface Panels {
@@ -255,7 +256,7 @@ export function cutPanels(body: THREE.Object3D, whole: THREE.Mesh, shape: Shape,
   const flat = (color: number, rimStrength = 0.1) => toonMaterial({ bare: true, color, rimStrength });
   const stuff = {
     carpet: flat(0x3d3431, 0), trim: flat(0x4c423d, 0.05), cloth: flat(0x8c7b66), red: flat(0xb83d2e, 0.12), black: flat(0x29272b), iron: flat(0x7d8288, 0.2), steel: flat(0xbcc1c5, 0.25),
-    copper: flat(0xb06a3c, 0.25), brass: flat(0xd6a545, 0.3), rubber: flat(0x232126), pale: flat(0xe3d9c2, 0.05), canvas: flat(0x54483f, 0.05), wood: flat(0x9a6b41, 0.08),
+    copper: flat(0xb06a3c, 0.25), brass: flat(0xd6a545, 0.3), rubber: flat(0x232126), blue: flat(0x2f6fb5, 0.3), pale: flat(0xe3d9c2, 0.05), canvas: flat(0x54483f, 0.05), wood: flat(0x9a6b41, 0.08),
   };
   type Stuff = keyof typeof stuff;
   const solidOf = (into: THREE.Object3D, geometry: THREE.BufferGeometry, what: Stuff, ink = 0.009): THREE.Mesh => {
@@ -446,6 +447,19 @@ export function cutPanels(body: THREE.Object3D, whole: THREE.Mesh, shape: Shape,
   round(hold, 0.12, 0.05, [0.25, 0.72, tray.front - long / 2], 'steel');
   block(hold, [0.36, 0.14, 0.2], [-0.35, 0.71, tray.front - long / 2], 'red');
   block(hold, [0.16, 0.02, 0.03], [-0.35, 0.8, tray.front - long / 2], 'steel', 0.004);
+  /** Nitro lies across the boot, in front of the rest: a small bottle, a big one, or two. */
+  const bottles = [1, 2, 3].map((stage) => {
+    const set = new THREE.Group();
+    hold.add(set);
+    const [r, h] = stage === 1 ? [0.06, 0.4] : [0.08, 0.56];
+    for (const s of stage === 3 ? [-1, 1] : [0]) {
+      const [x, y, z] = [s * 0.31, 0.9, tray.front - 0.12];
+      round(set, r, h, [x, y, z], 'blue', 'x', 0.03);
+      round(set, 0.022, 0.07, [x + h / 2 + 0.03, y, z], 'brass', 'x', 0.004);
+      for (const t of [-0.3, 0.3]) round(set, r + 0.006, 0.03, [x + t * h, y, z], 'steel', 'x', 0.003);
+    }
+    return set;
+  });
 
   // ---- Opening and shutting.
   const now: Record<Opens, number> = { left: 0, right: 0, bonnet: 0, boot: 0 };
@@ -465,6 +479,7 @@ export function cutPanels(body: THREE.Object3D, whole: THREE.Mesh, shape: Shape,
       turbo.scale.setScalar(0.8 + inside.turbo * 0.16);
       bench.visible = !inside.shell;
       cage.visible = inside.shell > 2;
+      bottles.forEach((set, i) => (set.visible = i + 1 === inside.nitro));
       seats.cloth.forEach((s) => (s.visible = inside.shell < 2));
       seats.red.forEach((s) => (s.visible = inside.shell >= 2));
     },
@@ -514,7 +529,7 @@ export function cutPanels(body: THREE.Object3D, whole: THREE.Mesh, shape: Shape,
       return near && near.distance < first.distance + 0.06 ? ((near.object.userData.panel as Opens) ?? null) : null;
     },
   };
-  panels.fill({ engine: 0, turbo: 0, springs: 0, shell: 0 });
+  panels.fill({ engine: 0, turbo: 0, springs: 0, shell: 0, nitro: 0 });
   panels.step(0);
   return panels;
 }

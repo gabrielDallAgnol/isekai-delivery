@@ -39,13 +39,13 @@ export function makeDial(touch: () => boolean): Dial {
     <text data-is="speed" x="80" y="92" text-anchor="middle" fill="#fff" font-size="42" font-weight="800" font-style="italic">0</text>
     <text x="80" y="107" text-anchor="middle" fill="#efe7d6" font-size="11" font-weight="600" opacity=".8">km/h</text>
     <text data-is="gear" x="80" y="55" text-anchor="middle" fill="#ffb547" font-size="17" font-weight="800">1</text>
-    <path d="M 40 131 H 120" stroke="rgba(239,231,214,.2)" stroke-width="8" stroke-linecap="round"/>
+    <path data-is="tank" d="M 40 131 H 120" stroke="rgba(239,231,214,.2)" stroke-width="8" stroke-linecap="round"/>
     <path data-is="nitro" d="M 40 131 H 120" stroke="#39c6ff" stroke-width="8" stroke-linecap="round" pathLength="100" stroke-dasharray="0 200"/>
   </svg>`;
   el.style.cssText = 'position:fixed;z-index:3;pointer-events:none;display:none;font-family:ui-sans-serif,system-ui,sans-serif;font-variant-numeric:tabular-nums';
   document.body.appendChild(el);
   const part = (name: string) => el.querySelector<SVGElement>(`[data-is="${name}"]`)!;
-  const [revs, speed, gear, nitro] = ['revs', 'speed', 'gear', 'nitro'].map(part);
+  const [revs, speed, gear, nitro, tank] = ['revs', 'speed', 'gear', 'nitro', 'tank'].map(part);
   const was = new Map<SVGElement, string>();
   const put = (to: SVGElement, what: 'textContent' | 'stroke-dasharray', value: string): void => {
     if (was.get(to) === value) return;
@@ -76,9 +76,11 @@ export function makeDial(touch: () => boolean): Dial {
       put(revs, 'stroke-dasharray', `${(drive.revs * 100).toFixed(0)} 200`);
       // (An empty tank shows nothing: a round-ended line of no length is still a dot.)
       put(nitro, 'stroke-dasharray', drive.nitro < 0.02 ? '0 200' : `${(drive.nitro * 100).toFixed(0)} 200`);
-      const now = `${drive.revs > 0.88 ? 'high' : ''} ${drive.burning ? 'burning' : ''}`;
+      const now = `${drive.revs > 0.88 ? 'high' : ''} ${drive.burning ? 'burning' : ''} ${drive.nitrous ? '' : 'none'}`;
       if (now === lit) return;
       lit = now;
+      // (A car with no nitro has no bar for it.)
+      for (const each of [tank, nitro]) each.setAttribute('visibility', drive.nitrous ? 'visible' : 'hidden');
       revs.setAttribute('stroke', drive.revs > 0.88 ? '#ff5a3c' : '#efe7d6');
       nitro.setAttribute('stroke', drive.burning ? '#ffffff' : '#39c6ff');
     },

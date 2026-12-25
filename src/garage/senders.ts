@@ -3,7 +3,7 @@ import { pictureTexture } from '../labs/house/pictures';
 import type { Figure } from '../town/figures';
 import type { Part, World } from '../world/world';
 import { findDoor, type Place } from './doors';
-import { ERRANDS, errandJob, type Errand, type Sign } from './errands';
+import { ERRANDS, errandJob, marksFor, type Errand, type Sign } from './errands';
 import type { Job } from './goods';
 
 /**
@@ -278,7 +278,7 @@ export class Senders implements Part {
     const from = sender.place!;
     const to = findDoor(this.world.plan, errand.to.door)!;
     const far = Math.abs(to.x - from.x) + Math.abs(to.z - from.z);
-    const job = errandJob(errand, [Math.round(far / 14 + 6), Math.round(far / 11 + 8), Math.round(far / 8 + 11)]);
+    const job = errandJob(errand, marksFor(far));
     this.dismiss(sender);
     return job;
   }

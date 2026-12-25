@@ -10,7 +10,7 @@ const make = (part) => {
   const f = setUp(fittedFrom(part.stages), part.dials ?? {});
   const d = new LabDrive();
   d.easy = easy;
-  d.tune = { ...f.tune };
+  d.fit(f.tune, f.nitro);
   d.place(0, 0, 0);
   const turbo = new Turbo(f);
   let t = 0;
