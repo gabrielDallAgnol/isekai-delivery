@@ -143,7 +143,8 @@ export function cairns(k: Kit, x: number): void {
   for (let i = 0; i < many; i++) {
     const [cx, cz] = [(i - (many - 1) / 2) * 5.2, 1.2 * (i % 2)];
     const lean = (chance(i, x) > 0.5 ? 1 : -1) * (0.16 + 0.06 * chance(x, i));
-    let y = k.floor(cx, cz) - 0.5;
+    // (On a slope it stands as low as the lowest of its edges.)
+    let y = Math.min(...[[0, 0], [1.6, 0], [-1.6, 0], [0, 1.6], [0, -1.6]].map(([ax, az]) => k.floor(cx + ax, cz + az))) - 0.25;
     let off = 0;
     const stones = [[1.75, 1.25], [1.45, 1], [1.2, 0.95], [1.05, 0.75], [0.7, 0.8]];
     stones.forEach(([r, h], j) => {

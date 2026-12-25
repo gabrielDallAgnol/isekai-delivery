@@ -119,7 +119,8 @@ export const springs: District = {
   ground: [[-2800, -2520, -720, -560], [-720, -2520, 760, -1720], [760, -2520, 1720, -1360]],
   // Its quarters: springs (the inns along Steam Street and the springs ring, the tea houses on the way up, the ice cutters' hut).
   stories: {
-    springs: { ...townOf(INNS), free: { shop: [[2, (f) => (lamps(f, 2, 1.1), redParasol(f))], [1, (f) => (lamps(f, 2, 1.1), seat(f, true), forGuests(f))]] } },
+    // (On its open side an inn has the wood it heats its water with.)
+    springs: { ...townOf(INNS), side: (f) => (f.roll() < 0.5 ? wood(f) : bathTubs(f)), free: { shop: [[2, (f) => (lamps(f, 2, 1.1), redParasol(f))], [1, (f) => (lamps(f, 2, 1.1), seat(f, true), forGuests(f))]] } },
   },
   *lay(ground) {
     yield* layRow(ground, {
