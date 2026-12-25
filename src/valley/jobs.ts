@@ -45,6 +45,14 @@ export interface JobsAsks {
   go(x: number, z: number, heading: number): void;
   /** Stand up again whatever was broken: asked when a job begins that is paid for breaking it. */
   mend?(): void;
+  /** The box on the page that the papers are put into. */
+  page: HTMLElement;
+  /** How much of a knock reaches the load, by the car's springs: 1 is all of it. */
+  cargo?(): number;
+  /** Which job is in hand now, if any: taken, on the way to it, or on its way. */
+  hand?(job: ValleyJob | null): void;
+  /** What one was paid when it was handed in, and by which mark. */
+  paid?(sum: number, job: ValleyJob, mark: number): void;
 }
 export interface Jobs {
   /** Whether a card is open that the world should wait behind. */
@@ -61,6 +69,12 @@ export interface Jobs {
   /** For run files: begin a job (the car is put at its start), and leave the one under way. */
   begin(name: ValleyJobName): void;
   giveUp(): void;
+  /** A job was taken at home: its load is fetched where it waits, and is on the roof as soon as the car stops there. Or none was. */
+  fetch(name: string | null): void;
+  /** A few words for a moment. */
+  say(text: string): void;
+  /** The car goes home: whatever was on its roof is where it came from again. */
+  leave(): void;
   state(): Record<string, unknown>;
 }
 
@@ -93,7 +107,7 @@ const CITY = -500;
 
 type Phase = 'idle' | 'ready' | 'on' | 'done';
 
-export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening, go, mend }: JobsAsks): Jobs {
+export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening, go, mend, page, cargo, hand, paid }: JobsAsks): Jobs {
   const things = new JobThings(land, car);
   const kite = new Kite();
   scene.add(things.group, kite.group);
@@ -129,6 +143,8 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
   /** The load that waits near by, and the one whose paper was shown and not taken: it is not shown again until the car has left its ring. */
   let waits: ValleyJob | null = null;
   let refused: ValleyJob | null = null;
+  /** The one that was taken at home and is still to be fetched: no other is shown until it is on the roof. */
+  let wanted: ValleyJob | null = null;
   let short = false;
   const was = { x: drive.x, z: drive.z, y: drive.y, up: 0, fell: 0 };
 
@@ -152,12 +168,14 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
   };
   const begin = (name: ValleyJobName) => {
     leave();
+    wanted = null;
     job = valleyJob(name)!;
+    hand?.(job);
     const { from, to } = places.get(name)!;
     // (Taken while standing in its ring, it is only loaded.)
     if (Math.hypot(drive.x - from.x, drive.z - from.z) > HAND_OVER || Math.abs(drive.speed) > 0.8) go(from.x, from.z, Math.atan2(-job.faces.x, -job.faces.z));
     if (job.kind === 'trouble') mend?.();
-    delivery = new DeliveryOf(job, 1);
+    delivery = new DeliveryOf(job, cargo?.() ?? 1);
     down = off = 0;
     short = bridge = touched = lost = fresh = false;
     refused = looked = way = null;
@@ -179,6 +197,7 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
     if (phase === 'idle') return;
     last = job.name;
     leave();
+    hand?.(null);
     things.hang(null);
     // (It stands in its own ring still, perhaps: the paper is not pushed at whoever has just given it up.)
     refused = job;
@@ -276,9 +295,11 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
     return { job, mark, word, note, rows, paid, best, was: old?.paid ?? null };
   };
   /** Handed in; or, for trouble, the bell has rung first. */
-  const hand = (inTime: boolean) => {
+  const handIn = (inTime: boolean) => {
     phase = 'done';
     result = counted(inTime);
+    hand?.(null);
+    paid?.(result.paid, job, result.mark);
     last = job.name;
     until = inTime ? PAPER_AFTER : 0.5;
     things.carry(null);
@@ -298,6 +319,7 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
   };
 
   const cards = makeCards({
+    page,
     take: begin,
     giveUp,
     show: () => show(true),
@@ -323,7 +345,7 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
     cards.list(bests, busy ? job.name : (waits?.name ?? nextOf(last)), busy ? job.name : null);
   };
   addEventListener('keydown', (e) => {
-    if (e.code === 'KeyJ' && !e.repeat && !(e.target instanceof HTMLTextAreaElement)) show(!cards.open);
+    if (e.code === 'KeyJ' && !e.repeat && !desk.away && !(e.target instanceof HTMLTextAreaElement)) show(!cards.open);
   });
 
   const told = (news: News) => {
@@ -359,9 +381,9 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
 
   /** Idle: the nearest load that waits has its kite up and its ring on the ground, and its paper comes when the car stops there. */
   const lookNear = () => {
-    let least = WAITS_WITHIN;
+    let least = wanted ? Infinity : WAITS_WITHIN;
     let near: ValleyJob | null = null;
-    for (const each of VALLEY_JOBS) {
+    for (const each of wanted ? [wanted] : VALLEY_JOBS) {
       const { from } = places.get(each.name)!;
       const metres = Math.hypot(drive.x - from.x, drive.z - from.z);
       if (metres < least) (least = metres), (near = each);
@@ -372,21 +394,23 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
         const { from } = places.get(near.name)!;
         things.mark(from, 0xf0b04a);
         fly(near.kind, from);
-        mark({ x: from.x, z: from.z, title: 'A load waits', waits: true });
+        mark({ x: from.x, z: from.z, title: wanted ? near.load || near.title : 'A load waits', waits: true });
       } else {
         things.mark(null);
         kite.land();
         mark(null);
       }
       // (Until the first one is taken the line says where it is, too, and pressing that opens the list.)
-      if (fresh) cards.line(near ?? false, true), cards.say('to', 'A load waits');
+      if (fresh || wanted) cards.line(near ?? false, true), cards.say('to', wanted ? `Fetch it at ${wanted.from.called}` : 'A load waits');
     }
-    if (fresh && waits) cards.say('far', far(least));
-    if (fresh && waits && !toldFresh && drive.speed > DRIVES) (toldFresh = true), cards.news('A load waits under the kite. Stop in the ring.', false, 6);
+    if ((fresh || wanted) && waits) cards.say('far', far(least));
+    if (fresh && !wanted && waits && !toldFresh && drive.speed > DRIVES) (toldFresh = true), cards.news('A load waits under the kite. Stop in the ring.', false, 6);
     if (refused && least > HAND_OVER * 2) refused = null;
     if (waits && waits !== refused && least < HAND_OVER && Math.abs(drive.speed) < 0.8) {
       refused = waits;
-      show(true);
+      // (It was read and taken at home: it only has to be loaded.)
+      if (wanted) begin(wanted.name);
+      else show(true);
     }
   };
 
@@ -400,6 +424,25 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
     show,
     begin,
     giveUp,
+    fetch(name) {
+      leave();
+      refused = looked = null;
+      wanted = (name && valleyJob(name)) || null;
+      last = null;
+      if (!wanted) return;
+      evening(wanted.hour !== 'day');
+      sinceNear = 0;
+      lookNear();
+      cards.news(`${wanted.load ? 'It waits' : 'It begins'} at ${wanted.from.called}: follow the kite.`, false, 5);
+    },
+    say: (text) => cards.news(text, false, 4),
+    leave() {
+      cards.shut();
+      looked = refused = null;
+      things.hang(null);
+      leave();
+      here();
+    },
     stepped(dt) {
       if ((phase !== 'on' && phase !== 'ready') || cards.open) return;
       const far = Math.hypot(drive.x - was.x, drive.z - was.z);
@@ -436,10 +479,10 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
       if (phase === 'on' && !cards.open) {
         const { to } = places.get(job.name)!;
         const there = Math.hypot(drive.x - to.x, drive.z - to.z) < HAND_OVER;
-        if (job.kind === 'trouble' && delivery.seconds >= BELL) hand(false);
+        if (job.kind === 'trouble' && delivery.seconds >= BELL) handIn(false);
         else if (!there) short = false;
         else if (Math.abs(drive.speed) < 0.8) {
-          if (job.kind !== 'trouble' || markNow() < 3) hand(true);
+          if (job.kind !== 'trouble' || markNow() < 3) handIn(true);
           else if (!short) {
             short = true;
             cards.news('Hardly a dent yet. The market is back over the river.');

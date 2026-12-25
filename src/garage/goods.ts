@@ -62,6 +62,8 @@ export interface Job {
   marks?: [number, number, number];
   /** What is said when it is handed over, by whoever takes it. */
   thanks?: string;
+  /** What it pays and for what, line by line, if that is not worked out from the rest. */
+  lines?: string[];
 }
 export const MOST_SLIDES = 4;
 /** The load must be at least this whole for the keepsake to be given. */

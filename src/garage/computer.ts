@@ -1,6 +1,7 @@
 import type { Art } from './art';
 import { GAMES, newGame, type Game, type GameName } from './games';
-import { DECOR, decorNamed, JOBS, yen, type DecorName, type Job, type JobName } from './goods';
+import { DECOR, decorNamed, yen, type DecorName, type Job } from './goods';
+import { OLD_TOWN, WORK } from './work';
 import type { Save } from './save';
 
 /**
@@ -109,7 +110,7 @@ export const COMPUTER_CSS = `
 export interface Reads {
   /** The program that is open, or null for the desktop; and the job that is being read. */
   app: AppName | null;
-  peek: JobName | null;
+  peek: string | null;
 }
 
 export class Computer {
@@ -175,7 +176,7 @@ export class Computer {
     this.el.dataset.app = app ?? '';
     const time = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
     const about = APPS.find((a) => a.name === app);
-    const badge: Partial<Record<AppName, string>> = { work: save.job ? '' : String(JOBS.length), market: save.seen === save.trips ? '' : 'new' };
+    const badge: Partial<Record<AppName, string>> = { work: save.job ? '' : String(WORK.length), market: save.seen === save.trips ? '' : 'new' };
     this.el.innerHTML = `<div class="screen"><div class="top"><i class="sun"></i><b>Garage</b><span class="num">${yen(save.money)}</span><span class="num">${time}</span><button class="off" data-act="close">Leave</button></div>
       <div class="desk">${APPS.map((a) => `<button class="app" data-act="app" data-with="${a.name}">${this.picture(a.name)}<span class="t">${a.title}</span>${badge[a.name] ? `<span class="n">${badge[a.name]}</span>` : ''}</button>`).join('')}</div>
       ${about ? `<section class="win" style="--bar:${about.bar}"><header><h2>${about.title}</h2><button class="x" data-act="app" data-with="" aria-label="Close ${about.title}"></button></header>${this.inside(save, about.name, peek)}</section>` : ''}</div>`;
@@ -184,13 +185,13 @@ export class Computer {
     if (app === 'hairpins' || app === 'roof') this.ready(app, save);
   }
 
-  private inside(save: Save, app: AppName, peek: JobName | null): string {
+  private inside(save: Save, app: AppName, peek: string | null): string {
     if (app === 'work') {
-      const read = JOBS.find((j) => j.name === (peek ?? save.job)) ?? JOBS[0];
+      const read = WORK.find((j) => j.name === (peek ?? save.job)) ?? WORK[0];
       const most = (j: Job) => yen(j.kind === 'sideways' ? j.slide * (j.most ?? 4) + j.pays : j.pays);
       const on = save.job === read.name;
-      const best = save.best[read.name as JobName];
-      return `<div class="in work"><div class="list">${JOBS.map((j) => `<button class="job ${j === read ? 'on' : ''}" data-act="peek" data-with="${j.name}"><b>${j.title}</b><span class="num">${most(j)}</span><em>${{ careful: 'Careful', sideways: 'Sideways', clock: 'Against the clock', trouble: 'Trouble' }[j.kind]}</em><em class="has">${save.job === j.name ? 'Loaded' : ''}</em></button>`).join('')}</div>
+      const best = save.best[read.name];
+      return `<div class="in work"><div class="list">${WORK.map((j) => `<button class="job ${j === read ? 'on' : ''}" data-act="peek" data-with="${j.name}"><b>${j.title}</b><span class="num">${most(j)}</span><em>${{ careful: 'Careful', sideways: 'Sideways', clock: 'Against the clock', trouble: 'Trouble' }[j.kind]}</em><em class="has">${save.job === j.name ? (OLD_TOWN ? 'Loaded' : 'Taken') : ''}</em></button>`).join('')}</div>
         <div class="read"><h3>${read.title}</h3><p>${read.asks}</p><ul>${[...this.paysFor(read), ...(best ? [`Your best: ${yen(best)}`] : [])].map((l) => `<li>${l}</li>`).join('')}</ul><button class="go ${on ? 'two' : ''}" data-act="job" data-with="${read.name}">${on ? 'Put it back' : 'Take this job'}</button></div></div>`;
     }
     if (app === 'market') {
@@ -206,7 +207,7 @@ export class Computer {
         <h3>Cars</h3><div class="cars"><svg viewBox="0 0 150 62" aria-hidden="true"><ellipse cx="75" cy="56" rx="68" ry="5" fill="rgba(35,26,22,.25)"/><path d="M8 54c-2-14 2-21 16-24 8-13 20-21 36-22 22-2 38 3 50 19 20 1 32 7 32 27-8-3-12 2-18 0s-10 2-17 0-12 2-19 0-13 2-20 0-12 2-19 0-12 2-19 0-14 3-22 0z" fill="#8f9a86" ${L}/><path d="M40 27c10 3 16 14 14 26M108 28c-8 5-10 14-8 25M60 9c4 6 4 12 1 18" fill="none" stroke="#5f6b5c" stroke-width="2.2" stroke-linecap="round"/></svg><p>No cars for sale yet. When there are, they will stand here.</p></div></div>`;
     }
     if (app === 'book') {
-      const jobs = JOBS.filter((j) => save.best[j.name as JobName]).map((j): [string, string] => [j.title, yen(save.best[j.name as JobName]!)]);
+      const jobs = WORK.filter((j) => save.best[j.name]).map((j): [string, string] => [j.title, yen(save.best[j.name]!)]);
       const rows: Array<[string, string]> = [
         ['Loads brought home', String(save.trips)],
         ['Things for the garage', `${save.decor.length} of ${DECOR.filter((d) => this.art.decor.has(d.name)).length}`],

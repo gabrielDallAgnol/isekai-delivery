@@ -339,7 +339,7 @@ export function makeValleyMap({ land, drive, go }: ValleyMapAsks): ValleyMap {
     }
   });
   addEventListener('keydown', (e) => {
-    if (e.target instanceof HTMLTextAreaElement || e.repeat) return;
+    if (e.target instanceof HTMLTextAreaElement || e.repeat || desk.away) return;
     if (e.code === 'KeyM') show(!open);
     else if (e.code === 'Escape' && open) show(false);
   });

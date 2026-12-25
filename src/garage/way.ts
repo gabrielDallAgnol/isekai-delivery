@@ -1,0 +1,125 @@
+import * as THREE from 'three';
+import type { Car } from '../car/car';
+import type { DriveInput, Input } from '../input';
+import { Pace } from '../valley/pace';
+import type { ValleyJob } from '../valley/jobsList';
+import type { Valley } from '../valley/valley';
+import { fittedFrom, type Fitted } from './goods';
+import { DOOR, garageCamera } from './place';
+import { Turbo } from './turbo';
+
+/**
+ * The way from the garage into the valley (src/valley/valley.ts) and back, and what makes it short: THE VALLEY IS MADE
+ * WHILE THE CAR IS STILL BEING LOOKED AT. Its files are asked for as soon as the garage stands, and it is built, painted
+ * and drawn once behind it, a few milliseconds after each picture (valley/pace.ts). Whoever presses Drive before it is done
+ * sees the car turn to the door at once, and what is left is made as fast as it can be.
+ *
+ * The red gate stands for the garage's door: whatever is a metre in front of the one is a metre in front of the other, so
+ * the car comes out of the gate as it went in at the door.
+ */
+export interface WayAsks {
+  renderer: THREE.WebGLRenderer;
+  input: Input;
+  car: Car;
+  light: boolean;
+  easy: boolean;
+  spins: boolean;
+  home(): void;
+  setUp(): void;
+  purse(): string;
+  hand(job: ValleyJob | null): void;
+  paid(sum: number, job: ValleyJob, mark: number): void;
+  /** How large the view through the open door is drawn, and whether it is evening out there, for the job in hand. */
+  view: { width: number; height: number };
+  late(): boolean;
+}
+
+/** Milliseconds a frame for making the valley: while a finger is on the page, at rest, with the computer's page over the picture, and once he wants to go. */
+export const SPARE = { busy: 2, rest: 5, covered: 10, going: 24 } as const;
+
+export class Way {
+  valley: Valley | null = null;
+  /** Everything round the gate is there: the door may go up. */
+  ready = false;
+  readonly pace = new Pace(true);
+  private coming: Promise<void> | null = null;
+  private fitted: Fitted = fittedFrom({});
+  private turbo = new Turbo(this.fitted);
+  /** The view through the open door, and the hour it was last drawn at. It is drawn before the door is asked for. */
+  private door: THREE.WebGLRenderTarget;
+  private seen: boolean | null = null;
+  failed = false;
+
+  constructor(private asks: WayAsks) {
+    this.door = new THREE.WebGLRenderTarget(asks.view.width, asks.view.height, { type: THREE.HalfFloatType, samples: 4 });
+  }
+
+  /** Once a frame while the car is at home, before the garage is drawn: so many milliseconds for the valley. */
+  give(spare: number): void {
+    if (this.ready && this.seen !== this.asks.late()) this.look();
+    this.pace.give(spare);
+  }
+
+  /** Begin to make it, or go on: whoever waits for it may wait for this. */
+  open(): Promise<void> {
+    return (this.coming ??= this.make().catch((error) => {
+      console.error(error);
+      this.coming = null;
+      this.failed = true;
+    }));
+  }
+  private async make(): Promise<void> {
+    this.failed = false;
+    const { openValley } = await import('../valley/valley');
+    const { asks, pace } = this;
+    const valley = await openValley({ ...asks, base: import.meta.env.BASE_URL, season: 'summer', evening: false, pace, door: this.door, cargo: () => this.fitted.cargo });
+    const { drive } = valley;
+    // The turbo wakes and sleeps with each small step of the car.
+    const step = drive.step.bind(drive);
+    drive.step = (asked: DriveInput, dt: number): void => {
+      this.turbo.step(asked.throttle, drive.tune, dt);
+      step(asked, dt);
+    };
+    this.valley = valley;
+    this.ready = true;
+  }
+
+  /** What is seen through the open door, at the hour of the job in hand. */
+  throughTheDoor(): THREE.Texture {
+    if (this.seen !== this.asks.late()) this.look();
+    return this.door.texture;
+  }
+  private look(): void {
+    const { width, height } = this.asks.view;
+    // The garage's eye, set down as far behind the gate as it is from the door.
+    const eye = garageCamera();
+    eye.aspect = width / height;
+    eye.near = Math.abs(DOOR.z) * 0.93;
+    eye.far = 12000;
+    eye.applyMatrix4(new THREE.Matrix4().makeTranslation(-(DOOR.left + DOOR.right) / 2, 0, -DOOR.z));
+    eye.updateProjectionMatrix();
+    this.seen = this.asks.late();
+    this.valley!.throughTheDoor(eye, this.seen);
+  }
+
+  fit(fitted: Fitted): void {
+    this.fitted = fitted;
+    this.turbo = new Turbo(fitted);
+    this.valley?.drive.fit(fitted.tune, fitted.nitro);
+  }
+  /** Out of the gate. */
+  enter(fitted: Fitted, job: string | null, late: boolean, aside: number, speed: number, steer: number): void {
+    const valley = this.valley!;
+    this.fit(fitted);
+    this.ready = false;
+    valley.enter(aside, this.asks.car.length / 2 + 0.4, speed, steer, late);
+    valley.jobs.fetch(job);
+  }
+  /** Home again: and what stands round the gate is seen to at once, for the next time out. */
+  leave(): void {
+    const valley = this.valley!;
+    valley.leave();
+    this.seen = null;
+    this.coming = valley.waitAtGate().then(() => void (this.ready = true));
+  }
+}

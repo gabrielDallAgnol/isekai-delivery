@@ -1,8 +1,9 @@
 import type { Art, IconName } from './art';
+import { OLD_TOWN, WORK } from './work';
 import { STANCE, STANCE_NAMES, STANDS, isFree, optionsOf, type LookName, type StanceName, type Wears } from '../car/wardrobe';
 import { Computer, COMPUTER_CSS } from './computer';
 import type { AppName } from './computer';
-import { DECOR, fits as canGo, fittedFrom, HEAT, JOBS, KINDS, kindNamed, TROUBLE_DOCKS, yen, type Decor, type DecorName, type Job, type JobName, type KindName } from './goods';
+import { DECOR, fits as canGo, fittedFrom, HEAT, KINDS, kindNamed, TROUBLE_DOCKS, yen, type Decor, type DecorName, type Job, type KindName } from './goods';
 import { GAMES } from './games';
 import type { Free } from './home';
 import { Pins, PIN_CSS } from './pins';
@@ -33,7 +34,7 @@ export interface Showing {
   kind: KindName | null;
   /** On the computer: the program that is open, and the job that is being read. */
   app: AppName | null;
-  peek: JobName | null;
+  peek: string | null;
   /** Where in the room, if a pin there is open. */
   place: PlaceName | null;
   spot: SpotName;
@@ -81,6 +82,7 @@ const NOTHING = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAA
 export const clock = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 /** What a job pays and for what, in a line or two: on the job board before it is taken, and on an errand's card. */
 export function paysFor(j: Job): string[] {
+  if (j.lines) return j.lines;
   if (j.kind === 'sideways') return [`${yen(j.slide)} a clean slide, up to ${j.most ?? 4}`, `${yen(j.pays)} for arriving`];
   if (j.kind === 'clock' && j.marks) return HEAT.slice(0, 3).map((heat, i) => `${heat.name}: under ${clock(j.marks![i])}, ${yen(j.pays * heat.share)}`);
   if (j.kind === 'trouble') return [`${yen(j.pays)} when it is down`, `less ${yen(TROUBLE_DOCKS * 2)} for each barrel's worth of anything else`];
@@ -209,7 +211,7 @@ ${COMPUTER_CSS}
 `;
 
 /** Where a thing comes from that is not sold in the room: given with a job, won at a game, or on the computer's market. */
-const elsewhereGot = (d: Decor): string | null => (d.from ? `Gift: ${JOBS.find((j) => j.name === d.from)!.tag.toLowerCase()} job` : d.wins ? `Prize: ${GAMES[d.wins].title}` : d.rare ? 'On the computer' : null);
+const elsewhereGot = (d: Decor): string | null => (d.from ? `Gift: ${WORK.find((j) => j.keepsake === d.name)!.tag.toLowerCase()} job` : d.wins ? `Prize: ${GAMES[d.wins].title}` : d.rare ? 'On the computer' : null);
 
 /** A dab of a colour, as CSS has it. */
 function dabOf(look: LookName, name: string): string {
@@ -402,7 +404,7 @@ export class Ui {
   show(mode: 'home' | 'leaving' | 'road', save: Save, s: Showing, hint: string): void {
     this.money.style.display = mode === 'road' ? 'none' : 'block';
     this.money.textContent = yen(save.money);
-    this.road.style.display = mode === 'road' && !s.panel ? 'flex' : 'none';
+    this.road.style.display = OLD_TOWN && mode === 'road' && !s.panel ? 'flex' : 'none';
     this.hint.style.display = hint ? 'block' : 'none';
     this.hint.textContent = hint;
     this.hint.className = mode === 'leaving' ? 'top' : '';
@@ -464,7 +466,7 @@ export class Ui {
     const { lines, sum } = basket(save, s.wears, s.picks);
     const pay = lines.length ? `<button class="main num" data-act="pay">Checkout<small><span class="n">${lines.length} thing${lines.length > 1 ? 's' : ''}, </span>${yen(sum)}</small></button>` : '';
     if (!s.panel) {
-      const job = JOBS.find((j) => j.name === save.job);
+      const job = WORK.find((j) => j.name === save.job);
       const to = (act: string, words: string, icon: string, wide = '') => `<button class="far-to" data-act="open" data-with="${act}"><span>${this.icon(icon).replace('<img', `<img class="${wide}"`)}</span>${words}</button>`;
       return ['far', `<div class="head">${to('computer', 'Computer', 'jobs')}${to('car', 'Car', 'car', 'wide')}${to('room', 'Garage', 'room')}<button class="main" data-act="out">Drive<small>${lines.length ? `${lines.length} not paid for` : job ? job.load || job.title : 'No load'}</small></button></div>`];
     }

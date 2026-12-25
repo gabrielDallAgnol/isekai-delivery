@@ -6,6 +6,8 @@
  * It is one object for the page, since there is one page: neither has to be given the other.
  */
 export const desk = {
+  /** The garage has the page: no key means anything here. */
+  away: false,
   /** The large map is open. */
   map: false,
   /** The list of jobs is open: nothing moves behind it, so that the car keeps its speed and the clock its time. */

@@ -32,6 +32,13 @@ export interface Free { left: number; top: number; right: number; bottom: number
 interface Box { u0: number; v0: number; u1: number; v1: number }
 
 const ROLLS_UP = 1.5;
+/** The same when he wants to go: the door flies up while the car is still turning to it, and is driven under as soon as it is so far up. */
+const FLIES_UP = 0.5;
+const HIGH_ENOUGH = 0.72;
+/** How fast the car comes round to the door then (at rest it is TURNS), and the speed it has when it is let go, m/s. */
+const TURNS = 4;
+const WHIRLS = 11;
+const LET_GO_AT = 5;
 /** Shares of the picture's width to a pixel of the page, at the closest: the painting is kept 3456 dots wide. (The car may be looked at closer.) */
 const CLOSEST = 1 / 3300;
 /**
@@ -59,6 +66,8 @@ export class Home {
   /** How far the roller door is up (0 to 1), and whether it is wanted up. */
   up = 0;
   opens = false;
+  /** He wants to be out of the door, and nothing is to be waited for. */
+  quick = false;
   /** The driver has the car. */
   driving = false;
   /** How far one side is off the floor, on a jack, metres. */
@@ -234,10 +243,11 @@ export class Home {
   }
 
   /** What is seen through the door: a picture as wide as the garage's own, or null for the dark. */
-  setOutside(canvas: HTMLCanvasElement | null): void {
+  setOutside(canvas: HTMLCanvasElement | THREE.Texture | null): void {
     const paint = this.outside.material as THREE.MeshBasicMaterial;
-    paint.map?.dispose();
-    paint.map = canvas ? pictureTexture(canvas) : null;
+    // (A picture that was handed over as a texture is its maker's to let go of.)
+    if (paint.map instanceof THREE.CanvasTexture) paint.map.dispose();
+    paint.map = canvas instanceof HTMLCanvasElement ? pictureTexture(canvas) : canvas;
     paint.color.set(canvas ? 0xffffff : 0x12121a);
     paint.needsUpdate = true;
   }
@@ -366,7 +376,7 @@ export class Home {
   /** Bring it in from outside: it rolls to the turntable by itself. */
   arrive(): void {
     this.painted.scene.add(this.car.group);
-    this.driving = false;
+    this.driving = this.quick = false;
     this.up = 1;
     this.opens = true;
     this.yaw = this.aim = Math.PI;
@@ -378,7 +388,7 @@ export class Home {
   }
   /** Is it standing square to the open door, ready to go? */
   get ready(): boolean {
-    return this.up > 0.97 && Math.abs(Math.sin(this.yaw / 2)) < 0.02;
+    return this.up > (this.quick ? HIGH_ENOUGH : 0.97) && Math.abs(Math.sin(this.yaw / 2)) < (this.quick ? 0.04 : 0.02);
   }
   /** Give the driver the car. */
   take(): void {
@@ -387,10 +397,11 @@ export class Home {
     this.looks.panels?.shut();
     this.yaw = this.aim = 0;
     this.stand();
+    if (this.quick) this.drive.speed = LET_GO_AT;
   }
   /** Back on the turntable, where it stood. */
   putBack(): void {
-    this.driving = this.opens = false;
+    this.driving = this.opens = this.quick = false;
     this.rolling = null;
     this.yaw = this.drive.heading;
     this.aim = this.rests;
@@ -434,10 +445,10 @@ export class Home {
     } else {
       let turn = this.aim - this.yaw;
       turn = Math.atan2(Math.sin(turn), Math.cos(turn));
-      this.yaw += turn * (1 - Math.exp(-dt * 4));
+      this.yaw += turn * (1 - Math.exp(-dt * (this.quick ? WHIRLS : TURNS)));
       this.stand();
     }
-    this.up = Math.min(1, Math.max(0, this.up + (this.opens ? dt : -dt) / ROLLS_UP));
+    this.up = Math.min(1, Math.max(0, this.up + (this.opens ? dt : -dt) / (this.quick ? FLIES_UP : ROLLS_UP)));
     const up = this.up * this.up * (3 - 2 * this.up);
     this.leaf.position.set(0, up * (DOOR.top - 0.06), DOOR.z - 0.02);
     for (const mesh of this.murals) mesh.position.set((DOOR.left + DOOR.right) / 2, DOOR.top / 2 + this.leaf.position.y, DOOR.z - 0.01);

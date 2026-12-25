@@ -13,20 +13,22 @@ import { computerFrom } from '../garage/skin';
 import { BARE as carBare, LEVEL, LOOK_NAMES, LOOKS, STANCE, STANDS, type LookName, type StanceName, type Wears } from '../car/wardrobe';
 import { ERRANDS, errandJob, type Errand } from '../garage/errands';
 import { faceOf } from '../garage/faces';
-import { decorNamed, DECOR, fits, fittedFrom, HEAT, JOBS, KEEPSAKE_WHOLE, kindNamed, KINDS, yen, type DecorName, type Fitted, type Job, type JobName, type KindName } from '../garage/goods';
+import { decorNamed, DECOR, fits, fittedFrom, HEAT, KEEPSAKE_WHOLE, kindNamed, KINDS, yen, type DecorName, type Fitted, type Job, type KindName } from '../garage/goods';
 import { PART_FOCUS, shelfFocus, wholeCar, type Focus } from '../garage/focus';
 import { Home, type View } from '../garage/home';
 import { DOOR, PICTURE, placeOf, PLACES, SPOT_NAMES, SPOTS, type PlaceName, type SpotName } from '../garage/place';
 import { Load } from '../garage/load';
 import type { Pin } from '../garage/pins';
 import { Pointer } from '../garage/pointer';
-import { Road } from '../garage/road';
+import type { Road } from '../garage/road';
 import { garageView } from '../garage/room';
 import { fresh, owns, readSave, writeSave, type CarSave, type Save } from '../garage/save';
 import { basket, fitting, GROUPS, kitOf, PART_PINS, POSES, shelvesOf, wearKit, wornLines, type GroupName, type Shelf } from '../garage/shop';
 import { Studio } from '../garage/studio';
 import { bars, DIALS, dialNamed, OWN_SETUPS, PRESETS, setUp, tidy } from '../garage/tuning';
 import { Turbo } from '../garage/turbo';
+import { SPARE, Way } from '../garage/way';
+import { OLD_TOWN, WORK } from '../garage/work';
 import { clock, paysFor, Ui, type Panel, type RoadView, type Showing, type Side } from '../garage/ui';
 import { Input, wantsTouch, type DriveInput } from '../input';
 import { developPicture } from '../look/daylight';
@@ -39,8 +41,12 @@ const INDOORS: Look = { ...STORYBOOK_DAY, colour: 0.98, contrast: 0.16 };
 
 /**
  * The garage: `?garage`. Home in present-day Japan, and the loop that starts and ends there: take a job on the
- * computer, drive out through the roller door and find yourself under the red gate on the pass, bring the load to the
- * town's gate, come back up through the red gate, be paid, and spend it on the car and the room (docs/garage.md).
+ * computer, drive out through the roller door and find yourself under the red gate, fetch the load and bring it where it
+ * goes, stop under the red gate again, be paid, and spend it on the car and the room (docs/garage.md).
+ *
+ * Out of the door lies the valley (garage/way.ts), which is made while the car is still being looked at. With
+ * `&world=town` it is the town of before, with its people, their errands and the watch (garage/road.ts): it waits there
+ * until the people are built properly.
  *
  * This file only joins the pieces: the room (garage/home.ts), the road (garage/road.ts), what a delivery is worth
  * (garage/delivery.ts), the page (garage/ui.ts), the tables (garage/goods.ts) and what is remembered (garage/save.ts).
@@ -148,6 +154,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
   };
 
   const hint = (): string => {
+    if (mode === 'leaving' && !OLD_TOWN) return way!.ready ? '' : 'The road is being cleared';
     if (mode === 'leaving') return home.ready || home.driving ? (wantsTouch() ? 'Door is up. Hold GAS, and out.' : 'Door is up. Hold the up arrow, and out.') : 'Turning her round';
     if (mode === 'road' || save.job || s.panel) return '';
     return Object.keys(save.done).length ? '' : 'There is work on the computer. Tap Computer.';
@@ -198,12 +205,13 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     document.body.classList.toggle('at-home', mode === 'home' || (mode === 'leaving' && !home.driving) || (mode === 'road' && !!s.panel));
     ui.show(mode, save, s, hint());
     ui.pins.set(pins());
-    if (mode !== 'road') load.show(!!job()?.load);
+    // (In the valley a load waits where it comes from: nothing is on the roof at home.)
+    if (mode !== 'road') load.show(OLD_TOWN && !!job()?.load);
     const free = ui.free();
     road?.cover(innerWidth - free.right, innerHeight - free.bottom);
     if (mode !== 'road' || s.panel) pointer.hide();
     home.furnish({ ...mine().fitted, ...s.picks.parts }, { ...save.hung, ...s.picks.hung });
-    home.say(save.job ? ['Loaded', JOBS.find((j) => j.name === save.job)!.tag] : [`${JOBS.length} jobs`, 'new'], WALLS[save.wall].dab);
+    home.say(save.job ? [OLD_TOWN ? 'Loaded' : 'Taken', WORK.find((j) => j.name === save.job)!.tag] : [`${WORK.length} jobs`, 'new'], WALLS[save.wall].dab);
     const view: View = mode === 'leaving' ? 'leave' : on ? { car: on.at, wide: on.wide * (s.fit ? 0.9 : 1) } : s.panel === 'computer' ? 'screen' : s.panel === 'room' && s.place ? { spot: s.spot } : s.panel === 'note' ? 'car' : 'all';
     // (What is chosen for a place is looked at below the price tag, and not behind it.)
     home.look(view, typeof view === 'object' && 'spot' in view ? { ...free, top: free.top + 46 } : free, at_once);
@@ -227,8 +235,11 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
 
   // ---- Changing places in the dark.
   let fade: { t: number; way: 1 | -1; then: () => void } | null = null;
-  const FADE = 0.22;
-  const through = (then: () => void) => (fade ??= { t: 0, way: 1, then });
+  const FADE = OLD_TOWN ? 0.22 : 0.13;
+  const through = (then: () => void) => {
+    // (Asked for while the last one is still getting light again, it gets dark again from there.)
+    if (!fade || fade.way < 0) fade = { t: fade?.t ?? 0, way: 1, then };
+  };
 
   const openRoad = async (): Promise<Road | null> => {
     if (road) return road;
@@ -237,6 +248,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     // (Let the words be drawn before the seconds of building.)
     await new Promise((done) => setTimeout(done, 60));
     try {
+      const { Road } = await import('../garage/road');
       road = await Road.build(car, looks, load, { light, easy: s.easy, people: asks.has('people') ? Number(asks.get('people')) : null, standIns: asks.has('standins'), errands: save.errands });
       road.setWithin(room);
       road.resize();
@@ -248,7 +260,39 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     busy = false;
     return road;
   };
-  const job = () => JOBS.find((j) => j.name === save.job) ?? null;
+  /** The way into the valley: what is made of it, and by whom it is made, is there from the start. */
+  const sharp = light ? 0.5 : 0.75;
+  const way = OLD_TOWN
+    ? null
+    : new Way({
+        renderer, input, car, light, easy: s.easy, spins: s.spins,
+        view: { width: Math.round(PICTURE.width * sharp), height: Math.round((PICTURE.width * sharp * room.height) / room.width) },
+        late: () => late(),
+        home: () => goHome(),
+        setUp: () => void act('open', 'ecu'),
+        purse: () => `${yen(save.money)}${save.owed ? `  +${yen(save.owed.pay)}` : ''}`,
+        hand(job) {
+          save.job = job?.name ?? null;
+          writeSave(save);
+        },
+        paid(sum, { name, title }, mark) {
+          const about = WORK.find((j) => j.name === name)!;
+          const keepsake = mark < 2 && !save.done[name] ? about.keepsake : null;
+          if (mark < 2) save.done[name] = (save.done[name] ?? 0) + 1;
+          if (sum > (save.best[name] ?? 0)) save.best[name] = sum;
+          save.trips++;
+          if (sum) pocket(sum, title.charAt(0).toLowerCase() + title.slice(1), keepsake);
+          writeSave(save);
+        },
+      });
+  /** Whether it is evening where the job in hand is done. */
+  const late = () => (job()?.hour ?? 'day') !== 'day';
+  /** The door goes up, onto the valley: it is there. */
+  const opensNow = () => {
+    home.setOutside(way!.throughTheDoor());
+    home.opens = true;
+  };
+  const job = () => WORK.find((j) => j.name === save.job) ?? null;
 
   const leave = async () => {
     if (busy || mode !== 'home') return;
@@ -256,6 +300,25 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     s.leaving = false;
     byHand = {};
     takeOff();
+    if (way) {
+      // The car turns to the door at once, whatever is still to be made behind it.
+      mode = 'leaving';
+      home.quick = true;
+      home.aim = 0;
+      home.drive.fit(driven().tune, driven().nitro);
+      input.nitrous = !!driven().nitro;
+      input.rest();
+      load.show(false);
+      if (way.ready) opensNow();
+      else {
+        void way.open().then(() => {
+          if (mode !== 'leaving' || !way.failed) return;
+          act('stay');
+          ui.say('The road would not open', false, 4);
+        });
+      }
+      return paint();
+    }
     const out = await openRoad();
     if (!out) return paint();
     mode = 'leaving';
@@ -263,7 +326,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     home.setOutside(out.throughTheDoor(renderer, job(), Math.round(PICTURE.width * scale), Math.round((PICTURE.width * scale * room.height) / room.width)));
     size.set(0, 0);
     grade.set(INDOORS, INDOORS, 0);
-    load.show(!!job()?.load);
+    load.show(OLD_TOWN && !!job()?.load);
     home.aim = 0;
     home.opens = true;
     home.drive.fit(driven().tune, driven().nitro);
@@ -292,9 +355,12 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
   };
   const goHome = () =>
     through(() => {
-      // (The road is left before the fines are paid: leaving it finishes a catch that was under way, and that fine is paid with the rest.)
-      road!.leave();
-      payFines();
+      if (way) way.leave();
+      else {
+        // (The road is left before the fines are paid: leaving it finishes a catch that was under way, and that fine is paid with the rest.)
+        road!.leave();
+        payFines();
+      }
       grade.set(INDOORS, INDOORS, 0);
       mode = 'home';
       fineness(true);
@@ -371,8 +437,9 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
   /** One step back out, from wherever the page is. */
   const back = () => {
     if (mode === 'road') {
-      if (s.panel === 'ecu') road?.retune(driven());
+      if (s.panel === 'ecu') road?.retune(driven()), way?.fit(driven());
       s.panel = null;
+      way?.valley?.hud(true);
     } else if (s.panel === 'ecu') s.panel = 'car';
     else if (s.panel === 'stance') s.panel = 'car';
     else if (s.panel === 'pay') s.panel = s.leaving ? null : fromRoom ? 'room' : 'car';
@@ -389,16 +456,17 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
       if (s.fit) return;
       // ('jobs' is the computer with its job board open.)
       s.panel = (with_ === 'jobs' ? 'computer' : with_) as Panel;
+      if (mode === 'road') way?.valley?.hud(false);
       if (s.panel === 'computer') (s.app = with_ === 'jobs' ? 'work' : null), (s.peek = null);
       if (with_ === 'car') s.group = s.kind = null;
       if (with_ === 'room') s.place = null;
     } else if (what === 'back') back();
     else if (what === 'close') s.panel = s.note = null;
     else if (what === 'job') {
-      save.job = save.job === with_ ? null : (with_ as JobName);
+      save.job = save.job === with_ ? null : (WORK.find((j) => j.name === with_)?.name ?? null);
       if (save.job) {
         s.panel = null;
-        ui.say(`${job()!.load || job()!.title}: ${job()!.load ? 'loaded' : 'taken'}`, true, 2.2);
+        ui.say(`${job()!.load || job()!.title}: ${OLD_TOWN && job()!.load ? 'loaded' : 'taken'}`, true, 2.2);
       }
     } else if (what === 'swing') {
       // A door, the bonnet or the boot, opened or shut by hand; 'doors' is both, 'all' is everything that opens.
@@ -417,7 +485,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
         if (save.finds.at !== save.trips) save.finds = { at: save.trips, names: newFinds(save, (n) => art.decor.has(n)) };
         save.seen = save.trips;
       }
-    } else if (what === 'peek') s.peek = JOBS.find((j) => j.name === with_)?.name as JobName;
+    } else if (what === 'peek') s.peek = WORK.find((j) => j.name === with_)?.name ?? null;
     else if (what === 'wall') {
       if (isWall(with_)) save.wall = with_;
     } else if (what === 'find') {
@@ -491,7 +559,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
       setHandling(home.drive, with_ as Handling);
       s.easy = home.drive.easy;
       s.spins = home.drive.spins;
-      if (road) [road.drive.easy, road.drive.spins] = [s.easy, s.spins];
+      for (const out of [road, way?.valley]) if (out) [out.drive.easy, out.drive.spins] = [s.easy, s.spins];
     } else if (what === 'dial' || what === 'stance') {
       // (Under the thumb: nothing is drawn again but what it changes. It is kept when the thumb lets go.)
       const [name, to] = with_.split(':');
@@ -717,7 +785,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     if (j.slide) rows.push([`${delivery.slides} clean slide${delivery.slides === 1 ? '' : 's'}`, yen(slides)]);
     let keepsake: DecorName | null = null;
     if (!errand) {
-      const name = j.name as JobName;
+      const { name } = j;
       keepsake = well && !save.done[name] ? j.keepsake : null;
       if (well) save.done[name] = (save.done[name] ?? 0) + 1;
       if (sum > (save.best[name] ?? 0)) save.best[name] = sum;
@@ -743,8 +811,10 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
   let manual = false;
   /** For checking: something other than a hand that says what is asked of the car. */
   let pilot: (() => DriveInput) | null = null;
-  const frame = (dt: number, draws = true) => {
-    if (size.x !== innerWidth || size.y !== innerHeight) {
+  const frame = (dt: number, draws = true, between?: number) => {
+    const out = mode === 'road' ? way?.valley : null;
+    // (The valley sees to its own picture's size.)
+    if ((!out || s.panel) && (size.x !== innerWidth || size.y !== innerHeight)) {
       size.set(innerWidth, innerHeight);
       renderer.setSize(innerWidth, innerHeight, false);
       home.resize();
@@ -754,11 +824,18 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     ui.step(dt);
     // (Out in the valley, and not over a paper that is being read.)
     if (mode === 'road' && road && !s.panel) dial.show(road.drive);
-    else dial.hide();
+    else if (!out) dial.hide();
     looks.panels?.step(dt);
     if (mode === 'home' && draws && !home.arriving) snap();
     if (mode === 'home' && (s.panel === 'car' || s.panel === 'pay') && draws) develop();
-    if (mode === 'road' && road && s.panel === 'ecu') {
+    if (out && s.panel) {
+      // (The valley waits while the ECU is open.)
+      if (draws) out.draw();
+    } else if (out) {
+      const asked = pilot?.() ?? input.read();
+      if (between === undefined) out.frame(dt, draws, asked);
+      else out.tick(between, asked);
+    } else if (mode === 'road' && road && s.panel === 'ecu') {
       // (The road waits while the ECU is open.)
       if (draws) road.draw(renderer);
     } else if (mode === 'road' && road) {
@@ -808,7 +885,10 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
       if (draws) road.draw(renderer);
     } else {
       const was = { ready: home.ready, arriving: home.arriving };
-      const asked = mode === 'leaving' && home.driving ? (pilot?.() ?? input.read()) : null;
+      let asked = mode === 'leaving' && home.driving ? (pilot?.() ?? input.read()) : null;
+      // (It drives itself out of the door, unless he does.)
+      if (asked && way && !asked.throttle && !asked.brake && !asked.handbrake) asked = { ...asked, throttle: 1 };
+      if (mode === 'leaving' && way?.ready && !home.opens && !home.driving) opensNow(), paint();
       stepFit(dt);
       home.step(dt, asked, driven().roll);
       if (mode === 'leaving' && !home.driving && home.ready) {
@@ -817,7 +897,18 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
         paint();
       } else if (home.ready !== was.ready && mode === 'leaving') paint();
       if (was.arriving && !home.arriving) payday();
-      if (home.gone && !fade && road) {
+      if (home.gone && !fade && way) {
+        const { x, speed, steer } = home.drive;
+        through(() => {
+          mode = 'road';
+          home.driving = home.opens = home.quick = false;
+          const { drive } = way.valley!;
+          [drive.easy, drive.spins] = [s.easy, s.spins];
+          way.enter(driven(), save.job, late(), x - (DOOR.left + DOOR.right) / 2, speed, steer);
+          paint();
+          if (!save.job) ui.say('The valley is open', false, 2);
+        });
+      } else if (home.gone && !fade && road) {
         const { x, speed, steer } = home.drive;
         through(() => {
           mode = 'road';
@@ -862,10 +953,24 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
   const tick = (now: number) => {
     if (last < 0) last = now;
     const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+    const was = last;
     last = now;
-    if (!manual && !busy) frame(dt);
+    if (!manual && !busy) frame(dt, true, now - was);
     requestAnimationFrame(tick);
   };
+  // What is made of the valley behind the garage is made before the garage is drawn, frame by frame: some of it is drawn
+  // small in a corner of the picture, and must be covered again before anybody sees it (valley/ready.ts).
+  const make = () => {
+    requestAnimationFrame(make);
+    if (mode === 'road') return;
+    const spare = mode === 'leaving' && !way!.ready ? SPARE.going : thumb || holding || wanted.length ? SPARE.busy : screened > 0.8 ? SPARE.covered : SPARE.rest;
+    way!.give(spare);
+  };
+  if (way) {
+    requestAnimationFrame(make);
+    // (The garage is seen first, and answers the first finger.)
+    setTimeout(() => void way.open(), asks.has('late') ? 1e9 : 400);
+  }
   requestAnimationFrame(tick);
 
   (window as unknown as Record<string, unknown>).__LAB__ = {
@@ -884,7 +989,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
       return road;
     },
     get drive() {
-      return mode === 'road' ? road!.drive : home.drive;
+      return mode === 'road' ? (road ?? way!.valley!).drive : home.drive;
     },
     act,
     pilot: (by: typeof pilot) => (pilot = by),
@@ -928,8 +1033,13 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
       other: road?.delivery.other,
       handed: road?.handed,
       place: road?.place && { x: +road.place.x.toFixed(1), z: +road.place.z.toFixed(1) },
-      speed: +(mode === 'road' ? road!.drive : home.drive).speed.toFixed(1),
+      speed: +(mode === 'road' ? (road ?? way!.valley!).drive : home.drive).speed.toFixed(1),
     }),
+    /** The way into the valley, and the valley once it is made. */
+    way,
+    get valley() {
+      return way?.valley ?? null;
+    },
     /** The world the road is (src/world/world.ts), once the door has been up: for run files, as the town's own page gives it. */
     get world() {
       return road?.world ?? null;

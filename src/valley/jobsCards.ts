@@ -2,6 +2,7 @@ import dela from '../garage/fonts/dela-gothic-one-400.woff2?inline';
 import zen from '../garage/fonts/zen-maru-gothic-500.woff2?inline';
 import zenBlack from '../garage/fonts/zen-maru-gothic-900.woff2?inline';
 import { yen } from '../garage/goods';
+import { clock } from './clock';
 import { figureOf, time, WAYS, type Bests } from './jobsBest';
 import { desk } from './jobsDesk';
 import { BELL, KETTLE, SHARES, VALLEY_JOBS, type ValleyJob, type ValleyJobName } from './jobsList';
@@ -16,6 +17,8 @@ import { BELL, KETTLE, SHARES, VALLEY_JOBS, type ValleyJob, type ValleyJobName }
  * another thing than what stands there.
  */
 export interface CardsAsks {
+  /** The box on the page that all of this is put into. */
+  page: HTMLElement;
   take(job: ValleyJobName): void;
   giveUp(): void;
   /** The line was pressed: the list, please. */
@@ -41,7 +44,7 @@ export interface Finished {
 /** The kite's paper and disc for each kind (garage/kite.ts), as a small square mark. */
 const SIGIL: Record<ValleyJob['kind'], [string, string]> = { careful: ['#f4ead2', '#4f7a45'], sideways: ['#f4ead2', '#2f4f8f'], clock: ['#b5301f', '#f0a030'], trouble: ['#231a16', '#f4ead2'] };
 const sigil = (kind: ValleyJob['kind']) => `<i class="sigil" style="background:radial-gradient(circle at 50% 50%, ${SIGIL[kind][1]} 0 34%, ${SIGIL[kind][0]} 37%)"></i>`;
-export const clock = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+export { clock };
 const pips = (got: number) => `<span class="pips" role="img" aria-label="${got} of 3">${[1, 2, 3].map((k) => `<i class="${k <= got ? 'on' : ''}"></i>`).join('')}</span>`;
 
 /** What a mark asks for, in a few words. */
@@ -193,7 +196,7 @@ export function makeCards(asks: CardsAsks): Cards {
   again.textContent = 'Begin again';
   again.addEventListener('click', () => under && asks.take(under.name));
   hang.append(line, again, news);
-  document.body.append(sheet, hang);
+  asks.page.append(sheet, hang);
 
   let open = false;
   let showing: { bests: Bests; on: ValleyJobName | null } | null = null;
@@ -271,7 +274,7 @@ export function makeCards(asks: CardsAsks): Cards {
   });
   // (Before the car hears of it: a card has the keys while it is open.)
   addEventListener('keydown', (e) => {
-    if (!open || e.repeat) return;
+    if (!open || e.repeat || desk.away) return;
     if (e.code === 'Escape') shut();
     else if (e.code === 'Enter') sheet.querySelector<HTMLElement>('.main')?.click();
     else return;

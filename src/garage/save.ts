@@ -2,8 +2,9 @@ import { CARS, type CarName } from '../car/cars';
 import { BARE, isFree, LEVEL, LOOK_NAMES, LOOKS, optionNamed, STANCE, STANCE_NAMES, type LookName, type Stance, type Wears } from '../car/wardrobe';
 import { isWall, type WallName } from './computer';
 import { ERRANDS } from './errands';
+import { EVER, WORK } from './work';
 import { GAMES, type GameName } from './games';
-import { DECOR, decorNamed, fits, JOBS, KINDS, type DecorName, type Hung, type JobName, type Stages } from './goods';
+import { DECOR, decorNamed, fits, KINDS, type DecorName, type Hung, type Stages } from './goods';
 import { SPOT_NAMES } from './place';
 import { OWN_SETUPS, tidy, type Dials } from './tuning';
 
@@ -26,10 +27,10 @@ export interface Save {
   /** Earned out in the valley and not yet brought home: what is in his pocket, who it is from, and anything given with it. */
   owed: { pay: number; words: string; keepsake: DecorName | null } | null;
   /** The job that has been taken. */
-  job: JobName | null;
+  job: string | null;
   /** How many times each of the computer's jobs has been done well, and the most each has paid. */
-  done: Partial<Record<JobName, number>>;
-  best: Partial<Record<JobName, number>>;
+  done: Partial<Record<string, number>>;
+  best: Partial<Record<string, number>>;
   /** How many times each errand found in the street has been delivered (errands.ts). */
   errands: Record<string, number>;
   /** The car on the turntable, and every car that has been bought. */
@@ -76,9 +77,9 @@ export function readSave(): Save {
   if (!from) return save;
   if ('money' in from) save.money = sum(from.money);
   if (isObject(from.owed) && sum(from.owed.pay)) save.owed = { pay: sum(from.owed.pay), words: String(from.owed.words ?? ''), keepsake: decorNamed(from.owed.keepsake as string)?.name ?? null };
-  save.job = (JOBS.find((j) => j.name === from.job)?.name as JobName | undefined) ?? null;
-  if (isObject(from.done)) for (const job of JOBS) if (sum(from.done[job.name])) save.done[job.name as JobName] = sum(from.done[job.name]);
-  if (isObject(from.best)) for (const job of JOBS) if (sum(from.best[job.name])) save.best[job.name as JobName] = sum(from.best[job.name]);
+  save.job = WORK.find((j) => j.name === from.job)?.name ?? null;
+  if (isObject(from.done)) for (const name of EVER) if (sum(from.done[name])) save.done[name] = sum(from.done[name]);
+  if (isObject(from.best)) for (const name of EVER) if (sum(from.best[name])) save.best[name] = sum(from.best[name]);
   if (isObject(from.errands)) for (const errand of ERRANDS) if (sum(from.errands[errand.name])) save.errands[errand.name] = sum(from.errands[errand.name]);
   if (Array.isArray(from.decor)) save.decor = DECOR.map((d) => d.name).filter((name) => (from.decor as unknown[]).includes(name));
   if (isObject(from.hung)) {
@@ -95,7 +96,7 @@ export function readSave(): Save {
     }
   }
   // (A save from before the computer was one has no count of loads: it is made up from what was counted.)
-  save.trips = 'trips' in from ? sum(from.trips) : [...Object.values(save.done), ...Object.values(save.errands)].reduce((a, b) => a + (b ?? 0), 0);
+  save.trips = 'trips' in from ? sum(from.trips) : [...Object.values(save.done), ...Object.values(save.errands)].reduce((a: number, b) => a + (b ?? 0), 0);
   if ('seen' in from) save.seen = typeof from.seen === 'number' ? from.seen : -1;
   if (isObject(from.finds) && Array.isArray(from.finds.names)) save.finds = { at: sum(from.finds.at), names: DECOR.filter((d) => d.price && (from.finds as { names: unknown[] }).names.includes(d.name)).map((d) => d.name) };
   if (isObject(from.games)) for (const game of Object.keys(GAMES) as GameName[]) if (sum(from.games[game])) save.games[game] = sum(from.games[game]);

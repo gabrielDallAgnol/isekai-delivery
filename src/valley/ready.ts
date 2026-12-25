@@ -1,0 +1,120 @@
+import * as THREE from 'three';
+import type { Pace } from './pace';
+
+/**
+ * Everything of a world handed to the graphics chip before it is first seen: its pictures, its shaders, its shapes. Each
+ * of these stops the page when it is met for the first time, on a phone for a tenth of a second or more. Here each is met
+ * by itself, and between two the page may draw.
+ */
+export interface ReadyAsks {
+  renderer: THREE.WebGLRenderer;
+  scene: THREE.Scene;
+  camera: THREE.PerspectiveCamera;
+  /** The car may stand in another scene meanwhile: it is borrowed for a moment, and put back. */
+  car: THREE.Object3D;
+  pace: Pace;
+  /** Do this at an hour (0 the day, 1 the evening), and put the hour back. */
+  evening(hour: number, then: () => void): void;
+  /** Draw the world as the page does, with all that is laid over the picture. */
+  finish(): void;
+  /** Something else than the page that the world will be drawn on: shaders are made for the one or for the other. */
+  other?: THREE.WebGLRenderTarget;
+}
+
+/** The layer on which the one thing is that is being drawn now. */
+const ALONE = 31;
+/** How large it is drawn, in the page's points: it only has to be drawn at all. */
+const SMALL = 48;
+
+export async function makeReady({ renderer, scene, camera, car, pace, evening, finish, other }: ReadyAsks): Promise<void> {
+  const rest = async (who: string) => {
+    if (pace.due) await pace.rest();
+    pace.who = who;
+  };
+  const meshes: THREE.Mesh[] = [];
+  const lend = (then: () => void) => {
+    const stood = car.parent;
+    const { visible } = car;
+    scene.add(car);
+    car.visible = true;
+    then();
+    car.visible = visible;
+    if (stood && stood !== scene) stood.add(car);
+    else if (!stood) scene.remove(car);
+  };
+  lend(() => scene.traverse((o) => void ((o as THREE.Mesh).isMesh && meshes.push(o as THREE.Mesh))));
+
+  // ---- The pictures.
+  const pictures = new Set<THREE.Texture>();
+  const paints = new Map<string, THREE.Mesh>();
+  for (const mesh of meshes)
+    for (const paint of [mesh.material].flat() as THREE.Material[]) {
+      const { uniforms } = paint as THREE.ShaderMaterial;
+      for (const value of [...Object.values(paint), ...Object.values(uniforms ?? {}).map((u) => u.value)]) {
+        const picture = value as THREE.Texture & { isRenderTargetTexture?: boolean; isFramebufferTexture?: boolean };
+        if (picture?.isTexture && picture.image && !picture.isRenderTargetTexture && !picture.isFramebufferTexture) pictures.add(picture);
+      }
+      paints.set([paint.uuid, (mesh as THREE.InstancedMesh).isInstancedMesh, mesh.receiveShadow, Object.keys(mesh.geometry.attributes)].join(), mesh);
+    }
+  for (const picture of pictures) {
+    await rest('a picture handed over');
+    renderer.initTexture(picture);
+  }
+
+  // ---- The shaders: asked for one by one, and made all together, by the browser, beside the page.
+  const coming: Array<Promise<unknown>> = [];
+  for (const mesh of paints.values()) {
+    await rest('a shader asked for');
+    lend(() => coming.push(renderer.compileAsync(mesh, camera, scene)));
+    if (!other || mesh.parent === car || car.getObjectById(mesh.id)) continue;
+    await rest('a shader asked for');
+    renderer.setRenderTarget(other);
+    coming.push(renderer.compileAsync(mesh, camera, scene));
+    renderer.setRenderTarget(null);
+  }
+  await Promise.all(coming);
+  pace.fresh();
+
+  // ---- Everything drawn once by itself, its shadow with it. (From here on the picture on the page is drawn on, so it has to
+  // be this page's turn: `rest` is only over at the start of a frame, before the page has drawn its own.)
+  scene.traverse((o) => void ((o as THREE.Light).isLight && o.layers.enable(ALONE)));
+  const view = new THREE.Vector4();
+  const cut = new THREE.Vector4();
+  const inCorner = (then: () => void) => {
+    renderer.getViewport(view);
+    renderer.getScissor(cut);
+    const was = renderer.getScissorTest();
+    renderer.setViewport(0, 0, SMALL, SMALL);
+    renderer.setScissor(0, 0, SMALL, SMALL);
+    renderer.setScissorTest(true);
+    then();
+    renderer.setViewport(view);
+    renderer.setScissor(cut);
+    renderer.setScissorTest(was);
+  };
+  const alone = (mesh: THREE.InstancedMesh) => {
+    const { visible, frustumCulled, count, onBeforeShadow, onAfterShadow } = mesh;
+    const hidden: THREE.Object3D[] = [];
+    for (let up = mesh.parent; up; up = up.parent) if (!up.visible) hidden.push(up), (up.visible = true);
+    Object.assign(mesh, { visible: true, frustumCulled: false, onBeforeShadow() {}, onAfterShadow() {} }, mesh.isInstancedMesh ? { count: Math.max(1, count) } : null);
+    mesh.layers.enable(ALONE);
+    const { mask } = camera.layers;
+    camera.layers.set(ALONE);
+    renderer.render(scene, camera);
+    camera.layers.mask = mask;
+    mesh.layers.disable(ALONE);
+    Object.assign(mesh, { visible, frustumCulled, onBeforeShadow, onAfterShadow }, mesh.isInstancedMesh ? { count } : null);
+    for (const up of hidden) up.visible = false;
+  };
+  if (pace.limited) await pace.rest();
+  for (const mesh of meshes) {
+    await rest('a thing drawn once');
+    lend(() => evening(0, () => inCorner(() => alone(mesh as THREE.InstancedMesh))));
+  }
+  for (const hour of [1, 0]) {
+    if (pace.limited) await pace.rest();
+    pace.who = 'the whole picture drawn once';
+    lend(() => evening(hour, () => inCorner(finish)));
+  }
+  void pace.due;
+}
