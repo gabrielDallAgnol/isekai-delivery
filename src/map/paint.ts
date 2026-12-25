@@ -1,4 +1,4 @@
-import { HILLS, ISLAND, KEEP, RIVERS, SIGHTS, SQUARES, VALLEY, WAYS, coastAt, coastLine, districtAt, lineOf, smooth, type Spot } from './valley';
+import { HILLS, ISLAND, KEEP, LAKES, RIVERS, SIGHTS, SQUARES, VALLEY, WAYS, coastAt, coastLine, districtAt, lineOf, smooth, type Spot } from './valley';
 
 /**
  * The land of the map, painted: paper, sea, hills, woods, fields and rivers, in the manner of an old picture map that
@@ -112,9 +112,9 @@ const TILE = '#59677a';
 const THATCH = '#a98a58';
 const INN = '#7a5d4b';
 const STREETS: Array<[string, number, number, number, string]> = [
-  ['The headland road', 0, 0.5, 0.45, '#6f7f86'], ['Steam Street', 0, 1, 0.9, INN], ['The springs ring', 0, 0.9, 0.45, INN], ['The terrace sweep', 0.12, 0.42, 0.45, THATCH], ['Through the open barns', 0.1, 0.8, 0.5, THATCH],
-  ['The gate road', 0.5, 1, 0.3, INN], ['The west highway', 0.35, 0.95, 0.3, THATCH], ['The east highway', 0.35, 0.95, 0.35, THATCH], ['The river road', 0.03, 0.97, 0.4, THATCH], ['The great avenue', 0, 0.2, 0.95, TILE],
-  ['The mill road', 0.25, 0.75, 0.5, THATCH], ['The salt road', 0.1, 0.9, 0.3, THATCH], ['The west fields road', 0.1, 0.9, 0.12, THATCH], ['The east fields road', 0.1, 0.9, 0.14, THATCH],
+  ['The headland road', 0.02, 0.4, 0.45, '#6f7f86'], ['Steam Street', 0, 1, 0.9, INN], ['The springs ring', 0, 0.9, 0.45, INN], ['The terrace sweep', 0.12, 0.42, 0.45, THATCH], ['Through the open barns', 0.1, 0.8, 0.5, THATCH],
+  ['The gate road', 0.5, 1, 0.3, INN], ['The west highway', 0.6, 0.85, 0.4, THATCH], ['The east highway', 0.35, 0.9, 0.3, THATCH], ['The river road', 0.3, 0.7, 0.35, THATCH], ['The great avenue', 0, 0.2, 0.95, TILE],
+  ['The west fields road', 0.42, 0.56, 0.5, THATCH],
 ];
 /** Whether a place is inside this ring. */
 function within(ring: Spot[], x: number, z: number): boolean {
@@ -176,7 +176,7 @@ export function paintLand(size: number, guide = false): HTMLCanvasElement {
   g.fillRect(VALLEY.x0, VALLEY.z0, VALLEY.size, VALLEY.size);
 
   // ---- The ground's colour: each district its own, run softly into the next.
-  const cells = 30;
+  const cells = 45;
   const wash = Object.assign(document.createElement('canvas'), { width: cells, height: cells });
   const w = wash.getContext('2d')!;
   for (let i = 0; i < cells; i++) {
@@ -189,7 +189,7 @@ export function paintLand(size: number, guide = false): HTMLCanvasElement {
   g.imageSmoothingQuality = 'high';
   g.drawImage(wash, VALLEY.x0, VALLEY.z0, VALLEY.size, VALLEY.size);
   g.globalAlpha = 1;
-  for (let i = 0; i < 900; i++) {
+  for (let i = 0; i < 1900; i++) {
     g.fillStyle = roll() < 0.5 ? 'rgba(120,140,70,.06)' : 'rgba(250,240,200,.10)';
     g.beginPath();
     g.ellipse(VALLEY.x0 + roll() * VALLEY.size, VALLEY.z0 + roll() * VALLEY.size, 30 + roll() * 110, 16 + roll() * 40, 0, 0, 7);
@@ -218,6 +218,49 @@ export function paintLand(size: number, guide = false): HTMLCanvasElement {
       g.stroke();
     }
   };
+  for (const lake of LAKES) {
+    const ring = smooth([...lake.ring, lake.ring[0]], true);
+    g.beginPath();
+    trace(g, ring);
+    g.closePath();
+    g.strokeStyle = 'rgba(51,38,31,.7)';
+    g.lineWidth = 8;
+    g.stroke();
+    g.fillStyle = '#8cc0c6';
+    g.fill();
+    // The mountain, upside down in it.
+    g.save();
+    g.clip();
+    const far = SIGHTS.find((s) => s.name === 'snow_mountain')!.x;
+    g.fillStyle = 'rgba(84,118,158,.55)';
+    g.beginPath();
+    g.moveTo(far - 330, -1140);
+    g.quadraticCurveTo(far - 90, -1090, far - 36, -960);
+    g.lineTo(far + 36, -960);
+    g.quadraticCurveTo(far + 90, -1090, far + 330, -1140);
+    g.fill();
+    g.fillStyle = 'rgba(250,250,244,.8)';
+    g.beginPath();
+    g.moveTo(far - 62, -1010);
+    g.lineTo(far - 36, -955);
+    g.lineTo(far + 36, -955);
+    g.lineTo(far + 62, -1010);
+    g.lineTo(far + 26, -990);
+    g.lineTo(far, -1014);
+    g.lineTo(far - 26, -990);
+    g.fill();
+    g.strokeStyle = 'rgba(244,246,232,.6)';
+    g.lineWidth = 3;
+    for (let z = -1100; z < -930; z += 24) {
+      g.beginPath();
+      g.moveTo(far - 260 + (z % 7) * 14, z);
+      g.lineTo(far - 90 + (z % 5) * 20, z);
+      g.moveTo(far + 80 + (z % 6) * 12, z + 9);
+      g.lineTo(far + 230 + (z % 4) * 16, z + 9);
+      g.stroke();
+    }
+    g.restore();
+  }
   for (const river of RIVERS) wet(smooth(river.through), river.width);
   const round = (r: number) => Array.from({ length: 73 }, (_, i) => ({ x: KEEP.x + Math.cos((i * Math.PI) / 36) * r, z: KEEP.z + Math.sin((i * Math.PI) / 36) * r }));
   g.fillStyle = '#b9c48a';
@@ -298,11 +341,11 @@ export function paintLand(size: number, guide = false): HTMLCanvasElement {
       g.stroke();
     }
   };
-  fields(-1185, -270, 6, 170, 30);
-  fields(-1185, -110, 5, 200, 30);
-  fields(-930, -250, 4, 74, 14);
+  fields(-1530, -200, 7, 200, 30);
+  fields(-1535, 0, 4, 230, 30);
+  fields(-1530, -400, 6, 150, 26);
   g.lineWidth = 9;
-  for (const [cx, cz] of [[-880, -240], [-890, -160], [-930, -90]]) {
+  for (const [cx, cz] of [[-1225, -180], [-1225, -80], [-1200, -20]]) {
     for (let r = 0; r < 5; r++) {
       g.strokeStyle = r % 2 ? '#7ea052' : '#93b35c';
       g.beginPath();
@@ -314,10 +357,10 @@ export function paintLand(size: number, guide = false): HTMLCanvasElement {
   for (let r = 0; r < 9; r++) {
     g.strokeStyle = r % 2 ? 'rgba(170,126,66,.5)' : 'rgba(255,244,206,.8)';
     g.beginPath();
-    for (let x = 620; x <= 880; x += 20) g.lineTo(Math.min(x, coastAt(850 + r * 26) - 24), 850 + r * 26 + Math.sin(x * 0.035 + r) * 9);
+    for (let x = 800; x <= 1190; x += 20) g.lineTo(Math.min(x, coastAt(1390 + r * 26) - 24), 1390 + r * 26 + Math.sin(x * 0.035 + r) * 9);
     g.stroke();
   }
-  for (const [cx, cz, n] of [[600, -90, 4], [560, 150, 5], [-590, 130, 4], [-560, -90, 0], [170, 610, 6], [-180, 610, 5], [560, 430, 4], [-350, 560, 0], [-560, 240, 0], [330, 620, 0], [60, 720, 6], [-330, 420, 0], [600, 260, 0], [690, -170, 0], [500, -250, 5], [-420, -250, 5], [180, -315, 0], [640, 480, 3]] as const) {
+  for (const [cx, cz, n] of [[620, 150, 6], [780, -60, 4], [-620, -90, 4], [-760, 160, 6], [-560, 160, 4], [170, 600, 6], [-180, 600, 5], [560, 420, 5], [560, 540, 4], [-560, 560, 5], [500, -250, 5], [-420, -250, 5], [-600, -250, 4], [-340, 540, 3], [860, 200, 3]] as const) {
     for (let i = 0; i < n; i++) {
       for (let j = 0; j < 4; j++) {
         if (roll() < 0.16) continue;
@@ -334,6 +377,7 @@ export function paintLand(size: number, guide = false): HTMLCanvasElement {
 
   // ---- What stands up, from the back of the map to the front of it, so that the near hides the far.
   const roads = WAYS.flatMap((way) => lineOf(way).filter((_, i) => i % 4 === 0).map((p) => ({ ...p, room: way.width / 2 + 24 })));
+  const lakes = LAKES.map((lake) => smooth([...lake.ring, lake.ring[0]], true));
   const waters = RIVERS.flatMap((river) => smooth(river.through, false, 25).map((p) => ({ ...p, room: river.width / 2 + 14 })));
   const kept = [...roads, ...waters];
   // (In squares, so that ten thousand trees need not each ask every road.)
@@ -345,7 +389,7 @@ export function paintLand(size: number, guide = false): HTMLCanvasElement {
   }
   const walls = lineOf(WAYS[0]);
   const free = (x: number, z: number): boolean => {
-    if (x > coastAt(z) - 34 || inside(x, z, 6) || (within(walls, x, z) && !((x - 628) ** 2 + (z + 1470) ** 2 < 150 ** 2 || (x - KEEP.x) ** 2 + (z - KEEP.z) ** 2 < (KEEP.outer - 60) ** 2))) return false;
+    if (lakes.some((ring) => within(ring, x, z)) || x > coastAt(z) - 34 || inside(x, z, 6) || (within(walls, x, z) && !((x - 628) ** 2 + (z + 1470) ** 2 < 150 ** 2 || (x - KEEP.x) ** 2 + (z - KEEP.z) ** 2 < (KEEP.outer - 60) ** 2))) return false;
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const p of grid.get(`${Math.floor(x / square) + i},${Math.floor(z / square) + j}`) ?? []) if (Math.hypot(p.x - x, p.z - z) < p.room) return false;
     return !SIGHTS.some((s) => Math.abs(s.x - x) < s.wide * 0.4 && z > s.z - s.wide * 0.55 && z < s.z + s.wide * 0.34);
   };
@@ -360,24 +404,32 @@ export function paintLand(size: number, guide = false): HTMLCanvasElement {
       if (free(px, pz)) things.push({ z: pz, x: px, draw: () => tree(g, px, pz, big, kind, roll) });
     }
   };
-  wood(-1080, 580, 330, 400, 380, 'pine', 20);
-  wood(-660, 480, 130, 330, 130, 'pine', 20);
-  wood(-1240, 1090, 260, 140, 100, 'pine', 20);
-  wood(-600, 1050, 300, 150, 120, 'pine', 20);
-  wood(-200, 1040, 170, 130, 150, 'round', 18);
-  wood(-1330, 130, 170, 130, 60, 'pine', 19);
+  wood(-1510, 760, 350, 420, 420, 'pine', 20);
+  wood(-960, 720, 130, 330, 130, 'pine', 20);
+  wood(-2130, 560, 420, 380, 420, 'pine', 21);
+  wood(-1900, 1500, 520, 300, 330, 'pine', 21);
+  wood(-900, 1600, 420, 220, 230, 'pine', 20);
+  wood(-200, 1440, 190, 140, 190, 'round', 18);
   wood(-585, -180, 120, 95, 230, 'bamboo', 19);
-  wood(-1330, -640, 120, 180, 60, 'pine', 19);
-  wood(-1000, -1230, 380, 370, 260, 'pine', 18);
+  wood(-1900, -600, 330, 130, 150, 'pine', 19);
+  wood(-2150, -200, 330, 260, 120, 'pine', 19);
+  wood(-950, -1230, 330, 370, 230, 'pine', 18);
   wood(-780, -1480, 160, 190, 110, 'pine', 18);
+  wood(-1330, -1350, 190, 330, 150, 'pine', 18);
+  wood(-2380, -1500, 170, 420, 200, 'pine', 19);
+  wood(-1800, -2230, 560, 160, 170, 'pine', 18);
+  wood(-1950, -1160, 560, 60, 90, 'pine', 17);
+  wood(-800, -1900, 330, 150, 60, 'pine', 18);
+  wood(700, -1900, 260, 170, 110, 'pine', 18);
   wood(628, -1470, 150, 130, 230, 'pink', 18);
   wood(KEEP.x, KEEP.z, 270, 270, 210, 'pine', 14);
   wood(KEEP.x, KEEP.z, 270, 270, 70, 'pink', 14);
-  wood(400, 1060, 300, 140, 130, 'round', 19);
-  wood(620, 580, 190, 190, 110, 'round', 18);
-  wood(620, -190, 140, 100, 70, 'round', 18);
-  wood(-560, 330, 100, 140, 40, 'round', 18);
-  wood(0, 200, 1400, 1000, 420, 'round', 16);
+  wood(400, 1660, 380, 190, 190, 'round', 19);
+  wood(720, 850, 230, 200, 130, 'round', 18);
+  wood(620, -170, 140, 100, 70, 'round', 18);
+  wood(-790, 430, 130, 150, 60, 'round', 18);
+  wood(1280, 880, 90, 110, 40, 'pine', 18);
+  wood(0, 300, 1900, 1500, 420, 'round', 16);
   // Rows of houses along the streets of each town, whatever the roads leave room for.
   const plots = new Map<string, Spot[]>();
   const beside = (x: number, z: number, wide: number, deep: number): boolean => {
@@ -418,9 +470,9 @@ export function paintLand(size: number, guide = false): HTMLCanvasElement {
   if (guide) return canvas;
 
   // ---- Gold cloud along the edges: the valley goes on, and the map does not.
-  for (let i = 0; i < 9; i++) cloud(g, VALLEY.x0 + 90 + i * 350, VALLEY.z1 - 6, 430, roll);
-  for (let i = 0; i < 6; i++) cloud(g, VALLEY.x0 + (i % 2) * 40, VALLEY.z0 + 520 + i * 460, 300, roll);
-  for (let i = 0; i < 8; i++) cloud(g, VALLEY.x0 + 460 + i * 370, VALLEY.z0 + 4, 380, roll);
-  for (let i = 0; i < 6; i++) cloud(g, VALLEY.x1 - (i % 2) * 40, VALLEY.z0 + 300 + i * 500, 300, roll);
+  for (let i = 0; i < 12; i++) cloud(g, VALLEY.x0 + 90 + i * 400, VALLEY.z1 - 14, 480, roll);
+  for (let i = 0; i < 8; i++) cloud(g, VALLEY.x0 - 20 + (i % 2) * 40, VALLEY.z0 + 260 + i * 560, 280, roll);
+  for (let i = 0; i < 12; i++) cloud(g, VALLEY.x0 + 120 + i * 400, VALLEY.z0 + 2, 460, roll);
+  for (let i = 0; i < 8; i++) cloud(g, VALLEY.x1 + 20 - (i % 2) * 40, VALLEY.z0 + 380 + i * 560, 280, roll);
   return canvas;
 }

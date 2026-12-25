@@ -48,7 +48,12 @@ for (const s of [...v.SIGHTS, ...v.HIDES]) {
   const sea = s.x > v.coastAt(s.z);
   if (sea !== AT_SEA.includes(s.name) && !(s.name === 'boat_houses')) wrong.push(`${s.title} is ${sea ? 'in the sea' : 'on land'}`);
   const near = Math.min(...ways.map(({ line }) => farFrom(line, s.x, s.z)));
-  if (!s.built && near > (AT_SEA.includes(s.name) ? 420 : s.name === 'snow_mountain' ? 400 : s.name === 'white_castle' ? 200 : 130)) wrong.push(`${s.title} is ${near.toFixed(0)} m from any road`);
+  if (!s.built && near > (AT_SEA.includes(s.name) ? 420 : s.name === 'snow_mountain' ? 480 : s.name === 'white_castle' ? 200 : 130)) wrong.push(`${s.title} is ${near.toFixed(0)} m from any road`);
+}
+for (const s of v.VIEWS) {
+  if (s.x > v.coastAt(s.z)) wrong.push(`${s.title} is in the sea`);
+  const near = Math.min(...ways.map(({ line }) => farFrom(line, s.x, s.z)));
+  if (near > 45) wrong.push(`the lookout ${s.title} is ${near.toFixed(0)} m from any road`);
 }
 if (new Set(v.SIGHTS.map((s) => s.name)).size !== 27) wrong.push('there are not 27 sights, nine to each of three sheets');
 let land = 0;
@@ -58,5 +63,6 @@ console.log(`land ${(land / 1e6).toFixed(1)} km2 of ${(v.VALLEY.size ** 2 / 1e6)
 const all = Object.values(how).reduce((a, b) => a + b, 0);
 const part = (m) => `${Math.round((m / all) * 100)}%`;
 console.log(`city: ${km(city)} km of it, its ring ${km(v.lengthOf(ways[0].line))} km round; straight ${part(how.straight)}, bends of ${FAST} m and wider ${part(how.fast)}, of ${TIGHT} to ${FAST} m ${part(how.middling)}, tighter ${part(how.tight)}`);
+console.log(`round the white mountain: ${km(v.lengthOf(ways.find((o) => o.way.name === 'The white mountain road').line))} km; road to each km2 of land: ${(((total.highway + total.road + total.street + total.cut) / land) * 1000).toFixed(1)} km`);
 console.log(wrong.length ? wrong.join('\n') : 'nothing wrong');
 process.exitCode = wrong.length ? 1 : 0;
