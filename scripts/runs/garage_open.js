@@ -17,12 +17,12 @@ const same = (want) => {
 };
 const steps = [
   // Choosing the engine opens the bonnet; choosing the tyres shuts it again.
-  async () => (g.money(500000), await g.act('open', 'parts'), await g.act('kind', 'engine'), settle(), same('bonnet')),
+  async () => (g.money(500000), await g.act('kind', 'engine'), settle(), same('bonnet')),
   async () => (await g.act('kind', 'tyres'), settle(), same('')),
   // What he opens himself stays open from one paper to the next.
-  async () => (await g.act('open', 'car'), await g.act('swing', 'doors'), await g.act('swing', 'boot'), await g.act('tab', 'extras'), settle(), same('left right boot')),
+  async () => (await g.act('group', 'tail'), await g.act('swing', 'doors'), await g.act('swing', 'boot'), await g.act('group', 'glow'), settle(), same('left right boot')),
   // The roof comes off, is paid for, and everything is shut before he drives.
-  async () => (await g.act('tab', 'body'), await g.act('shelf', 'top'), await g.act('wear', 'top:off'), await g.act('keep'), settle(), same('left right boot topless')),
+  async () => (await g.act('group', 'roof'), await g.act('wear', 'top:off'), await g.act('pay'), await g.act('buy'), settle(), same('left right boot topless')),
   async () => (await g.act('out'), until(() => g.home.driving), same('topless'), g.pilot(() => ({ steer: 0, throttle: 0.6, brake: 0, handbrake: 0, reset: false })), until(() => g.state().mode === 'road'), until(() => false, 2.2), g.pilot(null), g.step(1 / 60), same('topless')),
   // With a load to carry the roof is on again, and off when it is gone.
   async () => (await g.act('home'), until(() => g.state().mode === 'home' && !g.home.arriving, 20), until(() => false, 1), same('topless'), await g.act('job', 'steep'), settle(), same('')),

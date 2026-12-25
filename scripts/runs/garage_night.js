@@ -13,7 +13,7 @@ const steps = [
     g.money(400000);
     await g.act('kit', 'pass');
     for (const w of ['paint:ink', 'split:low', 'paint2:mustard', 'wing:blade', 'roof:rack', 'lamps:yellow', 'neon:ice', 'wheel:fan', 'metal:gold']) await g.act('wear', w);
-    await g.act('keep');
+    (await g.act('pay'), await g.act('buy'));
     await g.act('stand', '1');
     await g.act('job', 'night');
     await g.act('out');
@@ -26,7 +26,7 @@ const steps = [
   async () => (await g.act('open', 'ecu'), (window.__was = [g.road.along, g.road.drive.tune.rear]), await g.act('preset', 'sideways'), until(() => false, 1)),
   async () => {
     const waited = g.road.along === window.__was[0];
-    await g.act('close');
+    await g.act('back');
     window.__tune = { waited, rear: [window.__was[1], g.road.drive.tune.rear] };
     g.pilot(go(0.9, 1, 1));
     until(() => Math.abs(g.road.drive.slip) > 0.3, 3);
