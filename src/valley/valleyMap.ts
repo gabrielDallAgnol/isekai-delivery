@@ -585,6 +585,7 @@ export function makeValleyMap({ land, drive, go, painted = atOnce(paintingMap(la
         theirs.push([x - r, y - r, x + r, y + r]);
       }
     }
+    const before = taken.length;
     // (Where the load in hand goes comes before every other name.)
     if (marked) {
       const [x, y] = at(marked.x, marked.z);
@@ -597,7 +598,6 @@ export function makeValleyMap({ land, drive, go, painted = atOnce(paintingMap(la
       taken.push([x - 12, y - 14, x + 12, y + 14]);
       name(x, y, 13, aim.title, 14, AIM_PAINT, BESIDE);
     }
-    const before = taken.length;
     for (const d of DISTRICTS) {
       const [x, y] = at(d.label.x, d.label.z);
       if (!seen(x, y, 0)) continue;
@@ -611,7 +611,7 @@ export function makeValleyMap({ land, drive, go, painted = atOnce(paintingMap(la
       if (clear) taken.push(last);
       else write();
     }
-    // (Seen from far off, a mark that would lie under a district's name is left out. Nearer there is room for both.)
+    // (Seen from far off, a mark that would lie under a district's name, or under where the load goes, is left out. Nearer there is room for both.)
     const names = taken.slice(before);
     const under = (x: number, y: number) => !pictures && names.some((t) => x > t[0] - 3 && x < t[2] + 3 && y > t[1] - 3 && y < t[3] + 3);
     taken.push(...theirs);

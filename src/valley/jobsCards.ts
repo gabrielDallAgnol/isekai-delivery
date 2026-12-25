@@ -297,6 +297,8 @@ export function makeCards(asks: CardsAsks): Cards {
   let share = 0;
   let since = 0;
   let named = 0;
+  /** (One thing is said at a time: a place's name waits until the news is gone.) */
+  let waits = false;
   return {
     get open() {
       return open;
@@ -374,10 +376,10 @@ export function makeCards(asks: CardsAsks): Cards {
       place.innerHTML = '<b></b><span></span>';
       place.firstElementChild!.textContent = title;
       place.lastElementChild!.textContent = under;
-      place.classList.add('on');
-      named = NAMED;
+      waits = true;
     },
     update(dt) {
+      if (waits && !news.classList.contains('on')) (waits = false), (named = NAMED), place.classList.add('on');
       if (named > 0 && (named -= dt) <= 0) place.classList.remove('on');
       if (since > 0 && (since -= dt) <= 0) news.classList.remove('on');
       if (offered > 0 && (offered -= dt) <= 0) seen();
