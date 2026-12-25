@@ -1,6 +1,6 @@
 import { castleGate, cityGate, cityWall, moatFront, townGate, wallTower } from './landmarksGates';
 import { fishers } from './landmarksRiver';
-import { longFall, stageTemple } from './landmarksHills';
+import { longFall, mileMound, stageTemple } from './landmarksHills';
 import { C, chance, Kit, type Paint, type Point, type RoofPaints } from './landmarksKit';
 import { foamRound } from './waterFoam';
 import { offRoad, type Site } from './landmarksSites';
@@ -623,6 +623,7 @@ export const SIGHT_KINDS: Record<string, SightKind> = {
   shrine_gate_north: { make: (k, far) => (far ? k.shrineGate(5.6, 11.5, 0.46, 0) : gateOverRoad(k, 5.6, 11.5, 0.46, true)), sees: 380, far: true },
   harbour_ship: { make: (k) => harbourShip(k), sees: 420 },
   cliff_gate: { make: (k) => gateOverRoad(k, 6, 10.5, 0.46, true), sees: 420 },
+  mile_mound: { make: (k, _far, site) => mileMound(k, site), sees: 420 },
   cliff_shrine: { make: (k) => cliffShrine(k), sees: 420 },
   cliff_top: { make: (k) => cliffTop(k), sees: 420 },
   red_bridge: { make: (k) => redBridge(k), sees: 480 },

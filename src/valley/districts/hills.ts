@@ -1,11 +1,11 @@
 import type { Steps } from '../../steps';
-import { INDIGO, MADDER } from '../../town/props';
+import { barrels, lamps, leaning, seat, wood, type Told } from '../dressHousesFront';
+import { CALM } from '../dressHousesStories';
 import type { OnWay, Stood, StreetGround } from '../dressStreetGround';
-import { bales, basketPile, cart, DYED, lantern, LOADING, put, ROLLED, seat, stack, trunks, water, type Reach } from '../dressStreetGroups';
-import { reach } from '../dressStreetRows';
-import { UNDYED } from '../dressStreetThings';
-import type { District } from './district';
-import { bendLight, bundle, loose, rice, sacks, sheaf, strawLoad, tea } from './hillsThings';
+import { bales, basketPile, cart, DYED, lamp, lantern, LOADING, put, ROLLED, stack, trunks, type Reach } from '../dressStreetGroups';
+import { layWayside, reach, type Piece } from '../dressStreetRows';
+import { farFrom, type District } from './district';
+import { bendLight, bundle, dryPersimmons, loose, rice, sacks, sheaf, strawByTheDoor, strawLoad, tea, threshed } from './hillsThings';
 
 /**
  * The west and the south: low down water and straw, above them red gates in dark cedar, maples on the passes. It is the
@@ -22,6 +22,33 @@ import { bendLight, bundle, loose, rice, sacks, sheaf, strawLoad, tea } from './
  *
  * The flooded steps, the stilt temple and the long fall are landmarks: landmarksHills.ts.
  */
+
+// ---- At the doors.
+
+const FARMS: Told[] = [
+  // (Two in three have nothing, or a broom: a hamlet is quiet, and what the others have is seen the better.)
+  [6, CALM],
+  [1.4, dryPersimmons],
+  [1, (f) => (dryPersimmons(f), threshed(f))],
+  [1, (f) => (strawByTheDoor(f), wood(f))],
+  [0.8, (f) => (wood(f), leaning(f))],
+  [0.8, (f) => (threshed(f), barrels(f, 1))],
+];
+
+/** Where a load is taken up or handed over: these two keep their doors free for the car, and have only their lamps. */
+const HANDS_OVER: Array<[x: number, z: number]> = [[-1313, 512], [-1780, 852]];
+/** All of them are lit, and have a red bench out: a tea house on a pass is seen by that from the last bend before it. */
+const TEA_HOUSES: Told[] = [
+  [1, (f) => {
+    lamps(f, 2, 1.35);
+    const { x, z } = f.lot;
+    if (HANDS_OVER.some(([hx, hz]) => Math.hypot((x[0] + x[1]) / 2 - hx, (z[0] + z[1]) / 2 - hz) < 8)) return;
+    seat(f, true);
+    const t = f.roll();
+    if (t < 0.5) seat(f, true);
+    else if (t < 0.8) barrels(f, 1);
+  }],
+];
 
 // ---- Places along a road.
 
@@ -155,15 +182,42 @@ function* layDikes(ground: StreetGround): Steps<void> {
   for (const s of [-1, 1]) ground.adorn(barn, heaps(s).map((heap) => ({ ...heap, y: 0.05 })));
 }
 
+// ---- One thing now and then, where a road runs through fields that are being harvested. Nowhere else: the woods have their trees.
+
+const HARVEST: Piece[] = [[rice(3.2), 0.6], [stack(1.15, 2.8), 1], [bales([3, 2]), 0.5], [rice(3, 1), 0.6], [strawLoad, 0.9], [stack(0.95, 2.3), 0.9]];
+const PICKED: Piece[] = [[tea, 0.7], [basketPile([3, 2, 1]), 0.45], [tea, 0.7], [cart('bales'), 0.8]];
+
+function* layFields(ground: StreetGround): Steps<void> {
+  // (The dike road's own fields are green with tea in its second square, and rice in the first.)
+  yield* layWayside(ground, { name: 'The dike road', from: 40, to: 540, every: 74, pieces: HARVEST });
+  yield* layWayside(ground, { name: 'The dike road', from: 610, to: 1040, every: 70, pieces: PICKED });
+  yield* layWayside(ground, { name: 'The hay road', from: 30, to: 420, every: 90, pieces: [[stack(1.25, 3), 1.1], [strawLoad, 0.9], [stack(1.1, 2.6), 1]] });
+  yield* layWayside(ground, { name: 'The west fields road', from: 640, to: 1050, every: 130, pieces: HARVEST });
+  // Two lamps where a road of the country begins or ends at another: at dusk one sees by them that there is a way to turn into.
+  for (const name of ['The dike road', 'The terrace sweep', 'The hay road', 'The grass road', 'The shrine touge', 'The gate road', 'The maple hairpins', 'The high terraces', 'The falls road', 'The river road', 'The west fields road']) {
+    const road = ground.road(name);
+    const long = ground.long(road);
+    for (const at of [16, long - 16]) {
+      const way = ground.on(road, 's', at);
+      yield;
+      if (way && farFrom(ground.ground, way.x, way.z) < 8) for (const side of [-1, 1]) beside(ground, way, side, road.width / 2 + 0.9, lamp);
+    }
+  }
+}
+
 export const hills: District = {
   name: 'hills',
   title: 'The terraces, the tea, the steep-roofed hamlet, the bamboo, the shrine touge, the gate road, the stilt temple, the maple hairpins, the cliff shrine, the silver grass, the southern woods, the west fields and the west highway',
   ground: [[-2800, -560, -720, -480], [-2800, -480, -480, 2000], [-480, 200, -240, 2000], [-240, 560, 280, 2000]],
   // Its quarters: farms (each house stands by itself: `free`) and tea (the tea houses on the passes, which do too).
-  stories: {},
+  stories: {
+    farms: { free: { plain: FARMS } },
+    tea: { free: { shop: TEA_HOUSES } },
+  },
   *lay(ground) {
     yield* layLongRoads(ground);
     yield* layPasses(ground);
     yield* layDikes(ground);
+    yield* layFields(ground);
   },
 };

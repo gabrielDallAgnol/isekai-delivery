@@ -339,3 +339,36 @@ function* trackBehindTheWater(k: Kit, site: Site): Generator<void> {
   }
   yield;
 }
+
+// ---- The mile mounds of the west highway.
+
+/** One of the two: a round mound, steep enough that nobody drives over it, with stones round its foot and an old tree on its top whose branches reach over the road. */
+export function mileMound(k: Kit, site: Site): void {
+  const RINGS: Array<[number, number]> = [[5.2, -0.6], [4.7, 1], [3.4, 2.3], [1.7, 3.1], [0, 3.3]];
+  const n = 12;
+  const at = (ring: number, i: number): Point => {
+    const [r, y] = RINGS[ring];
+    const a = (i / n) * Math.PI * 2;
+    const own = 1 + 0.07 * (chance(i % n, ring, site.z) - 0.5);
+    return [Math.sin(a) * r * own, y, Math.cos(a) * r * own];
+  };
+  k.plain(() => {
+    for (let ring = 0; ring + 1 < RINGS.length; ring++)
+      for (let i = 0; i < n; i++) {
+        const tone = 0.94 + 0.1 * chance(i, ring, 3);
+        if (ring + 2 === RINGS.length) k.tri(at(ring, i), at(ring, i + 1), at(ring + 1, 0), GRASS, tone);
+        else k.quad(at(ring, i), at(ring, i + 1), at(ring + 1, i + 1), at(ring + 1, i), ring ? GRASS : GRASS_LOW, tone);
+      }
+  });
+  for (let i = 0; i < 11; i++) {
+    const a = (i / 11) * Math.PI * 2;
+    k.rock(C.stone, Math.sin(a) * 5.2, -0.4, Math.cos(a) * 5.2, 0.85 + 0.3 * chance(i, 2), 1 + 0.4 * chance(i, 5), 0.7, i, 5, 2, 0.25);
+  }
+  k.stopPost(0, 0, 5.4);
+  // The trunk leans a little toward the road, in two pieces; its crown is broad and lies in layers.
+  k.rod(C.bark, 0.62, 0.44, 4.2, 0, 3, 0, 7, false, 0.5, 0.9);
+  k.rod(C.bark, 0.42, 0.2, 3.6, 0.5, 7, 0.9, 6, false, -0.7, 0.6);
+  for (const [x, z] of [[-2.6, -0.6], [2.8, 1.8], [0.4, 3.4]]) k.beam(C.bark, [0.4, 6.4, 0.8], [x, 8.3, z], 0.3, 0.3, false);
+  const crown: Array<[number, number, number, number]> = [[-2.6, 7.9, -0.8, 2.7], [2.9, 8, 1.7, 2.8], [0.3, 8.3, 3.5, 2.6], [0.6, 8.8, -2.2, 2.5], [0, 10, 0.9, 3], [1.1, 11.6, 0.2, 1.8]];
+  for (const [i, [x, y, z, r]] of crown.entries()) k.pad(C.maple, C.mapleLow, x, y, z, r, r * 0.86, 8, i + (site.z > 70 ? 9 : 0));
+}

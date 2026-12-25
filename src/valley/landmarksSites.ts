@@ -70,6 +70,9 @@ const STANDING: Array<[string, number, number, number, number, number, string?]>
   ['hide_boat_house', 772, 600, 90, 6, 10],
   ['hide_storehouse', 967, -830, 0, 6, 11],
   ['hide_lava', -2588, -1782, 70, 11, 10],
+  // The hills: a mound with a tree on either side of the west highway, by which travellers count how far they have come.
+  ['mile_mound', -930.5, 85, 180, 6, 6],
+  ['mile_mound', -930.5, 55, 0, 6, 6],
 ];
 
 /** Gates and roofs that stand over a road, with the car going through: [name, road, near this place, half across, half deep]. */

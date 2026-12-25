@@ -1,6 +1,8 @@
 import type * as THREE from 'three';
 import type { TownBuilder } from '../../town/builder';
-import { MADDER, within } from '../../town/props';
+import { MADDER, PERSIMMON, strawStack, within } from '../../town/props';
+import type { Front } from '../dressHousesFront';
+import { baleWall } from '../dressStreetThings';
 import type { Stood } from '../dressStreetGround';
 import { bar, block, BOLD, DARK, disc, dyed, heap, LINE, lit, PALE, ROPE, round, slight, STRAW, tiled, TIMBER, turned, WOOD } from '../dressStreetShapes';
 
@@ -25,7 +27,7 @@ function riceRack(b: TownBuilder, at: THREE.Matrix4, wide: number, rows: number)
     const n = Math.round(wide / 0.52);
     for (let i = 0; i < n; i++) {
       const x = (i + 0.5 - n / 2) * (wide / n);
-      b.add(tiled(turned([[0.42, -0.98], [0.33, -0.5], [0.15, 0.02], [0.03, 0.14]], 6), 0.7, 0.35).rotateY(i * 1.3).scale(0.94, 1 - 0.1 * ((i * 7) % 3), 1.1).translate(x, y, 0), RIPE(b), at, i % 2 ? 0 : LINE);
+      b.add(tiled(turned([[0.42, -0.98], [0.33, -0.5], [0.15, 0.02], [0.03, 0.14]], 5), 0.7, 0.35).rotateY(i * 1.3).scale(0.94, 1 - 0.1 * ((i * 7) % 3), 1.1).translate(x, y, 0), RIPE(b), at, i % 2 ? 0 : LINE);
     }
   }
 }
@@ -131,3 +133,30 @@ export const loose = (radius: number, high: number): Stood[] => [
     slight: true,
   },
 ];
+
+// ---- At the doors of farms and tea houses.
+
+/** Persimmons on strings, hung up in the wind under the eave until they are sweet. */
+function persimmonStrings(b: TownBuilder, at: THREE.Matrix4, wide: number): void {
+  slight(b, bar([-wide / 2, 0, 0], [wide / 2, 0, 0], 0.06), WOOD(b), at);
+  const n = Math.round(wide / 0.34);
+  for (let i = 0; i < n; i++) {
+    const x = (i + 0.5 - n / 2) * (wide / n);
+    const many = 4 + ((i * 3) % 2);
+    slight(b, bar([x, 0, 0], [x, -0.24 * many - 0.05, 0], 0.025), ROPE(b), at);
+    for (let j = 1; j <= many; j++) dyed(b, turned([[0.01, -0.1], [0.1, 0], [0.02, 0.08]], 5).translate(x, -0.24 * j, 0), PERSIMMON, at);
+  }
+}
+export const dryPersimmons = (f: Front): void => {
+  const wide = Math.min(4.2, f.long * 0.42);
+  f.hang(Math.round(wide / 0.34) * 100 + 12, f.long * 0.68, f.over - 0.3, 0.2, (b, at) => persimmonStrings(b, at, wide));
+};
+/** Straw in a stack beside the door, and what has been threshed in bales before the wall. */
+export const threshed = (f: Front): void => {
+  const x = f.find(1.8, 'wls');
+  if (x !== null) f.stand(48 * 6, x, 0.62, 0.8, (b, at) => baleWall(b, at, [3, 2, 1]));
+};
+export const strawByTheDoor = (f: Front): void => {
+  const x = f.find(1.9, 'wls');
+  if (x !== null && f.room > 1.9) f.stand(134, x, 1, 0.85, (b, at) => strawStack(b, at, 0.85, 2.2));
+};
