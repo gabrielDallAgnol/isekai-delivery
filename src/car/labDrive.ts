@@ -204,9 +204,9 @@ const CLOSES = 4;
  * both a second.
  */
 const WHEELS = 0.8;
-const HANDS = 5;
+const HANDS = 4.2;
 const HANDS_LIFTED = 0.3;
-const PULLS_IN = 2;
+const PULLS_IN = 1.4;
 const SWING_FADES = 5;
 /** And only very far out is there anything to lean on, so that the steering held right in does not spin it: past this it is pushed back this hard. (The handbrake held is the way right round.) */
 const LEANS_FROM = (45 * Math.PI) / 180;
@@ -220,7 +220,7 @@ const LOST_FROM = (65 * Math.PI) / 180;
  * than a correction (CROSSES) it does not end: the car swings through straight and slides to that side. Let go while it
  * is all but straight, on its way across, and it is over at once.
  */
-const LETS_GO = 0.35;
+const LETS_GO = 0.6;
 const LIFTS = 0.45;
 const SLIDES_ABOVE = 7;
 const CROSSES = 0.35;
@@ -270,7 +270,7 @@ const DRAWN = 9;
  * the slide takes this much off it, by how far out the tail is (metres a second, each second, if it were side on),
  * between these speeds. It is still the quicker way round a bend, and the slower way out of it.
  */
-const SCRUBS = 3;
+const SCRUBS = 1.5;
 const SCRUBS_FROM = 7;
 const SCRUBS_FULL = 15;
 /** How much of what a part adds to the push reaches the road, and to the top speed: less of the one and more of the other, since here there is grip to spare and road to use it on. */
@@ -399,6 +399,8 @@ export class LabDrive {
   spins = false;
   /** It has spun so, and has not yet been round past where it could be caught. */
   private lost = false;
+  /** It was going backwards when the throttle went down with the steering straight: the nose stays where it points, and the car comes to go that way. */
+  private facing = false;
   /** In street handling: whether a slide has been started and is not over yet. */
   drifting = false;
   /** And whether the tail is free, the handbrake having been held: the car may turn right round. */
@@ -654,17 +656,19 @@ export class LabDrive {
     const out = Math.abs(over);
     const to = Math.abs(hand) > 0.2 ? Math.sign(hand) : 0;
     if (out > CATCHES || hand * this.slideWay <= 0.3) this.lost = false;
+    this.facing = !held && !to && pedal > 0.2 && (this.facing || out > CATCHES);
     let want = turning * Math.exp(-ROUND_DIES * dt);
     let comes = Infinity;
     if (held || this.lost) {
       if (to) [want, comes] = [-to * ROUND * Math.min(1, Math.abs(hand) * 1.2) * smooth(going, ROUND_FADES[0], ROUND_FADES[1]), ROUND_COMES * this.tune.handbrake /* PARTS */];
     } else if (pedal > 0.2) {
       comes = ROUND_CAUGHT;
-      if (out < CATCHES) want = Math.max(-ROUND, Math.min(ROUND, CLOSES * 1.3 * (over - to * EASY_HELD)));
+      if (this.facing) want = 0;
+      else if (out < CATCHES) want = Math.max(-ROUND, Math.min(ROUND, CLOSES * 1.3 * (over - to * EASY_HELD)));
       else want = (to ? -to : turning < 0 ? -1 : 1) * ROUND;
     }
     if (going < ROUND_ENDS || (!held && !this.lost && out < CAUGHT)) {
-      this.round = this.lost = false;
+      this.round = this.lost = this.facing = false;
       this.kicking = this.loose = this.against = this.lifting = 0;
       this.crossing = false;
       this.latched = pedal > 0.2 && going > SLIDES_ABOVE;
@@ -919,7 +923,7 @@ export class LabDrive {
     }
     if (easy && !round) {
       const going = Math.hypot(ahead, aside);
-      const kept = Math.max(0, 1 - (SCRUBS * this.letGo * Math.sin(Math.min(out, Math.PI / 2)) * smooth(going, SCRUBS_FROM, SCRUBS_FULL) * dt) / Math.max(going, 1));
+      const kept = Math.max(0, 1 - (SCRUBS * this.letGo * Math.sin(Math.min(out, Math.PI / 2)) ** 2 * smooth(going, SCRUBS_FROM, SCRUBS_FULL) * dt) / Math.max(going, 1));
       ahead *= kept;
       aside *= kept;
     }
