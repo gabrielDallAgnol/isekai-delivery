@@ -501,9 +501,11 @@ By `scripts/runs/animals.js` ("?town&hour=day"), this night, on the stand-ins.
 | The dog, the car passing its door at 9 m/s | Ran 30 m. Never nearer the car's front than 0.61 m behind its middle. Nearest: 3.38 m |
 | A minute up and down the main street on the keys, weaving 2.6 m each way, up to 18 m/s | Nearest anything was to the car's body: **0.70 m** (an ox cart). Pulled in 8 times, 4 runs by a dog, no hen near. **The last rule moved something 24 times** (frames, not incidents; all of them a cart or a horse). Nothing hidden. No frame with a figure in a wall |
 | 51 s down the road from the pass at 18 m/s, the car carried along the road's line swinging 1.7 m each way | Nearest: **0.83 m** (an ox cart). Pulled in 6 times. **The last rule: 10 times.** Nothing hidden. No frame with a figure in a wall |
+| A minute down the real pass (`?pass`) at 18 m/s, carried the same way, 1,080 m | Nearest: 2.87 m (a pack horse). Pulled in 4 times. The last rule: not used. Least clear sight before passing: 53.2 m, 2.95 s. Narrowest road left beside one: 5.7 m |
 | How soon a driver sees them | On the pass at 18 m/s the least clear sight over the land of a horse or cart before passing it was 49.6 m, 2.6 s. (Over the land only: trees and houses are not counted) |
 | A frame on a phone's settings (390 by 844, `&quality=low`), at the start | 284 draw calls and 476,309 triangles without the animals; 286 and 476,321 with them |
 | The same in the main street | 250 and 455,556 without; 252 and 455,636 with (20 figures shown) |
+| A frame on a desk's settings (1280 by 720), at the start and in the main street | 534 and 759,627 without, 536 and 759,643 with; 332 and 639,862 without, 334 and 640,002 with (35 figures shown) |
 
 ### What is wrong with it
 
