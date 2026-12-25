@@ -4,12 +4,13 @@
  *   ?town             the town made from the painted house's parts (the page with no switch shows this)
  *   ?pass             a real mountain pass: the real road and the real land (docs/real-pass.md)
  *   ?house            the house look test (docs/house-look-test.md); ?house=scene starts in the painted scene
+ *   ?people           the people's sheets, drawn or stand-in, as the town will show them (docs/people.md)
  *
  * A lab can also be named after a # (the page's address may keep nothing else where it is hosted), and the buttons
  * that change lab remember the choice for the visit.
  */
 const asks = new URLSearchParams(location.search);
-const LABS = ['town', 'pass', 'house'] as const;
+const LABS = ['town', 'pass', 'house', 'people'] as const;
 type Lab = (typeof LABS)[number];
 
 function remembered(): string | null {
@@ -43,6 +44,9 @@ async function start(): Promise<void> {
   if (chosen() === 'house') {
     const { startHouseLab } = await import('./labs/houseLab');
     await startHouseLab(asks, change);
+  } else if (chosen() === 'people') {
+    const { startPeopleLab } = await import('./labs/peopleLab');
+    await startPeopleLab(asks);
   } else {
     const { startTownLab } = await import('./labs/townLab');
     await startTownLab(asks, change, chosen() === 'pass' ? 'pass' : 'town');

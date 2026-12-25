@@ -21,6 +21,7 @@ import { loadTrees, plantTrees, swayTrees, type TreeModels } from '../look/trees
 import { takeApart } from '../town/bays';
 import { TownBuilder } from '../town/builder';
 import { buildPass, loadPass } from '../town/pass';
+import { makePeople } from '../town/people';
 import { buildTown } from '../town/plan';
 import { loadFolder } from './house/pictures';
 
@@ -73,6 +74,7 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
   const pass = place === 'pass' ? buildPass(builder, await loadPass(import.meta.env.BASE_URL, asks.get('pass') || 'usui'), light ? 90 : 150, light ? 200 : 300) : null;
   const plan = pass ?? buildTown(builder, Number(asks.get('seed')) || 1603, light ? 120 : 190, light ? 170 : 256);
   const land = plan.land;
+  const walks = plan.walks ?? null;
   if (pass) world.add(pass.beyond);
   const town = builder.finish();
   world.add(town);
@@ -102,15 +104,19 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
   for (const f of falling) world.add(f.mesh);
   const splash = makeSplash(light);
   world.add(splash.group);
-  const tracks = makeTracks(light ? 500 : 900, (x, z) => land.height(x, z) + (fields?.bump(x, z) ?? 0));
+  const tracks = makeTracks(light ? 500 : 900, (x, z) => land.height(x, z) + (fields?.bump(x, z) ?? 0) + (walks?.rise(x, z) ?? 0));
   world.add(tracks.mesh);
   const dust = makeDust();
   world.add(dust.mesh);
+  // The people of the town, on its walkways (`&people=0` leaves them out, `&people=40` says how many).
+  const people = asks.get('people') === '0' ? null : await makePeople(plan, { base: import.meta.env.BASE_URL, seed: Number(asks.get('seed')) || 1603, light, count: Number(asks.get('people')) || undefined, standIns: asks.has('standins') });
+  if (people) world.add(people.mesh);
 
   const drive = new LabDrive(plan.posts, plan.limits);
   drive.blocks = plan.footprints;
   drive.ground = land.height;
-  drive.bumps = fields?.bump ?? null;
+  // (A walkway stands a little above the road: the car rides up onto it as it rides over a field's bank.)
+  drive.bumps = walks ? (x, z) => (fields?.bump(x, z) ?? 0) + walks.rise(x, z) : (fields?.bump ?? null);
   drive.easy = chosenHandling(asks);
   drive.place(plan.start.x, plan.start.z, plan.start.heading);
 
@@ -272,6 +278,7 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
       chase.updateProjectionMatrix();
     }
     chase.updateMatrixWorld();
+    people?.update(dt, drive, chase);
     sky.update(dt, chase);
     for (const f of falling) f.update(dt, chase);
     daylight.follow(drive.x, drive.z, high);
@@ -311,6 +318,9 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
     renderer,
     scene: world,
     drive,
+    /** The town's people, the cards they are drawn on, and what they stand on: for whoever builds on them, and for run files. */
+    people,
+    walks,
     /** Put the car somewhere, facing a way (degrees, 0 is north, growing to the left). */
     place: (x: number, z: number, degrees = 0) => {
       drive.place(x, z, THREE.MathUtils.degToRad(degrees));
@@ -345,6 +355,7 @@ export async function startTownLab(asks: URLSearchParams, change: (lab: string) 
       meshes: town.children.length,
       calls: renderer.info.render.calls,
       triangles: renderer.info.render.triangles,
+      people: people ? { out: people.out, of: people.count, unrest: +people.unrest.toFixed(2) } : null,
     }),
   };
   (window as unknown as Record<string, unknown>).__LAB__ = lab;

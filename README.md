@@ -12,6 +12,7 @@ npm run dev          # then open http://127.0.0.1:5174/ (the town), or /?house (
 | Tool | Where | What it shows | Its doc |
 |---|---|---|---|
 | The town | the page with no switch, or `?town` (`&seed=7`, `&quality=low`) | A whole post town to drive through, every building put together from the one drawn wall sheet and the one thatch square | [docs/town.md](docs/town.md) |
+| The people of the town | `?people` (`&who=porter`, `&standins`); in the town itself, `&people=0` leaves them out | Every kind of person who lives on the town's walkways, in each of its poses from the front and from behind: the owner's drawing where there is one, a stand-in drawn in code where there is not | [docs/people.md](docs/people.md) |
 | A real pass | `?pass`, or the town's **real pass** button | 1.6 km of a real Japanese mountain road on the real shape of its hills, to see whether real land is good to drift on | [docs/real-pass.md](docs/real-pass.md) |
 | The house look test | `?house` (`?house=scene`, `&standins`, `&quality=low`, `&car=built`) | One drawn farmhouse four ways beside the car: a generated shape, a painted shell, a cut-out, a painted scene. To judge whether buildings can be drawn pictures | [docs/house-look-test.md](docs/house-look-test.md) |
 | Play from a command | `npm run play -- "?house" run=scripts/runs/house.js` | A lab with no window: set views saved in `scratch/shots/`, frame times | The top of `scripts/play.mjs` |
@@ -28,6 +29,7 @@ npm run dev          # then open http://127.0.0.1:5174/ (the town), or /?house (
 - [docs/car.md](docs/car.md): the car's model sheet, its prompt, and the car built from it
 - [docs/credits.md](docs/credits.md): everything not made for this repository, and on what terms
 - [docs/town.md](docs/town.md): the town and its valley, how one wall sheet becomes a hundred buildings, and two prompts for drawings that would add the most
+- [docs/people.md](docs/people.md): the people of the town and the walkways they keep to ([docs/town.md](docs/town.md#walkways-and-people) has those), what a person is in this game, the eight sheets to draw and their prompts, and what is left for the town's watch
 - [docs/research/](docs/research/): the research behind the concept, and [real places and games to learn from](docs/research/real-places-and-games.md) (whether real cities can be used, and what to take from other games)
 
 Where things are: `src/look/` is how the world is drawn (brought over from the `evolution` repo), `src/car/` the car, how it drives (it can be slid: [docs/town.md](docs/town.md), "The drive") and its dust, `src/labs/` every lab, `public/art/` drawn pictures the labs load, `art/reference/` drawings that models are made from, `public/models/` models.
