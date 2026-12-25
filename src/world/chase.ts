@@ -38,6 +38,8 @@ export class Chase {
     const { camera, world, spot, ahead } = this;
     const { drive, land } = world;
     const high = drive.y;
+    // (A car that has been put somewhere else is stood behind at once: the camera does not fly there.)
+    if (!this.view && Math.hypot(camera.position.x - drive.x, camera.position.z - drive.z) > 90) this.snap(drive.x, drive.z, drive.heading);
     const lag = 1 - Math.exp(-dt * 3.2);
     let turn = drive.heading + drive.slip * 0.8 - this.behind;
     turn = Math.atan2(Math.sin(turn), Math.cos(turn));

@@ -21,6 +21,7 @@ import { carInWater, Fields, youngRice } from '../look/water';
 import { takeApart } from '../town/bays';
 import { makeBreaking } from '../town/breaking';
 import { TownBuilder } from '../town/builder';
+import { CarWay } from '../town/carWay';
 import { buildPass, loadPass } from '../town/pass';
 import { makePeople } from '../town/people';
 import { makePieces } from '../town/pieces';
@@ -44,6 +45,8 @@ import { WATCH_KINDS } from '../town/watchKinds';
 export interface Part {
   /** Its name, by which a run file finds it: `world.part('watch')`. */
   name: string;
+  /** Before the car moves: a part may change what the driver is asking for (the watch, once it has the car, takes the pedals). */
+  pedals?(asked: DriveInput): void;
   /** Once a frame, after the car has moved. */
   step?(dt: number): void;
   /** Once a frame, after the page has placed its camera: for what turns to face the eye, or is only drawn near it. */
@@ -175,6 +178,8 @@ export async function buildWorld(asks: WorldAsks) {
   let heard = trouble.total;
 
   const parts: Part[] = [];
+  /** Where the car is going, for whatever has to keep clear of it (town/carWay.ts): tracked once a frame. */
+  const way = new CarWay();
   const eased = () => hour * hour * (3 - 2 * hour);
 
   const world = {
@@ -202,6 +207,7 @@ export async function buildWorld(asks: WorldAsks) {
     /** The town's people and the cards they are drawn on (null where there is no town for them), and what they walk on. */
     people,
     walks,
+    way,
     light,
     base,
     seed,
@@ -252,9 +258,12 @@ export async function buildWorld(asks: WorldAsks) {
     restart(): void {
       drive.place(plan.start.x, plan.start.z, plan.start.heading);
     },
+    /** Whether a place is road, walkway or neither, where the town knows; 'none' elsewhere. */
+    where: (x: number, z: number) => people?.where(x, z) ?? 'none',
 
     /** The car moves and the world answers. */
     step(dt: number, asked: DriveInput): void {
+      for (const part of parts) part.pedals?.(asked);
       let left = dt;
       while (left > 1e-5) {
         const step = Math.min(left, 1 / 120);
@@ -262,6 +271,7 @@ export async function buildWorld(asks: WorldAsks) {
         left -= step;
       }
       poseCar(car.group, drive);
+      if (dt > 0) way.track(drive, dt);
       // What the wheels are in: standing water, ripe rice, snow, or the road.
       const deep = fields ? splash.update(drive, dt, Fields.wet() > 0.5 ? (x, z) => fields.at(x, z) : () => null) : 0;
       const field = fields?.at(drive.x, drive.z) ?? null;
