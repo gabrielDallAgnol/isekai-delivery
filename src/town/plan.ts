@@ -5,6 +5,7 @@ import type { TreeSpot } from '../look/trees';
 import { widthOf, type BayAsk } from './bays';
 import type { BuildingSpec, Footprint, TownBuilder } from './builder';
 import { Land, winding } from './land';
+import { raiseLandmarks, type Landmark } from './landmarks';
 import { DYES, dress, farmyard, gate, handcart, noticeBoard, stoneLantern, teaSeat, townGround, watchTower, well, type Stack } from './props';
 import { layWalks, type Walks } from './walks';
 
@@ -48,6 +49,8 @@ export interface TownPlan {
   walks?: Walks;
   /** Places in the square that people go to (people.ts): where each is, and which way it is turned. */
   spots?: Record<string, { x: number; z: number; turn: number }>;
+  /** What can be seen from far off and found again (landmarks.ts): the shrine, the castle. */
+  landmarks?: Landmark[];
 }
 
 function seeded(seed: number): () => number {
@@ -551,6 +554,9 @@ export function buildTown(builder: TownBuilder, seed = 1603, most = 170, cells =
     builder.box(red, m, 0.36, 0.55, 0.3, 0, 4.56, 0);
   }
 
+  // ---- Landmarks: the shrine outside the south gate and the castle far off (landmarks.ts). Raised last and with none
+  // of the town's dice, so that nothing made before them moves; their circles go on the end of `posts`.
+  const landmarks = raiseLandmarks(builder, { land, clear, trees, posts, yards, south: SOUTH, north: NORTH, street: STREET, middle });
 
   return {
     footprints: builder.footprints,
@@ -566,5 +572,6 @@ export function buildTown(builder: TownBuilder, seed = 1603, most = 170, cells =
     land,
     walks,
     spots,
+    landmarks,
   };
 }

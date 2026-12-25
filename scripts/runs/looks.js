@@ -34,7 +34,10 @@ if (want('shrine') && mark('shrine')) {
   g.view([s.x + s.out[0] * 30 + s.out[1] * 8, s.y + 5, s.z + s.out[1] * 30 - s.out[0] * 8, s.x, s.y + 4, s.z]);
   await shot('looks_shrine');
   g.view(null);
-  g.place(0, -30, 180);
+  g.place(0, 40, 0);
+  go(0.3);
+  await shot('looks_shrine_street');
+  g.place(8, 180, 190);
   go(0.3);
   await shot('looks_shrine_far');
 }
@@ -42,7 +45,7 @@ if (want('castle') && mark('castle')) {
   const c = mark('castle');
   out.castle = c;
   g.view(null);
-  g.place(plan.start.x, plan.start.z, (plan.start.angle * 180) / Math.PI);
+  g.place(plan.start.x, plan.start.z, (plan.start.heading * 180) / Math.PI);
   go(0.3);
   await shot('looks_castle_pass');
   g.view([0, 14, 40, c.x, c.y, c.z]);
