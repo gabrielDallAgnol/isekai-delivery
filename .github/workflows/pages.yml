@@ -1,0 +1,44 @@
+# Whatever is on main is built and put on the repository's public page, by itself, every time main changes:
+#   https://<owner>.github.io/<repository>/
+# It asks first what to play, the valley or the game (src/main.ts, `choose`). For this to run, the repository's
+# Settings > Pages > Source has to be set to "GitHub Actions", once.
+name: Public page
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Only the newest is worth finishing, but one that is already being put up is not cut off.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  page:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.up.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx tsc --noEmit
+      # (The people's sheets are written smaller with it: scripts/portable.mjs.)
+      - run: sudo apt-get update -q && sudo apt-get install -yq python3-pil
+      - run: npm run build:portable -- dist-portable choose
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist-portable
+      - id: up
+        uses: actions/deploy-pages@v5
