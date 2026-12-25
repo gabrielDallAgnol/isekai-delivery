@@ -3,6 +3,7 @@ import { fishers } from './landmarksRiver';
 import { C, chance, Kit, type Paint, type Point, type RoofPaints } from './landmarksKit';
 import { foamRound } from './waterFoam';
 import { offRoad, type Site } from './landmarksSites';
+import { festivalStage, goldPond, pagodaCourt } from './landmarksTemples';
 import { BARK, COPPER, patch, PLASTERED, THATCH, TILED, tower, turret, wallGate, walls, whiteWall } from './landmarksWalls';
 import type { ValleyLand } from './valleyLand';
 
@@ -268,23 +269,8 @@ function* oldPine(k: Kit, far: boolean): Generator<void> {
 
 /** The gold pavilion at the edge of its pond, seen across the water from the road. */
 function* goldPavilion(k: Kit, far: boolean): Generator<void> {
-  // The pond, as a sheet of still water with a rim of stones.
-  const n = far ? 8 : 16;
-  let level = 0;
-  const rim = (i: number, s = 1): Point => {
-    const a = (i / n) * Math.PI * 2;
-    const r = 1 + 0.13 * Math.sin(a * 3 + 1) + 0.06 * Math.sin(a * 5);
-    return [Math.sin(a) * 15.5 * r * s, level, 2 + Math.cos(a) * 14 * r * s];
-  };
-  // (As high as the highest of its banks, so that no ground stands out of it.)
-  for (let i = 0; i < 16; i++) for (const s of [0.3, 0.65, 1]) level = Math.max(level, k.floor(rim((i * n) / 16, s)[0], rim((i * n) / 16, s)[2]) + 0.1);
-  for (let i = 0; i < n; i++) k.tri(rim(i), rim(i + 1), [0, level, 2], C.water);
-  if (!far)
-    for (let i = 0; i < 34; i++) {
-      const [x, , z] = rim((i / 34) * n, 1.02);
-      k.rock(C.stone, x, k.floor(x, z) - 0.4, z, 1 + chance(i, 1), level + 0.8 + 0.8 * chance(i, 2), 0.9 + 0.6 * chance(i, 3), i, 5, 2, 0.3, C.moss);
-    }
-  k.stopBox(0, 2, 13, 11);
+  // The pond is the temple quarter's (landmarksTemples.ts).
+  yield* goldPond(k, far);
   yield;
   k.within(0, 0, -7, 0, () => {
     k.box(C.stonePale, 15, 1, 12.6, 0, -0.3, 0);
@@ -316,12 +302,6 @@ function* goldPavilion(k: Kit, far: boolean): Generator<void> {
     k.taper(C.gold, 0.3, 0.9, 0.1, 0.5, 0.6, 0, 15.1, 0);
     if (!far) for (const s of [1, -1]) k.sheet([0, 15.3, 0], [s * 0.9, 16, -0.3], [s * 0.7, 16.1, -0.6], [0, 15.6, -0.3], C.gold);
   });
-  yield;
-  if (far) return;
-  k.pineTree(-13, 0, -9, 9, 3, 5);
-  k.pineTree(12.5, 0, -8, 7.5, 5, 5);
-  k.rock(C.stone, 8, -0.2, 6, 2.2, 1.1, 1.6, 77, 6, 2, 0.3, C.moss);
-  k.pineTree(8, 0.6, 6, 3.4, 9, 3);
 }
 
 // ---- Rock and water.
@@ -709,7 +689,15 @@ export interface SightKind {
 }
 export const SIGHT_KINDS: Record<string, SightKind> = {
   white_castle: { make: castle, sees: 620, far: true },
-  pagoda: { make: (k, far) => pagoda(k, far, 5, 6.6, C.ivory, 1.5), sees: 420, far: true },
+  pagoda: {
+    make: function* (k, far) {
+      yield* pagoda(k, far, 5, 6.6, C.ivory, 1.5);
+      if (!far) yield* pagodaCourt(k);
+    },
+    sees: 420,
+    far: true,
+  },
+  festival: { make: (k) => festivalStage(k), sees: 420 },
   fall_pagoda: { make: (k, far) => pagoda(k, far, 3, 3.9, C.red), sees: 380, far: true },
   bell_tower: { make: bellTower, sees: 360, far: true },
   checkpoint: { make: cityGate, sees: 480, far: true },

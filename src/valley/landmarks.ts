@@ -1,10 +1,12 @@
 import * as THREE from 'three';
+import { makeSmoke } from './districts/templesSmoke';
 import { Hidden } from './housesHidden';
 import { buildBridge, farBridges, findBridges, type Deck } from './landmarksBridges';
 import { bytesOf, flow, Kit, kitMaterial, shade } from './landmarksKit';
 import { smallGate, SIGHT_KINDS } from './landmarksSights';
 import { gateSites, landmarkSites, offRoad, type Lookout, type Mouth, type Site } from './landmarksSites';
 import { hide, lookout, mouth } from './landmarksSmall';
+import { farLamps, templeThings } from './landmarksTemples';
 import { bankWall, wallGate, whiteWall } from './landmarksWalls';
 import { paced, type Work as Slow } from './paceWork';
 import type { ValleyAsks, ValleyEye, ValleyPart } from './part';
@@ -109,6 +111,8 @@ export async function makeLandmarks({ land, light, obstacles, pace }: ValleyAsks
   if (pace.due) await pace.rest();
   for (const bridge of bridges) small.push({ x: bridge.x, y: bridge.y, z: bridge.z, r: bridge.r + 4, work: (k) => buildBridge(k, land, bridge, k.tells ? decks : null) });
   for (const wall of castleWalls(land)) small.push(wall);
+  if (pace.due) await pace.rest();
+  small.push(...templeThings(land));
   // The small things, by the square of ground they are on.
   const squares = new Map<string, typeof small>();
   for (const thing of small) {
@@ -121,9 +125,16 @@ export async function makeLandmarks({ land, light, obstacles, pace }: ValleyAsks
     groups.push({ name: `square ${key}`, works: things.map((t) => t.work), x, y, z, r, sees: SEES * more, mesh: null, far: null, hidden: false, told: false, gap: 0 });
   }
   if (pace.due) await pace.rest();
-  const over = await paced(pace, whole((k) => farBridges(k, land, bridges)));
+  const over = await paced(pace, whole(function* (k) {
+    yield* farBridges(k, land, bridges) || [];
+    // (With the light of the temple quarter's lamps: it takes no more to draw.)
+    yield* farLamps(k, land);
+  }));
   if (over) mesh(over, 'bridges far', false).material = kitMaterial(SEES * more - 5);
   const gates = await paced(pace, thousandGates(land, material, object, (x, z, radius) => obstacles.post({ x, z, radius }), more));
+  const smoke = makeSmoke(land);
+  object.add(smoke.mesh);
+  if (pace.due) await pace.rest();
 
   // ---- As the eye goes about.
   let bytes = 0;
@@ -159,6 +170,7 @@ export async function makeLandmarks({ land, light, obstacles, pace }: ValleyAsks
     // (What is begun is finished, or half of what it stops the car with would be said again.)
     if (job && !wanted.includes(job.group)) wanted.unshift(job.group);
     gates.look(eye);
+    smoke.look(eye);
   };
   /** Go on with what is being made, until there is no more time or nothing more is wanted. */
   const build = (spare: number) => {

@@ -28,7 +28,7 @@ const deg = (d: number) => (d * Math.PI) / 180;
 const STANDING: Array<[string, number, number, number, number, number, string?]> = [
   ['old_pine', 26, 166, -90, 8, 9],
   ['stage_temple', -1775, 1030, 110, 16, 18],
-  ['gold_pavilion', -634, -1508, 75, 19, 19, 'its pond would lie under the great ring and Bowyers\' Street: it is on the outer side of the ring now'],
+  ['gold_pavilion', -634, -1508, 75, 32, 25, 'its pond would lie under the great ring and Bowyers\' Street: it is on the outer side of the ring now'],
   ['waterfall', -1568, -748, 7, 46, 14, 'to where the cliff meets the head of the river'],
   ['fall_pagoda', -1528, -664, 0, 6, 6],
   ['red_bridge', -1148, 257, 0, 3, 14, 'the spot is on the valley ring, whose own bridge is red too'],
@@ -36,7 +36,9 @@ const STANDING: Array<[string, number, number, number, number, number, string?]>
   ['rice_steps', -1545, -130, 0, 6, 5],
   ['tea_hills', -1226, -132, 0, 52, 66, 'into the middle of the square the dike road goes round'],
   ['white_castle', 0, -1080, 0, 98, 98],
-  ['pagoda', 236, -1522, 0, 13, 13, 'the spot is on Temple Street'],
+  ['pagoda', 236, -1522, -23, 20, 20, 'the spot is on Temple Street'],
+  // In the middle of the festival ground: the poles and the stalls round it are the district's own (districts/temples.ts).
+  ['festival', -275, -1475, 33, 4, 4],
   ['bell_tower', -375, -736, 0, 5, 5],
   ['spring_field', -935, -1129, 0, 15, 8],
   ['monkey_pool', -1330, -1215, 40, 9, 9],
