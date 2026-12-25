@@ -6,11 +6,13 @@ import { LabDrive, STOCK } from '../car/labDrive';
 import { dress } from '../car/looks';
 import { OPENS, type Opens } from '../car/panels';
 import { cutSheet, loadArt } from '../garage/art';
+import { findPrice, isApp, isWall, newFinds, WALLS } from '../garage/computer';
+import { GAMES, type GameName } from '../garage/games';
 import { computerFrom } from '../garage/skin';
 import { BARE as carBare, LEVEL, LOOK_NAMES, LOOKS, STANCE, STANDS, type LookName, type StanceName, type Wears } from '../car/wardrobe';
 import { ERRANDS, errandJob, type Errand } from '../garage/errands';
 import { faceOf } from '../garage/faces';
-import { decorNamed, DECOR, fittedFrom, HEAT, JOBS, KEEPSAKE_WHOLE, kindNamed, KINDS, yen, type DecorName, type Fitted, type Job, type JobName, type KindName } from '../garage/goods';
+import { decorNamed, DECOR, fits, fittedFrom, HEAT, JOBS, KEEPSAKE_WHOLE, kindNamed, KINDS, yen, type DecorName, type Fitted, type Job, type JobName, type KindName } from '../garage/goods';
 import { PART_FOCUS, shelfFocus, wholeCar, type Focus } from '../garage/focus';
 import { Home, type View } from '../garage/home';
 import { DOOR, PICTURE, placeOf, PLACES, SPOT_NAMES, SPOTS, type PlaceName, type SpotName } from '../garage/place';
@@ -72,7 +74,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
   const mine = (): CarSave => save.cars[save.car]!;
   /** A build made to be tried out can fill the tin for nothing. */
   const trial = asks.has('purse') || !!import.meta.env.VITE_LAB;
-  const s: Showing = { panel: null, side: 'looks', group: null, shelf: 'paint', kind: null, place: null, spot: 'poster', wears: { ...mine().wears }, picks: { parts: {}, hung: {} }, leaving: false, opens: false, fit: null, easy: chosenHandling(asks), trial, note: null };
+  const s: Showing = { panel: null, side: 'looks', group: null, shelf: 'paint', kind: null, app: null, peek: null, place: null, spot: 'poster', wears: { ...mine().wears }, picks: { parts: {}, hung: {} }, leaving: false, opens: false, fit: null, easy: chosenHandling(asks), trial, note: null };
 
   // ---- What the car wears: what is saved, or what is being tried on.
   const rimOf = (wears: Wears) => (wears.wheel === 'own' ? null : (art.wheels.get(wears.wheel) ?? null));
@@ -118,7 +120,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     const asItWas = looks.panels?.still();
     looks.wear(wears, shelf === 'stand' ? STANDS[+option].stance : LEVEL, rimOf(wears));
     looks.panels?.shut();
-    const url = studio.shoot(car.group, POSES[shelf]!, 240, 180, 0xffffff).toDataURL('image/jpeg', 0.86);
+    const url = studio.shoot(car.group, POSES[shelf]!, 240, 180, 0xc4ad82).toDataURL('image/jpeg', 0.86);
     load.show(loaded);
     wear();
     asItWas?.();
@@ -146,7 +148,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
   const hint = (): string => {
     if (mode === 'leaving') return home.ready || home.driving ? (wantsTouch() ? 'Door is up. Hold GAS, and out.' : 'Door is up. Hold the up arrow, and out.') : 'Turning her round';
     if (mode === 'road' || save.job || s.panel) return '';
-    return Object.keys(save.done).length ? '' : 'There is work on the computer. Tap Jobs.';
+    return Object.keys(save.done).length ? '' : 'There is work on the computer. Tap Computer.';
   };
   /** The receipt was opened from the room, and not from the car. */
   let fromRoom = false;
@@ -176,7 +178,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     }
     if (s.panel === 'car' && s.side === 'parts' && !s.kind) return KINDS.map((k) => ({ name: k.name, title: k.title, act: 'kind', lead: PART_PINS[k.name].lead, at: () => home.onCar(PART_PINS[k.name].at), has: !!mine().fitted[k.name], tries: !!s.picks.parts[k.name] }));
     if (s.panel === 'room' && !s.place)
-      return PLACES.filter((p) => DECOR.some((d) => d.kind === SPOTS[p.spots[0]].kind && art.decor.has(d.name))).map((p) => ({ name: p.name, title: p.title, act: 'place', at: () => p.pin ?? SPOTS[p.spots[0]].at, has: p.spots.some((n) => save.hung[n]), tries: p.spots.some((n) => s.picks.hung[n]) }));
+      return PLACES.filter((p) => DECOR.some((d) => p.spots.some((n) => fits(d, n)) && art.decor.has(d.name))).map((p) => ({ name: p.name, title: p.title, act: 'place', at: () => p.pin ?? SPOTS[p.spots[0]].at, has: p.spots.some((n) => save.hung[n]), tries: p.spots.some((n) => s.picks.hung[n]) }));
     return [];
   };
   /** What he has opened or shut himself, whatever the part being looked at wants open. */
@@ -199,8 +201,8 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     road?.cover(innerWidth - free.right, innerHeight - free.bottom);
     if (mode !== 'road' || s.panel) pointer.hide();
     home.furnish({ ...mine().fitted, ...s.picks.parts }, { ...save.hung, ...s.picks.hung });
-    home.say(save.job ? ['LOADED', JOBS.find((j) => j.name === save.job)!.tag] : ['JOBS', `${JOBS.length} NEW`]);
-    const view: View = mode === 'leaving' ? 'leave' : on ? { car: on.at, wide: on.wide * (s.fit ? 0.9 : 1) } : s.panel === 'jobs' ? 'desk' : s.panel === 'room' && s.place ? { spot: s.spot } : s.panel === 'note' ? 'car' : 'all';
+    home.say(save.job ? ['Loaded', JOBS.find((j) => j.name === save.job)!.tag] : [`${JOBS.length} jobs`, 'new'], WALLS[save.wall].dab);
+    const view: View = mode === 'leaving' ? 'leave' : on ? { car: on.at, wide: on.wide * (s.fit ? 0.9 : 1) } : s.panel === 'computer' ? 'screen' : s.panel === 'room' && s.place ? { spot: s.spot } : s.panel === 'note' ? 'car' : 'all';
     // (What is chosen for a place is looked at below the price tag, and not behind it.)
     home.look(view, typeof view === 'object' && 'spot' in view ? { ...free, top: free.top + 46 } : free, at_once);
     // (It stands in front of the door and on the turntable: while either is being painted it is out of the way.)
@@ -307,7 +309,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     save.owed = null;
     const gift = owed.keepsake && !save.decor.includes(owed.keepsake) ? owed.keepsake : null;
     if (gift) save.decor.push(gift);
-    if (gift) s.spot = SPOT_NAMES.find((n) => SPOTS[n].kind === decorNamed(gift)!.kind && !save.hung[n]) ?? s.spot;
+    if (gift) s.spot = decorNamed(gift)!.goes.find((n) => !save.hung[n]) ?? decorNamed(gift)!.goes[0];
     s.panel = 'note';
     s.note = { title: `${yen(owed.pay)} in the tin`, rows: [], words: `${owed.words}${gift ? ` And something for the wall: <b>${decorNamed(gift)!.title.toLowerCase()}</b>.` : ''}`, buttons: gift ? [['hang', 'Find it a place'], ['close', 'Later']] : [['rack', 'Spend some on the car'], ['close', 'Later']] };
     keep();
@@ -374,6 +376,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     else if (s.panel === 'car' && s.side === 'looks' && s.group) s.group = null;
     else if (s.panel === 'car' && s.side === 'parts' && s.kind) s.kind = null;
     else if (s.panel === 'room' && s.place) s.place = null;
+    else if (s.panel === 'computer' && s.app) s.app = null;
     else s.panel = null;
     s.leaving = false;
   };
@@ -381,7 +384,9 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     if (busy) return;
     if (what === 'open') {
       if (s.fit) return;
-      s.panel = with_ as Panel;
+      // ('jobs' is the computer with its job board open.)
+      s.panel = (with_ === 'jobs' ? 'computer' : with_) as Panel;
+      if (s.panel === 'computer') (s.app = with_ === 'jobs' ? 'work' : null), (s.peek = null);
       if (with_ === 'car') s.group = s.kind = null;
       if (with_ === 'room') s.place = null;
     } else if (what === 'back') back();
@@ -399,6 +404,46 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
       const to = with_ === 'all' ? !s.opens : !names.some((n) => looks.panels!.want[n]);
       for (const n of names) byHand[n] = to;
       return paint();
+    }
+    // ---- The computer: a program, a job that is read, a thing from the market, a game, a wallpaper.
+    else if (what === 'app') {
+      s.panel = 'computer';
+      s.app = isApp(with_) ? with_ : null;
+      s.peek = null;
+      if (s.app === 'market') {
+        if (save.finds.at !== save.trips) save.finds = { at: save.trips, names: newFinds(save, (n) => art.decor.has(n)) };
+        save.seen = save.trips;
+      }
+    } else if (what === 'peek') s.peek = JOBS.find((j) => j.name === with_)?.name as JobName;
+    else if (what === 'wall') {
+      if (isWall(with_)) save.wall = with_;
+    } else if (what === 'find') {
+      const decor = decorNamed(with_);
+      if (!decor?.price || save.decor.includes(decor.name) || !(decor.rare || save.finds.names.includes(decor.name))) return;
+      const price = decor.rare ? decor.price : findPrice(decor.price);
+      if (price > save.money) return;
+      save.money -= price;
+      save.decor.push(decor.name);
+      ui.say(`${decor.title}: yours`, true, 2);
+    } else if (what === 'putup') {
+      // To the first of its own places that is free, where it can be moved on from.
+      const decor = decorNamed(with_);
+      if (!decor || !save.decor.includes(decor.name)) return;
+      const spot = decor.goes.find((n) => !save.hung[n]) ?? decor.goes[0];
+      delete s.picks.hung[spot];
+      for (const n of SPOT_NAMES) if (save.hung[n] === decor.name) delete save.hung[n];
+      save.hung[spot] = decor.name;
+      s.panel = 'room';
+      s.spot = spot;
+      s.place = placeOf(spot).name;
+    } else if (what === 'play') return ui.computer.play();
+    else if (what === 'score') {
+      const [name, made] = with_.split(':') as [GameName, string];
+      if (!GAMES[name]) return;
+      save.games[name] = Math.max(save.games[name] ?? 0, Math.round(+made) || 0);
+      const prize = DECOR.find((d) => d.wins === name)!;
+      if (+made >= GAMES[name].target && !save.decor.includes(prize.name)) save.decor.push(prize.name);
+      return void writeSave(save);
     }
     // ---- The car: a side of it, a pin, a row, a choice.
     else if (what === 'side') {
@@ -478,8 +523,8 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     } else if (what === 'along') return home.slide(-Math.sign(+with_) * innerWidth * 0.8);
     else if (what === 'decor') {
       const decor = decorNamed(with_);
-      if (with_ && (!decor || decor.kind !== SPOTS[s.spot].kind || !art.decor.has(decor.name))) return;
-      if (decor?.from && !save.decor.includes(decor.name)) return;
+      if (with_ && (!decor || !fits(decor, s.spot) || !art.decor.has(decor.name))) return;
+      if (decor && !save.decor.includes(decor.name) && (!decor.price || decor.rare)) return;
       // (There is one of each: put up here, it is gone from where it was.)
       for (const hung of [save.hung, s.picks.hung]) {
         for (const n of SPOT_NAMES) if (n === s.spot || (decor && hung[n] === decor.name)) if (hung !== save.hung || !decor || save.decor.includes(decor.name)) delete hung[n];
@@ -605,10 +650,9 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
       const panel = home.touch(e.clientX, e.clientY);
       return panel ? void act('swing', panel) : undefined;
     }
-    if (s.panel === 'jobs') return void act('back');
     const on = home.hit(e.clientX, e.clientY);
     if (!on || (s.panel === 'room' && (on === 'desk' || on === 'rack' || on === 'car'))) return;
-    if (on === 'desk') void act('open', 'jobs');
+    if (on === 'desk') void act('open', 'computer');
     else if (on === 'rack') void act('side', 'parts');
     else if (on === 'car') void act('open', 'car');
     else void act('spot', on);
@@ -675,6 +719,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
       if (sum > (save.best[name] ?? 0)) save.best[name] = sum;
       save.job = null;
     }
+    save.trips++;
     pocket(sum, errand ? errand.to.called : j.kind === 'trouble' ? 'the brewer on the east side' : j.to.split(',')[0], keepsake);
     rows.push([errand ? 'In your pocket' : 'Paid: counted when you are home', yen(sum)]);
     s.panel = 'note';
@@ -689,6 +734,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
   };
 
   // ---- Each frame.
+  let screened = 0;
   const size = new THREE.Vector2();
   let manual = false;
   /** For checking: something other than a hand that says what is asked of the car. */
@@ -786,7 +832,10 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
         const high = (at: [number, number, number]) => home.onPage(home.onCar(at)).y;
         ui.pins.step(dt, (at) => home.onPage(at), ui.free(), { top: high([0, 1.3, 0.2]), bottom: Math.max(...[-0.9, 0.9].flatMap((x) => [-2.1, 2.1].map((z) => high([x, 0.1, z])))) });
       }
-      if (draws) grade.draw(renderer, home.painted.scene, home.painted.camera);
+      // (Behind the computer's own page, once it covers all, the room need not be drawn.)
+      screened = s.panel === 'computer' ? screened + dt : 0;
+      ui.computer.step(dt, save, draws);
+      if (draws && screened < 0.8) grade.draw(renderer, home.painted.scene, home.painted.camera);
     }
     if (fade) {
       fade.t += (dt / FADE) * fade.way;
@@ -836,6 +885,8 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     act,
     pilot: (by: typeof pilot) => (pilot = by),
     hold: (down: boolean) => (holding = down),
+    /** The computer, and the game that is on it. */
+    computer: ui.computer,
     /** The guide (true) or the stand-in (false), as a picture. */
     room: (plain: boolean) => garageView(renderer, plain, !plain).toDataURL('image/jpeg', 0.95),
     /** Give or take money, for looking at the shop. */
@@ -849,6 +900,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
       panel: s.panel,
       side: s.side,
       at: s.group ?? s.kind ?? s.place,
+      app: s.panel === 'computer' ? s.app : null,
       shelf: s.shelf,
       basket: basket(save, s.wears, s.picks),
       pins: ui.pins.el.querySelectorAll('button:not(.more)').length,

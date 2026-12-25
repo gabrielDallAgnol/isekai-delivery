@@ -27,7 +27,7 @@ const steps = [
   [async () => (await g.act('back'), await g.act('kind', 'turbo'), g.act('stage', '3'))],
   [async () => g.act('side', 'feel')],
   [async () => g.act('open', 'ecu')],
-  [async () => (await g.act('back'), await g.act('back'), g.act('open', 'room')), () => must(g.state().pins === 14, 'fourteen pins in the room')],
+  [async () => (await g.act('back'), await g.act('back'), g.act('open', 'room')), () => must(g.state().pins === 15, 'fifteen pins in the room')],
   [async () => (await g.act('place', 'rack'), await g.act('decor', 'radio'), await g.act('spot', 'shelf_b'), g.act('decor', 'fan'))],
   [async () => (await g.act('back'), await g.act('place', 'left_floor'), g.act('decor', 'pine'))],
   [async () => (await g.act('back'), await g.act('place', 'door'), g.act('decor', 'door_carp'))],

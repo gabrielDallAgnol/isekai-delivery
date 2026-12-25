@@ -25,16 +25,16 @@ export const PIN_CSS = `
 #g-pins svg { position:absolute; inset:0; width:100%; height:100%; }
 #g-pins line { stroke:#f3e8cf; stroke-width:1.5; } #g-pins line.under { stroke:rgba(28,20,16,.7); stroke-width:3.6; }
 #g-pins button { position:absolute; left:0; top:0; pointer-events:auto; min-width:44px; min-height:44px; display:flex; flex-direction:column; align-items:center; justify-content:center; white-space:nowrap; font:900 13.5px/1 "Zen Maru Gothic","Hiragino Maru Gothic ProN",sans-serif; will-change:transform; }
-#g-pins .word { background:#f3e8cf; color:#231a16; padding:7px 10px 8px; border-radius:3px; box-shadow:0 0 0 1.5px #231a16,0 2px 0 1.5px rgba(28,20,16,.45); }
-#g-pins .word::after { content:none; display:inline-block; width:7px; height:7px; border-radius:50%; margin-left:6px; vertical-align:1px; background:#231a16; } #g-pins .has .word::after { content:""; } #g-pins .tries .word::after { content:""; background:#c8412f; }
+#g-pins .word { background:rgba(26,18,14,.9); color:#fbeed3; padding:7px 10px 8px; border-radius:3px; box-shadow:0 0 0 1.5px rgba(251,238,211,.3); }
+#g-pins .word::after { content:none; display:inline-block; width:7px; height:7px; border-radius:50%; margin-left:6px; vertical-align:1px; background:#fbeed3; } #g-pins .has .word::after { content:""; } #g-pins .tries .word::after { content:""; background:#ff6a4d; }
 #g-pins .dot { position:absolute; left:0; top:0; width:9px; height:9px; margin:-4.5px 0 0 -4.5px; border-radius:50%; background:#f3e8cf; box-shadow:0 0 0 1.5px #231a16; }
 #g-pins .mark { position:relative; width:22px; height:22px; border-radius:50%; background:#f3e8cf; box-shadow:0 0 0 1.5px #231a16,0 2px 5px 1px rgba(28,20,16,.5); }
 #g-pins .mark::before, #g-pins .mark::after { content:""; position:absolute; left:6px; top:10px; width:10px; height:2px; background:#231a16; } #g-pins .mark::after { transform:rotate(90deg); }
 #g-pins .has .mark::before, #g-pins .tries .mark::before { left:6px; top:6px; width:10px; height:10px; border-radius:50%; } #g-pins .has .mark::after, #g-pins .tries .mark::after { content:none; } #g-pins .tries .mark::before { background:#c8412f; }
 #g-pins .name { position:absolute; top:calc(50% + 14px); color:#fff6e2; font-size:12px; font-weight:900; text-shadow:0 0 3px #1c1410,0 0 3px #1c1410,0 1px 4px #1c1410,0 0 7px #1c1410; }
-#g-pins .more { top:50%; height:72px; margin-top:-36px; background:#f3e8cf; box-shadow:0 0 0 1.5px #231a16; border-radius:0 4px 4px 0; width:34px; min-width:0; } #g-pins .more.right { left:auto; right:0; border-radius:4px 0 0 4px; }
-#g-pins .more::before { content:""; width:10px; height:10px; border-left:3px solid #231a16; border-bottom:3px solid #231a16; transform:translateX(3px) rotate(45deg); } #g-pins .more.right::before { transform:translateX(-3px) rotate(225deg); }
-@media (hover:hover) { #g-pins button:hover .word { background:#fffaf0; } #g-pins button:hover .mark { transform:scale(1.15); } }
+#g-pins .more { top:50%; height:72px; margin-top:-36px; background:rgba(26,18,14,.88); border-radius:0 4px 4px 0; width:34px; min-width:0; } #g-pins .more.right { left:auto; right:0; border-radius:4px 0 0 4px; }
+#g-pins .more::before { content:""; width:10px; height:10px; border-left:3px solid #fbeed3; border-bottom:3px solid #fbeed3; transform:translateX(3px) rotate(45deg); } #g-pins .more.right::before { transform:translateX(-3px) rotate(225deg); }
+@media (hover:hover) { #g-pins button:hover .word { background:#3a2a21; } #g-pins button:hover .mark { transform:scale(1.15); } }
 @media (prefers-reduced-motion:reduce) { #g-pins { animation:none; } }
 `;
 

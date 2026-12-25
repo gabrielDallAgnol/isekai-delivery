@@ -25,7 +25,7 @@ import { DESK, DOOR, GARAGE_FIT, garageCamera, RACK, rackPlace, SCREEN, SPOT_NAM
  *
  * The car leaves by being driven, through the same door code as the painted house (rooms.ts, holdToDoor).
  */
-export type View = 'all' | 'desk' | 'rack' | 'car' | 'leave' | { car: [number, number, number]; wide: number } | { spot: SpotName };
+export type View = 'all' | 'screen' | 'desk' | 'rack' | 'car' | 'leave' | { car: [number, number, number]; wide: number } | { spot: SpotName };
 /** Where the page is not covered by a sheet, in pixels. */
 export interface Free { left: number; top: number; right: number; bottom: number }
 interface Box { u0: number; v0: number; u1: number; v1: number }
@@ -166,7 +166,6 @@ export class Home {
     const glass = new THREE.Mesh(new THREE.PlaneGeometry(SCREEN.wide * 0.94, SCREEN.high * 0.94), new THREE.MeshBasicMaterial({ map: tex, color: day }));
     glass.position.set(SCREEN.x + 0.005, SCREEN.y + 0.006, SCREEN.z + 0.02);
     scene.add(glass);
-    this.say(['JOBS', '3 NEW']);
 
     this.drive = new LabDrive([], { minX: -2.6, maxX: 2.6, minZ: DOOR.z - 30, maxZ: TABLE.z + 0.6 });
     this.stand();
@@ -179,19 +178,36 @@ export class Home {
     for (const light of scene.children) if (light instanceof THREE.Light) this.lamps.push({ light, full: light.intensity });
   }
 
-  /** What the computer in the picture shows. */
-  say(lines: string[]): void {
-    if (lines.join('|') === this.screen.words) return;
-    this.screen.words = lines.join('|');
+  /** What the computer in the picture shows: its desktop, small, with a word or two in a window. */
+  say(lines: string[], wall = '#2f6a86'): void {
+    const said = [wall, ...lines].join('|');
+    if (said === this.screen.words) return;
+    this.screen.words = said;
     const { g, tex } = this.screen;
-    g.fillStyle = '#0f2a20';
+    g.fillStyle = wall;
     g.fillRect(0, 0, 320, 240);
-    g.fillStyle = '#8df0b0';
-    g.font = '700 58px ui-monospace, Menlo, Consolas, monospace';
-    lines.forEach((line, i) => g.fillText(line, 26, 82 + i * 78, 270));
-    g.fillRect(26, 104 + (lines.length - 1) * 78, 40, 8);
-    g.fillStyle = 'rgba(0,0,0,0.22)';
-    for (let y = 0; y < 240; y += 6) g.fillRect(0, y, 320, 2);
+    g.fillStyle = 'rgba(20,12,8,.22)';
+    g.beginPath();
+    g.moveTo(0, 240);
+    for (const [x, y] of [[0, 190], [70, 140], [130, 180], [210, 120], [320, 190], [320, 240]]) g.lineTo(x, y);
+    g.fill();
+    g.fillStyle = '#f3e8cf';
+    g.fillRect(0, 0, 320, 26);
+    ['#c8412f', '#e0a63a', '#3f6b4d', '#574469'].forEach((colour, i) => {
+      g.fillStyle = '#231a16';
+      g.fillRect(14, 40 + i * 48, 38, 38);
+      g.fillStyle = colour;
+      g.fillRect(18, 44 + i * 48, 30, 30);
+    });
+    g.fillStyle = '#231a16';
+    g.fillRect(72, 48, 228, 160);
+    g.fillStyle = '#f6eedb';
+    g.fillRect(78, 54, 216, 148);
+    g.fillStyle = '#2c5568';
+    g.fillRect(78, 54, 216, 28);
+    g.fillStyle = '#231a16';
+    g.font = '900 44px "Zen Maru Gothic", sans-serif';
+    lines.forEach((line, i) => g.fillText(line, 94, 134 + i * 50, 188));
     tex.needsUpdate = true;
   }
 
@@ -228,7 +244,7 @@ export class Home {
       const drawn = decor && this.art.decor.get(decor.name);
       if (!decor || !drawn) continue;
       const mesh = this.moving.get(decor.name);
-      if (!mesh) things.set(`${spot}/${decor.name}`, { thing: { drawn, tall: decor.tall, wide: decor.wide ?? 0.95, lit: decor.lit }, place: SPOTS[spot] });
+      if (!mesh) things.set(`${spot}/${decor.name}`, { thing: { drawn, tall: decor.tall, wide: decor.wide ?? 0.95, lit: decor.lit, over: decor.side && SPOTS[spot].at.x < 0 }, place: SPOTS[spot] });
       else {
         mesh.visible = true;
         mesh.position.copy(SPOTS[spot].at);
@@ -258,6 +274,7 @@ export class Home {
     const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
     const view = this.view;
     if (view === 'all') return { u0: 0.32, v0: 0, u1: 0.68, v1: 1 };
+    if (view === 'screen') return this.round([v(SCREEN.x - SCREEN.wide / 2, SCREEN.y - SCREEN.high / 2, SCREEN.z), v(SCREEN.x + SCREEN.wide / 2, SCREEN.y + SCREEN.high / 2, SCREEN.z)], 0.004);
     if (view === 'desk') return this.round([v(DESK.x - 0.75, 0.4, DESK.z), v(DESK.x + 0.75, 1.5, DESK.z)], 0.012);
     if (view === 'rack') return this.round([v(RACK.x - RACK.wide / 2, 0.1, RACK.z), v(RACK.x + RACK.wide / 2, RACK.top + 0.05, RACK.z)], 0.012);
     if (view === 'car') {
@@ -278,7 +295,7 @@ export class Home {
     if (spot.kind === 'door') return this.round([v(DOOR.left - 0.3, -0.1, DOOR.z), v(DOOR.right + 0.3, DOOR.top + 0.4, DOOR.z)], 0);
     if (spot.kind === 'table') return this.round([v(-TABLE.radius, 0, TABLE.z), v(TABLE.radius, 0, TABLE.z), v(0, 0, TABLE.z - TABLE.radius), v(0, 0, TABLE.z + TABLE.radius)], 0.01);
     if (spot.kind === 'beam') return this.round([middle.clone().add(v(-2.1 * (spot.size ?? 1), -1.1, 0)), middle.clone().add(v(2.1 * (spot.size ?? 1), 0.3, 0))], 0);
-    if (spot.kind === 'floor') return this.round([middle.clone().add(v(-1, -0.15, 0)), middle.clone().add(v(1, 1.95, 0))], 0);
+    if (spot.kind === 'floor') return this.round([middle.clone().add(v(-0.95, -0.25, 0)), middle.clone().add(v(0.95, 1.6, 0))], 0);
     middle.y += spot.kind === 'hook' ? -0.3 : spot.kind === 'poster' ? 0 : 0.2;
     // (On a side wall the room for it runs away from the eye.)
     if (spot.kind === 'poster' && spot.turn) return this.round([middle.clone().add(v(0, -0.62, -0.9)), middle.clone().add(v(0, 0.62, 0.9))], 0.02);
@@ -291,14 +308,16 @@ export class Home {
     const high = Math.max(1, free.bottom - free.top);
     // Pictures per pixel: enough to hold the box, and never so much that the free part of the page runs off the picture.
     // Nor any closer than the painting can bear: looked at closer than this it is a blur, whatever stands in it.
-    const least = this.view === 'desk' || this.view === 'rack' || (typeof this.view === 'object' && 'spot' in this.view) ? CLOSEST : CLOSEST / 2;
-    const per = Math.min(Math.max((box.u1 - box.u0) / wide, (box.v1 - box.v0) / shape / high, least), 1 / wide, 1 / shape / high);
+    const least = this.view === 'screen' ? 0 : this.view === 'desk' || this.view === 'rack' || (typeof this.view === 'object' && 'spot' in this.view) ? CLOSEST : CLOSEST / 2;
+    // (What is under the bar is picture too: the whole page is kept on it from top to bottom.)
+    const below = free.right < innerWidth || free.left > 0 ? free.bottom : innerHeight;
+    const per = Math.min(Math.max((box.u1 - box.u0) / wide, (box.v1 - box.v0) / shape / high, least), 1 / wide, 1 / shape / below);
     const [fw, fh] = [wide * per, high * per * shape];
     const slide = this.view === 'all' ? this.slid : 0;
     const u = Math.min(1 - fw, Math.max(0, (box.u0 + box.u1) / 2 - fw / 2 + slide));
     if (this.view === 'all') this.slid = u - ((box.u0 + box.u1) / 2 - fw / 2);
     const v = Math.min(1 - fh, Math.max(0, (box.v0 + box.v1) / 2 - fh / 2));
-    const want = { u: u - free.left * per, v: Math.max(0, v - free.top * per * shape), w: innerWidth * per, h: innerHeight * per * shape };
+    const want = { u: u - free.left * per, v: Math.min(1 - below * per * shape, Math.max(0, v - free.top * per * shape)), w: innerWidth * per, h: innerHeight * per * shape };
     if (!this.window) this.window = want;
     else {
       const by = 1 - Math.exp(-dt * 5.5);

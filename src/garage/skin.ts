@@ -4,7 +4,7 @@ import zenBlack from './fonts/zen-maru-gothic-900.woff2?inline';
 
 /**
  * The few pieces of the page that are things and not plain paper: the red plate that says what comes next, the price
- * tag, the computer's case and the ECU's box. They are drawn here in the room's own way (a wash of colour, wear, and a
+ * tag and the ECU's box. They are drawn here in the room's own way (a wash of colour, wear, and a
  * brown-black ink line that is never quite straight), and there is seldom more than one on the page at once. Each is one small picture whose corners keep their size while its middle
  * stretches (CSS border-image), so one plate serves for every width of button.
  *
@@ -14,7 +14,7 @@ import zenBlack from './fonts/zen-maru-gothic-900.woff2?inline';
 export type FrameName = 'board' | 'red' | 'cream' | 'steel' | 'card' | 'box';
 /** In the order they stand on the sheet. */
 export const FRAMES: FrameName[] = ['board', 'red', 'cream', 'steel', 'card', 'box'];
-type Piece = 'red' | 'steel' | 'box' | 'brush' | 'brush_red' | 'tag' | 'bezel';
+type Piece = 'red' | 'steel' | 'box' | 'brush' | 'brush_red' | 'tag';
 
 const INK = '#231a16';
 let seed = 7;
@@ -215,28 +215,6 @@ const PIECES: Record<Piece, { draw: () => HTMLCanvasElement; cut: [number, numbe
       }),
     cut: [0.09, 0.09],
     at: [23, 23],
-  },
-  bezel: {
-    draw: () =>
-      sheet(260, 260, (g) => {
-        const s = 260;
-        const again = () => box(g, 2, 2, s - 4, s - 4, 12, 0.7);
-        again();
-        g.save();
-        g.clip();
-        g.fillStyle = '#d8ccae';
-        g.fillRect(0, 0, s, s);
-        wash(g, s, s, '#a8987a', '#efe6cd', 0.26, 40);
-        g.restore();
-        const glass = () => box(g, 20, 20, s - 40, s - 40, 10, 0.6);
-        glass();
-        g.fillStyle = '#0d1f19';
-        g.fill();
-        ink(g, glass, 2.2);
-        ink(g, again, 2.4);
-      }),
-    cut: [0.12, 0.12],
-    at: [31, 31],
   },
   brush: { draw: () => brushed('#231a16'), cut: [0.2, 0.13], at: [12, 28] },
   brush_red: { draw: () => brushed('#c03726'), cut: [0.2, 0.13], at: [12, 28] },

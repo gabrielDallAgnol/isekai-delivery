@@ -20,13 +20,22 @@ export interface Thing {
   wide: number;
   /** It shines by itself. */
   lit?: boolean;
+  /** It is turned over, left to right. */
+  over?: boolean;
 }
-type Place = Pick<Spot, 'at' | 'kind' | 'turn' | 'size'>;
+type Place = Pick<Spot, 'at' | 'kind' | 'turn' | 'size' | 'behind'>;
 interface Patch { mesh: THREE.Mesh; paint: THREE.MeshBasicMaterial; lit: boolean }
 
 const INK = '#231a16';
 /** How many patches are kept made, for what is likely to be asked for again. */
 const KEPT = 40;
+/**
+ * A patch has this many dots to each of the room's. At one for one its lines, which are far finer than the room's, came
+ * out as steps when a phone enlarged them; so it is made finer, and what is drawn on it is first brought down to about
+ * the finest the room itself shows (SHOWS dots to one of the room's), so that it is no sharper than the wall behind it.
+ */
+const FINER = 2;
+const SHOWS = 1.35;
 /** Any depth will do, as long as the patch is as large as the picture is there. */
 const DEEP = 800;
 
@@ -91,8 +100,8 @@ export class Dressing {
   }
 
   private put(thing: Thing, place: Place): Patch {
-    const { room, eye } = this;
-    const [W, H] = [room.width, room.height];
+    const { eye } = this;
+    const [W, H] = [this.room.width * FINER, this.room.height * FINER];
     const seen = (p: THREE.Vector3): [number, number] => {
       const at = p.clone().project(eye);
       return [(at.x * 0.5 + 0.5) * W, (0.5 - at.y * 0.5) * H];
@@ -107,7 +116,7 @@ export class Dressing {
     const way = stands ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(Math.cos(turn), 0, -Math.sin(turn));
     const foot = place.at.clone();
     if (kind === 'poster') foot.y -= high / 2;
-    else if (kind === 'hook' || kind === 'beam') foot.y -= high - 0.03;
+    else if (kind === 'hook' || kind === 'beam') foot.y -= high - (kind === 'hook' ? 0.01 : 0.03);
     const corner = (along: number, up: number) => seen(foot.clone().addScaledVector(way, along * half).setY(foot.y + up * high));
 
     // What it stands on is seen at a slant: its base goes back as far as this, in dots, for each dot it is wide.
@@ -129,16 +138,16 @@ export class Dressing {
     const layer = canvasOf(w, h);
     const g = layer.getContext('2d')!;
     g.imageSmoothingQuality = 'high';
-    const least = halved(drawn, Math.max(corners[0][1] - corners[2][1], corners[1][1] - corners[3][1]));
+    const least = brought(drawn, (Math.max(corners[0][1] - corners[2][1], corners[1][1] - corners[3][1]) * SHOWS) / FINER, !!thing.over);
     if (stands || !turn) g.drawImage(least, ax - x0, corners[2][1] - y0 + sink, bx - ax, ay - corners[2][1]);
     else {
-      const strips = Math.max(8, Math.ceil(Math.abs(bx - ax)));
+      const strips = Math.max(8, Math.ceil(Math.abs(bx - ax) / 2));
       for (let i = 0; i < strips; i++) {
         const [from, to] = [i / strips, (i + 1) / strips];
         const [lx, ly] = corner(from * 2 - 1, 0);
         const [rx] = corner(to * 2 - 1, 0);
         const [, ty] = corner(from * 2 - 1, 1);
-        g.drawImage(least, from * least.width, 0, least.width / strips, least.height, Math.min(lx, rx) - x0, ty - y0, Math.abs(rx - lx) + 0.7, ly - ty);
+        g.drawImage(least, from * least.width, 0, least.width / strips, least.height, Math.min(lx, rx) - x0, ty - y0, Math.abs(rx - lx) + 1, ly - ty);
       }
     }
     // (Its outline alone, for the shadows and the ink.)
@@ -212,16 +221,10 @@ export class Dressing {
       cast(plain, out * 0.3, 2 * fine, 3 * fine, 'rgba(30,20,14,.5)');
     }
     // The room is drawn with a thicker pen than a small thing keeps when it is made this small.
-    if (!thing.lit) {
-      const pen = 1.15 * fine;
-      const line = canvasOf(w, h);
-      const lg = line.getContext('2d')!;
-      for (let i = 0; i < 8; i++) lg.drawImage(plain, Math.cos((i * Math.PI) / 4) * pen, Math.sin((i * Math.PI) / 4) * pen);
-      lg.globalCompositeOperation = 'destination-out';
-      lg.drawImage(gapsOf(plain), 0, 0);
-      c.drawImage(line, 0, 0);
-    }
+    if (!thing.lit) c.drawImage(lineRound(plain, 1.5 * fine), 0, 0);
     c.drawImage(layer, 0, 0);
+    // (Something painted stands before it, and hides its foot.)
+    if (place.behind) c.clearRect(0, place.behind * H - y0, w, h);
 
     // ---- On the backdrop, after it and before all else. (Blended, and yet drawn with what is solid: so the car covers it.)
     const paint = new THREE.MeshBasicMaterial({ map: pictureTexture(canvas), color: this.day, fog: false, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
@@ -237,41 +240,67 @@ export class Dressing {
   }
 }
 
-/** The gaps in a drawing that are seen through (a fan's guard, a steering wheel): the line goes round it and not into them. */
-function gapsOf(plain: HTMLCanvasElement): HTMLCanvasElement {
+/**
+ * An ink line round a drawing, this many dots wide, and as soft at its edge as the drawing's own. It goes round it and
+ * not into the gaps that are seen through (a fan's guard, a steering wheel).
+ */
+function lineRound(plain: HTMLCanvasElement, wide: number): HTMLCanvasElement {
   const { width: w, height: h } = plain;
   const { data } = plain.getContext('2d')!.getImageData(0, 0, w, h);
+  const solid = new Uint8Array(w * h);
+  for (let p = 0; p < w * h; p++) solid[p] = data[p * 4 + 3];
+  // What is outside: all that is joined to the first corner. (The patch has room all round the drawing.)
   const out = new Uint8Array(w * h);
-  // (The patch has room all round the drawing, so its first corner is outside.)
   const queue = [0];
   out[0] = 1;
   while (queue.length) {
     const p = queue.pop()!;
-    for (const [next, on] of [[p - 1, p % w > 0], [p + 1, p % w < w - 1], [p - w, p >= w], [p + w, p < w * (h - 1)]] as const) {
-      if (!on || out[next] || data[next * 4 + 3] > 90) continue;
-      out[next] = 1;
-      queue.push(next);
+    const x = p % w;
+    if (x > 0 && !out[p - 1] && solid[p - 1] <= 90) (out[p - 1] = 1), queue.push(p - 1);
+    if (x < w - 1 && !out[p + 1] && solid[p + 1] <= 90) (out[p + 1] = 1), queue.push(p + 1);
+    if (p >= w && !out[p - w] && solid[p - w] <= 90) (out[p - w] = 1), queue.push(p - w);
+    if (p < w * (h - 1) && !out[p + w] && solid[p + w] <= 90) (out[p + w] = 1), queue.push(p + w);
+  }
+  // Each dot outside is as dark as the darkest of the drawing within the pen's reach, less so at the very end of it.
+  const far = Math.ceil(wide);
+  const reach: Array<[number, number, number]> = [];
+  for (let dy = -far; dy <= far; dy++) for (let dx = -far; dx <= far; dx++) if (dx || dy) reach.push([dx, dy, Math.min(1, wide + 0.5 - Math.hypot(dx, dy))]);
+  const near = reach.filter(([, , much]) => much > 0).sort((a, b) => b[2] - a[2]);
+  const made = canvasOf(w, h);
+  const g = made.getContext('2d')!;
+  const image = g.createImageData(w, h);
+  const [r, gr, b] = [0x23, 0x1a, 0x16];
+  for (let y = far; y < h - far; y++) {
+    for (let x = far; x < w - far; x++) {
+      const p = y * w + x;
+      let most = solid[p];
+      if (out[p]) {
+        for (const [dx, dy, much] of near) {
+          const v = solid[p + dy * w + dx] * much;
+          if (v > most) most = v;
+          if (most > 254) break;
+        }
+      } else if (most <= 90) continue;
+      image.data.set([r, gr, b, most], p * 4);
     }
   }
-  const gaps = canvasOf(w, h);
-  const g = gaps.getContext('2d')!;
-  const image = g.createImageData(w, h);
-  for (let p = 0; p < w * h; p++) if (!out[p] && data[p * 4 + 3] <= 90) image.data[p * 4 + 3] = 255;
   g.putImageData(image, 0, 0);
-  return gaps;
+  return made;
 }
 
-/** Brought down by halves until it is less than twice as tall as is wanted, so that no line is skipped. */
-function halved(from: HTMLCanvasElement, tall: number): HTMLCanvasElement {
+/** Brought down to so many dots tall, by halves first so that no line is skipped; and turned over if asked. */
+function brought(from: HTMLCanvasElement, tall: number, over: boolean): HTMLCanvasElement {
   let at = from;
-  while (at.height > tall * 2) {
-    const next = canvasOf(at.width / 2, at.height / 2);
-    const g = next.getContext('2d')!;
-    g.imageSmoothingQuality = 'high';
-    g.drawImage(at, 0, 0, next.width, next.height);
-    at = next;
-  }
-  return at;
+  while (at.height > tall * 2) at = drawnAt(at, at.width / 2, at.height / 2, false);
+  return at.height > tall || over ? drawnAt(at, Math.min(at.width, (at.width * tall) / at.height), Math.min(at.height, tall), over) : at;
+}
+function drawnAt(from: HTMLCanvasElement, w: number, h: number, over: boolean): HTMLCanvasElement {
+  const next = canvasOf(w, h);
+  const g = next.getContext('2d')!;
+  g.imageSmoothingQuality = 'high';
+  if (over) g.setTransform(-1, 0, 0, 1, next.width, 0);
+  g.drawImage(from, 0, 0, next.width, next.height);
+  return next;
 }
 
 /** The colour a lit thing throws round it: the mean of its brightest, strongest colours. */

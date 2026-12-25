@@ -1,6 +1,9 @@
 import type { Art, IconName } from './art';
 import { STANCE, STANCE_NAMES, STANDS, isFree, optionsOf, type LookName, type StanceName, type Wears } from '../car/wardrobe';
-import { DECOR, fittedFrom, HEAT, JOBS, KINDS, kindNamed, TROUBLE_DOCKS, yen, type DecorName, type Job, type JobName, type KindName } from './goods';
+import { Computer, COMPUTER_CSS } from './computer';
+import type { AppName } from './computer';
+import { DECOR, fits as canGo, fittedFrom, HEAT, JOBS, KINDS, kindNamed, TROUBLE_DOCKS, yen, type Decor, type DecorName, type Job, type JobName, type KindName } from './goods';
+import { GAMES } from './games';
 import type { Free } from './home';
 import { Pins, PIN_CSS } from './pins';
 import { PLACES, SPOT_NAMES, SPOTS, type PlaceName, type SpotName } from './place';
@@ -19,7 +22,7 @@ import { bars, DIALS, PRESETS, same, setUp, type Dials } from './tuning';
  * out, and the one red plate at its right is always what comes next: drive, or pay for what has been picked. The few
  * things that are more than a row (the job board, every dial of the ECU, the receipt) are sheets.
  */
-export type Panel = 'jobs' | 'car' | 'room' | 'ecu' | 'stance' | 'pay' | 'fit' | 'note' | null;
+export type Panel = 'computer' | 'car' | 'room' | 'ecu' | 'stance' | 'pay' | 'fit' | 'note' | null;
 export type Side = 'looks' | 'parts' | 'feel';
 export interface Showing {
   panel: Panel;
@@ -28,6 +31,9 @@ export interface Showing {
   group: GroupName | null;
   shelf: Shelf;
   kind: KindName | null;
+  /** On the computer: the program that is open, and the job that is being read. */
+  app: AppName | null;
+  peek: JobName | null;
   /** Where in the room, if a pin there is open. */
   place: PlaceName | null;
   spot: SpotName;
@@ -80,14 +86,14 @@ export function paysFor(j: Job): string[] {
 }
 
 const CSS = `
-.g { --ink:#231a16; --soft:#6a5140; --red:#c8412f; --paper:#f3e8cf; --line:1.5px solid #231a16; --sign:"Dela Gothic One","Arial Black",sans-serif; font:500 15px/1.35 "Zen Maru Gothic","Hiragino Maru Gothic ProN",ui-rounded,ui-sans-serif,system-ui,sans-serif; color:var(--ink); }
+.g { --ink:#fbeed3; --soft:#cdb893; --red:#e4553c; --night:#1a120e; --paper:rgba(26,18,14,.93); --line:1.5px solid rgba(251,238,211,.24); --sign:"Dela Gothic One","Arial Black",sans-serif; font:500 15px/1.35 "Zen Maru Gothic","Hiragino Maru Gothic ProN",ui-rounded,ui-sans-serif,system-ui,sans-serif; color:var(--ink); }
 .g button { font:inherit; color:inherit; border:0; background:none; padding:0; margin:0; cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
 .g button:focus-visible { outline:3px solid #f2b13c; outline-offset:2px; }
 .g button:disabled { cursor:default; }
 .g b { font-weight:900; }
 .g .num { font-variant-numeric:tabular-nums; }
 .g h2, .g h3 { margin:0; font:400 18px/1.15 var(--sign); }
-#g-money, #g-road .tin { border:1px solid transparent; border-image:var(--bi-tag); font-family:var(--sign); font-size:16px; line-height:1.2; padding:8px 14px 10px 29px; transform:rotate(-1.4deg); }
+#g-money, #g-road .tin { border:1px solid transparent; border-image:var(--bi-tag); color:#231a16; font-family:var(--sign); font-size:16px; line-height:1.2; padding:8px 14px 10px 29px; transform:rotate(-1.4deg); }
 #g-money { cursor:pointer; position:fixed; left:9px; top:calc(8px + env(safe-area-inset-top)); z-index:4; }
 /* The one plate on the page: what comes next. */
 .g .main { border:1px solid transparent; border-image:var(--bi-red); color:#fff1d6; font:400 17px/1.15 var(--sign); text-align:center; min-height:54px; padding:6px 24px 10px; display:block; width:100%; }
@@ -96,11 +102,13 @@ const CSS = `
 .g .main:disabled { border-image:var(--bi-steel); color:#23201d; }
 .g .plain { display:block; width:100%; min-height:46px; padding:6px 14px; font-weight:900; text-decoration:underline; text-underline-offset:4px; text-decoration-thickness:1.5px; }
 /* The bar. */
-#g-bar { position:fixed; left:0; right:0; bottom:0; z-index:4; background:var(--paper); border-top:var(--line); box-shadow:0 -5px 18px rgba(20,12,8,.32); padding-bottom:env(safe-area-inset-bottom); }
+#g-bar { position:fixed; left:0; right:0; bottom:0; z-index:4; padding:22px env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); background:linear-gradient(to top,rgba(20,13,10,.96) 0,rgba(20,13,10,.9) calc(100% - 64px),rgba(20,13,10,.62) calc(100% - 26px),rgba(20,13,10,0) 100%); }
+#g-bar.far, #g-bar.plainly { background:linear-gradient(to top,rgba(20,13,10,.92) 0,rgba(20,13,10,.7) 45%,rgba(20,13,10,0) 100%); }
+#g-bar h2, #g-bar .far-to, #g-bar .tabs, #g-bar .one { text-shadow:0 1px 3px rgba(12,7,5,.8); }
 #g-bar .head { display:flex; align-items:center; gap:4px; min-height:64px; padding:4px 10px 4px 2px; box-sizing:border-box; max-width:1100px; margin:0 auto; }
 #g-bar.far .head { padding-left:8px; gap:2px; }
 #g-bar .far-to { flex:1 1 0; max-width:96px; min-height:58px; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:2px; font-weight:900; font-size:13.5px; line-height:1; padding-bottom:4px; }
-#g-bar .far-to img { height:32px; max-width:52px; object-fit:contain; } #g-bar .far-to .wide { max-width:62px; }
+#g-bar .far-to img { filter:drop-shadow(0 2px 3px rgba(12,7,5,.6)); height:34px; max-width:52px; object-fit:contain; } #g-bar .far-to .wide { max-width:62px; }
 #g-bar .head > .main { flex:none; width:auto; min-width:128px; margin-left:auto; }
 #g-bar.far .main { font-size:19px; min-width:138px; }
 #g-bar .back { flex:none; width:44px; height:52px; position:relative; } #g-bar .back::before { content:""; position:absolute; left:18px; top:19px; width:11px; height:11px; border-left:3px solid var(--ink); border-bottom:3px solid var(--ink); transform:rotate(45deg); }
@@ -113,46 +121,36 @@ const CSS = `
 /* The row of choices. */
 #g-bar .row { display:flex; gap:4px; overflow-x:auto; overscroll-behavior-x:contain; touch-action:pan-x; scrollbar-width:none; padding:2px 12px 10px; max-width:1100px; margin:0 auto; box-sizing:border-box; } #g-bar .row::-webkit-scrollbar { display:none; }
 #g-bar .one { flex:none; position:relative; width:92px; min-height:98px; padding:5px 4px 6px; box-sizing:border-box; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:2px; text-align:center; font-weight:900; font-size:12.5px; line-height:1.12; border-radius:4px; }
-#g-bar .one img { height:46px; max-width:82px; object-fit:contain; margin:auto 0 2px; } #g-bar .one .shot { width:86px; height:56px; max-width:none; object-fit:cover; } .g img[data-photo] { mix-blend-mode:multiply; }
-#g-bar .one em { font:500 12px/1.1 "Zen Maru Gothic",sans-serif; color:var(--soft); font-variant-numeric:tabular-nums; } #g-bar .one em.gain { color:#2f6a4c; font-weight:900; }
-#g-bar .one.on { box-shadow:inset 0 0 0 2px var(--ink); } #g-bar .one.pick { box-shadow:inset 0 0 0 2px var(--red); } #g-bar .one.pick em.price { color:#a92f1f; font-weight:900; }
+#g-bar .one img { height:46px; max-width:82px; object-fit:contain; margin:auto 0 2px; } #g-bar .one .shot { width:86px; height:56px; max-width:none; object-fit:cover; } .g img[data-photo] { border-radius:4px; } #g-bar .one img:not(.shot) { background:radial-gradient(closest-side,rgba(255,224,168,.3),transparent); }
+#g-bar .one em { font:500 12px/1.1 "Zen Maru Gothic",sans-serif; color:var(--soft); font-variant-numeric:tabular-nums; } #g-bar .one em.gain { color:#a6d68f; font-weight:900; }
+#g-bar .one.on { box-shadow:inset 0 0 0 2px var(--ink); } #g-bar .one.pick { box-shadow:inset 0 0 0 2px var(--red); } #g-bar .one.pick em.price { color:#ffab8f; font-weight:900; }
 #g-bar .one:disabled { opacity:.5; }
 #g-bar .one.word { width:auto; min-width:104px; max-width:176px; padding:9px 12px; align-items:flex-start; justify-content:flex-start; text-align:left; font-size:14.5px; } #g-bar .one.word em { font-size:12.5px; line-height:1.25; } #g-bar .one.word .price { margin-top:auto; }
 #g-bar .one .none { width:26px; height:26px; margin:auto; border-radius:50%; border:2px solid var(--soft); position:relative; } #g-bar .one .none::after { content:""; position:absolute; left:12px; top:-2px; height:30px; width:2px; background:var(--soft); transform:rotate(45deg); }
 #g-bar .asis { width:40px; height:40px; margin:auto 0 3px; border-radius:50%; border:9px solid #37343a; background:radial-gradient(circle,#8b9095 0 18%,#c9cdcf 20% 100%); box-sizing:border-box; }
 #g-bar .dabs { display:grid; grid-auto-flow:column; grid-template-rows:repeat(2,44px); grid-auto-columns:46px; gap:3px 2px; justify-content:start; min-height:91px; } #g-bar .dabs button { width:44px; height:44px; position:relative; }
-#g-bar .dabs i { position:absolute; inset:5px; border-radius:50%; border:var(--line); } #g-bar .dabs .on i { box-shadow:0 0 0 2.5px var(--paper),0 0 0 5px var(--ink); } #g-bar .dabs .pick i { box-shadow:0 0 0 2.5px var(--paper),0 0 0 5px var(--red); }
+#g-bar .dabs i { position:absolute; inset:5px; border-radius:50%; border:var(--line); } #g-bar .dabs .on i { box-shadow:0 0 0 2.5px var(--night),0 0 0 5px var(--ink); } #g-bar .dabs .pick i { box-shadow:0 0 0 2.5px var(--night),0 0 0 5px var(--red); }
 @media (min-aspect-ratio:1/1) { #g-bar.deep .head { min-height:52px; } #g-bar.deep .main { min-height:48px; padding-top:4px; padding-bottom:8px; } #g-bar.deep .back { height:46px; } #g-bar.deep .back::before { top:16px; } }
 @media (max-aspect-ratio:1/1) { #g-bar.deep .head.many { flex-wrap:wrap; } #g-bar.deep .what { flex:1 1 0; } #g-bar.deep .what p { white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; } #g-bar.deep .head.many .tabs { order:3; flex:1 0 100%; margin:-4px 0 -2px 2px; } #g-bar.deep .head > .main { min-width:112px; font-size:15px; padding:5px 18px 9px; } }
 @media (max-width:480px) { #g-bar .sides { margin-left:2px!important; } #g-bar .sides button { padding:0 7px; font-size:15px; } #g-bar .sides button::after { left:6px!important; right:6px!important; } #g-bar .sides + .main { min-width:0; font-size:15px; padding:5px 15px 9px; } #g-bar .sides + .main .n { display:none; } }
 @media (max-width:374px) { #g-bar .sides button { padding:0 5px; font-size:14px; } #g-bar .sides button::after { left:4px!important; right:4px!important; } }
 #g-hint { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(80px + env(safe-area-inset-bottom)); z-index:4; white-space:nowrap; background:var(--paper); border:var(--line); border-radius:3px; font-weight:900; font-size:14px; padding:8px 13px 9px; pointer-events:none; } #g-hint.top { bottom:auto; top:calc(66px + env(safe-area-inset-top)); }
 /* A sheet: more than a row can hold. */
-#g-sheet { position:fixed; left:0; right:0; bottom:0; z-index:6; max-height:min(66vh,560px); background:var(--paper); border-top:var(--line); box-shadow:0 -5px 18px rgba(20,12,8,.32); display:flex; flex-direction:column; }
+#g-sheet { position:fixed; left:0; right:0; bottom:0; z-index:6; max-height:min(66vh,560px); background:var(--paper); border-top:var(--line); display:flex; flex-direction:column; }
 #g-sheet header { flex:none; display:flex; align-items:center; gap:8px; padding:4px 6px 0 18px; min-height:48px; } #g-sheet header h2 { flex:1; }
 #g-sheet .shut { flex:none; width:46px; height:46px; position:relative; font-size:0; } #g-sheet .shut::before, #g-sheet .shut::after { content:""; position:absolute; left:14px; top:21.5px; width:18px; height:3px; background:currentColor; transform:rotate(45deg); } #g-sheet .shut::after { transform:rotate(-45deg); }
 #g-sheet .in { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; touch-action:pan-y; padding:4px 18px 14px; }
 #g-sheet .foot { flex:none; padding:8px 18px calc(12px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; gap:2px; }
 @media (min-aspect-ratio:1/1) {
-  #g-sheet { left:auto; top:0; width:min(360px,48vw); max-height:none; border-top:0; border-left:var(--line); box-shadow:-5px 0 18px rgba(20,12,8,.32); }
+  #g-sheet { left:auto; top:0; width:min(360px,48vw); max-height:none; border-top:0; border-left:var(--line); }
   #g-sheet .foot.two { flex-direction:row; }
 }
 /* The receipt. */
-#g-sheet .lines { list-style:none; margin:0; padding:0; } #g-sheet .lines li { display:grid; grid-template-columns:46px 1fr auto 40px; gap:8px; align-items:center; min-height:54px; border-bottom:1.5px dashed #c4ae80; }
+#g-sheet .lines { list-style:none; margin:0; padding:0; } #g-sheet .lines li { display:grid; grid-template-columns:46px 1fr auto 40px; gap:8px; align-items:center; min-height:54px; border-bottom:1.5px dashed rgba(251,238,211,.2); }
 #g-sheet .lines img { width:46px; height:42px; object-fit:contain; } #g-sheet .lines .dab { width:30px; height:30px; margin:0 8px; border-radius:50%; border:var(--line); box-sizing:border-box; }
 #g-sheet .lines b { display:block; font-size:14.5px; line-height:1.15; } #g-sheet .lines span { font-size:12.5px; color:var(--soft); line-height:1.2; } #g-sheet .lines .num { font-weight:900; font-size:14.5px; color:var(--ink); }
 #g-sheet .lines .off { width:40px; height:46px; position:relative; } #g-sheet .lines .off::before, #g-sheet .lines .off::after { content:""; position:absolute; left:13px; top:22px; width:14px; height:2px; background:var(--soft); transform:rotate(45deg); } #g-sheet .lines .off::after { transform:rotate(-45deg); }
-#g-sheet .sum { display:grid; grid-template-columns:1fr auto; gap:2px 12px; margin-bottom:8px; font-size:13.5px; color:var(--soft); } #g-sheet .sum span:nth-child(even) { text-align:right; } #g-sheet .sum .all { font:400 21px/1.3 var(--sign); color:var(--ink); } #g-sheet .sum .short { color:#a92f1f; font-weight:900; }
-/* The computer. */
-#g-sheet.crt { background:none; box-shadow:none; border:1px solid transparent; border-image:var(--bi-bezel); padding:24px 25px 27px; box-sizing:border-box; color:#9ff2bb; font-family:ui-monospace,Menlo,Consolas,monospace; height:min(60vh,500px); }
-#g-sheet.crt .in { padding:8px 8px; margin:0 -2px; background-image:repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 2px,transparent 2px 4px); }
-#g-sheet.crt header { padding:0 0 0 8px; min-height:44px; border-bottom:1.5px dashed #2f6b4c; } #g-sheet.crt h2 { font:700 16px/1 ui-monospace,Menlo,Consolas,monospace; text-shadow:0 0 9px rgba(120,240,170,.6); }
-@media (min-aspect-ratio:1/1) { #g-sheet.crt { height:auto; width:min(400px,52vw); } }
-.crt .job { display:block; width:100%; text-align:left; padding:11px 6px!important; border-bottom:1.5px dashed #2f6b4c!important; min-height:48px; }
-.crt .job .t { display:flex; justify-content:space-between; gap:10px; font-size:14.5px; font-weight:700; }
-.crt .job.on { background:rgba(143,242,187,.13); }
-.crt .job p { margin:6px 0; color:#8bdcaa; font-size:13px; line-height:1.4; } .crt .pays { display:block; font-size:13px; } .crt .pays span { display:block; }
-.crt .foot { color:#8bdcaa; font-size:12.5px; margin:10px 6px 0; padding:0!important; display:block!important; }
+#g-sheet .sum { display:grid; grid-template-columns:1fr auto; gap:2px 12px; margin-bottom:8px; font-size:13.5px; color:var(--soft); } #g-sheet .sum span:nth-child(even) { text-align:right; } #g-sheet .sum .all { font:400 21px/1.3 var(--sign); color:var(--ink); } #g-sheet .sum .short { color:#ffab8f; font-weight:900; }
 /* Bolting on. */
 .g .bolts { display:flex; gap:14px; align-items:center; justify-content:center; }
 #g-hold { flex:none; width:178px; height:178px; border-radius:50%; touch-action:none; user-select:none; -webkit-user-select:none; }
@@ -174,18 +172,18 @@ const CSS = `
 .g .dial input::-moz-range-track { height:7px; border-radius:3px; box-shadow:0 0 0 1.5px #14110f; background:linear-gradient(90deg,transparent calc(var(--o) - 1.5px),var(--mark) calc(var(--o) - 1.5px) calc(var(--o) + 1.5px),transparent calc(var(--o) + 1.5px)),var(--track); }
 .g .dial input::-webkit-slider-thumb { -webkit-appearance:none; width:28px; height:30px; margin-top:-12px; border-radius:4px; background:linear-gradient(90deg,transparent 46%,#fff1d6 46% 54%,transparent 54%),var(--thumb); border:1.5px solid #14110f; }
 .g .dial input::-moz-range-thumb { width:25px; height:27px; border-radius:4px; background:linear-gradient(90deg,transparent 46%,#fff1d6 46% 54%,transparent 54%),var(--thumb); border:1.5px solid #14110f; }
-.g { --track:#d8c69c; --mark:#231a16; --thumb:#c8412f; } #g-sheet.ecu { --track:#1a2122; --mark:#e9e4d4; --thumb:#d9972c; }
+.g { --track:#4a3a2e; --mark:#fbeed3; --thumb:#c8412f; } #g-sheet.ecu { --track:#1a2122; --mark:#e9e4d4; --thumb:#d9972c; }
 .g .own { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:6px; } .g .own div { display:flex; flex-direction:column; } .g .own button { min-height:44px; font-size:14px; font-weight:900; } .g .own .on { color:#f2b13c; } .g .own button:disabled { opacity:.5; } .g .own button + button { font-weight:500; text-decoration:underline; text-underline-offset:3px; }
-.g table { width:100%; border-collapse:collapse; } .g td { padding:7px 0; border-bottom:1.5px dashed #c4ae80; } .g td:last-child { text-align:right; font-weight:900; font-variant-numeric:tabular-nums; } .g tr:last-child td { font-size:17px; font-weight:900; border-bottom:0; }
+.g table { width:100%; border-collapse:collapse; } .g td { padding:7px 0; border-bottom:1.5px dashed rgba(251,238,211,.2); } .g td:last-child { text-align:right; font-weight:900; font-variant-numeric:tabular-nums; } .g tr:last-child td { font-size:17px; font-weight:900; border-bottom:0; }
 /* On the road. */
 #g-road { position:fixed; left:8px; right:8px; top:calc(8px + env(safe-area-inset-top)); z-index:4; display:flex; align-items:flex-start; justify-content:space-between; gap:8px; pointer-events:none; }
 #g-road .left { display:flex; flex-direction:column; align-items:flex-start; gap:5px; min-width:0; }
 #g-road .tin { position:relative; }
 #g-road .tin small { font-size:12.5px; color:#2f6a4c; margin-left:7px; }
 #g-road .slip { background:var(--paper); border:var(--line); border-radius:3px; padding:8px 11px 10px; width:204px; max-width:calc(100vw - 118px); box-sizing:border-box; }
-#g-road .slip .tag { display:inline-block; background:var(--ink); color:#fff1d6; font-weight:900; font-size:10.5px; letter-spacing:.05em; padding:2px 6px; border-radius:2px; vertical-align:2px; margin-right:6px; }
+#g-road .slip .tag { display:inline-block; background:var(--ink); color:#231a16; font-weight:900; font-size:10.5px; letter-spacing:.05em; padding:2px 6px; border-radius:2px; vertical-align:2px; margin-right:6px; }
 #g-road .slip b { font-size:15px; line-height:1.2; } #g-road .slip .who { font-size:12.5px; color:var(--soft); line-height:1.25; margin:1px 0 0; }
-#g-road .meter { height:9px; background:#d8c69c; border:var(--line); box-sizing:border-box; border-radius:2px; margin:6px 0 0; overflow:hidden; } #g-road .meter i { display:block; height:100%; background:#2f6a4c; }
+#g-road .meter { height:9px; background:#3d2f26; border:var(--line); box-sizing:border-box; border-radius:2px; margin:6px 0 0; overflow:hidden; } #g-road .meter i { display:block; height:100%; background:#2f6a4c; }
 #g-road .row { display:flex; justify-content:space-between; align-items:baseline; gap:8px; font-size:12.5px; margin-top:4px; } #g-road .row .num { font-weight:900; }
 #g-road .marks { display:flex; gap:5px; align-items:center; margin-top:7px; } #g-road .marks i { width:11px; height:11px; transform:rotate(45deg); border:2px solid var(--ink); margin-right:3px; } #g-road .marks i.on { background:var(--red); border-color:var(--red); } #g-road .marks i.now { background:#f2b13c; }
 #g-road .marks.few i { width:8px; height:8px; border-width:1.5px; }
@@ -199,13 +197,17 @@ const CSS = `
 .g .said { margin:0 0 9px; font-size:15.5px; line-height:1.4; }
 @media (max-height:699px) { #g-sheet.note { max-height:min(78vh,500px); } }
 @media (min-aspect-ratio:1/1) { #g-sheet.note { max-height:none; } }
-#g-toast { position:fixed; left:50%; top:max(22%, calc(168px + env(safe-area-inset-top))); transform:translateX(-50%); z-index:5; border:1px solid transparent; border-image:var(--bi-brush); color:#fff1d6; font-weight:900; font-size:16.5px; line-height:1.2; padding:11px 32px 13px; white-space:nowrap; max-width:92vw; box-sizing:border-box; overflow:hidden; text-overflow:ellipsis; pointer-events:none; }
+#g-toast { position:fixed; left:50%; top:max(22%, calc(168px + env(safe-area-inset-top))); transform:translateX(-50%); z-index:7; border:1px solid transparent; border-image:var(--bi-brush); color:#fff1d6; font-weight:900; font-size:16.5px; line-height:1.2; padding:11px 32px 13px; white-space:nowrap; max-width:92vw; box-sizing:border-box; overflow:hidden; text-overflow:ellipsis; pointer-events:none; }
 #g-toast.good { border-image:var(--bi-brush_red); }
 body.at-home #g-toast { top:calc(64px + env(safe-area-inset-top)); }
 #g-black { position:fixed; inset:0; background:#000; z-index:3; pointer-events:none; display:none; }
 body.at-home #pedals { display:none!important; }
 ${PIN_CSS}
+${COMPUTER_CSS}
 `;
+
+/** Where a thing comes from that is not sold in the room: given with a job, won at a game, or on the computer's market. */
+const elsewhereGot = (d: Decor): string | null => (d.from ? `Gift: ${JOBS.find((j) => j.name === d.from)!.tag.toLowerCase()} job` : d.wins ? `Prize: ${GAMES[d.wins].title}` : d.rare ? 'On the computer' : null);
 
 /** A dab of a colour, as CSS has it. */
 function dabOf(look: LookName, name: string): string {
@@ -223,6 +225,7 @@ export class Ui {
   private bar = document.createElement('div');
   private hint = document.createElement('div');
   readonly pins = new Pins();
+  readonly computer: Computer;
   private sheet = document.createElement('div');
   private road = document.createElement('div');
   /** The left of the paper on the road: whatever else belongs under the job is put in here. */
@@ -250,6 +253,7 @@ export class Ui {
     private photo: (shelf: Shelf, option: string) => string
   ) {
     layOutSkin(this.art.frames);
+    this.computer = new Computer(art, (name) => this.image('decor', name), paysFor, act);
     const style = document.createElement('style');
     style.textContent = CSS;
     document.head.appendChild(style);
@@ -274,7 +278,7 @@ export class Ui {
     side.className = 'side';
     side.innerHTML = '<button data-act="open" data-with="ecu">ECU</button><button data-act="home">Go home</button><button data-act="unstick">Back on road</button>';
     this.road.append(this.roadLeft, side);
-    this.root.append(this.black, this.pins.el, this.money, this.hint, this.bar, this.sheet, this.road, this.toast);
+    this.root.append(this.black, this.pins.el, this.money, this.hint, this.bar, this.sheet, this.computer.el, this.road, this.toast);
     // (A mouse has no thumb to slide a row with: its wheel does it.)
     this.bar.addEventListener('wheel', (e) => {
       const row = (e.target as HTMLElement).closest<HTMLElement>('.row, .tabs');
@@ -427,12 +431,14 @@ export class Ui {
     }
 
     // ---- A sheet.
-    const sheetUp = !!s.panel && !inBar;
+    if (mode === 'home' && s.panel === 'computer') this.computer.show(save, s);
+    else this.computer.hide();
+    const sheetUp = !!s.panel && !inBar && s.panel !== 'computer';
     const kept = sheet.dataset.page === s.panel ? (sheet.querySelector('.in')?.scrollTop ?? 0) : 0;
     const tabsAt = sheet.querySelector('.tabs')?.scrollLeft ?? 0;
     sheet.dataset.page = s.panel ?? '';
     sheet.style.display = sheetUp ? 'flex' : 'none';
-    sheet.className = s.panel === 'jobs' ? 'crt' : s.panel === 'ecu' ? 'ecu' : s.panel === 'note' ? 'note' : '';
+    sheet.className = s.panel === 'ecu' ? 'ecu' : s.panel === 'note' ? 'note' : '';
     this.middle();
     if (!sheetUp) return;
     const [title, body, foot] = this.panel(save, s);
@@ -458,7 +464,7 @@ export class Ui {
     if (!s.panel) {
       const job = JOBS.find((j) => j.name === save.job);
       const to = (act: string, words: string, icon: string, wide = '') => `<button class="far-to" data-act="open" data-with="${act}"><span>${this.icon(icon).replace('<img', `<img class="${wide}"`)}</span>${words}</button>`;
-      return ['far', `<div class="head">${to('jobs', 'Jobs', 'jobs')}${to('car', 'Car', 'car', 'wide')}${to('room', 'Garage', 'room')}<button class="main" data-act="out">Drive<small>${lines.length ? `${lines.length} not paid for` : job ? job.load || job.title : 'No load'}</small></button></div>`];
+      return ['far', `<div class="head">${to('computer', 'Computer', 'jobs')}${to('car', 'Car', 'car', 'wide')}${to('room', 'Garage', 'room')}<button class="main" data-act="out">Drive<small>${lines.length ? `${lines.length} not paid for` : job ? job.load || job.title : 'No load'}</small></button></div>`];
     }
     const back = '<button class="back" data-act="back" aria-label="Back"></button>';
     const tabs = (list: Array<[string, string, string]>, on: string, cls = '') => (list.length > 1 ? `<div class="tabs ${cls}">${list.map(([act, name, title]) => `<button class="${name === on ? 'on' : ''}" data-act="${act}" data-with="${name}" aria-pressed="${name === on}">${title}</button>`).join('')}</div>` : '');
@@ -466,17 +472,16 @@ export class Ui {
 
     if (s.panel === 'room') {
       const place = PLACES.find((p) => p.name === s.place);
-      if (!place) return ['', `<div class="head">${back}<div class="what"><h2>Garage</h2><p>${innerWidth < innerHeight ? 'Slide along, and tap a place' : 'Tap a place'}</p></div>${pay}</div>`];
-      const spot = SPOTS[s.spot];
+      if (!place) return ['plainly', `<div class="head">${back}<div class="what"><h2>Garage</h2><p>${innerWidth < innerHeight ? 'Slide along, and tap a place' : 'Tap a place'}</p></div>${pay}</div>`];
       const here = s.picks.hung[s.spot] ?? save.hung[s.spot] ?? null;
-      // (What has no picture yet is not for sale; and a gift that is not his yet stands at the end of the row, faint.)
-      const fits = DECOR.filter((d) => this.art.decor.has(d.name) && d.kind === spot.kind);
+      // (What has no picture yet is not for sale; and what is only given, won or sold elsewhere stands at the end of the row, faint, until it is his.)
+      const fits = DECOR.filter((d) => this.art.decor.has(d.name) && canGo(d, s.spot));
       const mine = (name: DecorName) => save.decor.includes(name);
-      fits.sort((a, b) => Number(!!a.from && !mine(a.name)) - Number(!!b.from && !mine(b.name)) || Number(mine(b.name)) - Number(mine(a.name)));
+      fits.sort((a, b) => Number(!!elsewhereGot(a) && !mine(a.name)) - Number(!!elsewhereGot(b) && !mine(b.name)) || Number(mine(b.name)) - Number(mine(a.name)));
       const chosen = DECOR.find((d) => d.name === here);
       const elsewhere = (name: DecorName) => SPOT_NAMES.some((n) => n !== s.spot && (s.picks.hung[n] ?? save.hung[n]) === name);
       const row = `<div class="row"><button class="one ${here ? '' : 'on'}" data-act="decor" data-with=""><span class="none"></span>Nothing<em>&nbsp;</em></button>${fits
-        .map((d) => `<button class="one ${here === d.name ? (mine(d.name) ? 'on' : 'pick') : ''}" data-act="decor" data-with="${d.name}" ${d.from && !mine(d.name) ? 'disabled' : ''}><img src="${this.image('decor', d.name)}" alt="">${d.title}<em class="price">${mine(d.name) ? (elsewhere(d.name) ? 'Yours, elsewhere' : 'Yours') : d.from ? `Gift: ${JOBS.find((j) => j.name === d.from)!.tag.toLowerCase()} job` : yen(d.price!)}</em></button>`)
+        .map((d) => `<button class="one ${here === d.name ? (mine(d.name) ? 'on' : 'pick') : ''}" data-act="decor" data-with="${d.name}" ${elsewhereGot(d) && !mine(d.name) ? 'disabled' : ''}><img src="${this.image('decor', d.name)}" alt="">${d.title}<em class="price">${mine(d.name) ? (elsewhere(d.name) ? 'Yours, elsewhere' : 'Yours') : elsewhereGot(d) ?? yen(d.price!)}</em></button>`)
         .join('')}</div>`;
       return deep(place.title, chosen ? `<b>${chosen.title}</b>` : 'Nothing here yet', tabs(place.spots.map((n) => ['spot', n, SPOTS[n].tab ?? SPOTS[n].says]), s.spot), row);
     }
@@ -504,7 +509,7 @@ export class Ui {
       return ['deep', `<div class="head">${back}${sides}${pay}</div><div class="row">${PRESETS.map((p) => `<button class="one word ${p === preset ? 'on' : ''}" data-act="preset" data-with="${p.name}">${p.title}<em>${p.says}</em></button>`).join('')}${own.join('')}<button class="one word" data-act="open" data-with="ecu">Every dial &rsaquo;<em>Street or drift handling, and 13 dials to turn yourself.</em></button></div>`];
     }
     if (group) return this.looksRow(save, s, group, deep, tabs);
-    return ['', `<div class="head">${back}${sides}${pay}</div>`];
+    return ['plainly', `<div class="head">${back}${sides}${pay}</div>`];
   }
 
   private looksRow(save: Save, s: Showing, group: (typeof GROUPS)[number], deep: (title: string, says: string, among: string, row: string) => [string, string], tabs: (list: Array<[string, string, string]>, on: string) => string): [string, string] {
@@ -586,15 +591,6 @@ export class Ui {
 
   /** What is on a sheet: its title, what it says, and what stands under the part that scrolls. */
   private panel(save: Save, s: Showing): [string, string, string?] {
-    if (s.panel === 'jobs')
-      return [
-        'JOB BOARD',
-        `${JOBS.map((j: Job) => {
-          const on = save.job === j.name;
-          const best = save.best[j.name as JobName] ?? 0;
-          return `<button class="job ${on ? 'on' : ''}" data-act="job" data-with="${j.name}" aria-pressed="${on}"><span class="t"><span>${on ? '&#9632; ' : ''}${j.title}</span><span>${yen(j.kind === 'sideways' ? j.slide * (j.most ?? 4) + j.pays : j.pays)}</span></span><p>${j.asks}</p><span class="pays">${on ? `${paysFor(j).map((line) => `<span>${line}</span>`).join('')}<span>LOADED. TAP TO PUT IT BACK</span>` : best ? `<span>best ${yen(best)}</span>` : ''}</span></button>`;
-        }).join('')}<p class="foot">More work is found in the town, from whoever waves.</p>`,
-      ];
     if (s.panel === 'pay') {
       const { lines, sum } = basket(save, s.wears, s.picks);
       const short = sum - save.money;

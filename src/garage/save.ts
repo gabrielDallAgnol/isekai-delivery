@@ -1,8 +1,10 @@
 import { CARS, type CarName } from '../car/cars';
 import { BARE, isFree, LEVEL, LOOK_NAMES, LOOKS, optionNamed, STANCE, STANCE_NAMES, type LookName, type Stance, type Wears } from '../car/wardrobe';
+import { isWall, type WallName } from './computer';
 import { ERRANDS } from './errands';
-import { DECOR, decorNamed, JOBS, KINDS, type DecorName, type Hung, type JobName, type Stages } from './goods';
-import { SPOT_NAMES, SPOTS } from './place';
+import { GAMES, type GameName } from './games';
+import { DECOR, decorNamed, fits, JOBS, KINDS, type DecorName, type Hung, type JobName, type Stages } from './goods';
+import { SPOT_NAMES } from './place';
 import { OWN_SETUPS, tidy, type Dials } from './tuning';
 
 /** What is remembered of one car. */
@@ -37,13 +39,19 @@ export interface Save {
   owned: string[];
   decor: DecorName[];
   hung: Hung;
+  /** The computer: loads brought home, for which the market has new things (and for which it was last looked at); the most in each game; and what is behind the windows. */
+  trips: number;
+  seen: number;
+  finds: { at: number; names: DecorName[] };
+  games: Partial<Record<GameName, number>>;
+  wall: WallName;
 }
 const KEY = 'isekai-garage-2';
 /** The first garage's (24 December 2026, for a day): read once and turned into the new one. */
 const OLD = 'isekai-garage-1';
 
 export const freshCar = (): CarSave => ({ bought: {}, fitted: {}, dials: {}, setups: Array.from({ length: OWN_SETUPS }, () => null), wears: { ...BARE }, stance: { ...LEVEL }, owned: [] });
-export const fresh = (): Save => ({ money: 3000, owed: null, job: null, done: {}, best: {}, errands: {}, car: 'coupe', cars: { coupe: freshCar() }, owned: [], decor: [], hung: {} });
+export const fresh = (): Save => ({ money: 3000, owed: null, job: null, done: {}, best: {}, errands: {}, car: 'coupe', cars: { coupe: freshCar() }, owned: [], decor: [], hung: {}, trips: 0, seen: -1, finds: { at: -1, names: [] }, games: {}, wall: 'dusk' });
 
 export const owns = (save: Save, look: LookName, name: string): boolean => isFree(look, name) || (LOOKS[look].shared ? save.owned : save.cars[save.car]!.owned).includes(key(look, name));
 /** (A second colour is a paint like any other: bought once.) */
@@ -76,9 +84,22 @@ export function readSave(): Save {
   if (isObject(from.hung)) {
     for (const spot of SPOT_NAMES) {
       const decor = decorNamed(from.hung[spot] as string);
-      if (decor && decor.kind === SPOTS[spot].kind && save.decor.includes(decor.name) && !Object.values(save.hung).includes(decor.name)) save.hung[spot] = decor.name;
+      if (decor && fits(decor, spot) && save.decor.includes(decor.name) && !Object.values(save.hung).includes(decor.name)) save.hung[spot] = decor.name;
+    }
+    // (What hung where it no longer may goes to the first of its own places that is free.)
+    for (const name of Object.values(from.hung)) {
+      const decor = decorNamed(name as string);
+      if (!decor || !save.decor.includes(decor.name) || Object.values(save.hung).includes(decor.name)) continue;
+      const free = decor.goes.find((spot) => !save.hung[spot]);
+      if (free) save.hung[free] = decor.name;
     }
   }
+  // (A save from before the computer was one has no count of loads: it is made up from what was counted.)
+  save.trips = 'trips' in from ? sum(from.trips) : [...Object.values(save.done), ...Object.values(save.errands)].reduce((a, b) => a + (b ?? 0), 0);
+  if ('seen' in from) save.seen = typeof from.seen === 'number' ? from.seen : -1;
+  if (isObject(from.finds) && Array.isArray(from.finds.names)) save.finds = { at: sum(from.finds.at), names: DECOR.filter((d) => d.price && (from.finds as { names: unknown[] }).names.includes(d.name)).map((d) => d.name) };
+  if (isObject(from.games)) for (const game of Object.keys(GAMES) as GameName[]) if (sum(from.games[game])) save.games[game] = sum(from.games[game]);
+  if (isWall(from.wall)) save.wall = from.wall;
   if (!kept) return fromOld(save, from);
 
   const things = (list: unknown, shared: boolean): string[] =>
