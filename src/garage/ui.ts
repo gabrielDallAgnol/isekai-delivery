@@ -175,7 +175,8 @@ const CSS = `
 .g .face { display:flex; gap:12px; align-items:center; margin:0 0 9px; } .g .face img { width:62px; height:62px; flex:none; border-radius:7px; border:2.5px solid var(--ink); background:#e3d3ae; object-fit:cover; }
 .g .face b { display:block; font-size:16.5px; } .g .face span { color:var(--soft); font-size:13px; line-height:1.25; display:block; }
 .g .said { margin:0 0 9px; font-size:15.5px; line-height:1.4; }
-#g-sheet.note { height:auto; max-height:min(78vh,500px); }
+#g-sheet.note { height:auto; max-height:min(58vh,500px); }
+@media (max-height:699px) { #g-sheet.note { max-height:min(78vh,500px); } }
 /* A card's buttons stand under the part that scrolls, as what is to be paid does: on a short page they were over its words, or out of sight. */
 #g-sheet.note .buy { flex-direction:column; }
 @media (min-aspect-ratio:1/1) { #g-sheet.note { max-height:none; } #g-sheet.note .buy { flex-direction:row; } }
@@ -510,7 +511,12 @@ export class Ui {
       ];
     }
     const note = s.note!;
-    return [note.title, `${note.face ? `<div class="face"><img src="${note.face.picture}" alt=""><div><b>${note.face.called}</b><span>${note.face.at}</span></div></div>` : ''}${note.words ? `<p class="said">${note.words}</p>` : ''}${note.rows.length ? `<table>${note.rows.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</table>` : ''}<div class="buy">${note.buttons.map(([act, words], i) => `<button class="${i ? 'plain' : 'main'}" data-act="${act}">${words}</button>`).join('')}</div>`];
+    // On a page with little height (a small phone, or a phone on its side) a card's buttons are a foot row under the
+    // part that scrolls, so that both stay in sight and off its words. On a tall upright page they stay in the card
+    // as they were: there the foot row left a black band across the top of the picture while a card was up (seen in
+    // every picture of a card on 25 December 2026, and not yet understood), and the card fits as it is.
+    const short = innerHeight < 700 || innerWidth >= innerHeight;
+    return [note.title, `${note.face ? `<div class="face"><img src="${note.face.picture}" alt=""><div><b>${note.face.called}</b><span>${note.face.at}</span></div></div>` : ''}${note.words ? `<p class="said">${note.words}</p>` : ''}${note.rows.length ? `<table>${note.rows.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</table>` : ''}${short ? '<div class="buy">' : ''}${note.buttons.map(([act, words], i) => `<button class="${i ? 'plain' : 'main'}" data-act="${act}">${words}</button>`).join('')}${short ? '</div>' : ''}`];
   }
 
   private carPanel(save: Save, s: Showing): string {
