@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Steps } from '../steps';
 import type { TownBuilder } from '../town/builder';
 import type { Circle } from '../town/props';
 import type { DressAsks, DressItem } from './dressing';
@@ -56,13 +57,16 @@ export class StreetGround {
   /** The ground that is stood on by now. */
   private stood: Circle[] = [];
   private boxes = new Map<number, Lot[]>();
-  private sites: Site[];
+  private sites: Site[] = [];
   /** The bridges of the stretch, a point every few metres: only near one is it asked whether a place is on its deck. */
   private decks: Array<[x: number, z: number, reach: number]> = [];
   /** Where a load is taken up or handed over: the car has to be able to stand there. */
-  private stops: Array<{ x: number; z: number }>;
+  private stops: Array<{ x: number; z: number }> = [];
 
-  constructor(readonly asks: DressAsks) {
+  constructor(readonly asks: DressAsks) {}
+  /** Learn what is there already, before the first thing stands. */
+  *begin(): Steps<void> {
+    const { asks } = this;
     const kept: Lot[] = [];
     for (const lot of asks.lots) {
       if (lot.x[0] < STRETCH.x0 || lot.x[0] > STRETCH.x1 || lot.z[0] < STRETCH.z0 || lot.z[0] > STRETCH.z1) continue;
@@ -73,10 +77,15 @@ export class StreetGround {
           (this.boxes.get(key) ?? this.boxes.set(key, []).get(key)!).push(lot);
         }
     }
+    yield;
     this.sites = landmarkSites(asks.land).filter((s) => s.x > STRETCH.x0 && s.x < STRETCH.x1 && s.z > STRETCH.z0 && s.z < STRETCH.z1);
+    yield;
     for (const road of asks.land.roads)
       for (let i = 0; i < road.x.length; i++) if (road.on[i] === ON_BRIDGE && Math.abs(road.x[i]) < STRETCH.x1 && road.z[i] > STRETCH.z0 && road.z[i] < STRETCH.z1) this.decks.push([road.x[i], road.z[i], road.width / 2 + 8]);
-    this.stops = VALLEY_JOBS.flatMap((job) => [job.from, job.to]).map((door) => doorAt(asks.land, kept, door));
+    for (const door of VALLEY_JOBS.flatMap((job) => [job.from, job.to])) {
+      yield;
+      this.stops.push(doorAt(asks.land, kept, door));
+    }
   }
 
   height(x: number, z: number): number {

@@ -1,3 +1,4 @@
+import type { Steps } from '../steps';
 import { caneAt } from './dressHouses';
 import { bench, crate, DYES, fence, handcart, INDIGO, MADDER, MOSS, parasol, PERSIMMON, rainBarrel, stoneLantern, strawStack, teaTray, trough, tub, within } from '../town/props';
 import { drumStage, flatBoat, greatPine, landing, lanternTower, roundKerb, tubPine } from './dressStreetSquares';
@@ -166,7 +167,7 @@ function hang(ground: StreetGround, street: Pick<RowStreet, 'name' | 'axis' | 'o
   return true;
 }
 
-export function layRowStreets(ground: StreetGround): void {
+export function* layRowStreets(ground: StreetGround): Steps<void> {
   for (const street of STREETS) {
     const road = ground.road(street.name);
     const back = Math.sign(street.to - street.from);
@@ -179,6 +180,7 @@ export function layRowStreets(ground: StreetGround): void {
     let side = 1;
     let k = 0;
     for (let at = street.from; (street.to - at) * back > 0; ) {
+      yield;
       const way = clear(at) ? ground.on(road, street.axis, at) : null;
       if (!way) {
         at += 2 * back;
@@ -203,10 +205,13 @@ export function layRowStreets(ground: StreetGround): void {
       at += street.every * (0.85 + 0.4 * dice()) * back;
     }
     // What hangs over the street, wherever two high houses face each other near the place.
-    for (let at = street.from + 12 * back, n = 0; (street.to - at) * back > 0; at += street.overEvery * back, n++)
+    for (let at = street.from + 12 * back, n = 0; (street.to - at) * back > 0; at += street.overEvery * back, n++) {
+      yield;
       for (const more of [0, 3, -3, 6, -6, 9, -9, 12, -12]) if (clear(at + more, -5) && hang(ground, street, at + more, n)) break;
+    }
     // Slabs over the water at the street's edge.
     for (let at = street.from; (street.to - at) * back > 0; at += 27 * back) {
+      yield;
       const way = clear(at) ? ground.on(road, street.axis, at) : null;
       if (way) ground.stand(way.x, way.z, facing(-way.dz, way.dx), [{ make: (b, place) => slabs(b, place, road.width / 2, [[-9, 1], [-2, -1], [4, 1], [10, -1]]), weighs: 48, feet: [], itself: true }]);
     }
@@ -216,20 +221,23 @@ export function layRowStreets(ground: StreetGround): void {
     const road = ground.road(name);
     for (const [cross] of ACROSS.slice(1, -1)) {
       const way = ground.on(road, 'x', cross);
+      yield;
       if (way) for (const [sx, sz] of [[1, 1], [-1, -1]]) ground.stand(way.x + sx * 4.75, way.z + sz * (road.width / 2 + 0.2) + sx * 4.75 * way.dz, 0, lamp);
     }
   }
   layAvenue(ground);
-  layInns(ground);
-  laySideStreets(ground);
+  yield;
+  yield* layInns(ground);
+  yield* laySideStreets(ground);
 }
 
 /** What the post town is known by from the other end of its street: tall indigo banners in pairs, now on one side and now on the other, and a green tree at each crossing. */
-function layInns(ground: StreetGround): void {
+function* layInns(ground: StreetGround): Steps<void> {
   const road = ground.road('The old main street');
   const narrows = STREETS.find((street) => street.name === road.name)?.narrows ?? [];
   let side = 1;
   for (let at = 90; at > -300; at -= 43) {
+    yield;
     // (Across the street's way, so that a driver sees all of their cloth.)
     const pair = [...put(mark(INDIGO, UNDYED), 0, -1.9), ...put(mark(INDIGO, UNDYED), 0, 1.9)];
     for (const more of [0, 4, -4, 8, -8, 12]) {
@@ -244,6 +252,7 @@ function layInns(ground: StreetGround): void {
   }
   for (const [cross, half] of [[46, 4], [-12, 5.5], [-78, 4], [-157, 6.5], [-215, 5]])
     for (const s of [-1, 1]) {
+      yield;
       const way = ground.on(road, 'z', cross + s * (half + 0.9));
       if (way && ground.clear(way.x + s * 5.6, way.z, 0.55)) ground.stand(way.x + s * 5.6, way.z, s, pine);
     }
@@ -261,12 +270,14 @@ const ASIDE: Array<[name: string, axis: 'x' | 'z', from: number, way: number, ov
     [name, 'z', -717, -1, 'cloths'],
   ]),
 ];
-function laySideStreets(ground: StreetGround): void {
+function* laySideStreets(ground: StreetGround): Steps<void> {
   const pieces: Piece[] = [[casks([3, 2]), 0.45], [basketPile([3, 2, 1]), 0.45], [parasols.slice(0, 1), 0.8], [bales([3, 2]), 0.5], [drink, 0.5], [bales([2, 1]), 0.5], [basketPile([2]), 0.45]];
-  ASIDE.forEach(([name, axis, from, on, over], n) => {
+  for (const [n, [name, axis, from, on, over]] of ASIDE.entries()) {
+    yield;
     const road = ground.road(name);
     let side = n % 2 ? 1 : -1;
-    [9, 19, 32, 50, 76].forEach((far, k) => {
+    for (const [k, far] of [9, 19, 32, 50, 76].entries()) {
+      yield;
       const [things, deep] = pieces[(k + n) % (k < 3 ? 5 : pieces.length)];
       for (const more of [0, 3, -3, 6]) {
         const way = ground.on(road, axis, from + on * (far + more));
@@ -278,9 +289,10 @@ function laySideStreets(ground: StreetGround): void {
         if (off && ground.clear(way.x + wx * off, way.z + wz * off, deep) && ground.stand(way.x + wx * off, way.z + wz * off, facing(-wx, -wz), things)) break;
       }
       side = -side;
-    });
+    }
+    yield;
     for (const far of [16, 13, 19, 22, 25, 28]) if (hang(ground, { name, axis, over }, from + on * far, n)) break;
-  });
+  }
 }
 
 /** The great avenue, the same on both sides, for it leads to a castle: banners, and between them what its merchants show. */

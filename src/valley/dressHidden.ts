@@ -1,3 +1,4 @@
+import type { Steps } from '../steps';
 import type { Lot } from './housesPlan';
 import { hipped, roofOf } from './housesShape';
 
@@ -44,12 +45,12 @@ export class RowsHide {
   private z = 0;
 
   /** `reach`: nothing is asked about that is further off than this. */
-  constructor(
-    lots: readonly Lot[],
-    private reach: number
-  ) {
+  constructor(private reach: number) {}
+  /** Take in all the houses there are. */
+  *take(lots: readonly Lot[]): Steps<void> {
     for (const lot of lots) {
       if (lot.kind === 'wall') continue;
+      yield;
       const { x, z } = lot;
       const { wall, ridge } = roofOf(lot);
       const [a, b] = [{ x: (x[0] + x[3]) / 2, z: (z[0] + z[3]) / 2 }, { x: (x[1] + x[2]) / 2, z: (z[1] + z[2]) / 2 }];

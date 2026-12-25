@@ -460,11 +460,13 @@ function dress(lot: Lot, land: ValleyLand, b: TownBuilder | null, solid: Circle[
 /** Every house that is dressed: the ones along the streets of the towns that a car can come close to. */
 const worn = (lot: Lot) => (lot.quarter in STORIES ? (lot.kind === 'row' && (lot.face === 'shop' || lot.face === 'plain' || lot.face === 'store')) || (lot.kind === 'wall' && lot.face === 'boards') : false);
 
-export const houseItems: MakeItems = ({ land, lots }) => {
+export const houseItems: MakeItems = function* ({ land, lots }) {
   const items: DressItem[] = [];
   for (const lot of lots) {
+    if (!worn(lot)) continue;
+    yield;
     // (Nothing leans on many a fence.)
-    if (!worn(lot) || (lot.kind === 'wall' && !dress(lot, land, null, []))) continue;
+    if (lot.kind === 'wall' && !dress(lot, land, null, [])) continue;
     let weighs: number | undefined;
     items.push({
       x: (lot.x[0] + lot.x[1]) / 2,

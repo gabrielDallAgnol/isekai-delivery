@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { SKY_PARS, skyUniforms } from '../look/sky';
 import { inkMaterial, toonMaterial } from '../look/toon';
+import type { Steps } from '../steps';
 import { boards } from '../town/bays';
 import { LIT_PAPER, type Lamp } from '../town/lights';
 import { Things, type Thing } from '../town/things';
@@ -139,7 +140,6 @@ export class DressKit implements Maker {
   private rows: string[] = [];
   private turns = { value: Array.from({ length: TURNS }, () => new THREE.Color()) };
   private turnsTo: number[] = [];
-  private pictures: THREE.DataArrayTexture;
 
   private place = new Run(new Float32Array(3 * 8192));
   private normal = new Run(new Int8Array(4 * 8192));
@@ -164,14 +164,14 @@ export class DressKit implements Maker {
   private slotOf = new Int32Array(1024);
   private turner = new THREE.Matrix3();
 
+  /** `pictures`: the drawn surfaces, from `sheetsOf`. */
   constructor(
     kit: ValleyKit,
-    light: boolean,
+    private pictures: THREE.DataArrayTexture,
     private rim: Rim
   ) {
     this.kit = kit.walls;
     this.plaster = kit.plaster;
-    this.pictures = sheets([boards(kit.walls), kit.straw], light ? 4 : 8);
     this.paint = this.paintOf(null);
     this.ink = inkOf();
   }
@@ -565,7 +565,8 @@ function inkOf(): THREE.Material {
 }
 
 /** The drawn surfaces, one behind the other, each made square. */
-function sheets(from: HTMLCanvasElement[], sharp: number): THREE.DataArrayTexture {
+export function* sheetsOf(kit: ValleyKit, light: boolean): Steps<THREE.DataArrayTexture> {
+  const from = [boards(kit.walls), kit.straw];
   const data = new Uint8Array(SHEET * SHEET * 4 * from.length);
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = SHEET;
@@ -573,17 +574,19 @@ function sheets(from: HTMLCanvasElement[], sharp: number): THREE.DataArrayTextur
   g.imageSmoothingQuality = 'high';
   // (Such a picture is kept from the foot up, as three.js would turn it if it could.)
   g.setTransform(1, 0, 0, -1, 0, SHEET);
-  from.forEach((picture, k) => {
+  for (const [k, picture] of from.entries()) {
+    yield;
     g.drawImage(picture, 0, 0, SHEET, SHEET);
     data.set(g.getImageData(0, 0, SHEET, SHEET).data, k * SHEET * SHEET * 4);
-  });
+  }
+  yield;
   const texture = new THREE.DataArrayTexture(data, SHEET, SHEET, from.length);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
   texture.minFilter = THREE.LinearMipmapLinearFilter;
   texture.magFilter = THREE.LinearFilter;
   texture.generateMipmaps = true;
-  texture.anisotropy = sharp;
+  texture.anisotropy = light ? 4 : 8;
   texture.needsUpdate = true;
   return texture;
 }

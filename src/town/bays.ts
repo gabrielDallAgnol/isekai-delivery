@@ -9,6 +9,8 @@
  * Nothing here is drawn by the code. Every pixel of a wall put together here is the owner's.
  */
 
+import { atOnce, type Steps } from '../steps';
+
 export type BayKind = 'plaster' | 'door' | 'shoji' | 'lattice';
 
 export interface Bay {
@@ -122,7 +124,10 @@ function kindOf(image: ImageData, x0: number, x1: number): BayKind {
 /**
  * Take the drawn walls apart. `wallHeight` is the height in metres a drawn wall stands for; widths follow from it.
  */
-export function takeApart(front: HTMLCanvasElement, side: HTMLCanvasElement | null, wallHeight: number): WallKit {
+export const takeApart = (front: HTMLCanvasElement, side: HTMLCanvasElement | null, wallHeight: number): WallKit => atOnce(takingApart(front, side, wallHeight));
+
+/** The same a piece at a time. */
+export function* takingApart(front: HTMLCanvasElement, side: HTMLCanvasElement | null, wallHeight: number): Steps<WallKit> {
   const pixelsHigh = front.height;
   const scale = pixelsHigh / wallHeight;
   const bays: Bay[] = [];
@@ -138,12 +143,15 @@ export function takeApart(front: HTMLCanvasElement, side: HTMLCanvasElement | nu
       canvas.getContext('2d')!.drawImage(wall, 0, 0, canvas.width, canvas.height);
     }
     const image = pixels(canvas);
+    yield;
     const posts = findPosts(image);
+    yield;
     for (let i = 0; i + 1 < posts.length; i++) {
       const x0 = posts[i][1];
       const x1 = posts[i + 1][0];
       if (x1 - x0 < pixelsHigh * 0.15) continue;
       bays.push({ kind: kindOf(image, x0, x1), canvas: crop(canvas, x0, x1 - x0), width: (x1 - x0) / scale });
+      yield;
     }
     // (An inner post, not an end one: the ends are drawn a little heavier.)
     if (!post && posts.length > 2) post = crop(canvas, posts[1][0], posts[1][1] - posts[1][0]);

@@ -1,5 +1,7 @@
 import { HIDES, KEEP, SQUARES } from '../map/valley';
+import { Once, type Steps } from '../steps';
 import { landmarkSites } from './landmarksSites';
+import type { Pace } from './pace';
 import { ON_BRIDGE, type ValleyLand, type ValleyRoad } from './valleyLand';
 
 /**
@@ -214,9 +216,10 @@ class Paved {
   private boxes = new Map<number, number[]>();
   /** Each piece: where it begins, the way it goes and one over its length squared, half its width, and which it is. */
   private pieces: number[] = [];
-  constructor(land: ValleyLand) {
+  /** Take every road and river in. */
+  *take(land: ValleyLand): Steps<void> {
     const B = Paved.BOX;
-    [...land.roads, ...land.rivers].forEach((road, r) => {
+    for (const [r, road] of [...land.roads, ...land.rivers].entries()) {
       const reach = road.width / 2 + Paved.EDGE;
       for (let i = 0; i + 1 < road.x.length; i++) {
         const [ax, az, bx, bz] = [road.x[i], road.z[i], road.x[i + 1], road.z[i + 1]];
@@ -229,8 +232,9 @@ class Paved {
             if (those) those.push(at);
             else this.boxes.set(key, [at]);
           }
+        yield;
       }
-    });
+    }
   }
   /** On a road or within `edge` of one; of its `own` road a lot may come nearer. */
   has(x: number, z: number, edge: number, own = -1): boolean {
@@ -248,19 +252,23 @@ class Paved {
 }
 
 class Ground {
-  readonly paved: Paved;
+  readonly paved = new Paved();
   /** Lots by the square of ground they touch. */
   private boxes = new Map<number, Taken[]>();
   private static readonly BOX = 16;
   private rounds: Array<[number, number, number]> = [];
-  constructor(private land: ValleyLand) {
-    this.paved = new Paved(land);
+  constructor(private land: ValleyLand) {}
+  /** Mark what is taken before the first house stands. */
+  *begin(): Steps<void> {
+    const { land } = this;
+    yield* this.paved.take(land);
     for (const hide of HIDES) this.rounds.push([hide.x, hide.z, 10]);
     // (The yard behind the fence in the post town's street: whoever bursts in finds his way on to the river road open.)
     this.rounds.push([38, -316, 9]);
     // (Nor does anything crowd the ends of a wide road's bridge, where its lanterns stand and a driver looks for the way.)
     for (const road of land.roads)
       if (road.width >= 13) for (let i = 1; i < road.x.length; i++) if ((road.on[i] === ON_BRIDGE) !== (road.on[i - 1] === ON_BRIDGE)) this.rounds.push([road.x[i], road.z[i], road.width / 2 + 8]);
+    yield;
     // (The landmarks say themselves what ground they take: a step more is left round each.)
     for (const site of landmarkSites(land)) {
       const [c, s, w, d] = [Math.cos(site.turn), Math.sin(site.turn), site.halfW + 2, site.halfD + 2];
@@ -392,14 +400,16 @@ class Walk {
 
 // ---- Laying it all out.
 
-const laid = new WeakMap<ValleyLand, Lot[]>();
+const laid = new WeakMap<ValleyLand, Once<Lot[]>>();
+const laying = (land: ValleyLand) => laid.get(land) ?? laid.set(land, new Once(layHouses(land))).get(land)!;
 /** Every lot of this valley. They are laid the first time they are asked for. */
-export function lotsOf(land: ValleyLand): Lot[] {
-  return laid.get(land) ?? laid.set(land, layHouses(land)).get(land)!;
-}
+export const lotsOf = (land: ValleyLand): Lot[] => laying(land).now();
+/** The same for whoever can wait: laid a few at a time, as the page's pace allows. */
+export const lotsSoon = (land: ValleyLand, pace: Pace): Promise<Lot[]> => laying(land).soon(pace);
 
-function layHouses(land: ValleyLand): Lot[] {
+function* layHouses(land: ValleyLand): Steps<Lot[]> {
   const ground = new Ground(land);
+  yield* ground.begin();
   const lots: Lot[] = [];
   /** Gates whose house is still to be stood behind them, once every row is there. */
   const gates: Array<{ lot: Lot; hall: Design; back: number }> = [];
@@ -457,7 +467,7 @@ function layHouses(land: ValleyLand): Lot[] {
     return null;
   };
 
-  const rows = (road: ValleyRoad, wanted: (x: number, z: number) => boolean) => {
+  function* rows(road: ValleyRoad, wanted: (x: number, z: number) => boolean): Steps<void> {
     const walk = new Walk(road, land.roads.indexOf(road));
     for (const side of [1, -1]) {
       let last: Lot | null = null;
@@ -480,6 +490,7 @@ function layHouses(land: ValleyLand): Lot[] {
         last = null;
       };
       for (let s = 0; s < walk.long - 3; ) {
+        yield;
         const at = walk.at(s);
         const off = (road.width / 2 + 1) * side;
         const [x, z] = [at.x + at.nx * off, at.z + at.nz * off];
@@ -517,14 +528,14 @@ function layHouses(land: ValleyLand): Lot[] {
       }
       end();
     }
-  };
+  }
   const inTowns = (x: number, z: number) => z < 140 || Math.abs(x) > 460;
   // (The widest roads first: a corner belongs to the greater street.)
   const streets = land.roads.filter((road) => road.city).sort((a, b) => b.width - a.width);
-  for (const road of streets) rows(road, inTowns);
+  for (const road of streets) yield* rows(road, inTowns);
   const named = (name: string) => land.roads.find((road) => road.name === name)!;
-  rows(named('Steam Street'), () => true);
-  rows(named('The springs ring'), (x, z) => Math.hypot(x + 950, z + 1150) < 165);
+  yield* rows(named('Steam Street'), () => true);
+  yield* rows(named('The springs ring'), (x, z) => Math.hypot(x + 950, z + 1150) < 165);
 
   // ---- What stands by itself. `out` is the way its front looks.
   const free = (design: Design, quarter: Quarter, cx: number, cz: number, outX: number, outZ: number, slack: number, high: number, edge = 1): Lot | null => {
@@ -557,14 +568,16 @@ function layHouses(land: ValleyLand): Lot[] {
       const far = back * near + design.deep / 2;
       if (free(design, lot.quarter, x + ix * far, z + iz * far, -ix, -iz, 1.6, lot.level)) break;
     }
+    yield;
   }
 
   // ---- The country: farmhouses in twos and threes, and tea houses for whoever goes up to the shrine.
-  const along = (name: string, places: Array<[number, number]>, design: Design, quarter: Quarter, every: number, set: number) => {
+  function* along(name: string, places: Array<[number, number]>, design: Design, quarter: Quarter, every: number, set: number): Steps<void> {
     const road = named(name);
     const walk = new Walk(road, land.roads.indexOf(road));
     for (const [from, to] of places) {
       for (let s = from; s < Math.min(to, walk.long); s += every) {
+        yield;
         const at = walk.at(s);
         for (const side of [1, -1]) {
           const dice = diceAt(at.x, at.z, side);
@@ -580,21 +593,21 @@ function layHouses(land: ValleyLand): Lot[] {
         }
       }
     }
-  };
+  }
   // (Metres from where the road begins.)
-  along('The terrace sweep', [[110, 420], [760, 830], [1010, 1080]], FARM, 'farms', 21, 5);
-  along('The dike road', [[60, 160], [420, 520], [900, 960]], FARM, 'farms', 26, 5);
-  along('The high terraces', [[120, 200], [520, 620], [980, 1060]], FARM, 'farms', 26, 5);
-  along('The falls road', [[20, 80]], FARM, 'farms', 24, 5);
-  along('The west fields road', [[330, 400], [780, 850]], FARM, 'farms', 25, 6);
-  along('The river road', [[180, 260], [1650, 1740]], FARM, 'farms', 26, 6);
-  along('The hay road', [[190, 260]], FARM, 'farms', 26, 6);
-  along('The west highway', [[430, 520]], FARM, 'farms', 27, 8);
-  along('The shrine touge', [[95, 150], [700, 740], [1480, 1540]], TEA, 'tea', 14, 2);
-  along('The gate road', [[6, 40]], TEA, 'tea', 12, 2);
-  along('The cliff shrine road', [[20, 60], [560, 600]], TEA, 'tea', 14, 2);
-  along('The pilgrims\' way', [[10, 100]], TEA, 'springs', 13, 2);
-  along('The terrace sweep', [[1440, 1500]], TEA, 'tea', 14, 2);
+  yield* along('The terrace sweep', [[110, 420], [760, 830], [1010, 1080]], FARM, 'farms', 21, 5);
+  yield* along('The dike road', [[60, 160], [420, 520], [900, 960]], FARM, 'farms', 26, 5);
+  yield* along('The high terraces', [[120, 200], [520, 620], [980, 1060]], FARM, 'farms', 26, 5);
+  yield* along('The falls road', [[20, 80]], FARM, 'farms', 24, 5);
+  yield* along('The west fields road', [[330, 400], [780, 850]], FARM, 'farms', 25, 6);
+  yield* along('The river road', [[180, 260], [1650, 1740]], FARM, 'farms', 26, 6);
+  yield* along('The hay road', [[190, 260]], FARM, 'farms', 26, 6);
+  yield* along('The west highway', [[430, 520]], FARM, 'farms', 27, 8);
+  yield* along('The shrine touge', [[95, 150], [700, 740], [1480, 1540]], TEA, 'tea', 14, 2);
+  yield* along('The gate road', [[6, 40]], TEA, 'tea', 12, 2);
+  yield* along('The cliff shrine road', [[20, 60], [560, 600]], TEA, 'tea', 14, 2);
+  yield* along('The pilgrims\' way', [[10, 100]], TEA, 'springs', 13, 2);
+  yield* along('The terrace sweep', [[1440, 1500]], TEA, 'tea', 14, 2);
 
   const ring = named('The great ring');
   // ---- The middles of the blocks: what is seen of them from a lookout is roofs, lower than the street's.
@@ -602,6 +615,7 @@ function layHouses(land: ValleyLand): Lot[] {
     const EVERY = 17;
     for (let gx = x0; gx < x1; gx += EVERY) {
       for (let gz = z0; gz < z1; gz += EVERY) {
+        yield;
         const dice = diceAt(gx, gz, 21);
         const [x, z] = [gx + 9 * dice(), gz + 9 * dice()];
         if (inOldTown(x, z) || (x > 530 && z < -1335)) continue;
@@ -626,6 +640,7 @@ function layHouses(land: ValleyLand): Lot[] {
   };
   for (const lot of lots) {
     if (lot.kind === 'free') continue;
+    yield;
     const [, , ix, iz] = into(lot);
     // (Look out from both corners of it, straight and aslant: a house is the first thing there, or a road to be seen from.)
     lot.backSeen = [0, 1].some((side) => [-1.4, -0.6, 0, 0.6, 1.4].some((slant) => {
@@ -644,7 +659,7 @@ function layHouses(land: ValleyLand): Lot[] {
     lot.leftSeen = !lot.left && !end(0, 1.2);
     lot.rightSeen = !lot.right && !end(1, -1.2);
   }
-  giveGables(lots);
+  yield* giveGables(lots);
   return lots;
 }
 
@@ -654,11 +669,12 @@ const TOGETHER = 95;
  * The corner houses' ends. They are what a driver sees at every crossing, and tell him which one it is: so each takes the
  * kind that is least to be seen near it already, and the two that face each other over a street are never the same.
  */
-function giveGables(lots: Lot[]): void {
+function* giveGables(lots: Lot[]): Steps<void> {
   const given: Array<{ x: number; z: number; kind: Gable }> = [];
   let timber = 0;
   for (const lot of lots) {
     if (lot.kind !== 'row' || lot.side !== 'plain' || lot.deep < 6.5) continue;
+    yield;
     for (const side of [0, 1] as const) {
       if (side ? lot.right || !lot.rightSeen : lot.left || !lot.leftSeen) continue;
       const [x, z] = [(lot.x[side] + lot.x[3 - side]) / 2, (lot.z[side] + lot.z[3 - side]) / 2];

@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { pictureTexture } from '../labs/house/pictures';
 import { baysOf, type Bay, type BayKind, type WallKit } from '../town/bays';
 import type { Cover, Face } from './housesPlan';
+import type { Pace } from './pace';
+import { atOnce, inPieces, type Steps } from '../steps';
 import { valleyKit } from './wallKit';
 
 /**
@@ -127,8 +129,13 @@ export interface Atlas {
   bytes: number;
 }
 
-export async function makeAtlas(base: string, light: boolean): Promise<Atlas> {
-  const { walls: kit, straw } = await valleyKit(base);
+export async function makeAtlas(base: string, light: boolean, pace: Pace): Promise<Atlas> {
+  const { walls, straw } = await valleyKit(base, pace);
+  return inPieces(atlasOf(walls, straw, light), pace);
+}
+
+function* atlasOf(kit: WallKit, straw: HTMLCanvasElement, light: boolean): Steps<Atlas> {
+  yield;
   const scale = light ? 1 : 2;
   const canvas = document.createElement('canvas');
   canvas.width = WIDE * scale;
@@ -136,16 +143,11 @@ export async function makeAtlas(base: string, light: boolean): Promise<Atlas> {
   const g = canvas.getContext('2d', { willReadFrequently: true })!;
   g.scale(scale, scale);
   g.imageSmoothingQuality = 'high';
-  g.fillStyle = '#4a3d34';
-  g.fillRect(0, 0, WIDE, HIGH);
-  const lit = draw(g, kit, straw);
-  const lamps = lampsOf(canvas, lit, scale);
-  shade(g);
-  // The rows' own edges, once more past each edge.
-  for (const { y, h } of Object.values(ROWS)) {
-    g.drawImage(canvas, 0, (y + 0.5) * scale, canvas.width, 1, 0, y - GAP / 2, WIDE, GAP / 2);
-    g.drawImage(canvas, 0, (y + h - 0.5) * scale - 1, canvas.width, 1, 0, y + h, WIDE, GAP / 2);
-  }
+  yield* painted(g, filled(g, '#4a3d34', WIDE, HIGH));
+  const lit = yield* painted(g, draw(g, kit, straw));
+  const lamps = yield* lampsOf(canvas, lit, scale);
+  yield* painted(g, shade(g));
+  yield* painted(g, edges(g, canvas, scale));
   const map = pictureTexture(canvas);
   map.anisotropy = light ? 4 : 8;
   map.wrapS = THREE.RepeatWrapping;
@@ -155,8 +157,32 @@ export async function makeAtlas(base: string, light: boolean): Promise<Atlas> {
   return { map, lamps: glow, bytes: Math.round((canvas.width * canvas.height * 4 + lamps.width * lamps.height) * 1.334) };
 }
 
+/**
+ * What is drawn on a canvas is only noted down at first, and done when somebody looks at it: then all of it at once. So
+ * after each piece of a drawing one dot is looked at, which costs nothing itself.
+ */
+function* painted<T>(g: G, drawing: Steps<T>): Steps<T> {
+  for (;;) {
+    const { done, value } = drawing.next();
+    g.getImageData(0, 0, 1, 1);
+    if (done) return value;
+    yield;
+  }
+}
+
+/** A whole canvas in one colour. (The computer finds the room for a canvas when it is first drawn on, which for one this large takes longer than the drawing.) */
+function* filled(g: G, colour: string, wide: number, high: number): Steps<void> {
+  yield;
+  const band = high / 8;
+  for (let y = 0; y < high; y += band) {
+    g.fillStyle = colour;
+    g.fillRect(0, y, wide, band);
+    yield;
+  }
+}
+
 /** The eaves' shade along the top of every wall. */
-function shade(g: G): void {
+function* shade(g: G): Steps<void> {
   for (const [name, deep] of [['shop', 0.4], ['plain', 0.4], ['store', 0.2], ['nagaya', 0.32], ['lattice', 0.42], ['paper', 0.42], ['boards', 0.3], ['plasterWall', 0.26], ['templeWall', 0.26]] as Array<[RowName, number]>) {
     const { y, h } = ROWS[name];
     const dark = g.createLinearGradient(0, y, 0, y + h * deep);
@@ -166,18 +192,37 @@ function shade(g: G): void {
     g.fillStyle = dark;
     // (A gable's shade is drawn in it.)
     g.fillRect(0, y, name === 'boards' ? 18 * PX : WIDE, h * deep);
+    yield;
+  }
+}
+
+/** The rows' own edges, once more past each edge. (By way of a strip of a few lines: a canvas drawn onto itself is copied whole each time.) */
+function* edges(g: G, canvas: HTMLCanvasElement, scale: number): Steps<void> {
+  const LINES = 5;
+  const strip = document.createElement('canvas');
+  strip.width = canvas.width;
+  strip.height = LINES;
+  const s = strip.getContext('2d', { willReadFrequently: true })!;
+  const again = (from: number, to: number) => {
+    const top = Math.floor(from) - 2;
+    s.putImageData(g.getImageData(0, top, canvas.width, LINES), 0, 0);
+    g.drawImage(strip, 0, from - top, canvas.width, 1, 0, to, WIDE, GAP / 2);
+  };
+  for (const { y, h } of Object.values(ROWS)) {
+    again((y + 0.5) * scale, y - GAP / 2);
+    again((y + h - 0.5) * scale - 1, y + h);
+    yield;
   }
 }
 
 /** White where a lamp shines through: the pale parts of what is lit, brightest low down, since a lamp stands on the floor. */
-function lampsOf(canvas: HTMLCanvasElement, lit: Lit[], scale: number): HTMLCanvasElement {
+function* lampsOf(canvas: HTMLCanvasElement, lit: Lit[], scale: number): Steps<HTMLCanvasElement> {
   const from = canvas.getContext('2d', { willReadFrequently: true })!;
   const full = document.createElement('canvas');
   full.width = canvas.width;
   full.height = canvas.height;
   const g = full.getContext('2d', { willReadFrequently: true })!;
-  g.fillStyle = '#000';
-  g.fillRect(0, 0, full.width, full.height);
+  yield* painted(g, filled(g, '#000', full.width, full.height));
   for (const { x, y, w, h, strong } of lit) {
     const [px, py, pw, ph] = [x, y, w, h].map((v) => Math.round(v * scale));
     const image = from.getImageData(px, py, pw, ph);
@@ -188,19 +233,31 @@ function lampsOf(canvas: HTMLCanvasElement, lit: Lit[], scale: number): HTMLCanv
       d[i] = d[i + 1] = d[i + 2] = 255 * Math.min(1, Math.max(0, (luma - 120) / 80)) * strong * (1 - 0.45 * up);
     }
     g.putImageData(image, px, py);
+    yield;
   }
+  // (A band at a time, each by way of a canvas of its own: of a large canvas a whole set of smaller ones is made before the first dot of it is drawn at half its size.)
+  const BAND = full.height / 8;
+  const band = document.createElement('canvas');
+  band.width = full.width;
+  band.height = BAND;
+  const b = band.getContext('2d', { willReadFrequently: true })!;
   const small = document.createElement('canvas');
   small.width = WIDE / 2;
   small.height = HIGH / 2;
-  const s = small.getContext('2d')!;
+  const s = small.getContext('2d', { willReadFrequently: true })!;
   s.imageSmoothingQuality = 'high';
-  s.drawImage(full, 0, 0, small.width, small.height);
+  for (let y = 0; y < full.height; y += BAND) {
+    b.putImageData(g.getImageData(0, y, full.width, BAND), 0, 0);
+    s.drawImage(band, 0, y / 2 / scale, small.width, BAND / 2 / scale);
+    s.getImageData(0, 0, 1, 1);
+    yield;
+  }
   return small;
 }
 
 // ---- The drawing.
 
-function draw(g: G, kit: WallKit, straw: HTMLCanvasElement): Lit[] {
+function* draw(g: G, kit: WallKit, straw: HTMLCanvasElement): Steps<Lit[]> {
   const lit: Lit[] = [];
   const rand = dice(1603);
   const between = (a: number, b: number) => a + (b - a) * rand();
@@ -224,7 +281,7 @@ function draw(g: G, kit: WallKit, straw: HTMLCanvasElement): Lit[] {
     g.stroke();
   };
   /** A wash of colour with soft dabs in it, as the owner's own plaster and wood have. */
-  const wash = (x: number, y: number, w: number, h: number, fill: string, dabs: string[], many: number) => {
+  function* washing(x: number, y: number, w: number, h: number, fill: string, dabs: string[], many: number): Steps<void> {
     g.save();
     g.beginPath();
     g.rect(x, y, w, h);
@@ -232,13 +289,15 @@ function draw(g: G, kit: WallKit, straw: HTMLCanvasElement): Lit[] {
     g.fillStyle = fill;
     g.fillRect(x, y, w, h);
     for (let i = 0; i < many; i++) {
+      if (i % 60 === 59) yield;
       g.fillStyle = dabs[Math.floor(rand() * dabs.length)];
       g.beginPath();
       g.ellipse(x + rand() * w, y + rand() * h, between(5, 20), between(3, 9), between(-0.4, 0.4), 0, 7);
       g.fill();
     }
     g.restore();
-  };
+  }
+  const wash = (...how: Parameters<typeof washing>) => atOnce(washing(...how));
   /** Upright boards from the owner's drawing of them, tinted. */
   const posts = (y: number, h: number, from = 0, to = 12, tint?: string) => {
     for (let i = from; i <= to; i++) {
@@ -263,7 +322,7 @@ function draw(g: G, kit: WallKit, straw: HTMLCanvasElement): Lit[] {
     const kinds: Record<string, BayKind> = { d: 'door', s: 'shoji', w: 'plaster', l: 'lattice' };
     // (The three plastered bays are three different ones.)
     const which: Record<number, number> = { 2: 1, 10: 2 };
-    [...PLAIN].forEach((letter, i) => {
+    for (const [i, letter] of [...PLAIN].entries()) {
       const kind = kinds[letter];
       bay(kind, which[i] ?? 0, i, y, h, kind === 'shoji' ? 0.67 : 1);
       if (kind === 'shoji') lit.push({ x: i * BAY + post / 2, y: y + h * 0.28, w: BAY - post, h: h * 0.5, strong: 1 });
@@ -271,9 +330,11 @@ function draw(g: G, kit: WallKit, straw: HTMLCanvasElement): Lit[] {
         // (Warm paper behind the slats of some.)
         lit.push({ x: i * BAY + post / 2, y: y + h * 0.56, w: BAY - post, h: h * 0.1, strong: 0.5 });
       }
-    });
+      yield;
+    }
     posts(y, h);
   }
+  yield;
 
   // ---- Shop fronts.
   {
@@ -341,15 +402,17 @@ function draw(g: G, kit: WallKit, straw: HTMLCanvasElement): Lit[] {
         if (kind === 's') lit.push({ x: i * BAY + post / 2, y: y + h * 0.28, w: BAY - post, h: h * 0.5, strong: 1 });
       }
       box(i * BAY, y + h * 0.16, BAY, h * 0.045, '#59402f', 1);
+      yield;
     }
     posts(y, h, 0, 12, 'rgba(40,24,18,.25)');
     box(0, y, WIDE, h * 0.05, '#54402f', 1);
   }
+  yield;
 
   // ---- White storehouses.
   {
     const { y, h } = ROWS.store;
-    wash(0, y, WIDE, h, '#ece6d9', ['rgba(218,208,190,.16)', 'rgba(255,252,244,.2)', 'rgba(200,194,186,.1)'], 420);
+    yield* washing(0, y, WIDE, h, '#ece6d9', ['rgba(218,208,190,.16)', 'rgba(255,252,244,.2)', 'rgba(200,194,186,.1)'], 420);
     const foot = h * 0.27;
     box(0, y + h - foot, WIDE, foot, '#4b4e55', 1.2);
     // The net of white plaster over the joints of the dark tiles.
@@ -363,6 +426,7 @@ function draw(g: G, kit: WallKit, straw: HTMLCanvasElement): Lit[] {
       line(x + foot, y + h - foot, x, y + h, 2.6, '#d9d4ca');
     }
     g.restore();
+    yield;
     box(0, y + h - foot - 3, WIDE, 3.5, '#f3eee3', 0.8);
     for (let i = 0; i < 12; i++) {
       const mid = (i + 0.5) * BAY;
@@ -388,14 +452,17 @@ function draw(g: G, kit: WallKit, straw: HTMLCanvasElement): Lit[] {
         for (const t of [0.3, 0.55, 0.8]) line(mid - w / 2 + w * t, wy, mid - w / 2 + w * t, wy + hh, 1.4, '#8f7b63');
         box(mid - w * 0.8, wy - 6, w * 1.6, 3.4, '#4b4e55', 0.8);
       } else if (i % 4 === 1) line(i * BAY, y + h * 0.1, i * BAY, y + h - foot - 3, 0.6, 'rgba(120,112,104,.5)');
+      if (i % 4 === 3) yield;
     }
   }
+  yield;
 
   // ---- The samurai's long house and gate, and the temple's gate.
   {
     const { y, h } = ROWS.nagaya;
-    wash(0, y, BAY * 6, h * 0.5, '#e6decd', ['rgba(200,188,165,.4)', 'rgba(250,246,236,.5)'], 70);
+    yield* washing(0, y, BAY * 6, h * 0.5, '#e6decd', ['rgba(200,188,165,.4)', 'rgba(250,246,236,.5)'], 70);
     wash(0, y + h * 0.48, BAY * 6, h * 0.42, '#3b332f', ['rgba(80,68,60,.5)', 'rgba(24,20,20,.4)'], 50);
+    yield;
     for (let x = 0; x <= BAY * 6; x += BAY / 7) line(x, y + h * 0.48, x, y + h * 0.9, 1);
     box(0, y + h * 0.46, BAY * 6, h * 0.035, '#54463b', 1);
     wash(0, y + h * 0.9, BAY * 6, h * 0.1, '#8b877f', ['rgba(110,106,100,.5)', 'rgba(170,166,156,.4)'], 20);
@@ -409,6 +476,7 @@ function draw(g: G, kit: WallKit, straw: HTMLCanvasElement): Lit[] {
       for (let k = 0; k < 6; k++) box(x0 + 5 + (k * (w - 12)) / 5, y + h * 0.23, 2.6, h * 0.21, '#3f3028', 0);
     }
     posts(y, h * 0.5, 0, 6, 'rgba(30,20,18,.35)');
+    yield;
 
     const gate = (x0: number, w: number, wood: string, dark: string, metal: string, open: number) => {
       const beam = h * 0.12;
@@ -431,6 +499,7 @@ function draw(g: G, kit: WallKit, straw: HTMLCanvasElement): Lit[] {
     };
     wash(BAY * 6, y, BAY * 2, h, '#5b4a3e', ['rgba(40,30,26,.4)', 'rgba(120,98,80,.3)'], 16);
     gate(BAY * 6, BAY * 2, '#6b5342', '#3f3029', '#23201f', 0.78);
+    yield;
     wash(BAY * 8, y, BAY * 4, h, '#e4d9c2', ['rgba(200,184,150,.4)', 'rgba(250,244,230,.5)'], 30);
     for (const i of [8, 11]) {
       const x0 = i * BAY + BAY * 0.28;
@@ -442,11 +511,12 @@ function draw(g: G, kit: WallKit, straw: HTMLCanvasElement): Lit[] {
     for (const t of [0.02, 0.8]) box(BAY * 8, y + h * t, BAY * 4, h * 0.05, '#7d342a', 1.1);
     for (let k = 0; k < 16; k++) box(BAY * 8 + (k + 0.25) * (BAY / 4), y + h * 0.07, BAY / 8, h * 0.05, k % 2 ? '#8b3d31' : '#d8c08a', 0.8);
   }
+  yield;
 
   // ---- Upper floors.
   {
     const { y, h } = ROWS.lattice;
-    wash(0, y, WIDE, h, '#d9c8a4', ['rgba(196,176,136,.45)', 'rgba(240,230,205,.45)'], 150);
+    yield* washing(0, y, WIDE, h, '#d9c8a4', ['rgba(196,176,136,.45)', 'rgba(240,230,205,.45)'], 150);
     for (let i = 0; i < 12; i++) {
       const x0 = i * BAY;
       if (slats(i)) {
@@ -466,11 +536,13 @@ function draw(g: G, kit: WallKit, straw: HTMLCanvasElement): Lit[] {
           g.stroke();
         }
       }
+      if (i % 3 === 2) yield;
     }
     posts(y, h, 0, 12);
     box(0, y + h * 0.88, WIDE, h * 0.12, '#5d4635', 1);
     box(0, y, WIDE, h * 0.08, '#54402f', 1);
   }
+  yield;
   {
     const { y, h } = ROWS.paper;
     for (let i = 0; i < 12; i++) {
@@ -479,6 +551,7 @@ function draw(g: G, kit: WallKit, straw: HTMLCanvasElement): Lit[] {
         bay('shoji', 0, i, y, h * 0.86, 0.67, 0.02, 0.76);
         lit.push({ x: i * BAY + post / 2, y: y + h * 0.24, w: BAY - post, h: h * 0.62, strong: 1 });
       }
+      yield;
     }
     posts(y, h);
     // The rail of the gallery in front of them.
@@ -488,11 +561,12 @@ function draw(g: G, kit: WallKit, straw: HTMLCanvasElement): Lit[] {
     box(0, y + h * 0.94, WIDE, h * 0.06, '#54392b', 1);
     box(0, y, WIDE, h * 0.07, '#54402f', 1);
   }
+  yield;
 
   // ---- Weathered boards.
   {
     const { y, h } = ROWS.boards;
-    wash(0, y, WIDE, h, '#8d8071', ['rgba(110,98,86,.4)', 'rgba(170,160,144,.35)', 'rgba(94,88,84,.35)', 'rgba(140,116,92,.3)'], 240);
+    yield* washing(0, y, WIDE, h, '#8d8071', ['rgba(110,98,86,.4)', 'rgba(170,160,144,.35)', 'rgba(94,88,84,.35)', 'rgba(140,116,92,.3)'], 240);
     const courses = 8;
     for (let k = 1; k < courses; k++) {
       const cy = y + (h * k) / courses;
@@ -500,10 +574,12 @@ function draw(g: G, kit: WallKit, straw: HTMLCanvasElement): Lit[] {
       g.fillRect(0, cy, WIDE, 3);
       line(0, cy, WIDE, cy + 0.4, 1.1);
     }
+    yield;
     for (let k = 0; k < 150; k++) {
       const [x, c] = [rand() * WIDE, Math.floor(rand() * courses)];
       line(x, y + (h * (c + between(0.2, 0.7))) / courses, x + between(8, 30), y + (h * (c + between(0.2, 0.7))) / courses, 0.6, 'rgba(50,42,38,.5)');
     }
+    yield;
     for (let i = 0; i < 12; i++) {
       if (i % 4 === 1) {
         bay('door', 0, i, y + h * 0.16, h * 0.84, 1, 0.26, 1);
@@ -514,12 +590,14 @@ function draw(g: G, kit: WallKit, straw: HTMLCanvasElement): Lit[] {
         lit.push({ x: x0, y: y + h * 0.3, w: BAY * 0.5, h: h * 0.26, strong: 0.8 });
         for (let k = 0; k < 7; k++) box(x0 + 1 + (k * (BAY * 0.5 - 4)) / 6, y + h * 0.3, 2.4, h * 0.26, '#5e4c3e', 0);
       }
+      if (i % 4 === 3) yield;
     }
     posts(y, h, 0, 12, 'rgba(140,132,122,.4)');
+    yield;
 
     // Half a gable: plaster between beams, under the slope that is the diagonal of this piece.
     const [x0, w] = [BAY * 9, BAY * 3];
-    wash(x0, y, w, h, '#e3d3b0', ['rgba(200,180,140,.4)', 'rgba(244,234,210,.45)', 'rgba(170,146,112,.18)'], 60);
+    yield* washing(x0, y, w, h, '#e3d3b0', ['rgba(200,180,140,.4)', 'rgba(244,234,210,.45)', 'rgba(170,146,112,.18)'], 60);
     // (The slots that let the smoke out, close up under the ridge.)
     box(x0 + w * 0.8, y + h * 0.34, w * 0.2, h * 0.2, '#3a2d26', 1.2);
     for (let k = 0; k < 5; k++) box(x0 + w * (0.815 + k * 0.038), y + h * 0.34, 4, h * 0.2, '#8a6a4c', 0.6);
@@ -535,6 +613,7 @@ function draw(g: G, kit: WallKit, straw: HTMLCanvasElement): Lit[] {
     beam(x0, y + h * 0.26, w, 6);
     beam(x0 + w - 6, y, 6, h);
     beam(x0, y + h - 10, w, 10);
+    yield;
     // The shade of the roof's edge, and past the edge nothing that could show.
     g.beginPath();
     g.moveTo(x0, y + h);
@@ -544,21 +623,25 @@ function draw(g: G, kit: WallKit, straw: HTMLCanvasElement): Lit[] {
     g.fill();
     for (const [wide, ink] of [[26, 'rgba(34,28,50,.22)'], [13, 'rgba(34,28,50,.3)'], [3, INK]] as Array<[number, string]>) line(x0, y + h, x0 + w, y, wide, ink);
   }
+  yield;
 
   // ---- Long walls.
   {
     const { y, h } = ROWS.plasterWall;
-    wash(0, y, WIDE, h * 0.62, '#eee8da', ['rgba(218,208,188,.16)', 'rgba(255,253,246,.2)', 'rgba(196,192,182,.1)'], 260);
-    wash(0, y + h * 0.56, WIDE, h * 0.3, '#463c36', ['rgba(80,70,62,.5)', 'rgba(28,24,24,.4)'], 90);
+    yield* washing(0, y, WIDE, h * 0.62, '#eee8da', ['rgba(218,208,188,.16)', 'rgba(255,253,246,.2)', 'rgba(196,192,182,.1)'], 260);
+    yield* washing(0, y + h * 0.56, WIDE, h * 0.3, '#463c36', ['rgba(80,70,62,.5)', 'rgba(28,24,24,.4)'], 90);
+    yield;
     for (let x = 0; x <= WIDE; x += BAY / 6) line(x, y + h * 0.56, x, y + h * 0.86, 0.9);
     box(0, y + h * 0.54, WIDE, 3, '#5a4b40', 0.9);
     wash(0, y + h * 0.86, WIDE, h * 0.14, '#918d84', ['rgba(116,112,104,.5)', 'rgba(176,172,160,.4)'], 40);
     for (let x = 0; x < WIDE; x += between(10, 19)) line(x, y + h * 0.86, x + 1, y + h, 1);
     line(0, y + h * 0.86, WIDE, y + h * 0.86, 1.2);
   }
+  yield;
   {
     const { y, h } = ROWS.templeWall;
-    wash(0, y, WIDE, h, '#c99e58', ['rgba(170,122,60,.35)', 'rgba(226,190,120,.4)'], 170);
+    yield* washing(0, y, WIDE, h, '#c99e58', ['rgba(170,122,60,.35)', 'rgba(226,190,120,.4)'], 170);
+    yield;
     for (const t of [0.2, 0.34, 0.48, 0.62, 0.76]) {
       g.fillStyle = 'rgba(244,234,208,.92)';
       g.fillRect(0, y + h * t, WIDE, 3);
@@ -570,12 +653,13 @@ function draw(g: G, kit: WallKit, straw: HTMLCanvasElement): Lit[] {
       g.drawImage(kit.post, i * BAY - post / 2, y, post, h * 0.88);
     }
   }
+  yield;
 
   // ---- Roofs, each from its lower edge up to its ridge.
   {
     const { y, h } = ROWS.tile;
     const cap = 8;
-    wash(0, y, WIDE, h, '#cbcac6', ['rgba(172,172,172,.5)', 'rgba(230,228,222,.5)', 'rgba(188,184,170,.4)'], 260);
+    yield* washing(0, y, WIDE, h, '#cbcac6', ['rgba(172,172,172,.5)', 'rgba(230,228,222,.5)', 'rgba(188,184,170,.4)'], 260);
     const courses = 11;
     const deep = (h - cap) / courses;
     for (let k = 0; k < courses; k++) {
@@ -587,6 +671,7 @@ function draw(g: G, kit: WallKit, straw: HTMLCanvasElement): Lit[] {
       g.fillStyle = row;
       g.fillRect(0, cy, WIDE, deep);
       line(0, cy, WIDE, cy, 0.9, 'rgba(38,38,48,.75)');
+      if (k % 4 === 3) yield;
     }
     // The round tiles that cover the joints, running up the slope: light on one side and dark on the other.
     for (let x = 0; x <= WIDE; x += 16) {
@@ -597,6 +682,7 @@ function draw(g: G, kit: WallKit, straw: HTMLCanvasElement): Lit[] {
       g.fillStyle = 'rgba(42,40,46,.45)';
       g.fillRect(x + 1.4, y + cap, 2.2, h - cap);
       for (let k = 1; k < courses; k++) line(x - 3, y + cap + k * deep, x + 3, y + cap + k * deep, 0.7, 'rgba(38,38,48,.5)');
+      if (x % 160 === 0) yield;
     }
     // The ridge, three courses high, and the shade under it.
     box(0, y, WIDE, cap - 1, '#a09f9c', 0);
@@ -604,9 +690,10 @@ function draw(g: G, kit: WallKit, straw: HTMLCanvasElement): Lit[] {
     line(0, y + 3, WIDE, y + 3, 1, 'rgba(30,30,40,.6)');
     line(0, y + h - 0.8, WIDE, y + h - 0.8, 1.8);
   }
+  yield;
   {
     const { y, h } = ROWS.shingle;
-    wash(0, y, WIDE, h, '#c5bbae', ['rgba(160,150,138,.5)', 'rgba(226,218,206,.5)', 'rgba(176,150,120,.35)', 'rgba(150,152,150,.4)'], 260);
+    yield* washing(0, y, WIDE, h, '#c5bbae', ['rgba(160,150,138,.5)', 'rgba(226,218,206,.5)', 'rgba(176,150,120,.35)', 'rgba(150,152,150,.4)'], 260);
     const courses = 9;
     const deep = h / courses;
     for (let k = 0; k < courses; k++) {
@@ -615,6 +702,7 @@ function draw(g: G, kit: WallKit, straw: HTMLCanvasElement): Lit[] {
       g.fillRect(0, cy, WIDE, 2.4);
       line(0, cy, WIDE, cy, 1, 'rgba(38,30,30,.8)');
       for (let x = between(0, 10); x < WIDE; x += between(6, 15)) line(x, cy, x, cy + deep, 0.8, 'rgba(50,42,40,.55)');
+      if (k % 2) yield;
     }
     // Poles laid along it, and river stones on the poles.
     for (const t of [0.24, 0.56, 0.88]) {
@@ -629,13 +717,26 @@ function draw(g: G, kit: WallKit, straw: HTMLCanvasElement): Lit[] {
         g.fill();
         g.stroke();
       }
+      yield;
     }
     box(0, y, WIDE, 5, '#93887c', 1);
     line(0, y + h - 0.8, WIDE, y + h - 0.8, 1.6);
   }
+  yield;
   {
     const { y, h } = ROWS.thatch;
-    g.drawImage(straw, 0, straw.height * 0.17, straw.width, straw.height * 0.5, 0, y, WIDE, h);
+    // (The browser makes itself a set of smaller ones of a picture this large when it is first drawn small, and keeps
+    // them: so a corner is drawn first, for that to be a piece of work by itself, and then all of it over that.)
+    const thatch = () => g.drawImage(straw, 0, straw.height * 0.17, straw.width, straw.height * 0.5, 0, y, WIDE, h);
+    g.save();
+    g.beginPath();
+    g.rect(0, y, 1, 1);
+    g.clip();
+    thatch();
+    g.restore();
+    yield;
+    thatch();
+    yield;
     g.fillStyle = 'rgba(255,240,205,.28)';
     g.fillRect(0, y, WIDE, h);
     // The ridge: a thick roll, tied down with bamboo.
@@ -643,6 +744,7 @@ function draw(g: G, kit: WallKit, straw: HTMLCanvasElement): Lit[] {
     for (let x = 6; x < WIDE; x += 21) box(x, y - 0.5, 4, h * 0.16, '#5d4c38', 0.8);
     line(0, y + h - 0.8, WIDE, y + h - 0.8, 1.6);
   }
+  yield;
 
   // ---- Edges and cloth.
   {
@@ -652,6 +754,7 @@ function draw(g: G, kit: WallKit, straw: HTMLCanvasElement): Lit[] {
     for (const t of [0.3, 0.62]) line(0, y + h * t, 4 * m, y + h * t, 0.8, 'rgba(40,28,24,.6)');
     line(0, y + 1, 4 * m, y + 1, 2);
     line(0, y + h - 1, 4 * m, y + h - 1, 2.4);
+    yield;
     // Rafters, dark boards between them, darkest at the wall.
     wash(4 * m, y, 4 * m, h, '#6a4f3d', ['rgba(40,28,24,.4)', 'rgba(110,84,64,.35)'], 16);
     for (let k = 0; k < 16; k++) {
@@ -677,6 +780,7 @@ function draw(g: G, kit: WallKit, straw: HTMLCanvasElement): Lit[] {
       g.stroke();
     }
     line(8 * m, y + h - 1.5, 16 * m, y + h - 1.5, 3);
+    yield;
     wash(16 * m, y, 4 * m, h, '#a08c68', ['rgba(110,90,60,.5)', 'rgba(200,180,140,.4)'], 24);
     for (let x = 16 * m; x < 20 * m; x += between(1.5, 4)) line(x, y + between(0, 8), x + between(-2, 2), y + h, 0.8, 'rgba(60,46,32,.6)');
     line(16 * m, y + h - 1.5, 20 * m, y + h - 1.5, 3);

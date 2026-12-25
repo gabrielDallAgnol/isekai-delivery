@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { atOnce, type Steps } from '../../steps';
 
 /**
  * The drawn pictures of the house look test: where they are looked for, and how each is made ready (the paper cut
@@ -25,6 +26,8 @@ const LONGEST = 2048;
  * darker than about 250. Cream plaster is further off than this, so it stays even where the ink round it has a gap.
  */
 const PAPER = 14;
+/** So many pixels are looked at in one go when a picture is made ready while something else has to stay smooth. */
+const AT_ONCE = 1 << 14;
 
 export interface Picture {
   slot: Slot;
@@ -80,7 +83,14 @@ interface Box {
  *
  * Returns one byte per pixel (1: paper), the paper's colour, and how much of the picture's own edge was paper.
  */
-export function findPaper(data: Uint8ClampedArray, w: number, h: number): { paper: Uint8Array; colour: [number, number, number]; edgeShare: number } {
+export const findPaper = (data: Uint8ClampedArray, w: number, h: number): Found => atOnce(findingPaper(data, w, h));
+
+interface Found {
+  paper: Uint8Array;
+  colour: [number, number, number];
+  edgeShare: number;
+}
+function* findingPaper(data: Uint8ClampedArray, w: number, h: number): Steps<Found> {
   // The paper's colour is the commonest on the picture's edge, taken coarsely so a little haze does not split it.
   const votes = new Map<number, { n: number; r: number; g: number; b: number }>();
   const vote = (x: number, y: number) => {
@@ -135,26 +145,39 @@ export function findPaper(data: Uint8ClampedArray, w: number, h: number): { pape
     if (p >= w) each(p - w);
     if (p < w * (h - 1)) each(p + w);
   };
+  // (The loops over single pixels are in functions of their own: the browser runs them a quarter slower where they can be laid down.)
+  const spread = () => {
+    for (const until = head + AT_ONCE; head < tail && head < until; ) {
+      const p = queue[head++];
+      neighbours(p, (q) => {
+        if (!paper[q] && near(q, PAPER)) {
+          paper[q] = 1;
+          queue[tail++] = q;
+        }
+      });
+    }
+  };
   while (head < tail) {
-    const p = queue[head++];
-    neighbours(p, (q) => {
-      if (!paper[q] && near(q, PAPER)) {
-        paper[q] = 1;
-        queue[tail++] = q;
-      }
-    });
+    spread();
+    yield;
   }
   // Where ink meets paper a saved picture leaves a pale ring, a little too dark to be paper. The paper takes it back,
   // three pixels deep at most: a bite that size out of a pale wall is not seen, a pale ring round a house is.
   for (let round = 0; round < 3; round++) {
     const grown: number[] = [];
-    for (let p = 0; p < w * h; p++) {
-      if (paper[p] || !near(p, PAPER * 3)) continue;
-      let beside = false;
-      neighbours(p, (q) => {
-        if (paper[q]) beside = true;
-      });
-      if (beside) grown.push(p);
+    const look = (from: number, to: number) => {
+      for (let p = from; p < to; p++) {
+        if (paper[p] || !near(p, PAPER * 3)) continue;
+        let beside = false;
+        neighbours(p, (q) => {
+          if (paper[q]) beside = true;
+        });
+        if (beside) grown.push(p);
+      }
+    };
+    for (let p = 0; p < w * h; p += AT_ONCE) {
+      look(p, Math.min(w * h, p + AT_ONCE));
+      yield;
     }
     for (const p of grown) paper[p] = 1;
     if (!grown.length) break;
@@ -171,17 +194,21 @@ export function findPaper(data: Uint8ClampedArray, w: number, h: number): { pape
  */
 const SPECKS = 0.004;
 const A_THIRD = 0.33;
-function mainBox(paper: Uint8Array, w: number, within: Box, shares: number[]): Box | null {
+function* mainBox(paper: Uint8Array, w: number, within: Box, shares: number[]): Steps<Box | null> {
   let box: Box = within;
   for (const share of shares) {
     const rows = new Float32Array(box.h);
     const cols = new Float32Array(box.w);
-    for (let y = 0; y < box.h; y++) {
+    const count = (y: number) => {
       for (let x = 0; x < box.w; x++) {
         if (paper[(box.y + y) * w + box.x + x]) continue;
         rows[y]++;
         cols[x]++;
       }
+    };
+    for (let y = 0; y < box.h; y++) {
+      if (y % 16 === 0) yield;
+      count(y);
     }
     const span = (counts: Float32Array, least: number): [number, number] | null => {
       let from = -1;
@@ -227,12 +254,16 @@ function solidBox(paper: Uint8Array, w: number, box: Box): Box {
 }
 
 /** The drawings on a sheet that stand one above another: each a run of rows with something drawn in them. */
-function bands(paper: Uint8Array, w: number, h: number): Box[] {
+function* bands(paper: Uint8Array, w: number, h: number): Steps<Box[]> {
   const drawn = new Uint8Array(h);
-  for (let y = 0; y < h; y++) {
+  const count = (y: number) => {
     let n = 0;
     for (let x = 0; x < w; x++) if (!paper[y * w + x]) n++;
     drawn[y] = n > w * 0.02 ? 1 : 0;
+  };
+  for (let y = 0; y < h; y++) {
+    if (y % 16 === 0) yield;
+    count(y);
   }
   const runs: Array<[number, number]> = [];
   for (let y = 0; y < h; y++) {
@@ -245,8 +276,9 @@ function bands(paper: Uint8Array, w: number, h: number): Box[] {
   const boxes: Box[] = [];
   for (const [from, to] of runs) {
     if (to - from + 1 < h * 0.06) continue;
-    const box = mainBox(paper, w, { x: 0, y: from, w, h: to - from + 1 }, [SPECKS, A_THIRD]);
+    const box = yield* mainBox(paper, w, { x: 0, y: from, w, h: to - from + 1 }, [SPECKS, A_THIRD]);
     if (box) boxes.push(solidBox(paper, w, box));
+    yield;
   }
   return boxes;
 }
@@ -283,27 +315,32 @@ export function clearPaper(image: ImageData, paper: Uint8Array, colour: [number,
 }
 
 /** Make a picture ready for its slot. */
-export function prepare(slot: Slot, source: CanvasImageSource, width: number, height: number, from: Picture['from']): Picture {
+export const prepare = (slot: Slot, source: CanvasImageSource, width: number, height: number, from: Picture['from']): Picture => atOnce(preparing(slot, source, width, height, from));
+
+/** The same a piece at a time. */
+export function* preparing(slot: Slot, source: CanvasImageSource, width: number, height: number, from: Picture['from']): Steps<Picture> {
   let canvas = toCanvas(source, width, height);
+  yield;
   let trouble = '';
   let walls: Picture['walls'];
   if (slot === 'cutout' || slot === 'walls') {
     const g = canvas.getContext('2d', { willReadFrequently: true })!;
     const image = g.getImageData(0, 0, canvas.width, canvas.height);
-    const found = findPaper(image.data, canvas.width, canvas.height);
+    yield;
+    const found = yield* findingPaper(image.data, canvas.width, canvas.height);
     if (found.edgeShare < 0.5) {
       // A picture that fills its frame has no paper to find.
       trouble = slot === 'cutout' ? 'no plain paper round the house: it is shown as a whole rectangle' : 'no plain paper round the walls: the whole picture is used as the front wall';
       if (slot === 'walls') walls = { front: canvas, side: null };
     } else if (slot === 'cutout') {
-      const box = mainBox(found.paper, canvas.width, { x: 0, y: 0, w: canvas.width, h: canvas.height }, [SPECKS]);
+      const box = yield* mainBox(found.paper, canvas.width, { x: 0, y: 0, w: canvas.width, h: canvas.height }, [SPECKS]);
       clearPaper(image, found.paper, found.colour);
       g.putImageData(image, 0, 0);
       if (box) canvas = crop(canvas, box);
       else trouble = 'nothing is drawn on it';
     } else {
       // The two largest drawings on the sheet are the walls; the one that is wider for its height is the front.
-      const found2 = bands(found.paper, canvas.width, canvas.height).sort((a, b) => b.w * b.h - a.w * a.h).slice(0, 2);
+      const found2 = (yield* bands(found.paper, canvas.width, canvas.height)).sort((a, b) => b.w * b.h - a.w * a.h).slice(0, 2);
       if (!found2.length) {
         trouble = 'no wall found on the sheet';
         walls = { front: canvas, side: null };

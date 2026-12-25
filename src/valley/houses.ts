@@ -2,9 +2,10 @@ import * as THREE from 'three';
 import { toonMaterial } from '../look/toon';
 import { makeAtlas } from './housesAtlas';
 import { Hidden } from './housesHidden';
-import { lotsOf, type Lot } from './housesPlan';
+import { lotsSoon, type Lot } from './housesPlan';
 import { addLot, Pieces } from './housesShape';
 import type { Obstacles, ValleyAsks, ValleyEye, ValleyPart } from './part';
+import { inPieces, type Steps } from '../steps';
 
 /**
  * Every house of the valley: the great city, the post town, the cove, the springs and the farms.
@@ -55,17 +56,17 @@ interface Cell {
   half: THREE.Vector3;
 }
 
-export async function makeHouses({ land, base, light, obstacles }: ValleyAsks): Promise<ValleyPart> {
+export async function makeHouses({ land, base, light, obstacles, pace }: ValleyAsks): Promise<ValleyPart> {
   const object = new THREE.Group();
   object.name = 'Houses';
-  const atlas = await makeAtlas(base, light);
+  const atlas = await makeAtlas(base, light, pace);
   const paint = paintOf(atlas.map, atlas.lamps);
   const many = [paint];
 
   const from = performance.now();
-  const lots = lotsOf(land);
+  const lots = await lotsSoon(land, pace);
   const laidIn = performance.now() - from;
-  standInTheWay(lots, obstacles);
+  await inPieces(standInTheWay(lots, obstacles), pace);
 
   // ---- The meshes.
   const blocks: Block[] = [];
@@ -78,6 +79,7 @@ export async function makeHouses({ land, base, light, obstacles }: ValleyAsks): 
     const key = `${x0},${z0}`;
     const block = inBlocks.get(key) ?? inBlocks.set(key, { x0, z0, cells: Array.from({ length: CELLS * CELLS }, () => []) }).get(key)!;
     block.cells[placeOf(Math.floor((x - x0) / CELL), Math.floor((z - z0) / CELL))].push(lot);
+    if (pace.due) await pace.rest();
   }
   const pieces = new Pieces();
   const NET = CELL * 2;
@@ -94,7 +96,10 @@ export async function makeHouses({ land, base, light, obstacles }: ValleyAsks): 
       const first = pieces.near.length;
       for (const those of lotsOf.slice(k * IN, (k + 1) * IN)) {
         const [from, corners] = [pieces.far.length, pieces.corners];
-        for (const lot of those) if (!pieces.full) addLot(pieces, lot);
+        for (const lot of those) {
+          if (!pieces.full) addLot(pieces, lot);
+          if (pace.due) await pace.rest();
+        }
         if (pieces.corners === corners) continue;
         box.makeEmpty();
         for (let i = corners; i < pieces.corners; i++) box.expandByPoint(corner.fromArray(pieces.position, i * 3));
@@ -108,7 +113,7 @@ export async function makeHouses({ land, base, light, obstacles }: ValleyAsks): 
     }
     const far = pieces.far.length;
     for (const square of squares) square.from += far;
-    const geometry = geometryOf(pieces);
+    const geometry = await inPieces(geometryOf(pieces), pace);
     bytes += geometry.userData.bytes;
     const mesh: Block['mesh'] = new THREE.Mesh(geometry, paint);
     mesh.name = 'Houses_block';
@@ -120,6 +125,7 @@ export async function makeHouses({ land, base, light, obstacles }: ValleyAsks): 
     blocks.push(block);
     shadeNear(block);
     hidden.watch([...tops.values()].flat(), (is) => (mesh.visible = !is));
+    if (pace.due) await pace.rest();
   }
 
   // ---- Which squares are near.
@@ -206,18 +212,21 @@ function shadeNear({ mesh, cells }: Block): void {
   mesh.onAfterShadow = (_renderer, _object, _camera, _sun, geometry) => geometry.setDrawRange(was.start, was.count);
 }
 
-function geometryOf(pieces: Pieces): THREE.BufferGeometry {
+function* geometryOf(pieces: Pieces): Steps<THREE.BufferGeometry> {
   const n = pieces.corners;
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(pieces.position.slice(0, n * 3), 3));
   geometry.setAttribute('normal', new THREE.BufferAttribute(pieces.normal.slice(0, n * 4), 4, true));
   geometry.setAttribute('uv', new THREE.BufferAttribute(pieces.uv.slice(0, n * 2), 2, true));
   geometry.setAttribute('color', new THREE.BufferAttribute(pieces.color.slice(0, n * 4), 4, true));
+  yield;
   const index = new Uint16Array(pieces.far.length + pieces.near.length);
   index.set(pieces.far);
   index.set(pieces.near, pieces.far.length);
   geometry.setIndex(new THREE.BufferAttribute(index, 1));
+  yield;
   geometry.computeBoundingBox();
+  yield;
   geometry.computeBoundingSphere();
   geometry.userData.bytes = n * 24 + index.byteLength;
   return geometry;
@@ -253,7 +262,7 @@ function paintOf(map: THREE.Texture, lampMap: THREE.Texture): THREE.Material {
  *
  * A box is as deep as the shallowest house in it, so a garden wall, or a house much shallower than the last, begins a new one.
  */
-function standInTheWay(lots: Lot[], obstacles: Obstacles): void {
+function* standInTheWay(lots: Lot[], obstacles: Obstacles): Steps<void> {
   /** Past this much out of line, or this long, a new box is begun, metres. */
   const OUT = 0.12;
   const LONG = 90;
@@ -278,6 +287,7 @@ function standInTheWay(lots: Lot[], obstacles: Obstacles): void {
   for (const lot of lots) {
     if (lot.kind === 'free') box(lot, lot, lot.deep);
     if (lot.kind === 'free' || lot.left) continue;
+    yield;
     let first = lot;
     let last = lot;
     let deep = lot.deep;

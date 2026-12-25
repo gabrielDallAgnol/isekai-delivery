@@ -7,13 +7,19 @@ import { layBanks, layCastleSquare, layMarket, layPostTown, layRiverRoad, layRow
  * is built, dressStreetPlaces.ts where each thing stands and why there, dressStreetThings.ts and dressStreetSquares.ts
  * how it is made.
  */
-export const streetItems: MakeItems = (asks) => {
+export const streetItems: MakeItems = function* (asks) {
   const ground = new StreetGround(asks);
+  yield* ground.begin();
   layPostTown(ground);
+  yield;
   layBanks(ground);
+  yield;
   layRiverRoad(ground);
+  yield;
   layMarket(ground);
+  yield;
   layCastleSquare(ground);
-  layRowStreets(ground);
+  yield;
+  yield* layRowStreets(ground);
   return ground.items;
 };

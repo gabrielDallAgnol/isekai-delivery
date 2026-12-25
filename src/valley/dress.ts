@@ -3,6 +3,7 @@ import type { Block } from '../car/labDrive';
 import { airUniforms } from '../look/air';
 import { makeBreaking, type Breaking, type Load, type Screen } from '../town/breaking';
 import type { TownBuilder } from '../town/builder';
+import { inPieces } from '../steps';
 import { laidOn, makeLoosePools, poolsOf, type Lamp, type Pool } from '../town/lights';
 import { makePieces, type Pieces } from '../town/pieces';
 import type { Circle } from '../town/props';
@@ -10,9 +11,9 @@ import { Things, type Thing } from '../town/things';
 import { RowsHide } from './dressHidden';
 import { houseItems, screenOf } from './dressHouses';
 import type { Broke, DressItem, DressPart } from './dressing';
-import { DressKit, type Joined } from './dressKit';
+import { DressKit, sheetsOf, type Joined } from './dressKit';
 import { streetItems } from './dressStreet';
-import { lotsOf, type Lot } from './housesPlan';
+import { lotsSoon, type Lot } from './housesPlan';
 import type { ValleyAsks, ValleyEye } from './part';
 import { valleyKit } from './wallKit';
 
@@ -108,11 +109,12 @@ export interface Dress extends DressPart {
   mend(): void;
 }
 
-export async function makeDress({ land, base, light, obstacles }: ValleyAsks): Promise<Dress> {
-  const kit = await valleyKit(base);
-  const lots = lotsOf(land);
+export async function makeDress({ land, base, light, obstacles, pace }: ValleyAsks): Promise<Dress> {
+  const kit = await valleyKit(base, pace);
+  const lots = await lotsSoon(land, pace);
   const seen = light ? SEEN.light : SEEN.full;
-  const maker = new DressKit(kit, light, seen);
+  const maker = new DressKit(kit, await inPieces(sheetsOf(kit, light), pace), seen);
+  if (pace.due) await pace.rest();
   const object = new THREE.Group();
   object.name = 'Dress';
 
@@ -132,21 +134,29 @@ export async function makeDress({ land, base, light, obstacles }: ValleyAsks): P
     }
     return cell;
   };
-  const items = [houseItems, streetItems].flatMap((make) => make({ land, lots, light }));
-  for (const item of items) cellAt(item.x, item.z).items.push(item);
+  const items: DressItem[] = [];
+  for (const make of [houseItems, streetItems])
+    for (const item of await inPieces(make({ land, lots, light }), pace)) {
+      items.push(item);
+      cellAt(item.x, item.z).items.push(item);
+      if (pace.due) await pace.rest();
+    }
   // (Three things or fewer are not worth a cell, and so a call, of their own: they go with the most there is in the square.)
   for (const inSquare of cells.values()) {
     inSquare.sort((a, b) => b.items.length - a.items.length);
     while (inSquare.length > 1 && inSquare.at(-1)!.items.length < FEW) inSquare[0].items.push(...inSquare.pop()!.items);
     for (const [name, cell] of byStreet) if (cell.x === inSquare[0].x && cell.z === inSquare[0].z && !inSquare.includes(cell)) byStreet.set(name, inSquare[0]);
+    if (pace.due) await pace.rest();
   }
   for (const lot of lots) {
     const [x, z] = [(lot.x[0] + lot.x[1]) / 2, (lot.z[0] + lot.z[1]) / 2];
     // (Not where nothing is dressed: a cell with no things in it is no cell.)
     if (cells.has(keyOf(Math.floor(x / CELL), Math.floor(z / CELL)))) cellAt(x, z).lots.push(lot);
+    if (pace.due) await pace.rest();
   }
   const up = new Set<Cell>();
-  const rows = new RowsHide(lots, seen.to);
+  const rows = new RowsHide(seen.to);
+  await inPieces(rows.take(lots), pace);
   const roomOf = (cell: Cell): THREE.Box3 => {
     if (cell.up) return cell.up.box;
     if (cell.room) return cell.room;

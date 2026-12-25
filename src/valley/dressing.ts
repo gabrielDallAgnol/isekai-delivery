@@ -1,5 +1,6 @@
 import type { Dust } from '../car/dust';
 import type { Block, LabDrive } from '../car/labDrive';
+import type { Steps } from '../steps';
 import type { TownBuilder } from '../town/builder';
 import type { Circle } from '../town/props';
 import type { Lot } from './housesPlan';
@@ -48,7 +49,7 @@ export interface DressAsks {
   lots: Lot[];
   light: boolean;
 }
-export type MakeItems = (asks: DressAsks) => DressItem[];
+export type MakeItems = (asks: DressAsks) => Steps<DressItem[]>;
 
 /** Something broke, or the car ran into something: for a load on the roof, and for whoever counts. */
 export interface Broke {
