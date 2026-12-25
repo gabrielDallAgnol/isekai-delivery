@@ -16,6 +16,8 @@ export interface Dust {
   /** Once a frame, after the drive has moved the car. */
   /** `kicks` is what the ground itself gives up at speed, sliding or not: 0 for a dirt road, 1 for snow, less than 0 for water, which gives none. */
   update(drive: LabDrive, dt: number, kicks?: number): void;
+  /** One puff from something other than the wheels: where a thing was broken. `big` is how far across it ends, metres. */
+  puff(x: number, y: number, z: number, big?: number): void;
 }
 
 /** Where the rear wheels are from the car's middle: back, and to each side. */
@@ -191,5 +193,16 @@ export function makeDust(most = 56): Dust {
     if (live) places.needsUpdate = lives.needsUpdate = true;
   };
 
-  return { mesh, update };
+  const puff = (x: number, y: number, z: number, big = 1.6) => {
+    let at = live;
+    if (live < most) live++;
+    else {
+      at = 0;
+      for (let i = 1; i < most; i++) if (kept[i * KEPT + 6] / kept[i * KEPT + 7] > kept[at * KEPT + 6] / kept[at * KEPT + 7]) at = i;
+    }
+    // It spreads a little each way and rises, and is seen from the next frame's update on.
+    kept.set([x, y, z, (chance() - 0.5) * 1.6, 0.7 + chance() * 1.2, (chance() - 0.5) * 1.6, 0, 0.8 + chance() * 0.5, big, chance()], at * KEPT);
+  };
+
+  return { mesh, update, puff };
 }

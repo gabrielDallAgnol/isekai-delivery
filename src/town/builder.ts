@@ -5,6 +5,7 @@ import { mirrorWater } from '../look/water';
 import { pictureTexture } from '../labs/house/pictures';
 import { baysOf, boards, plasterColour, wallStrip, type BayAsk, type BayKind, type StripOptions, type WallKit } from './bays';
 import { curtain, paperLantern, within } from './props';
+import { Things, type Thing } from './things';
 
 /**
  * Buildings put together from the painted shell's parts: walls that wear the drawn bays (bays.ts), a roof that wears
@@ -62,8 +63,9 @@ export interface Frontage {
   /**
    * A lean-to along the front: how far out from the wall its posts stand and where they are along it, and its roof,
    * which reaches `reach` from the wall, is `edge` high at its lower edge and climbs `slope` for each metre back.
+   * `thing` is the lean-to as something that can come down (things.ts): what stands on it is made part of that.
    */
-  leanTo?: { line: number; posts: number[]; reach: number; edge: number; slope: number };
+  leanTo?: { line: number; posts: number[]; reach: number; edge: number; slope: number; thing?: Thing | null };
   /** How far in front of the building's middle its footprint's middle is (a lean-to moves the footprint forward). */
   forward: number;
 }
@@ -79,6 +81,8 @@ export interface Footprint {
   height: number;
   /** How its front was made, for standing things at it. */
   front?: Frontage;
+  /** The whole building as something that can be knocked flat, if it is small enough: a shed (things.ts). */
+  thing?: Thing | null;
 }
 
 interface Piece {
@@ -86,6 +90,8 @@ interface Piece {
   material: THREE.Material;
   cast: boolean;
   receive: boolean;
+  /** The thing it is a piece of, if that thing can break. */
+  thing: Thing | null;
 }
 
 const TIMBER = 0x3d2c22;
@@ -245,6 +251,8 @@ export class TownBuilder {
   private inks = new Map<number, THREE.BufferGeometry[]>();
   private materials = new Map<string, THREE.Material>();
   readonly footprints: Footprint[] = [];
+  /** What can be broken: which pieces are whose, and after `finish()` where each thing's corners are (things.ts). */
+  readonly things = new Things();
   private boardTile: HTMLCanvasElement | null = null;
   private thatchMap: THREE.Texture | null = null;
   readonly plaster: number;
@@ -341,11 +349,12 @@ export class TownBuilder {
       const line = weldedNormals(geo).clone();
       line.deleteAttribute('uv');
       line.applyMatrix4(at);
+      line.userData.thing = this.things.open;
       const list = this.inks.get(ink) ?? this.inks.set(ink, []).get(ink)!;
       list.push(line);
     }
     geo.applyMatrix4(at);
-    this.pieces.push({ geometry: geo, material, cast, receive });
+    this.pieces.push({ geometry: geo, material, cast, receive, thing: this.things.open });
   }
 
   /** A box, by its size and the middle of its foot. */
@@ -401,6 +410,18 @@ export class TownBuilder {
 
   /** A building, turned by `angle` (radians, anticlockwise seen from above) and stood at (x, z). */
   building(spec: BuildingSpec, x: number, z: number, angle: number): Footprint {
+    // A shed is small enough to be knocked flat: all of it is one thing that can break, and its box goes with it.
+    let print: Footprint | undefined;
+    const thing = spec.name === 'shed' ? this.things.one(() => (print = this.raise(spec, x, z, angle)), { at: new THREE.Matrix4().makeRotationY(angle).setPosition(x, 0, z), radius: 0 }) : null;
+    print ??= this.raise(spec, x, z, angle);
+    if (thing) {
+      thing.box = print;
+      print.thing = thing;
+    }
+    return print;
+  }
+
+  private raise(spec: BuildingSpec, x: number, z: number, angle: number): Footprint {
     const at = new THREE.Matrix4().makeRotationY(angle).setPosition(x, 0, z);
     const tall = spec.tall ?? 1;
     const whiten = spec.whiten ?? 0;
@@ -427,6 +448,7 @@ export class TownBuilder {
       const line = weldedNormals(solid(outline)).clone();
       line.deleteAttribute('uv');
       line.applyMatrix4(at);
+      line.userData.thing = this.things.open;
       (this.inks.get(0.035) ?? this.inks.set(0.035, []).get(0.035)!).push(line);
       // Corner posts and the beam the roof sits on: real timber, a hand's width proud of the paint.
       const post = 0.2;
@@ -481,13 +503,30 @@ export class TownBuilder {
       face(pos, uv, p, t);
       face(pos, uv, p.map((q) => [q[0], q[1] - 0.09, q[2]]), t, true);
       face(pos, uv, [p[0], p[1], [p[1][0], p[1][1] - 0.09, p[1][2]], [p[0][0], p[0][1] - 0.09, p[0][2]]], [[0, 0], [1, 0], [1, 0.03], [0, 0.03]], true);
-      this.add(shape(pos, uv), this.straw(ROOF_TONES[3][0], 0.06), at, 0.04);
+      // The lean-to can come down (things.ts): its roof and rail are one thing, which has no circle of its own, and
+      // each post is another, which holds it up. Knock out half the posts and the roof follows.
+      const lean = this.things.one(
+        () => {
+          this.things.part('leanto', at, w, d, high, fall, out);
+          this.add(shape(pos, uv), this.straw(ROOF_TONES[3][0], 0.06), at, 0.04);
+          this.box(timber, at, w + 0.4, 0.12, 0.12, 0, high - fall - 0.1, d / 2 + out - 0.15);
+        },
+        { at: within(at, 0, d / 2 + out / 2), radius: 0, slight: true }
+      );
       const posts = Math.max(2, Math.round(w / 3.2) + 1);
-      for (let i = 0; i < posts; i++) this.box(timber, at, 0.14, high - fall - 0.04, 0.14, -w / 2 + (i / (posts - 1)) * w, 0, d / 2 + out - 0.15, 0.025);
-      this.box(timber, at, w + 0.4, 0.12, 0.12, 0, high - fall - 0.1, d / 2 + out - 0.15);
+      for (let i = 0; i < posts; i++) {
+        const stands = within(at, -w / 2 + (i / (posts - 1)) * w, d / 2 + out - 0.15);
+        this.things.one(
+          () => {
+            this.things.part('post', stands, high - fall - 0.04);
+            this.box(timber, at, 0.14, high - fall - 0.04, 0.14, -w / 2 + (i / (posts - 1)) * w, 0, d / 2 + out - 0.15, 0.025);
+          },
+          { at: stands, radius: 0.14, of: lean, holds: true }
+        );
+      }
       const xs: number[] = [];
       for (let i = 0; i < posts; i++) xs.push(-w / 2 + (i / (posts - 1)) * w);
-      leanTo = { line: out - 0.15, posts: xs, reach: out, edge: high - fall, slope: fall / out };
+      leanTo = { line: out - 0.15, posts: xs, reach: out, edge: high - fall, slope: fall / out, thing: lean };
       if (spec.awning.cloth !== undefined) {
         // A shop's curtain hangs from the rail between the two posts its door is behind, and its lantern (an inn's
         // two) from the same rail beside it, where the street can see it (props.ts).
@@ -501,10 +540,13 @@ export class TownBuilder {
         const room = 0.52;
         const wide = Math.min(to - from - 0.34 - lanterns * room, 3);
         const mid = (from + to) / 2 - (lanterns === 1 ? (inner * room) / 2 : 0);
-        curtain(this, within(at, mid, d / 2 + out - 0.24, 0, high - fall - 0.11), wide, 0.74, spec.awning.cloth, Math.abs(Math.round(x * 3 + z)) % 2 ? 'ring' : 'disc');
+        const cloth = spec.awning.cloth;
+        this.things.also(lean, () => curtain(this, within(at, mid, d / 2 + out - 0.24, 0, high - fall - 0.11), wide, 0.74, cloth, Math.abs(Math.round(x * 3 + z)) % 2 ? 'ring' : 'disc'));
         for (let i = 0; i < lanterns; i++) {
           const side = i ? -inner : inner;
-          paperLantern(this, within(at, (side < 0 ? from : to) - side * 0.33, d / 2 + out - 0.21, 0, high - fall - 0.1));
+          // (A lantern can be knocked down by itself, and comes down with the lean-to it hangs from.)
+          const hangs = within(at, (side < 0 ? from : to) - side * 0.33, d / 2 + out - 0.21, 0, high - fall - 0.1);
+          this.things.one(() => paperLantern(this, hangs), { at: hangs, radius: 0.22, slight: true, low: high - fall - 0.7, of: lean });
         }
       }
       reach = Math.max(reach, out);
@@ -513,7 +555,8 @@ export class TownBuilder {
       // With no lean-to to hang from, the lantern is on an arm from the post beside the door, on the side where there is more wall.
       const side = door > 0 ? -1 : 1;
       const bay = bays.find((b) => b.kind === 'door');
-      paperLantern(this, within(at, bay ? door + side * (bay.width / 2 + this.kit.postWidth / 2) : w / 2 - 0.5, d / 2, 0, h - 0.74), 0.5);
+      const hangs = within(at, bay ? door + side * (bay.width / 2 + this.kit.postWidth / 2) : w / 2 - 0.5, d / 2, 0, h - 0.74);
+      this.things.one(() => paperLantern(this, hangs, 0.5), { at: hangs, out: 0.5, radius: 0.22, slight: true, low: h - 1.34 });
     }
     const print: Footprint = { name: spec.name, x, z, halfW: w / 2 + 0.15, halfD: d / 2 + (spec.awning ? 0.95 : 0.15), angle, height, front: { w, d, h, eaves: overhang, bays, leanTo, forward: spec.awning ? 0.8 : 0 } };
     if (spec.awning) {
@@ -522,6 +565,8 @@ export class TownBuilder {
       print.z += Math.cos(angle) * 0.8;
     }
     void reach;
+    // (Heard only where the building is being made as a thing that can break, which a shed is.)
+    this.things.part('shed', at, w, d, h, overhang, height, spec.roofTone ?? 0);
     this.footprints.push(print);
     return print;
   }
@@ -543,6 +588,7 @@ export class TownBuilder {
       mesh.receiveShadow = pieces[0].receive;
       mesh.frustumCulled = false;
       group.add(mesh);
+      this.things.joined(mesh, pieces.map((p) => [p.thing, p.geometry.getAttribute('position').count]));
       for (const p of pieces) p.geometry.dispose();
     }
     for (const [thickness, lines] of this.inks) {
@@ -553,6 +599,7 @@ export class TownBuilder {
       mesh.renderOrder = -1;
       mesh.frustumCulled = false;
       group.add(mesh);
+      this.things.joined(mesh, lines.map((line) => [line.userData.thing as Thing | null, line.getAttribute('position').count]));
       for (const line of lines) line.dispose();
     }
     this.pieces = [];

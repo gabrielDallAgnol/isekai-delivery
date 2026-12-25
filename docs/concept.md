@@ -95,6 +95,23 @@ Added 24 December 2026, from the owner: "it should be a predefined land, but som
 - **It needs crowds, which the game cannot make yet.** The lab found that flat painted cut-outs pass at a distance and from the side they were drawn from. An army seen from a passing car is exactly that: ranks of painted men and banners on cards, with a few things that really move (arrows, a horse, smoke).
 - Not in the first slice. The first event worth building is the smallest that proves a dealt day feels different: one procession on one road.
 
+### A town that lives, breaks and answers back
+
+Added 24 December 2026, from the owner, after he had driven the town: "I want you to think about the fact that there are some NPCs in there. Like people really live in the cities, doing stuff, making the sidewalks different from the road. Also, if possible, the buildings breakable, so kind of a GTA style. If I start breaking stuff or creating chaos in the cities, that the police, like basically the people in the horses trying to get me... I love to create breakable stuff."
+
+**This changes the game, and it should be said plainly.** The rules above ruled out damage and enemies, and the game was a quiet one. A town that can be wrecked and a watch that rides after the car is a louder game. It is the owner's to choose, and he has. What follows keeps what was good in the quiet one.
+
+- **Nobody is hurt, ever.** A person in the car's way always gets out of it. What breaks is wood, straw, paper and pots. It is slapstick. Nothing rewards hitting a person, because it cannot be done.
+- **The slide is still the verb.** The best way to break a row of barrels is to swing the tail through it. Breaking things is the drift, pointed at something.
+- **Trouble has a face.** Rule 2 said every parcel has a face. So does every stall: it belongs to someone the player delivers to. What is broken stays broken until the next morning, its owner remembers, and the day's pay is docked for it. That is what makes wrecking the town a choice and not a habit.
+- **The car is still not damaged, and there is still no game over.** Being caught by the watch is a fine and a ride home, not an ending.
+- **The watch answers trouble, in steps.** A little: people stare and go indoors. More: the town's watchmen on foot, with poles, at the street's ends. More still: riders, who are as fast as the car in a street and slower on the open road. Getting out of the town and out of sight lets it cool. This is the shape of a chase in any driving game; none of it is taken from one.
+- **Some jobs ask for trouble.** Not built, but it is what gives the chaos a place in a delivery game: a parcel that has to be thrown through a magistrate's screen, a lord's banner to be brought down, a rival's stall to be scattered. And the cargo in the back does not like any of it.
+- **The streets have a place to walk.** An old post town had no pavements, but it had a stone-edged water channel down each side of the street and a strip under the eaves between the channel and the house fronts, with a slab across at each door. That is the walkway, and it is true to the place.
+- **People are drawn figures on cards**, as crowds were always going to be (see the road events, above): there is no body to use, and the owner draws his art. Until he draws them they are stand-ins made in code.
+
+Being built in three parts: things that break and a count of the trouble; walkways and people; then the watch.
+
 ### People
 
 - Identity lives in painted portraits in manga speech panels at the window. That gives women, children, elders and yokai a face now, when the existing pipeline has one male body.

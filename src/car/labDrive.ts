@@ -23,6 +23,8 @@ export interface Post {
   x: number;
   z: number;
   radius: number;
+  /** It may give way: the car asks `gives` before it is stopped on it. */
+  soft?: boolean;
 }
 
 /** Something the car cannot drive through: a box on the ground, turned by `angle` (radians, anticlockwise from above). */
@@ -32,6 +34,8 @@ export interface Block {
   halfW: number;
   halfD: number;
   angle: number;
+  /** It may give way: the car asks `gives` before it is stopped on it. */
+  soft?: boolean;
 }
 
 export interface DriveLimits {
@@ -284,6 +288,13 @@ export class LabDrive {
   limits: DriveLimits | null;
   /** Buildings and the like. */
   blocks: Block[] = [];
+  /**
+   * Asked when the car touches a post or a block that is marked `soft`, before it is stopped there: something that
+   * may break (town/breaking.ts). It is told how fast the car is going into the thing and how fast it is going at
+   * all, metres a second. If the thing gives way, the answer is the share of its speed the car is left with, and the
+   * car goes on through; if it stands, the answer is less than 0, and the car is stopped on it like on anything else.
+   */
+  gives: ((thing: Post | Block, into: number, speed: number) => number) | null = null;
 
   /** Metres a second to the car's left, and its rate of turning (radians a second, anticlockwise). */
   private aside = 0;
@@ -643,6 +654,21 @@ export class LabDrive {
     }
   }
 
+  /** Whether a soft thing the car has touched, which faces it along (nx, nz), gives way. If it does, the car has paid for it in speed. */
+  private goesThrough(thing: Post | Block, nx: number, nz: number): boolean {
+    const kept = this.gives ? this.gives(thing, -(this.wx * nx + this.wz * nz), Math.hypot(this.wx, this.wz)) : -1;
+    if (kept < 0) return false;
+    this.wx *= kept;
+    this.wz *= kept;
+    return true;
+  }
+
+  /** Something light was knocked out of the way by a corner of the car: it is left with this share of its speed. */
+  knock(kept: number): void {
+    this.speed *= kept;
+    this.aside *= kept;
+  }
+
   /** Keep the car out of the posts and the blocks, and inside its limits. */
   private keepOut(dt: number): void {
     for (const post of this.posts) {
@@ -651,6 +677,7 @@ export class LabDrive {
       const gap = Math.hypot(dx, dz);
       const least = post.radius + BODY;
       if (gap < least && gap > 1e-4) {
+        if (post.soft && this.goesThrough(post, dx / gap, dz / gap)) continue;
         this.x = post.x + (dx / gap) * least;
         this.z = post.z + (dz / gap) * least;
         this.touch(dx / gap, dz / gap, dt, 2.5);
@@ -692,6 +719,7 @@ export class LabDrive {
         oz /= gap;
         push = BODY - gap;
       }
+      if (block.soft && this.goesThrough(block, ox * cos + oz * sin, -ox * sin + oz * cos)) continue;
       const px = lx + ox * push;
       const pz = lz + oz * push;
       this.x = block.x + px * cos + pz * sin;

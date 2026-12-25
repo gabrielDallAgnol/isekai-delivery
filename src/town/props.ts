@@ -22,6 +22,10 @@ import type { Footprint, TownBuilder } from './builder';
  *
  * Seen from a car, a round thing needs eight to twelve sides. The outline is a second copy of a shape, so only the
  * body of a thing has one, and not its hoops and ropes.
+ *
+ * Most of these can be broken by the car (things.ts). A maker's first line says what it is making and how big
+ * (`b.things.part`), and that is what its pieces are thrown by when it breaks (wreckage.ts): a thing made differently
+ * here has its pieces to change there. Whoever stands a thing says that it is one thing (`b.things.one`).
  */
 
 export const INDIGO = 0x2f4577;
@@ -168,6 +172,7 @@ function hoop(b: TownBuilder, at: THREE.Matrix4, radius: number, y: number, side
 
 /** A barrel for water, oil or pickles: staves from the owner's boards, three hoops, and a lid a little wider than itself. */
 export function barrel(b: TownBuilder, at: THREE.Matrix4, lidded = true): void {
+  b.things.part('barrel', at, lidded ? 1 : 0);
   const r = 0.33;
   const foot = r * 0.88;
   const h = 0.8;
@@ -181,6 +186,7 @@ export function barrel(b: TownBuilder, at: THREE.Matrix4, lidded = true): void {
 
 /** A bucket with a bar for a handle, as a well and a doorstep have. */
 export function bucket(b: TownBuilder, at: THREE.Matrix4, full = false): void {
+  b.things.part('bucket', at);
   b.add(round(0.155, 0.13, 0.25, 8), b.planks(), at, LINE);
   hoop(b, at, 0.135, 0.05, 8, 0.035);
   hoop(b, at, 0.15, 0.17, 8, 0.035);
@@ -191,6 +197,7 @@ export function bucket(b: TownBuilder, at: THREE.Matrix4, full = false): void {
 
 /** A wide low tub of water. */
 export function tub(b: TownBuilder, at: THREE.Matrix4): void {
+  b.things.part('tub', at);
   b.add(tiled(round(0.46, 0.42, 0.36, 10), 3), b.planks(), at, LINE);
   hoop(b, at, 0.425, 0.05, 10);
   hoop(b, at, 0.45, 0.25, 10);
@@ -202,6 +209,7 @@ export function tub(b: TownBuilder, at: THREE.Matrix4): void {
  * up, two and one.
  */
 export function rainBarrel(b: TownBuilder, at: THREE.Matrix4): void {
+  b.things.part('pails', at);
   barrel(b, at, false);
   b.add(block(0.84, 0.04, 0.84, 0, 0.8, 0), pale(b), at, LINE);
   const pail = (x: number, y: number, z: number) => {
@@ -216,6 +224,7 @@ export function rainBarrel(b: TownBuilder, at: THREE.Matrix4): void {
 
 /** A sake cask: a tub wrapped in straw matting, roped twice round, with a rope across its lid. */
 export function cask(b: TownBuilder, at: THREE.Matrix4): void {
+  b.things.part('cask', at);
   b.add(tiled(turned([[0.29, 0], [0.335, 0.15], [0.335, 0.47], [0.3, 0.62]], 8), 0.66, 0.2, 0.2), straw(b), at, LINE);
   for (const y of [0.11, 0.47]) roped(b, round(0.35, 0.35, 0.045, 8, y), at);
   b.add(lid(0.3, 8, 0.62), pale(b), at);
@@ -234,6 +243,7 @@ export function casks(b: TownBuilder, at: THREE.Matrix4): void {
  * end. The thatch's own dark courses fall across it as its turns of rope.
  */
 export function bale(b: TownBuilder, at: THREE.Matrix4): void {
+  b.things.part('bale', at);
   const r = 0.28;
   const long = 0.84;
   const body = tiled(new THREE.CylinderGeometry(r, r, long, 8, 1, true), 0.5, 0.5, 0.08);
@@ -262,6 +272,7 @@ export function bales(b: TownBuilder, at: THREE.Matrix4, count: number): void {
 
 /** A crate: the owner's boards, with a batten round it near the foot and the top and a lid that stands a little proud. */
 export function crate(b: TownBuilder, at: THREE.Matrix4, w = 0.8, h = 0.6, d = 0.7): void {
+  b.things.part('crate', at, w, h, d);
   b.add(block(w, h, d), b.planks(), at, LINE);
   for (const y of [0.07, h - 0.17]) b.add(block(w + 0.045, 0.075, d + 0.045, 0, y, 0), wood(b), at);
   b.add(block(w + 0.045, 0.035, d + 0.045, 0, h, 0), wood(b), at);
@@ -307,6 +318,7 @@ function wheel(b: TownBuilder, at: THREE.Matrix4, radius: number): void {
  * that run on forward as the shafts, and a bar across their ends to pull by. It can carry bales or crates.
  */
 export function handcart(b: TownBuilder, at: THREE.Matrix4, load: 'bales' | 'crates' | 'none' = 'none', solid?: Circle[]): void {
+  b.things.part('cart', at);
   if (solid) keepOut(solid, at, 0, 0.4, 1.2);
   const radius = 0.5;
   for (const s of [-1, 1]) wheel(b, within(at, s * 0.66, 0), radius);
@@ -350,6 +362,7 @@ export function stoneLantern(b: TownBuilder, at: THREE.Matrix4, solid?: Circle[]
  */
 export function paperLantern(b: TownBuilder, at: THREE.Matrix4, arm = 0, size = 1): void {
   const here = within(at, 0, arm);
+  b.things.part('lantern', here, size, arm);
   if (arm > 0) b.add(block(0.06, 0.06, arm + 0.12, 0, 0, arm / 2 - 0.02), timber(b), at);
   const wide = 0.17 * size;
   const high = 0.44 * size;
@@ -369,6 +382,7 @@ export function paperLantern(b: TownBuilder, at: THREE.Matrix4, arm = 0, size = 
  * and on each strip a crest in white: a disc or a ring, which mean nothing.
  */
 export function curtain(b: TownBuilder, at: THREE.Matrix4, wide: number, drop: number, colour: number, crest: 'disc' | 'ring'): void {
+  b.things.part('curtain', at, wide, drop, colour, crest === 'ring' ? 1 : 0);
   const strips = Math.max(2, Math.round(wide / 0.85));
   const each = wide / strips;
   const joined = drop * 0.26;
@@ -393,6 +407,7 @@ export function curtain(b: TownBuilder, at: THREE.Matrix4, wide: number, drop: n
  * the top holds it out, ties hold it to the pole and the bar, and a band of a second colour runs across it.
  */
 export function banner(b: TownBuilder, at: THREE.Matrix4, colour: number, band: number, side = 1): void {
+  b.things.part('banner', at, colour, band, side);
   const high = 4.9;
   const wide = 0.6;
   const long = 2.45;
@@ -417,6 +432,7 @@ export function banner(b: TownBuilder, at: THREE.Matrix4, colour: number, band: 
  * painted on the face that looks at the street.
  */
 export function signboard(b: TownBuilder, at: THREE.Matrix4, colour: number, sign: 'disc' | 'ring' | 'square'): void {
+  b.things.part('sign', at, colour);
   b.add(block(1.0, 0.2, 0.3, 0, -0.06, 0), timber(b), at);
   b.add(block(1.3, 0.56, 0.06, 0, 0.13, 0), pale(b), at, LINE);
   b.add(block(1.46, 0.05, 0.22, 0, 0.69, 0), timber(b), at);
@@ -433,6 +449,7 @@ export function signboard(b: TownBuilder, at: THREE.Matrix4, colour: number, sig
  * of them lying along the top.
  */
 export function firewood(b: TownBuilder, at: THREE.Matrix4, wide = 1.4, high = 0.72): void {
+  b.things.part('firewood', at, wide, high);
   const deep = 0.36;
   const face = 0.03 + deep;
   b.add(block(wide, high, deep, 0, 0, 0.03 + deep / 2), timber(b), at, LINE);
@@ -473,6 +490,7 @@ export function firewood(b: TownBuilder, at: THREE.Matrix4, wide = 1.4, high = 0
 
 /** A ladder leaning on the wall behind `at`. */
 export function ladder(b: TownBuilder, at: THREE.Matrix4, long = 3.2): void {
+  b.things.part('ladder', at, long);
   const out = 0.8;
   const up = Math.sqrt(long * long - out * out);
   for (const s of [-1, 1]) b.add(bar([s * 0.22, 0, out + 0.03], [s * 0.22, up, 0.03], 0.055), wood(b), at);
@@ -484,6 +502,7 @@ export function ladder(b: TownBuilder, at: THREE.Matrix4, long = 3.2): void {
 
 /** A broom of twigs leaning on the wall behind `at`. */
 export function broom(b: TownBuilder, at: THREE.Matrix4): void {
+  b.things.part('broom', at);
   b.add(bar([0, 0.3, 0.26], [0, 1.45, 0.05], 0.03), wood(b), at);
   const head = new THREE.CylinderGeometry(0.035, 0.16, 0.42, 6, 1, true);
   head.scale(1, 1, 0.45);
@@ -507,6 +526,7 @@ export function doorstone(b: TownBuilder, at: THREE.Matrix4): void {
 
 /** A little pine in a glazed pot. */
 export function pottedPine(b: TownBuilder, at: THREE.Matrix4): void {
+  b.things.part('pine', at);
   dyed(b, turned([[0.13, 0], [0.21, 0.24], [0.18, 0.27]], 8), INDIGO, at, LINE);
   b.add(bar([0, 0.24, 0], [0.07, 0.55, 0.02], 0.05, 3), timber(b), at);
   b.add(bar([0.07, 0.55, 0.02], [-0.06, 0.82, 0], 0.04, 3), timber(b), at);
@@ -523,6 +543,7 @@ export function pottedPine(b: TownBuilder, at: THREE.Matrix4): void {
 
 /** A trough of water for horses. */
 export function trough(b: TownBuilder, at: THREE.Matrix4): void {
+  b.things.part('trough', at);
   b.add(block(1.5, 0.36, 0.5, 0, 0.08, 0), b.planks(), at, LINE);
   for (const s of [-1, 1]) b.add(block(0.1, 0.1, 0.56, s * 0.55, 0, 0), wood(b), at);
   const water = new THREE.PlaneGeometry(1.38, 0.38);
@@ -556,6 +577,7 @@ export function dryingRack(b: TownBuilder, at: THREE.Matrix4, wide = 1.7): void 
 
 /** A bench as a tea house sets out: boards on two trestles, under a red felt with a pale edge. */
 export function bench(b: TownBuilder, at: THREE.Matrix4, felt = true): void {
+  b.things.part('bench', at, felt ? 1 : 0);
   b.add(block(1.8, 0.06, 0.62, 0, 0.38, 0), b.planks(), at, LINE);
   for (const s of [-1, 1]) b.add(block(0.06, 0.38, 0.5, s * 0.72, 0, 0), wood(b), at);
   b.add(block(1.5, 0.05, 0.05, 0, 0.14, 0), wood(b), at);
@@ -572,6 +594,7 @@ export function bench(b: TownBuilder, at: THREE.Matrix4, felt = true): void {
 
 /** A tray with a pot of tea and two cups, to stand on a bench. */
 export function teaTray(b: TownBuilder, at: THREE.Matrix4): void {
+  b.things.part('tray', at);
   trim(b, block(0.42, 0.025, 0.3), at);
   dyed(b, turned([[0.05, 0], [0.085, 0.05], [0.07, 0.12], [0.03, 0.13]], 7, 0.025).translate(-0.09, 0, 0), INDIGO, at);
   for (const z of [-0.07, 0.07]) b.add(round(0.035, 0.028, 0.045, 6, 0.025, false).translate(0.1, 0, z), pale(b), at);
@@ -579,6 +602,7 @@ export function teaTray(b: TownBuilder, at: THREE.Matrix4): void {
 
 /** The great paper parasol of a tea house: a pole in a block of wood, a red canopy on pale ribs, a dark cap. */
 export function parasol(b: TownBuilder, at: THREE.Matrix4): void {
+  b.things.part('parasol', at);
   const high = 2.5;
   const reach = 1.45;
   const drop = 0.44;
@@ -683,9 +707,15 @@ export function watchTower(b: TownBuilder, at: THREE.Matrix4, solid: Circle[]): 
   trim(b, round(0.262, 0.277, 0.05, 10, 7.32).translate(0, 0, 1.8), at);
   trim(b, round(0.2, 0.205, 0.03, 10, 7.66).translate(0, 0, 1.8), at);
   b.roof(at, 'pyramid', 2.1, 2.1, high, 36, 3, true, 0.22);
-  rainBarrel(b, within(at, -1.75, 1.35, 0.3));
   keepOut(solid, at, 0, 0, 1.7);
-  keepOut(solid, at, -1.75, 1.35, 0.5);
+  // (The rain barrel at its foot can be broken, and its circle goes with it: things.ts.)
+  b.things.one(
+    () => {
+      rainBarrel(b, within(at, -1.75, 1.35, 0.3));
+      keepOut(solid, at, -1.75, 1.35, 0.5);
+    },
+    { at: within(at, -1.75, 1.35), radius: 0.5, claims: solid }
+  );
 }
 
 /**
@@ -713,14 +743,37 @@ export function noticeBoard(b: TownBuilder, at: THREE.Matrix4, solid: Circle[]):
 
 /** A run of board fence along x, `long` metres, its middle at the place: the owner's boards under a rail, a post every stride or two. */
 export function fence(b: TownBuilder, at: THREE.Matrix4, long: number, solid: Circle[], high = 1.05): void {
-  const boardsShape = new THREE.BoxGeometry(long, high, 0.07);
-  tiled(boardsShape, long / 1.8);
-  boardsShape.translate(0, high / 2, 0);
-  b.add(boardsShape, b.planks(), at, LINE);
-  b.add(block(long + 0.1, 0.05, 0.15, 0, high, 0), wood(b), at);
+  // It is made a stretch at a time, post to post, so that a car driven through it takes out the stretch it hit and
+  // leaves the rest standing (things.ts). A stretch is its boards, its length of rail, the post it starts at (the
+  // last stretch has the end post too) and the circles that fall in it. Together they are the fence as it was made
+  // in one piece: the boards' drawing runs on from stretch to stretch, and the circles are the same ones in the same order.
   const posts = Math.max(2, Math.round(long / 2.6) + 1);
-  for (let i = 0; i < posts; i++) b.add(block(0.12, high + 0.14, 0.12, -long / 2 + (i / (posts - 1)) * long, 0, 0.02), timber(b), at);
-  for (let x = -long / 2 + 0.3; x < long / 2; x += 0.75) keepOut(solid, at, x, 0, 0.3);
+  let x = -long / 2 + 0.3;
+  for (let i = 0; i + 1 < posts; i++) {
+    const from = -long / 2 + (i / (posts - 1)) * long;
+    const to = -long / 2 + ((i + 1) / (posts - 1)) * long;
+    const last = i + 2 === posts;
+    const stretch = within(at, (from + to) / 2, 0);
+    b.things.one(
+      () => {
+        b.things.part('fence', stretch, to - from, high, last ? 2 : 1);
+        const boardsShape = new THREE.BoxGeometry(to - from, high, 0.07);
+        tiled(boardsShape, (to - from) / 1.8);
+        // (The two long faces, which are the eight corners after the first sixteen, each take up the drawing where the stretch before left it.)
+        const uv = boardsShape.getAttribute('uv');
+        for (let k = 16; k < 24; k++) uv.setX(k, uv.getX(k) + (k < 20 ? from + long / 2 : long / 2 - to) / 1.8);
+        boardsShape.translate((from + to) / 2, high / 2, 0);
+        b.add(boardsShape, b.planks(), at, LINE);
+        const railFrom = from - (i === 0 ? 0.05 : 0);
+        const railTo = to + (last ? 0.05 : 0);
+        b.add(block(railTo - railFrom, 0.05, 0.15, (railFrom + railTo) / 2, high, 0), wood(b), at);
+        b.add(block(0.12, high + 0.14, 0.12, from, 0, 0.02), timber(b), at);
+        if (last) b.add(block(0.12, high + 0.14, 0.12, to, 0, 0.02), timber(b), at);
+        for (; x < (last ? long / 2 : to); x += 0.75) keepOut(solid, at, x, 0, 0.3);
+      },
+      { at: stretch, radius: (to - from) / 2, claims: solid }
+    );
+  }
 }
 
 /**
@@ -749,6 +802,7 @@ export function gate(b: TownBuilder, at: THREE.Matrix4, solid: Circle[]): void {
  * shed the rain.
  */
 export function strawStack(b: TownBuilder, at: THREE.Matrix4, radius: number, high: number): void {
+  b.things.part('stack', at, radius, high);
   const body = turned([[radius, 0], [radius * 0.84, high * 0.52], [radius * 0.34, high * 0.8], [radius * 0.42, high * 0.83], [radius * 0.05, high]], 7);
   b.add(tiled(body, (radius * 6.3) / 3.2, (high * 1.1) / 3.2, 0.02), straw(b), at, BOLD);
   roped(b, round(radius * 0.37, radius * 0.37, 0.07, 7, high * 0.785), at);
@@ -787,8 +841,13 @@ export function farmyard(b: TownBuilder, at: THREE.Matrix4, wide: number, stacks
   // (Two stacks may stand skirt to skirt, as the plan throws them, but not one inside another.)
   const standing = stacks.filter((stack, i) => free(stack.x, stack.z, stack.radius * 0.85) && !stacks.slice(0, i).some((other) => Math.hypot(other.x - stack.x, other.z - stack.z) < (other.radius + stack.radius) * 0.6));
   for (const stack of standing) {
-    strawStack(b, within(at, stack.x, stack.z), stack.radius, stack.high);
-    keepOut(ground.solid, at, stack.x, stack.z, stack.radius * 0.85);
+    b.things.one(
+      () => {
+        strawStack(b, within(at, stack.x, stack.z), stack.radius, stack.high);
+        keepOut(ground.solid, at, stack.x, stack.z, stack.radius * 0.85);
+      },
+      { at: within(at, stack.x, stack.z), radius: stack.radius * 0.85, claims: ground.solid }
+    );
   }
   // At most farms a cart or a trough stands in the yard, turned however it was left, clear of the door and the way in.
   const roll = chance(at.elements[12], at.elements[14]);
@@ -796,10 +855,15 @@ export function farmyard(b: TownBuilder, at: THREE.Matrix4, wide: number, stacks
   const z = 3.2 + roll() * 2.5;
   const left = roll();
   if (left >= 0.7 || !free(x, z, 1.6)) return;
-  if (left < 0.4) handcart(b, within(at, x, z, 0.4 + roll() * 2.2), roll() < 0.5 ? 'bales' : 'none', ground.solid);
+  if (left < 0.4) b.things.one(() => handcart(b, within(at, x, z, 0.4 + roll() * 2.2), roll() < 0.5 ? 'bales' : 'none', ground.solid), { at: within(at, x, z), radius: 1.2, claims: ground.solid });
   else {
-    trough(b, within(at, x, z, roll() * 3));
-    keepOut(ground.solid, at, x, z, 0.8);
+    b.things.one(
+      () => {
+        trough(b, within(at, x, z, roll() * 3));
+        keepOut(ground.solid, at, x, z, 0.8);
+      },
+      { at: within(at, x, z), radius: 0.8, claims: ground.solid }
+    );
   }
 }
 
@@ -836,6 +900,8 @@ export interface Ground {
   roofed(x: number, z: number, own?: Footprint): boolean;
   /** Take a circle of ground. A solid thing is added to what the car is kept out of. */
   take(x: number, z: number, radius: number, solid: boolean): void;
+  /** How high the ground stands above the land at a spot, where a walkway has been laid (walks.ts). */
+  rise?(x: number, z: number): number;
 }
 
 /**
@@ -920,15 +986,25 @@ export function dress(b: TownBuilder, at: THREE.Matrix4, f: Footprint, ground: G
    * nearer the street than its posts, and its box already keeps the car out.
    */
   const stand = (x: number, z: number, radius: number, make: (place: THREE.Matrix4) => void, turn = 0, out = 0): boolean => {
-    const place = within(home, x, z, turn);
+    // (On a walkway it stands on the stones, not in the earth under them.)
+    const foot = onGround(home, x, z);
+    const place = within(home, x, z, turn, ground.rise?.(foot.x, foot.z) ?? 0);
+    // Whatever is stood is one thing that can break (things.ts), if it is of a kind that breaks. Under a lean-to it
+    // has no circle of the plan's, so it is given its own, and it comes down with the lean-to; at a shed it goes
+    // when the shed does.
     if (lean !== undefined && z < wall + lean.line && Math.abs(x) < front.w / 2) {
-      make(place);
+      b.things.one(() => make(place), { at: place, out, radius, of: lean.thing });
       return true;
     }
     const p = onGround(place, 0, out);
     if (!ground.free(p.x, p.z, radius, f)) return false;
-    make(place);
-    ground.take(p.x, p.z, radius, radius >= 0.2);
+    b.things.one(
+      () => {
+        make(place);
+        ground.take(p.x, p.z, radius, radius >= 0.2);
+      },
+      { at: place, out, radius, claims: ground.solid, of: f.thing }
+    );
     return true;
   };
   const door = front.bays.find((bay) => bay.kind === 'door');
@@ -985,7 +1061,7 @@ export function dress(b: TownBuilder, at: THREE.Matrix4, f: Footprint, ground: G
       const span = spans[entry];
       const out = 1.02;
       const shapes = ['disc', 'ring', 'square'] as const;
-      signboard(b, within(home, (span.from + span.to) / 2, wall + out, 0, lean.edge + (lean.reach - out) * lean.slope), dye(), shapes[Math.floor(roll() * 3)]);
+      b.things.also(lean.thing, () => signboard(b, within(home, (span.from + span.to) / 2, wall + out, 0, lean.edge + (lean.reach - out) * lean.slope), dye(), shapes[Math.floor(roll() * 3)]));
     }
 
     // A banner, for those the dice give one: beside an end post, clear of the neighbours' roofs, its cloth over the lean-to.
@@ -994,7 +1070,9 @@ export function dress(b: TownBuilder, at: THREE.Matrix4, f: Footprint, ground: G
         const x = end * (front.w / 2 + 0.34);
         const p = onGround(home, x, wall + lean.line);
         if (ground.roofed(p.x, p.z, f) || !ground.free(p.x, p.z, 0.05, f)) continue;
-        banner(b, within(home, x, wall + lean.line), dice.banner, other(dice.banner), -end);
+        const pole = within(home, x, wall + lean.line);
+        const cloth = dice.banner;
+        b.things.one(() => banner(b, pole, cloth, other(cloth), -end), { at: pole, radius: 0.12, slight: true });
         ground.take(p.x, p.z, 0.05, false);
         break;
       }
