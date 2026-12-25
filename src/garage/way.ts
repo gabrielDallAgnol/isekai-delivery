@@ -37,6 +37,9 @@ export interface WayAsks {
 /** Milliseconds a frame for making the valley: while a finger is on the page, and once he wants to go. */
 const BUSY = 2;
 const GOING = 24;
+/** And once the car stands at the shut door, where nothing moves any more: after so many ms. */
+const STANDS = 600;
+const ALL = 60;
 /**
  * At rest it is as much as the phone has left: a little more with each picture that comes in time, up to MOST, and much less
  * after one that came late. (A phone whose pictures are slow anyway gives it a share of that slowness, SHARE.)
@@ -71,10 +74,12 @@ export class Way {
     this.usual = Math.min(this.usual * 1.002, Math.max(sinceLast, 6));
     if (sinceLast > this.usual * 1.5) this.rest = Math.max(LEAST, this.rest * 0.6);
     else this.rest = Math.min(MOST, this.rest + 0.25);
-    this.pace.give(this.going ? GOING : busy ? BUSY : Math.max(this.rest, this.usual * SHARE));
+    this.goes = this.going ? this.goes + sinceLast : 0;
+    this.pace.give(this.going ? (this.goes > STANDS ? ALL : GOING) : busy ? BUSY : Math.max(this.rest, this.usual * SHARE));
   }
-  /** He has pressed Drive, and it is not there yet. */
+  /** He has pressed Drive, and it is not there yet; and for how long, ms. */
   going = false;
+  private goes = 0;
 
   /** Begin to make it, or go on: whoever waits for it may wait for this. */
   open(): Promise<void> {
