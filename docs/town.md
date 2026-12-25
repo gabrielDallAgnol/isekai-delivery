@@ -9,7 +9,7 @@
 - It starts in a golden evening, for now. **dusk** turns that into the day and back, over about four seconds; `&hour=day` starts by day. **glow** leaves out the evening's glow alone, for a slow phone. See [The evening](#the-evening).
 - The button with a season's name on it goes on to the next one: spring, summer, autumn, winter, turning over about four seconds. It starts in summer; `&season=winter` starts elsewhere. See [The seasons](#the-seasons).
 - **from above** lifts the camera to look down on the town. **names** says what each building is.
-- Arrows or WASD: up to go, down to brake and then reverse, Space for the handbrake (tap it with the steering held to start a drift, hold it to go right round), Shift or N for nitro, R to be put back. On a phone the left thumb steers and the right thumb has four pedals: GAS; BRAKE (held at a standstill, it reverses); on top of GAS a smaller one, DRIFT, which is the handbrake (the thumb rolls up from GAS onto it and back); and on top of BRAKE, NITRO, which holds the gas down as well. A gamepad: left stick, the two triggers, A or the right bumper for the handbrake, B or X for nitro, Y to be put back. The car does nothing by itself (it used to drive on its own on a phone; the owner asked for this instead).
+- Arrows or WASD: up to go, down to brake and then reverse, Space for the handbrake (tap it with the steering held to start a drift, hold it to go right round), Shift or N for nitro, R to be put back. On a phone the left thumb steers and the right thumb has [a stick](#two-thumbs-a-wheel-and-a-stick): GAS in the middle, NITRO up, BRAKE down (held at a standstill, it reverses) and the HANDBRAKE in toward the middle of the page. A gamepad: left stick, the two triggers, A or the right bumper for the handbrake, B or X for nitro, Y to be put back. The car does nothing by itself (it used to drive on its own on a phone; the owner asked for this instead).
 - The car is quick and can be drifted: see [Street handling](#street-handling). The dial shows its speed, its gear and how much nitro there is.
 - Most of the small things break when the car hits them, a shop's lean-to and a shed can be brought down, and paper screens tear: see [Things break](#things-break). `&proving` puts a yard of things to break in place of the town.
 - People live in it, on walkways along the two old roads: see [Walkways and people](#walkways-and-people). `&people=0` leaves them out, `&people=40` says how many there are, and `&standins` shows the figures drawn in code whatever the owner has drawn.
@@ -129,11 +129,11 @@ So the car had an **easy handling** unless asked otherwise, and the old tuning b
 
 - **It is quick.** 100 km/h in 3.9 s and 140 km/h at most, where it was 72 km/h. With every part bolted on, 2.1 s and 166 km/h.
 - **It holds its line.** With no slide asked for, full lock at any speed never put the tail out more than 10 degrees. Below about 50 km/h the steering is held to about 80 degrees of turn a second: the tyres could hold more, but a tap of a key then put the car across the road.
-- **A drift is started with a tap.** Steer and tap the handbrake (Space, or roll the thumb up from GAS onto DRIFT and back). The slide goes on by itself, at about 30 degrees, for as long as the throttle is down. It turns the car half as far again as grip does and costs little speed. See [A tap is a drift](#a-tap-is-a-drift).
-- **Drifting fills the nitro.** Two and a half seconds of drift is about two thirds of the bar; going fast fills it too, slowly. A full bar burns for 3 s and takes the car to 177 km/h (212 with every part). (That is here and in `street.mjs`. In the garage's game nitro is a [part from the shop](garage.md#upgrades-better-plainly) in three sizes, and a car without it has no pedal, no bar and no burst. This is the middle size.)
+- **A drift is started with a tap.** Steer and tap the handbrake (Space, or flick the stick to the handbrake and back). The slide goes on by itself, at about 30 degrees, for as long as the throttle is down. It turns the car half as far again as grip does and costs little speed. See [A tap is a drift](#a-tap-is-a-drift).
+- **Drifting fills the nitro.** Two and a half seconds of drift is about two thirds of the bar; going fast fills it too, slowly. A full bar burns for 3 s and takes the car to 177 km/h (212 with every part). (That is here and in `street.mjs`. In the garage's game nitro is a [part from the shop](garage.md#upgrades-better-plainly) in three sizes, and a car without it has no place for it on the stick, no bar and no burst. This is the middle size.)
 - **A wall is scraped, not hit.** Into a wall 15, 30 and 60 degrees off its line at 28 m/s with the throttle held, the car was doing 36, 32 and 23 m/s a second or two later.
 - **The camera shows it** (`src/world/chase.ts`). It drops and closes in as the car speeds up, the view widens from 54 to about 76 degrees, more on nitro, it hangs back a little under power, looks further ahead, and trembles near top speed (not for whoever has asked their machine for less motion). The speed lines go by the car's own top speed.
-- **A dial and a steering wheel** (`src/car/dial.ts`). The dial: km/h, gear, revs and nitro, at the foot of the page in the middle. The wheel, on the right, shows how far over the hands have the steering (not the road wheels, which the car works by itself in a slide); over the pedals on an upright phone, beside them on one on its side. The gears are for show and for a small dip in the pull at each change. **Flames** at the back while nitro burns (`src/car/flames.ts`).
+- **A dial and a steering wheel** (`src/car/dial.ts`). The dial: km/h, gear, revs and nitro, at the foot of the page in the middle. The wheel shows how far over the hands have the steering (not the road wheels, which the car works by itself in a slide): on the right where keys drive, on the left under the steering thumb on a phone. The gears are for show and for a small dip in the pull at each change. **Flames** at the back while nitro burns (`src/car/flames.ts`).
 
 `node --experimental-strip-types --no-warnings scripts/runs/street.mjs` measures all of that in a second, with no page:
 
@@ -154,7 +154,7 @@ So the car had an **easy handling** unless asked otherwise, and the old tuning b
 | What was wrong | What it does now |
 |---|---|
 | The handbrake had to be held an eighth of a second **with** the steering already well over. A quick tap, or one just before the steering, started nothing | Any tap asks for a slide, and the asking stands for 0.3 s, so the steering may come before, with or after it. A short tap starts the same slide as a long one (`ASKS`, `SWINGS_IN`) |
-| A thumb that came off GAS and tapped DRIFT, as the pedal itself says to, had let the throttle go, and nothing slides without it | Within 0.45 s of leaving GAS it is still on it (`HOPS`, `src/input.ts`) |
+| A thumb that came off GAS and tapped DRIFT, as the pedal itself says to, had let the throttle go, and nothing slides without it | On the stick that took the pedals' place the handbrake always has the accelerator with it |
 | The steering let go for 0.12 s, or held the other way for 0.3 s, or any lift of the throttle, ended it | 0.35 s let go or 0.45 s lifted (`LETS_GO`, `LIFTS`): a correction is not the end. Held the other way, it does not end at all: see [Across, and right round](#across-and-right-round) |
 | The other way only ended it | Steering says how deep: right in about 31 degrees, let go about 21, half way out about 14, and it widens the line |
 | The tyres took hold again all at once, and threw the car straight | They take hold over 0.4 s (`TAKES_HOLD`); steer in again before that and it slides on |
@@ -162,6 +162,14 @@ So the car had an **easy handling** unless asked otherwise, and the old tuning b
 | A slide thrown over to the other side was still taken for the old one, and ended | Each tap says anew which way |
 | On grip, hard cornering hung the tail out 5 to 7 degrees, which was taken for the start of a spin: the wheels were turned straight and the power cut, in the middle of the bend | That much is let be (`EASY_HANGS`) |
 | The engine pushed on in a tight bend, so a stronger engine ran wider | With the wheel far over it pushes only so hard, whatever is bolted on (`BEND_PUSH`) |
+
+##### Two thumbs: a wheel and a stick
+
+25 December 2026, the same evening. The owner: "What if instead of a bunch of buttons we have two analogics one each side, where one is the steering wheel and the other you drag", and "You can get rid of the drift and just keep handbrake and brake". So on a phone there are two round things and no buttons (`src/input.ts`):
+
+- **Left, the steering wheel.** The thumb slides sideways from wherever it lands on the left half of the page, as before, and the wheel turns with it.
+- **Right, the stick.** A thumb down on the middle is GAS. Pushed 32 px up it is NITRO (once there is a bottle), down BRAKE, in HANDBRAKE; back within 23 px of the middle it is GAS again. NITRO and HANDBRAKE keep the gas down. Out to the right is nothing, so still GAS. Past the edge it stays the side it went to, and the knob says which.
+- **There is no DRIFT.** It always was the handbrake. A flick to it and back is a drift, and held it takes the car right round.
 
 ##### Across, and right round
 
@@ -213,7 +221,7 @@ A driver written in code, on keys alone, drove a lap of the loop in 30.3 s: 98 k
 - **It stands where it stops.** With no pedal down the car does not roll back down a climb.
 - **It comes away from what it hits.** Held on the throttle against a tree or a wall, the nose is turned along it and the car comes off; it used to stay there until it was reversed. Scraping along a wall takes off much less speed. If the car does stand still on the throttle for a second and a half, the page says how to back up.
 - **A stop is a stop.** After braking to a stop the brake has to be held half a second more before it backs the car up.
-- **The pedals.** A thumb can slide from GAS to BRAKE and back without lifting. DRIFT has to be touched well inside its edge (it is three pixels from GAS), and lets go when the thumb leaves it. A steering thumb that lands near the left edge of the screen can still reach full left lock. On a phone the help words are under the buttons, where the pedals do not cover them.
+- **The pedals.** (They are [a stick](#two-thumbs-a-wheel-and-a-stick) now.) A steering thumb that lands near the left edge of the screen can still reach full left lock. On a phone the help words are under the buttons, where the hands do not cover them.
 
 Not changed, and still true: two fingers on one pedal, or a second steering thumb, are not handled well; the late steering on keys costs about a tenth of a second in a swerve; none of this has been felt by anyone but the owner.
 
@@ -221,7 +229,7 @@ Not changed, and still true: two fingers on one pedal, or a second steering thum
 
 - Turn in hard and lift off the throttle.
 - Turn and brake (a gentler one).
-- Turn and pull the handbrake (Space, or DRIFT).
+- Turn and pull the handbrake (Space, or the stick's HANDBRAKE).
 - Hold the steering and the throttle out of a slow corner.
 
 Then hold the throttle and keep the steering held, either way: into the turn for a deep slide, against it for a shallow one. Let the steering go and the car straightens under power. Let everything go and it straightens sooner.
@@ -276,7 +284,7 @@ Also measured: at rest nothing moves. Backing up for 3 s with full lock turns th
 **Not checked**
 
 - How it feels. All of the above is numbers and still pictures. The owner has to drive it.
-- A real phone, and a real thumb rolling from GAS onto DRIFT.
+- A real phone, and a real thumb on the stick.
 - A gamepad.
 
 ## The evening
@@ -692,7 +700,7 @@ Each was taken as the brief recommended, for now.
 | The watch seen in a quiet town | Not built. | Six men at the ways in, an officer in the square. |
 | A rider behind cannot be seen on an upright phone, and there is no sound | Nothing yet: he is first seen beside the bonnet. | A small mirror strip at the top of the page, or hooves and the tok of a pole. |
 | The drift handling slides on any firm steering | Accepted: 20 degrees there in place of 8, and it is the easier chase. | Its own rule, once both have been tried. |
-| The words | "Hooked! Slide: DRIFT + steer" (on keys: "Space + steer"), "Two on! Slide or be stopped", "The watch has you. Fine: ¥N.", "They have given up." | His to reword. |
+| The words | "Hooked! Slide: handbrake + steer" (on keys: "Space + steer"), "Two on! Slide or be stopped", "The watch has you. Fine: ¥N.", "They have given up." | His to reword. |
 | One rider, not three | One, from three marks. | A second with him and a third from four marks, once one has been felt. |
 
 ### What nobody has felt, and what is not right

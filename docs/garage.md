@@ -100,7 +100,7 @@ There are twelve errands, and every word of them is in `src/garage/errands.ts`, 
 | The trouble marks | Under the paper, only when there is trouble |
 | ECU, Go home, Back on road | Top right |
 | The pointer | Under the kite; or on the edge of the middle of the page, never in the bottom's middle where the car is |
-| The pedals (`src/input.ts`) | Bottom right, as in the town |
+| The wheel and the stick (`src/input.ts`, `src/car/dial.ts`) | Bottom left and bottom right, as in the town |
 | A card (an errand offered, a load received) | The bottom half; the car is held still and the camera moves it into the half that is left |
 
 **What a run showed** (`scripts/runs/world.js`, 390 × 844, low quality, a simple driver who keeps to the middle of the road at no more than 15 m/s and never slides):
@@ -144,7 +144,7 @@ Nine kinds, three stages each, from ¥3,000 to ¥58,000; the best of everything 
 | Differential | Tightened, plate, two-way | A deeper, steadier slide, and a better pull out of the bend |
 | Steering | Bushes, quick rack, rally rack | Answers sooner, turns further |
 | Weight | Back seat out, stripped, light panels | A little of everything |
-| Nitro | Small bottle, big bottle, twin bottles | The burst under the NITRO pedal. **The car as found has none** |
+| Nitro | Small bottle, big bottle, twin bottles | The burst at the top of the stick (Shift on keys). **The car as found has none** |
 
 **Nitro is bought (25 December 2026).** The owner: turbo "as in the other games should be something unlockable on the shop and has its levels", and of the two things that could mean, it is the NITRO pedal. Until a bottle is on the car there is no pedal, no bar on the dial, and the keys do nothing. A car saved before this has none either, until one is bought.
 

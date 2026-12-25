@@ -14,9 +14,11 @@ There is a test bench that drives the game's real cars with no world built. Use 
 | How long does each job take, and which marks are fair | `npm run bench -- jobs` |
 | Look at it, compare two cars, try numbers, drive the road | `npm run dev`, then `/?bench` |
 | Does the bench still agree with the real game | the line at the top of `scripts/runs/bench_check.js` |
-| Does a tap start a slide in the game itself, does it swing across, does the car go right round, by keys and by thumb | the line at the top of `scripts/runs/tap.js` |
+| Feel or test the driving by itself, on empty ground with nothing loaded | `npm run dev`, then `/?flat` |
+| Does a tap start a slide with real keys and thumbs, does it swing across, does the car go right round | the line at the top of `scripts/runs/tap.js` |
 | Street handling on open ground | `node --experimental-strip-types --no-warnings scripts/runs/street.mjs` |
 
+- Test driving on `?flat`, not in the built town: it is empty, opens at once, and a run takes seconds. Use the town only for what needs it (walls, people, jobs).
 - How it measures, and what it cannot know: [docs/bench.md](docs/bench.md).
 - Parts and jobs are in `src/garage/goods.ts`, cars in `src/car/cars.ts`, how a car drives in `src/car/labDrive.ts`.
 - After a road, a building or a door has moved: `npm run bench -- roads`.

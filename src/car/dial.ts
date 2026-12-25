@@ -1,11 +1,11 @@
-import { PEDALS_UP } from '../input';
+import { HANDS_UP } from '../input';
 import type { LabDrive } from './labDrive';
 
 /**
  * The speed dial: how fast, in km/h, the gear, how high the engine is turning, and what nitro is left. It stands at the
  * foot of the page in the middle, under the car. And the steering wheel, on the right: how far over the hands have it,
- * which on a phone, where a thumb slides on bare glass, nothing else says. Where thumbs drive, the pedals have the
- * right-hand corner: the wheel stands on top of them on an upright page, and beside them on a page on its side.
+ * which on a phone, where a thumb slides on bare glass, nothing else says. Where thumbs drive, it stands on the left,
+ * under the thumb that steers, and the stick (input.ts) is opposite it on the right.
  *
  * It is drawn as the page's own shapes (SVG), and an attribute is written only when what it shows has changed.
  */
@@ -83,11 +83,10 @@ export function makeDial(touch: () => boolean): Dial {
     if (now === placed) return;
     placed = now;
     const upright = innerHeight > innerWidth;
-    // (An upright phone's pedals stand PEDALS_UP off the foot of the page, and the dial has that strip.)
-    const wide = thumbs ? (upright ? 104 : 92) : 158;
+    const wide = thumbs ? 92 : 158;
     Object.assign(el.style, { width: `${wide}px`, height: `${(wide * 150) / 160}px`, left: `calc(50% - ${wide / 2}px)`, bottom: thumbs ? '4px' : '10px' });
-    const round = thumbs ? 82 : 132;
-    Object.assign(wheel.style, { width: `${round}px`, height: `${round}px`, right: thumbs && !upright ? '218px' : thumbs ? '14px' : '18px', bottom: thumbs && upright ? `${PEDALS_UP + 190}px` : '14px' });
+    const round = thumbs ? 136 : 132;
+    Object.assign(wheel.style, { width: `${round}px`, height: `${round}px`, left: thumbs ? '14px' : 'auto', right: thumbs ? 'auto' : '18px', bottom: thumbs && upright ? `${HANDS_UP + 8}px` : '14px' });
   };
   addEventListener('resize', seat);
 

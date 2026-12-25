@@ -86,7 +86,7 @@ The owner drove it: "when I tap to drift and go sideways the car come back strai
 
 It also showed what the parts were doing. **A stronger engine or turbo made the car run wide**: the street corner took 29.8 m with the best engine and 35.9 with the best turbo, because the power went on pushing with the wheel held over. They now take 17.5 and 18.5. Every part and preset starts and keeps a slide as well as the car as found does; how deep the slide is, and how sharply it turns, is what they change.
 
-`scripts/runs/tap.js` asks the same of the game itself, with real key and finger events: keys, a thumb rolling up from GAS to DRIFT, a thumb hopping across, a second finger, each at three speeds. A short tap started a slide in none of the twelve before, and in all twelve now.
+`scripts/runs/tap.js` asks the same of the page itself, with real key and finger events, at three speeds each: keys, a thumb that flicks the stick to the handbrake and back, a thumb that lifts and comes down on the handbrake. It runs on [empty ground](#empty-ground). When it was written, with the four pedals there were then, a short tap started a slide in none of its twelve; now it does in every one.
 
 What it cost: a tap of a key turns the car a little more, most of all with the Sideways preset (11.6°), and the best car still comes out of a slide harder (124°/s) than the car as found.
 
@@ -101,6 +101,12 @@ The same day the owner asked for a slide that can be thrown to the other side wi
 | Speed left after that | | 73% |
 
 Every part and ECU preset can do both: 0.87 to 0.95 s across, 1.76 to 1.84 s round, 65 to 73% of the speed left. The other handling numbers, the lap times and the job times did not move. `tap.js` does both in the game too, by keys and by thumb, at three speeds.
+
+## Empty ground
+
+The owner: "for the tests is better if you use a clean environment with no assets". `?flat` (`src/labs/flatLab.ts`) is that: the game's own car, hands, camera and dial on a chequered plain, with a car made of boxes that draws its line on the ground, a row of posts to weave through and a ring of them to slide round. Nothing is loaded, so it opens at once and a run of `tap.js` takes a second or two. The driving is tried and tested there. The built world is for what only it can say: walls, crowds, the jobs, and `bench_check.js`, which asks whether the two agree.
+
+`&stage=3` puts every part on; `&open` leaves the posts out.
 
 ## To add
 
