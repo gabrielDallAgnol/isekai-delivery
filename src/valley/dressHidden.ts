@@ -17,7 +17,7 @@ import { hipped, roofOf } from './housesShape';
 /** How many ways there are: at a hundred metres two of them are a little over a metre apart. */
 const WAYS = 512;
 /** The rows are looked at again when the eye has gone this far, metres. */
-const STEP = 1;
+const STEP = 2;
 /** Houses are kept by squares this wide, metres. */
 const SQUARE = 48;
 /** A row has to stand this much before a thing, and over it, to hide it, metres. */
@@ -50,13 +50,25 @@ export class RowsHide {
   ) {
     for (const lot of lots) {
       if (lot.kind === 'wall') continue;
-      const { wall, ridge } = roofOf(lot);
-      const top = (lot.kind === 'row' && !hipped(lot, 0) && !hipped(lot, 1) ? ridge : wall) - SURE;
       const { x, z } = lot;
-      const one = { ax: (x[0] + x[3]) / 2, az: (z[0] + z[3]) / 2, bx: (x[1] + x[2]) / 2, bz: (z[1] + z[2]) / 2, top };
-      const key = this.key((one.ax + one.bx) / 2, (one.az + one.bz) / 2);
-      (this.squares.get(key) ?? this.squares.set(key, []).get(key)!).push(one);
+      const { wall, ridge } = roofOf(lot);
+      const [a, b] = [{ x: (x[0] + x[3]) / 2, z: (z[0] + z[3]) / 2 }, { x: (x[1] + x[2]) / 2, z: (z[1] + z[2]) / 2 }];
+      const on = (t: number) => ({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t });
+      if (lot.kind !== 'row') {
+        this.stand(a, b, wall);
+        continue;
+      }
+      // (Where a roof slopes down at an end as well, its ridge begins further in.)
+      const slope = lot.deep / 2 / lot.wide;
+      const [from, to] = [hipped(lot, 0) ? slope : 0, hipped(lot, 1) ? 1 - slope : 1];
+      if (from > 0) this.stand(a, on(from), wall);
+      if (to < 1) this.stand(on(to), b, wall);
+      this.stand(on(from), on(to), ridge);
     }
+  }
+  private stand(a: { x: number; z: number }, b: { x: number; z: number }, top: number): void {
+    const key = this.key((a.x + b.x) / 2, (a.z + b.z) / 2);
+    (this.squares.get(key) ?? this.squares.set(key, []).get(key)!).push({ ax: a.x, az: a.z, bx: b.x, bz: b.z, top: top - SURE });
   }
   private key(x: number, z: number): number {
     return Math.floor(x / SQUARE) * 8192 + Math.floor(z / SQUARE);

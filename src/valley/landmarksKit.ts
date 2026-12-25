@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { toonMaterial } from '../look/toon';
 import type { Block, Post } from '../car/labDrive';
 import type { Obstacles } from './part';
+import { LIT_PAPER } from '../town/lights';
 
 /**
  * What the bridges and the stand-ins for the sights are put together with (landmarks.ts): boxes, posts, beams, curved
@@ -752,7 +753,7 @@ export function kitMaterial(beyond = 0): THREE.MeshToonMaterial {
         '#include <opaque_fragment>',
         /* glsl */ `
 #if defined( USE_COLOR_ALPHA ) && defined( USE_FOG )
-  if (vColor.a < 0.25) outgoingLight = mix(outgoingLight, vColor.rgb * vec3(2.4, 0.74, 0.1) * (1.0 - 0.6 * drawnInk), uLamp);
+  if (vColor.a < 0.25) outgoingLight = mix(outgoingLight, vColor.rgb * ${LIT_PAPER} * (1.0 - 0.6 * drawnInk), uLamp);
   else if (vColor.a < 0.65) {
     vec3 fallAt = cameraPosition + vAirWay;
     float fallN = 0.6 * skyNoise(vec2((fallAt.x + fallAt.z * 0.6) * 0.9, fallAt.y * 0.09 + uFlow * 1.5)) + 0.4 * skyNoise(vec2((fallAt.x - fallAt.z * 0.4) * 2.7, fallAt.y * 0.22 + uFlow * 2.6));

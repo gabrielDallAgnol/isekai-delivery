@@ -38,8 +38,6 @@ import { valleyKit } from './wallKit';
  */
 
 /** A cell's side, metres. */
-/** Whether what a row of houses hides is left out. Not yet: here and there it still left out a corner that could be seen. */
-const HIDES: boolean = false;
 const CELL = 40;
 /** How far most items reach out of the cell their middle is in. (A rope of lanterns reaches further, and is let come a little later.) */
 const SPILLS = 4;
@@ -55,6 +53,8 @@ const LATER = 60;
 /** How far things reach out from where they stand, at most, metres: before they are built nobody knows. */
 const ROOM = 6;
 const NONE: Cell[] = [];
+/** Fewer things than this at a street do not get a cell of their own. */
+const FEW = 4;
 /** Shadows are asked for only from cells this near: the sun's picture reaches no further. */
 const SHADES = 60;
 /** How long a cell that is late takes to come, seconds. */
@@ -87,6 +87,8 @@ interface Standing {
   ink: THREE.Mesh | null;
   joined: Joined;
   box: THREE.Box3;
+  /** The room each of its items takes up, the one that was seen last before the others: as a rule it still is. */
+  rooms: THREE.Box3[];
   /** It has only just been built, and nobody has asked yet whether it can be seen. */
   fresh: boolean;
   load: Load;
@@ -132,6 +134,12 @@ export async function makeDress({ land, base, light, obstacles }: ValleyAsks): P
   };
   const items = [houseItems, streetItems].flatMap((make) => make({ land, lots, light }));
   for (const item of items) cellAt(item.x, item.z).items.push(item);
+  // (Three things or fewer are not worth a cell, and so a call, of their own: they go with the most there is in the square.)
+  for (const inSquare of cells.values()) {
+    inSquare.sort((a, b) => b.items.length - a.items.length);
+    while (inSquare.length > 1 && inSquare.at(-1)!.items.length < FEW) inSquare[0].items.push(...inSquare.pop()!.items);
+    for (const [name, cell] of byStreet) if (cell.x === inSquare[0].x && cell.z === inSquare[0].z && !inSquare.includes(cell)) byStreet.set(name, inSquare[0]);
+  }
   for (const lot of lots) {
     const [x, z] = [(lot.x[0] + lot.x[1]) / 2, (lot.z[0] + lot.z[1]) / 2];
     // (Not where nothing is dressed: a cell with no things in it is no cell.)
@@ -176,7 +184,7 @@ export async function makeDress({ land, base, light, obstacles }: ValleyAsks): P
   const onBroke: Array<(what: Broke) => void> = [];
 
   // ---- Building a cell, a little at a time.
-  let making: { cell: Cell; next: number; solid: Circle[]; from: Map<Thing, [DressItem, number]>; pools: Pool[] } | null = null;
+  let making: { cell: Cell; next: number; solid: Circle[]; from: Map<Thing, [DressItem, number]>; pools: Pool[]; rooms: THREE.Box3[] } | null = null;
   /** What a thousand triangles, and joining a cell, have lately cost, milliseconds: a step that is not likely to fit is left for the next frame. */
   let thousand = 0.6;
   let joins = 0.3;
@@ -187,12 +195,13 @@ export async function makeDress({ land, base, light, obstacles }: ValleyAsks): P
 
   /** Do the next step of a cell. True when it is finished. */
   const step = (): boolean => {
-    const { cell, solid, from, pools } = making!;
+    const { cell, solid, from, pools, rooms } = making!;
     const began = performance.now();
     const item = cell.items[making!.next++];
     if (item) {
       const first = maker.things.all.length;
       const lamp = maker.lamps.length;
+      const corner = maker.laid;
       maker.foot = land.height(item.x, item.z);
       // (A kit that does what `Maker` lists, given as the builder it stands in for.)
       item.build(maker as unknown as TownBuilder, solid);
@@ -200,17 +209,18 @@ export async function makeDress({ land, base, light, obstacles }: ValleyAsks): P
         from.set(thing, [item, k]);
         thing.broken = cell.gone.get(item)?.has(k) ?? false;
       });
+      if (maker.laid > corner) rooms.push(maker.roomFrom(corner));
       if (maker.lamps.length > lamp) pools.push(...poolsOf(maker.lamps.slice(lamp), wallBehind(cell), land.height));
       thousand += ((performance.now() - began) / Math.max(0.05, item.weighs / 1000) - thousand) * 0.05;
       return false;
     }
-    raise(cell, solid, from, pools);
+    raise(making!);
     making = null;
     joins += (performance.now() - began - joins) * 0.1;
     return true;
   };
 
-  const raise = (cell: Cell, solid: Circle[], from: Map<Thing, [DressItem, number]>, pools: Pool[]) => {
+  const raise = ({ cell, solid, from, pools, rooms }: NonNullable<typeof making>) => {
     const mesh = new THREE.Mesh();
     const joined = maker.join(mesh);
     mesh.geometry = joined.solid;
@@ -243,7 +253,7 @@ export async function makeDress({ land, base, light, obstacles }: ValleyAsks): P
     const load: Load = { things, screens: cell.screens, x, z, reach: Math.max(0, ...[...things, ...cell.screens].map((each) => Math.hypot(each.x - x, each.z - z))) };
     breaking?.take(load);
     for (const ring of rings) obstacles.post(ring);
-    const standing: Standing = { solid: mesh, ink, joined, box, fresh: true, load, from, rings: [...rings], pools: pools.concat(beforeScreens(cell)), tall: things.flatMap((thing) => scaffoldIn(thing, things) ?? []), late: null };
+    const standing: Standing = { solid: mesh, ink, joined, box, rooms, fresh: true, load, from, rings: [...rings], pools: pools.concat(beforeScreens(cell)), tall: things.flatMap((thing) => scaffoldIn(thing, things) ?? []), late: null };
     cell.up = standing;
     up.add(cell);
     poolsStale = true;
@@ -297,7 +307,7 @@ export async function makeDress({ land, base, light, obstacles }: ValleyAsks): P
           const far = farTo(cell, eye);
           if (far > reachTo(cell, eye)) continue;
           const ahead = aheadOf(cell, eye);
-          const hidden = far < seen.to && HIDES && rows.hides(roomOf(cell));
+          const hidden = far < seen.to && rows.hides(roomOf(cell));
           if (far < seen.to && !hidden) waiting++;
           if (far < nearest && ahead > 0 && !hidden) nearest = far;
           const turn = far + (spare === Infinity ? 0 : (1 - ahead) * 40 + (hidden ? LATER : 0));
@@ -308,6 +318,12 @@ export async function makeDress({ land, base, light, obstacles }: ValleyAsks): P
   };
 
   // ---- What is drawn of what is there.
+  /** Whether houses stand before every one of a cell's things. */
+  const behindRows = ({ rooms }: Standing): boolean => {
+    const at = rooms.findIndex((room) => !rows.hides(room));
+    if (at > 0) [rooms[0], rooms[at]] = [rooms[at], rooms[0]];
+    return at < 0;
+  };
   const view = new THREE.Frustum();
   const both = new THREE.Matrix4();
   const show = (eye: ValleyEye, dt: number, moved: boolean) => {
@@ -318,7 +334,7 @@ export async function makeDress({ land, base, light, obstacles }: ValleyAsks): P
       const { min, max } = box;
       const far = Math.hypot(Math.max(min.x - eye.x, 0, eye.x - max.x), Math.max(min.y - eye.y, 0, eye.y - max.y), Math.max(min.z - eye.z, 0, eye.z - max.z));
       const farthest = Math.hypot(Math.max(max.x - eye.x, eye.x - min.x), Math.max(max.z - eye.z, eye.z - min.z), Math.max(max.y - eye.y, eye.y - min.y));
-      if (moved || cell.up!.fresh) (cell.hidden = far < seen.to && HIDES && rows.hides(box)), (cell.up!.fresh = false);
+      if (moved || cell.up!.fresh) (cell.hidden = far < seen.to && behindRows(cell.up!)), (cell.up!.fresh = false);
       const sees = far < seen.to && !cell.hidden && view.intersectsBox(box);
       // (What throws a shadow from behind a row of houses throws it on the row.)
       solid.castShadow = joined.casts > 0 && far < SHADES && !cell.hidden;
@@ -349,7 +365,7 @@ export async function makeDress({ land, base, light, obstacles }: ValleyAsks): P
       let next = wanted(eye, spare);
       // (Whatever a frame has to spare, one step is done in it: a slow phone gets there too.)
       for (let steps = 0; making || next.cell; steps++) {
-        if (!making) making = { cell: next.cell!, next: 0, solid: [], from: new Map(), pools: [] };
+        if (!making) making = { cell: next.cell!, next: 0, solid: [], from: new Map(), pools: [], rooms: [] };
         if (steps && left() < costs()) break;
         const { cell } = making;
         if (!step()) continue;

@@ -396,6 +396,20 @@ export class DressKit implements Maker {
     return weld;
   }
 
+  /** How many corners have been laid down, and the room that is taken up by those from one of them on. */
+  get laid(): number {
+    return this.place.length / 3;
+  }
+  roomFrom(corner: number): THREE.Box3 {
+    const box = new THREE.Box3();
+    const { data, length } = this.place;
+    for (let i = corner * 3; i < length; i += 3) {
+      box.min.set(Math.min(box.min.x, data[i]), Math.min(box.min.y, data[i + 1]), Math.min(box.min.z, data[i + 2]));
+      box.max.set(Math.max(box.max.x, data[i]), Math.max(box.max.y, data[i + 1]), Math.max(box.max.z, data[i + 2]));
+    }
+    return box;
+  }
+
   // ---- Joining.
 
   /** Forget what has been made, and begin again. */
