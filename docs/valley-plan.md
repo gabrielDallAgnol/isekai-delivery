@@ -1,6 +1,6 @@
 # From the painted map to the real valley
 
-25 December 2026. The owner has a painted map of the whole valley (4.5 × 4.5 km, 66 km of road, a city, a white mountain to drive round) and asked how it becomes the real game. This is the plan. Step 1 is being built. The map as data is `src/map/valley.ts`; its roads lie on the painting's roads.
+25 December 2026. The owner has a painted map of the whole valley (4.5 × 4.5 km, 66 km of road, a city, a white mountain to drive round) and asked how it becomes the real game. This is the plan. Step 1 is built and waits for the owner's drive. The map as data is `src/map/valley.ts`; its roads lie on the painting's roads.
 
 ## The short version
 
@@ -87,6 +87,24 @@ A new page, `?valley`. The game itself does not change.
 **Passed when** the owner has driven it on the phone at 30 frames a second or better, and has been to all six lookouts.
 
 **Decide then:** which roads are dull, too long or too tight, and whether the city's fan of streets becomes the bent streets of a real castle town. Moving a road here costs a number in a file. After step 3 it costs houses.
+
+**Built, 25 December 2026** (`src/valley/`, `src/labs/valleyLab.ts`; the land is baked by `node scripts/bake_valley.mjs` into `public/land/valley.json`, 541 KB). It went further than plain blocks: about 7,000 houses with fronts and roofs, all the bridges and sights as stand-ins, and woods. On a phone's settings:
+
+| | Today's town | The bare valley |
+|---|---|---|
+| Triangles in a frame | 623,000 | 213,000 in the middle one of 524 places on every road, 339,000 at most |
+| Things drawn | 283 | 83, and 145 at most |
+| Shapes and pictures held | not compared | about 10 MB and 44 MB |
+
+(Its houses are plainer than today's: no ink lines, nothing at the door, and they do not break. The counts were taken before what hills hide was left out. No real phone has been measured.)
+
+- **Every road was driven by a script** (`scripts/runs/valley_roads.js`), both ways, 107 roads and 81 km: none is blocked, and the largest step in a road is 13 cm. It takes about three quarters of an hour of driving.
+- **Dull, by its count of more than 20 s straight on:** the river road and Paper Street (32 s each), Cloth Street (23 s), Bowyers' Street (22 s).
+- **Slow, under 30 km/h:** six corners of the dike road, two each on Spear, Bow and Saddle Streets, and two in each of the four castle gates.
+- **Three short cuts are longer than the road they leave:** Under the cedars, Over the sand, Down the river bed.
+- **Not solved:** going down a cliff the car keeps to its face and does not fall. The harbour's water is mostly hidden from Quay Street by the quay.
+
+**The owner decides after driving:** what to do about those roads, and whether the city's fan of streets stays.
 
 ### 2. Today's town, in pieces
 

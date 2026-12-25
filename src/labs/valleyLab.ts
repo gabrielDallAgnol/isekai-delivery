@@ -23,7 +23,7 @@ import { loadValleyLand } from '../valley/valleyLand';
 import { makeValleyMap } from '../valley/valleyMap';
 import { nearestRoad } from '../valley/valleyMapPaint';
 import { VIEWS } from '../map/valley';
-import { makeWading } from '../valley/water';
+import { makeWading, makeWater } from '../valley/water';
 import { Chase } from '../world/chase';
 
 /**
@@ -42,7 +42,7 @@ import { Chase } from '../world/chase';
 /** Each part: its name, what the loading screen says while it is made, and its code. */
 const PARTS: Array<[string, string, () => Promise<MakePart>]> = [
   ['terrain', 'the ground', async () => (await import('../valley/terrain')).makeTerrain],
-  ['water', 'the water', async () => (await import('../valley/water')).makeWater],
+  ['water', 'the water', async () => makeWater],
   ['woods', 'the woods', async () => (await import('../valley/woods')).makeWoods],
   ['houses', 'the houses', async () => (await import('../valley/houses')).makeHouses],
   ['landmarks', 'the bridges and sights', async () => (await import('../valley/landmarks')).makeLandmarks],
