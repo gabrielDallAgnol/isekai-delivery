@@ -1,11 +1,11 @@
 # The test bench
 
-Drives the game's own cars with no world built, and says what comes out: how fast each car is, what each part is worth, and how long each job takes. For three questions: is this car or part too strong or too weak, what would another number do, and what time makes a mission hard.
+Drives the game's own cars with no world built, and says what comes out: how fast each car is, what each part is worth, and how long each job takes. For four questions: is this car or part too strong or too weak, what would another number do, does the car do what the hands asked, and what time makes a mission hard.
 
 | How | What |
 |---|---|
-| `npm run dev`, then `/?bench` | The page: **Drive** (two cars on one road, replayed from above, with their speed and the gap between them), **Parts** (what each is worth, and its numbers to change and try), **Missions** (who can do what in how long, and the marks) |
-| `npm run bench` | The same as tables in the terminal, in about 15 seconds. `-- cars`, `-- parts` or `-- jobs` for one of them, and `drift` after it for the drift handling |
+| `npm run dev`, then `/?bench` | The page: **Drive** (two cars on one road, replayed from above, with their speed and the gap between them), **Parts** (what each is worth, and its numbers to change and try), **Handling** (whether a tap starts a slide, whether it lives through a correction, how it ends, how much room a corner takes, for every part and preset), **Missions** (who can do what in how long, and the marks) |
+| `npm run bench` | The same as tables in the terminal, in about 20 seconds. `-- cars`, `-- parts`, `-- handling` or `-- jobs` for one of them, and `drift` after it for the drift handling |
 | `npm run bench -- page out.html` | The page as one file that opens anywhere, a phone included |
 | `npm run bench -- roads` | Records the game's roads again (needs a browser; about ten seconds) |
 
@@ -13,11 +13,12 @@ Nothing on the page changes the game. Numbers tried there are copied with a butt
 
 ## How it measures
 
-Three things, which are what the big games do too:
+Four things. The first three are what the big games do too:
 
 1. **A test pad** (`src/bench/pad.ts`). The same short tests for every car: 0 to 50 and 0 to 100, 60 to 120, top speed, 100 to rest, cornering at three speeds, how soon it answers the wheel, one handbrake slide, nitro if there is any, and how much of a knock reaches the load.
 2. **One driver on the same roads** (`src/bench/driver.ts`). He learns the car on the pad, draws a line that cuts the bends, works out how fast each place can be taken, and drives the real drive model down it with pedals and steering.
 3. **A rating** (`src/bench/reports.ts`). His times on three roads (the loop round the town, the real pass, the red gate to the far inn) against the coupe as it was found, which is 100. A car that takes nine tenths of its time is 111. A difference under 0.2 is noise.
+4. **What the hands ask** (`src/bench/handling.ts`). The first three say how fast a car is, and a car can be fast and still not do as it is told. So: sixty taps of the handbrake of every length, before, with and after the steering; twenty-seven corrections in the middle of a slide; the steering let go; right angles at two speeds, on grip and sliding; one tap of a key at speed; the steering thrown over in a slide; and the handbrake held until the car goes right round. All with keys, which are the hardest hands: everything or nothing.
 
 The parts, the ECU, the turbo and the pay are the game's own modules, so a number changed in the game is changed here. The roads are recorded from the built town into `src/bench/roads.json`. The command says so when the files that lay the town out have changed since; if a road, a building or a door moved, record them again.
 
@@ -27,16 +28,17 @@ The parts, the ECU, the turbo and the pay are the game's own modules, so a numbe
 
 | Job, driver, car | In the game | On the bench |
 |---|---|---|
-| Hot buns, quick, as found | 15.70 s | 15.71 s |
-| Wet indigo, steady, as found | 17.67 s | 17.71 s |
-| Lamp oil, quick, every part at stage 3 | 14.60 s | 14.62 s |
-| Tofu through the stream, careful, as found | 36.37 s | 36.56 s |
+| Hot buns, quick, as found | 15.55 s | 15.57 s |
+| Wet indigo, steady, as found | 16.90 s | 16.94 s |
+| Lamp oil, quick, every part at stage 3 | 13.92 s | 13.97 s |
+| Tofu through the stream, careful, as found | 36.30 s | 36.46 s |
 
 What it does not know:
 
 - **Three of the four drivers are guesses.** Careful, steady and quick are shares of what the car can do, and no real player has been timed. **Drive it yourself** on the page times a person by the same clock and says which driver they are nearest to; a few people's times (there is a button to copy them) are what `SKILLS` in `src/bench/driver.ts` should be set by.
-- **He never slides on purpose.** "Best possible" is the best by grip. Somebody who drifts well may beat it where a bend is tight.
+- **He never slides on purpose**, in the times and the rating. "Best possible" is the best by grip. Somebody who drifts well may beat it where a bend is tight.
 - **His roads are empty.** In the game people and carts can be in the way.
+- **Whether it is fun.** The handling tests say that the car obeys, and not how that feels. That takes a person.
 - **It does not judge a sideways job**, which is paid by its slides, or whether a brewer's stall comes down.
 
 ## What it says now, and what was changed by it (25 December 2026)
@@ -44,25 +46,67 @@ What it does not know:
 | Car | Rating | 0 to 100 | Top speed | Hot buns, best possible | Parts cost |
 |---|---|---|---|---|---|
 | As found | 100.0 | 3.9 s | 140 km/h | 15.1 s | 0 |
-| Every part at stage 1 | 108.2 | 3.0 s | 150 km/h | 13.8 s | 72,000 |
-| Stage 2 | 115.5 | 2.5 s | 162 km/h | 13.0 s | 171,000 |
-| Stage 3 | 122.3 | 2.1 s | 178 km/h | 12.3 s | 347,000 |
+| Every part at stage 1 | 108.6 | 3.0 s | 150 km/h | 13.8 s | 72,000 |
+| Stage 2 | 115.8 | 2.5 s | 162 km/h | 13.0 s | 171,000 |
+| Stage 3 | 122.7 | 2.1 s | 178 km/h | 12.3 s | 347,000 |
 
 It said three things the first time it was run, and the owner had all three put right:
 
 | What it said | Then | Now |
 |---|---|---|
-| **The differential can hardly be felt.** A slide this much deeper at each stage; and what the last is worth | 1.9, 3.7, 5.5%; 0.4 | 6.0, 10.3, 13.9%; 1.0 |
-| **The turbo is the dearest part and is worth a third of the engine.** What each stage is worth | 0.7, 1.1, 1.5 | 1.5, 2.6, 3.5 (the engine: 1.5, 3.0, 4.2) |
+| **The differential can hardly be felt.** A slide this much deeper at each stage; and what the last is worth | 1.9, 3.7, 5.5%; 0.4 | 13.5, 17.7, 25.8%; 1.1 |
+| **The turbo is the dearest part and is worth a third of the engine.** What each stage is worth | 0.7, 1.1, 1.5 | 1.6, 2.7, 3.2 (the engine: 1.5, 3.1, 4.8) |
 | **Hot food is no race.** The buns' marks | 24, 32, 42 s | 16, 19, 23 s |
 
 The dumplings' marks go by how far it is (`marksFor` in `src/garage/errands.ts`), and are now 6, 7 and 9 seconds where they were 11, 15 and 20.
 
-Nitro became a [part](garage.md#upgrades-better-plainly) the same day, and the car as found has none. So the car as found is slower than it was on a road where it used to burn it (the buns took 14.5 s at best), and its three stages are worth 2.4, 4.1 and 5.6: more than any other part, and the dearest. The rating's driver uses it when the car has it.
+Nitro became a [part](garage.md#upgrades-better-plainly) the same day, and the car as found has none. So the car as found is slower than it was on a road where it used to burn it (the buns took 14.5 s at best), and its three stages are worth 2.3, 4.2 and 5.2: more than any other part, and the dearest. The rating's driver uses it when the car has it.
 
 Still flagged by the bench, and left alone: the first weight stage (3,000 yen) can hardly be felt.
 
 Fair marks are 1.06, 1.2 and 1.5 times the best possible time, which are the shares Trackmania starts from for gold, silver and bronze.
+
+### The handling, the same evening
+
+The owner drove it: "when I tap to drift and go sideways the car come back straight. Some time it does not turn properly." The handling tests were written to see that, and then to see it gone. What was changed is in [town.md](town.md#a-tap-is-a-drift).
+
+| The car as found | Before | Now |
+|---|---|---|
+| Taps that start a slide | 55% | 100% |
+| Slides that live through a correction | 22% | 100% |
+| From the tap to sideways | 0.55 s | 0.34 s |
+| Most the tail swings out | 47° | 33° |
+| Angle the steering commands in a slide | none | 15° |
+| Straight again after letting go | 0.51 s | 0.69 s |
+| How hard it snaps straight | 108°/s | 89°/s |
+| Room for a street corner at 50 km/h, on grip | 26.6 m | 17.5 m |
+| Room for a right angle at 80 km/h, on grip | 43.7 m | 38.5 m |
+| The same, sliding | 41.5 m | 28.7 m |
+| Turned by one tap of a key | 5.8° | 7.2° |
+
+It also showed what the parts were doing. **A stronger engine or turbo made the car run wide**: the street corner took 29.8 m with the best engine and 35.9 with the best turbo, because the power went on pushing with the wheel held over. They now take 17.5 and 18.5. Every part and preset starts and keeps a slide as well as the car as found does; how deep the slide is, and how sharply it turns, is what they change.
+
+`scripts/runs/tap.js` asks the same of the page itself, with real key and finger events, at three speeds each: keys, a thumb that flicks the stick to the handbrake and back, a thumb that lifts and comes down on the handbrake. It runs on [empty ground](#empty-ground). When it was written, with the four pedals there were then, a short tap started a slide in none of its twelve; now it does in every one.
+
+What it cost: a tap of a key turns the car a little more, most of all with the Sideways preset (11.6°), and the best car still comes out of a slide harder (124°/s) than the car as found.
+
+### Across, and right round
+
+The same day the owner asked for a slide that can be thrown to the other side with the steering alone, and for a car that can go right round. Three tests were added, and what was built is in [town.md](town.md#across-and-right-round).
+
+| The car as found | Before | Now |
+|---|---|---|
+| From one slide into the other, no second tap | never: it straightened | 0.87 s |
+| Right round and driving on, handbrake held 0.9 s at 65 km/h | never: 31° at most | 1.80 s |
+| Speed left after that | | 73% |
+
+Every part and ECU preset can do both: 0.87 to 0.95 s across, 1.76 to 1.84 s round, 65 to 73% of the speed left. The other handling numbers, the lap times and the job times did not move. `tap.js` does both in the game too, by keys and by thumb, at three speeds.
+
+## Empty ground
+
+The owner: "for the tests is better if you use a clean environment with no assets". `?flat` (`src/labs/flatLab.ts`) is that: the game's own car, hands, camera and dial on a chequered plain, with a car made of boxes that draws its line on the ground, a row of posts to weave through and a ring of them to slide round. Nothing is loaded, so it opens at once and a run of `tap.js` takes a second or two. The driving is tried and tested there. The built world is for what only it can say: walls, crowds, the jobs, and `bench_check.js`, which asks whether the two agree.
+
+`&stage=3` puts every part on; `&open` leaves the posts out.
 
 ## To add
 

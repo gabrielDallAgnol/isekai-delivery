@@ -47,8 +47,8 @@ export function braking(drive: { speed: number; lean: { fore: number } }): numbe
   return Math.abs(drive.speed) > 0.8 ? Math.min(1, Math.max(0, (-drive.lean.fore - 0.42) / 0.25)) : 0;
 }
 /** How far a car's tail is out, 0 to 1: it is going somewhere other than where its nose points. */
-export function swinging(drive: { speed: number; slip: number }): number {
-  return Math.min(1, Math.abs(drive.slip) / 0.3) * Math.min(1, Math.abs(drive.speed) / 6);
+export function swinging(drive: { speed: number; slip: number; going?: number }): number {
+  return Math.min(1, Math.abs(drive.slip) / 0.3) * Math.min(1, (drive.going ?? Math.abs(drive.speed)) / 6);
 }
 
 /** `ground` is how high the land stands at a place, for the cone on the road to lie on. */

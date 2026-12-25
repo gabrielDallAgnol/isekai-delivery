@@ -63,6 +63,6 @@ export class Rig {
   }
   /** How fast it is going over the ground, whichever way it points. */
   get going(): number {
-    return Math.hypot(this.drive.speed, Math.tan(this.drive.slip) * this.drive.speed);
+    return this.drive.going;
   }
 }

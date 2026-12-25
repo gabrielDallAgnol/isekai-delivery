@@ -1,12 +1,13 @@
 /**
  * What the player asks of the car this frame, from keys, a gamepad or thumbs, as one answer.
  *
- * Keys: arrows or WASD, space for the handbrake, Shift (or N) for nitro, R to be put back. Thumbs: the left one steers by sliding sideways
- * from where it landed; the right one has three pedals drawn on the page: the accelerator, the brake (which backs the
- * car up once it has stopped and stood a moment, as the down arrow does), and above the accelerator a smaller one for
- * the handbrake, which a thumb rolls up onto from the accelerator to hold both. Beside that one, over the brake, is
- * nitro, and it is held the same way. A thumb can slide from one pedal to another without lifting. A gamepad: left
- * stick, triggers, A or the right bumper for the handbrake, X or B for nitro, Y to be put back. The car does nothing by itself.
+ * Keys: arrows or WASD, space for the handbrake, Shift (or N) for nitro, R to be put back. Thumbs: one to each side.
+ * The left one steers, by sliding sideways from wherever it landed; the steering wheel drawn there (car/dial.ts) turns
+ * with it. The right one has a stick: down on the middle it is the accelerator, and pushed from there, up is nitro,
+ * down is the brake (which backs the car up once it has stopped and stood a moment, as the down arrow does), and in
+ * toward the middle of the page is the handbrake. Nitro and the handbrake keep the accelerator down, so a flick to the
+ * handbrake and back starts a slide. A gamepad: left stick, triggers, A or the right bumper for the handbrake, X or B
+ * for nitro, Y to be put back. The car does nothing by itself.
  */
 export interface DriveInput {
   /** -1 (left) to 1 (right). */
@@ -25,9 +26,15 @@ export interface DriveInput {
   keys?: boolean;
 }
 
-const PEDALS = ['GAS', 'BRAKE', 'DRIFT', 'NITRO'] as const;
-type Pedal = (typeof PEDALS)[number];
-
+type Push = 'GAS' | 'BRAKE' | 'HANDBRAKE' | 'NITRO';
+/** The stick: how wide it is, how far from the middle it has to be pushed to mean a side, and how far back it has to come to be in the middle again, CSS pixels. */
+export const STICK = 156;
+const PUSHED = 32;
+const BACK = 23;
+/** A side has to be left by this much (degrees) before the next one counts, so that a thumb between two does not flicker. */
+const STICKS = 10;
+/** How far the stick and the wheel stand off the foot of an upright page, CSS pixels: a thumb does not reach the very foot, and the speed dial is between them there (car/dial.ts). */
+export const HANDS_UP = 64;
 /** How far a thumb slides for full lock, in CSS pixels. */
 const FULL_LOCK = 95;
 
@@ -38,21 +45,22 @@ export function wantsTouch(): boolean {
 export class Input {
   private keys = new Set<string>();
   private steerTouch: { id: number; from: number; now: number } | null = null;
-  /** Each thumb that is down on the pedals: the accelerator or brake it has, and whether it is on the handbrake or the nitro. */
-  private thumbs = new Map<number, { foot: 'GAS' | 'BRAKE' | null; on: 'DRIFT' | 'NITRO' | null }>();
+  /** The thumb on the stick, and what it is asking for. */
+  private stick: { id: number; push: Push } | null = null;
   private resetAsked = false;
   private pedals: HTMLElement | null = null;
+  private shows: () => void = () => {};
   /** True once a thumb has driven. */
   touching = false;
 
   private has = true;
-  /** Whether the car has nitro: without it there is no pedal for it, and its keys do nothing. */
+  /** Whether the car has nitro: without it the stick has nothing at the top, and its keys do nothing. */
   set nitrous(has: boolean) {
     this.has = has;
-    this.pedals?.querySelector<HTMLElement>('[data-pedal=NITRO]')?.style.setProperty('display', has ? 'flex' : 'none');
+    this.shows();
   }
 
-  /** `until`: when it is aborted the keys and the pedals are let go of, for a page that drives only now and then. */
+  /** `until`: when it is aborted the keys and the stick are let go of, for a page that drives only now and then. */
   constructor(private surface: HTMLElement, private until?: AbortSignal) {
     const signal = until;
     addEventListener('keydown', (e) => {
@@ -71,7 +79,7 @@ export class Input {
     surface.addEventListener('pointerdown', (e) => {
       if (e.pointerType !== 'touch') return;
       this.touching = true;
-      this.showPedals();
+      this.showStick();
       if (e.clientX < innerWidth / 2) this.steerTouch ??= { id: e.pointerId, from: e.clientX, now: e.clientX };
       e.preventDefault();
     });
@@ -83,102 +91,87 @@ export class Input {
     };
     surface.addEventListener('pointerup', lift);
     surface.addEventListener('pointercancel', lift);
-    if (wantsTouch()) this.showPedals();
+    if (wantsTouch()) this.showStick();
   }
 
-  /** The four pedals, bottom right: made the first time they are wanted. */
-  private showPedals(): void {
+  /** The stick, bottom right: made the first time it is wanted. */
+  private showStick(): void {
     if (this.pedals) return;
     const box = document.createElement('div');
     box.id = 'pedals';
-    box.style.cssText = 'position:fixed;right:14px;bottom:92px;z-index:20;display:flex;align-items:flex-end;gap:12px;user-select:none;-webkit-user-select:none;touch-action:none';
-    const rest = 'rgba(18,20,28,0.55)';
-    const lit = 'rgba(214,150,52,0.8)';
-    const pedal = (name: Pedal, small: string, width: number, height: number) => {
-      const el = document.createElement('div');
-      el.dataset.pedal = name;
-      el.style.cssText = `width:${width}px;height:${height}px;border-radius:14px;border:2px solid rgba(239,231,214,0.55);background:${rest};color:rgba(239,231,214,0.92);display:flex;flex-direction:column;align-items:center;justify-content:center;font:600 13px ui-sans-serif,system-ui,sans-serif;letter-spacing:0.08em;touch-action:none;-webkit-tap-highlight-color:transparent`;
-      const words = document.createElement('div');
-      words.textContent = name;
-      const less = document.createElement('div');
-      less.textContent = small;
-      less.style.cssText = 'font-weight:400;font-size:10px;letter-spacing:0.02em;opacity:0.75;margin-top:3px';
-      el.append(words, less);
-      return el;
+    box.style.cssText = `position:fixed;right:14px;width:${STICK}px;height:${STICK}px;z-index:20;border-radius:50%;user-select:none;-webkit-user-select:none;touch-action:none;-webkit-tap-highlight-color:transparent;font:700 11px ui-sans-serif,system-ui,sans-serif;letter-spacing:.05em`;
+    // (Each side is a quarter of the ring, lit while it is pushed.)
+    const quarter = (name: Push, turn: number) => `<path data-push="${name}" d="M 80 80 L 26.3 26.3 A 76 76 0 0 1 133.7 26.3 Z" transform="rotate(${turn} 80 80)" fill="#d69634" opacity="0"/>`;
+    const words = (name: Push, x: number, y: number, lines: string[]) =>
+      `<g data-says="${name}" fill="#efe7d6" text-anchor="middle">${lines.map((line, i) => `<text x="${x}" y="${y + i * 12}" ${line === 'reverse' ? 'font-size="9.5" font-weight="500" opacity=".75"' : ''}>${line}</text>`).join('')}</g>`;
+    box.innerHTML = `<svg viewBox="0 0 160 160" width="100%" height="100%" style="display:block" aria-hidden="true">
+      <circle cx="80" cy="80" r="77" fill="rgba(16,18,26,.5)" stroke="rgba(239,231,214,.55)" stroke-width="2"/>
+      ${quarter('NITRO', 0)}${quarter('BRAKE', 180)}${quarter('HANDBRAKE', 270)}
+      ${words('NITRO', 80, 27, ['NITRO'])}${words('BRAKE', 80, 137, ['BRAKE', 'reverse'])}${words('HANDBRAKE', 27, 78, ['HAND', 'BRAKE'])}
+      <g data-knob><circle cx="80" cy="80" r="29" fill="rgba(28,30,40,.92)" stroke="#efe7d6" stroke-width="2.5"/><text x="80" y="85" fill="#efe7d6" text-anchor="middle" font-size="14">GAS</text></g>
+    </svg>`;
+    const knob = box.querySelector<SVGGElement>('[data-knob]')!;
+    const face = knob.querySelector('circle')!;
+    const name = knob.querySelector('text')!;
+    const lights = [...box.querySelectorAll<SVGPathElement>('[data-push]')];
+    const top = box.querySelector<SVGGElement>('[data-says=NITRO]')!;
+    let at = { x: 0, y: 0 };
+    this.shows = () => {
+      const push = this.stick?.push;
+      for (const each of lights) each.setAttribute('opacity', each.dataset.push === push ? '.8' : '0');
+      top.setAttribute('visibility', this.has ? 'visible' : 'hidden');
+      const far = Math.hypot(at.x, at.y);
+      const by = push ? (Math.min(1, 46 / Math.max(far, 1)) * 160) / STICK : 0;
+      knob.setAttribute('transform', `translate(${(at.x * by).toFixed(1)} ${(at.y * by).toFixed(1)})`);
+      // (The knob lies over the word it was pushed onto, so it says it itself.)
+      name.textContent = push === 'HANDBRAKE' ? 'HAND' : (push ?? 'GAS');
+      face.setAttribute('fill', push && push !== 'BRAKE' ? 'rgba(176,116,30,.95)' : 'rgba(28,30,40,.92)');
     };
-    const els: Record<Pedal, HTMLElement> = { BRAKE: pedal('BRAKE', 'hold: reverse', 96, 84), GAS: pedal('GAS', '', 82, 122), DRIFT: pedal('DRIFT', 'tap and steer', 82, 50), NITRO: pedal('NITRO', '', 96, 50) };
-    const show = () => {
-      const down = this.pedalsDown();
-      for (const name of PEDALS) els[name].style.background = down[name] ? lit : rest;
-    };
-    // A thumb goes where it likes once it is down, and presses what it is over. It can slide from the accelerator to
-    // the brake and back. One thumb has to be able to hold the accelerator and the handbrake together, since the
-    // other is steering: the handbrake sits on top of the accelerator, and a thumb that came up onto it from the
-    // accelerator holds both. A thumb that has strayed off every pedal keeps the accelerator or the brake it had,
-    // and never the handbrake.
-    const over = (name: Pedal, e: PointerEvent, inset: number) => {
-      const r = els[name].getBoundingClientRect();
-      return e.clientX > r.left + inset && e.clientX < r.right - inset && e.clientY > r.top + inset && e.clientY < r.bottom - inset;
+    // What a thumb this far from the middle asks for. Past the edge it is still the side it went to: nobody looks at
+    // their thumb. Out to the right there is nothing, and it is the accelerator still.
+    const meant = (x: number, y: number, was: Push | null): Push => {
+      if (Math.hypot(x, y) < (was && was !== 'GAS' ? BACK : PUSHED)) return 'GAS';
+      const degrees = (Math.atan2(y, x) * 180) / Math.PI;
+      const sides: Array<[Push, number]> = [['GAS', 0], ['BRAKE', 90], ['HANDBRAKE', 180], ['NITRO', -90]];
+      let best: Push = 'GAS';
+      let least = Infinity;
+      for (const [side, middle] of sides) {
+        const off = Math.abs(((degrees - middle + 540) % 360) - 180) - (side === was ? STICKS : 0);
+        if (off < least) (least = off), (best = side);
+      }
+      return best === 'NITRO' && !this.has ? 'GAS' : best;
     };
     const place = (e: PointerEvent) => {
-      const thumb = this.thumbs.get(e.pointerId);
-      if (!thumb) return;
-      // (The handbrake has to be touched well inside its edge: it is three pixels from the accelerator, and brushing
-      // it by mistake starts a slide. The others reach a little past theirs: a thumb is wide.)
-      if (over('DRIFT', e, 7)) thumb.on = 'DRIFT';
-      else if (over('NITRO', e, 2)) thumb.on = 'NITRO';
-      else {
-        thumb.on = null;
-        if (over('GAS', e, -8)) thumb.foot = 'GAS';
-        else if (over('BRAKE', e, -8)) thumb.foot = 'BRAKE';
-      }
-      show();
+      if (this.stick?.id !== e.pointerId) return;
+      const r = box.getBoundingClientRect();
+      at = { x: e.clientX - r.left - r.width / 2, y: e.clientY - r.top - r.height / 2 };
+      this.stick.push = meant(at.x, at.y, this.stick.push);
+      this.shows();
     };
-    for (const name of PEDALS) {
-      const el = els[name];
-      el.addEventListener('pointerdown', (e) => {
-        this.touching = true;
-        this.thumbs.set(e.pointerId, name === 'DRIFT' || name === 'NITRO' ? { foot: null, on: name } : { foot: name, on: null });
-        el.setPointerCapture(e.pointerId);
-        show();
-        e.preventDefault();
-      });
-      el.addEventListener('pointermove', place);
-      const up = (e: PointerEvent) => {
-        if (this.thumbs.delete(e.pointerId)) show();
-      };
-      el.addEventListener('pointerup', up);
-      el.addEventListener('pointercancel', up);
-      el.addEventListener('contextmenu', (e) => e.preventDefault());
-    }
-    const right = document.createElement('div');
-    right.style.cssText = 'display:flex;flex-direction:column;gap:8px';
-    right.append(els.DRIFT, els.GAS);
-    // (Nitro is as low as it can be over the brake: a thumb goes to it straight across from the top of the accelerator.)
-    const left = document.createElement('div');
-    left.style.cssText = 'display:flex;flex-direction:column;gap:8px';
-    left.append(els.NITRO, els.BRAKE);
-    box.append(left, right);
+    box.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (this.stick) return;
+      this.touching = true;
+      this.stick = { id: e.pointerId, push: 'GAS' };
+      box.setPointerCapture(e.pointerId);
+      place(e);
+    });
+    box.addEventListener('pointermove', place);
+    const up = (e: PointerEvent) => {
+      if (this.stick?.id !== e.pointerId) return;
+      this.stick = null;
+      this.shows();
+    };
+    box.addEventListener('pointerup', up);
+    box.addEventListener('pointercancel', up);
+    box.addEventListener('contextmenu', (e) => e.preventDefault());
     document.body.appendChild(box);
     this.pedals = box;
-    this.nitrous = this.has;
-    // (A phone on its side has no height to spare: 92 px up, the handbrake lay over the buttons at the top right. On a
-    // page wider than it is tall the pedals sit at the foot.)
-    const sit = () => (box.style.bottom = innerWidth >= innerHeight ? '12px' : '92px');
+    this.shows();
+    // (A phone on its side has no height to spare: there it sits at the foot.)
+    const sit = () => (box.style.bottom = innerWidth >= innerHeight ? '12px' : `${HANDS_UP}px`);
     addEventListener('resize', sit, { signal: this.until });
     sit();
-  }
-
-  /** Which pedals the thumbs have down. */
-  private pedalsDown(): Record<Pedal, boolean> {
-    const down = { GAS: false, BRAKE: false, DRIFT: false, NITRO: false };
-    for (const thumb of this.thumbs.values()) {
-      if (thumb.on) down[thumb.on] = true;
-      // (A thumb on the handbrake alone is not on the accelerator: only one that came up from it. Nitro is nothing without it, so that goes down with it.)
-      if (thumb.foot) down[thumb.foot] = true;
-      else if (thumb.on === 'NITRO') down.GAS = true;
-    }
-    return down;
   }
 
   /** Forget that thumbs drove (a new mode starts at rest). */
@@ -205,11 +198,11 @@ export class Input {
     }
     const keysSteer = steer !== 0 && !this.steerTouch;
     let analogue = false;
-    const down = this.pedalsDown();
-    if (down.GAS) throttle = 1;
-    if (down.BRAKE) brake = 1;
-    if (down.DRIFT) handbrake = 1;
-    if (down.NITRO) nitro = true;
+    const push = this.stick?.push;
+    if (push === 'BRAKE') brake = 1;
+    else if (push) throttle = 1;
+    if (push === 'HANDBRAKE') handbrake = 1;
+    if (push === 'NITRO') nitro = true;
     const pad = navigator.getGamepads?.().find((p) => p && p.connected && p.mapping === 'standard');
     if (pad) {
       if (Math.abs(pad.axes[0]) > 0.12) {
