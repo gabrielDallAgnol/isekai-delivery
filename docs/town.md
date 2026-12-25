@@ -674,6 +674,51 @@ Pictures: `scratch/shots/look_<tag>_*.jpg`, taken with the look on and off, on t
 - The glow under the car from the garage should bloom at night: the grade's bright pass now lets a light of one strong colour spill. Written, not seen.
 - Wet ground has only the smears: no sheen on the road or the walkways' stones. No shafts of evening light beyond the grade's own, no chimney smoke, no mist.
 - The camera's lean and shake are done in the world's `see`, after the page's camera is placed. A page that draws a second view in the same frame would lean that too.
+## Animals and traffic
+
+25 December 2026. The owner asked for more life in the valley: "Maybe add some animals that exist at the time." This is the first night of it, cut short twice by the machine's limit, so it is a rough whole and not a finished thing. The four sheets the owner has to draw, with their prompts, are in [animals.md](animals.md). **Everything seen today is a stand-in drawn in code.**
+
+### What was built
+
+One part of the world, `animals` (`src/town/animals.ts`; the kinds in `animalKinds.ts`, the stand-ins in `animalStandIns.ts`), added to the world with one line. `&animals=0` leaves it out.
+
+| What | Where it comes from | What it does |
+|---|---|---|
+| Hens, 70 or so in 17 flocks of three to six | A flock in each farm's yard, and five at the foot of a wall behind the streets, from the plan and the seed | Peck, look up, take a few steps. When the car is coming at the flock's ground they all go up together in a flutter (a hop of half a metre to a metre), come down a few metres clear, run on, wait, and drift back |
+| Pack horses and ox carts, eight in the town's valley | A few to each of the two old roads, about one to every 170 m; on the real pass, on its one road | Walk at 1.15 m/s along their own left edge, and round a bend along its outside edge, where a driver sees them soonest. When the car is coming they pull in to the edge (onto the verge outside the town), stand, and the man turns to look; then go on |
+| Dogs, two | A door on the main street with a clear stretch of walkway each way | Sits. When the car comes by it is up and barks where it stands until the car's middle has passed it, then runs behind it along the walkway, round whatever stands there, for thirty metres, stops, barks after it, and trots home |
+
+Nothing is hit. Each asks the world's own way of seeing the car (`world.way`): a hen with 0.2 m of room, a dog with 0.35, a horse or cart with 0.9 at both its ends and its middle. After everything has moved there is a last rule: whatever is still in the car's body is put out by the side it is on, or is gone in a puff of dust if a wall is in the way. Only those near the eye are shown, and never more than 40 on a phone.
+
+### What was measured
+
+By `scripts/runs/animals.js` ("?town&hour=day"), this night, on the stand-ins.
+
+| What | Result |
+|---|---|
+| A flock of six, the car straight at it at 5 m/s | All six went up with the car's nose 13.2 m from the flock's middle. Nearest a hen was to the car's body: 2.43 m. The last rule: not used |
+| The same at 16 m/s | Went up with the nose 20.5 m off. Nearest: 1.74 m. The last rule: not used |
+| An ox cart on the road below the pass, the car coming up behind at 12 m/s along the middle | Began to pull in with the car 61 m behind; stood as it went by. Nearest: 1.07 m |
+| A pack horse, the same at 8 m/s | Began to pull in at 53 m; stood. Nearest: 1.17 m |
+| The dog, the car passing its door at 9 m/s | Ran 30 m. Never nearer the car's front than 0.61 m behind its middle. Nearest: 3.38 m |
+| A minute up and down the main street on the keys, weaving 2.6 m each way, up to 18 m/s | Nearest anything was to the car's body: **0.70 m** (an ox cart). Pulled in 8 times, 4 runs by a dog, no hen near. **The last rule moved something 24 times** (frames, not incidents; all of them a cart or a horse). Nothing hidden. No frame with a figure in a wall |
+| 51 s down the road from the pass at 18 m/s, the car carried along the road's line swinging 1.7 m each way | Nearest: **0.83 m** (an ox cart). Pulled in 6 times. **The last rule: 10 times.** Nothing hidden. No frame with a figure in a wall |
+| A minute down the real pass (`?pass`) at 18 m/s, carried the same way, 1,080 m | Nearest: 2.87 m (a pack horse). Pulled in 4 times. The last rule: not used. Least clear sight before passing: 53.2 m, 2.95 s. Narrowest road left beside one: 5.7 m |
+| How soon a driver sees them | On the pass at 18 m/s the least clear sight over the land of a horse or cart before passing it was 49.6 m, 2.6 s. (Over the land only: trees and houses are not counted) |
+| A frame on a phone's settings (390 by 844, `&quality=low`), at the start | 284 draw calls and 476,309 triangles without the animals; 286 and 476,321 with them |
+| The same in the main street | 250 and 455,556 without; 252 and 455,636 with (20 figures shown) |
+| A frame on a desk's settings (1280 by 720), at the start and in the main street | 534 and 759,627 without, 536 and 759,643 with; 332 and 639,862 without, 334 and 640,002 with (35 figures shown) |
+
+### What is wrong with it
+
+- **The last rule is used far too often for the traffic**: 24 frames in the street's minute and 10 on the pass, where it should be almost never. In the town the road between the channels is about 5.5 m, a cart is 1.9 m wide, and a car that weaves comes at it faster than it can step aside (and a wall or the walkway may stop it stepping at all). Nobody was hit, but a cart that jumps sideways is seen to. Carts should probably keep out of the built-up street, or stand in the square.
+- **A cart can be left with too little road beside it.** The narrowest road left beside a standing one in the minutes was 1.96 m, hardly the car's width: pressed by a car on its outer side, it steps toward the middle. It should never step inward.
+- **Walking traffic strays while it comes back to its edge**: up to 2.2 m from its line in the street and 3 m on the pass, after it has pulled in or been moved.
+- The fairness rule (the outside of a bend, never the inside) was written but only measured by the one number above. Nobody has driven it.
+- Two travellers that meet pass through each other's edge of the road with a small step aside; nobody has looked at it.
+- The dog is hard to see among the things on the walkway: the two pictures taken of it show almost nothing of it.
+- The sheet folder (`public/art/animals`) was not tried with a file.
+- Not built: sparrows, a heron, a crow, a cat, horses tied at the inn.
 
 ## What was seen
 
