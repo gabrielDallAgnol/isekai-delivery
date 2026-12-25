@@ -31,6 +31,8 @@ export interface TownPlan {
   /** Things too small to be a building's box: posts of gates, the well, barrels. */
   posts: Array<{ x: number; z: number; radius: number }>;
   roads: Array<{ points: RoadPoint[]; width: number }>;
+  /** The streets as straight lines, where the place is a town laid out in them: which way each runs, where, from where to where, and how wide. */
+  streets?: Array<{ along: 'z' | 'x'; at: number; from: number; to: number; width: number }>;
   yards: Array<{ x: number; z: number; halfX: number; halfZ: number }>;
   trees: TreeSpot[];
   /** The flooded fields, for planting rice in, if there are any. */
@@ -556,6 +558,7 @@ export function buildTown(builder: TownBuilder, seed = 1603, most = 170, cells =
     footprints: builder.footprints,
     posts,
     roads,
+    streets,
     yards,
     trees,
     paddies,
