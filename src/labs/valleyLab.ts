@@ -24,6 +24,7 @@ import { makeReadout } from '../valley/readout';
 import { makeSteady } from '../valley/steady';
 import { loadValleyLand } from '../valley/valleyLand';
 import { makeValleyMap } from '../valley/valleyMap';
+import { Pace } from '../valley/pace';
 import { nearestRoad } from '../valley/valleyMapPaint';
 import { VIEWS } from '../map/valley';
 import { makeWading, makeWater } from '../valley/water';
@@ -39,6 +40,7 @@ import { Chase } from '../world/chase';
  *   &quality=low|high   a phone's settings, or a desktop's
  *   &hour=evening       start in the evening; &season=autumn
  *   &at=x,z,degrees     start there
+ *   &pace=4             make it as it is made behind the garage, so many milliseconds a frame, and say the longest piece of work of each part
  *   &only=terrain,water build only these parts; &without=woods all but these
  */
 
@@ -242,13 +244,19 @@ export async function startValleyLab(asks: URLSearchParams): Promise<void> {
   const [land, car] = await Promise.all([loadValleyLand(base), loadCar(base, asks.get('car'))]);
   if (light) halved(car.group, 1024);
   const obstacles = new Obstacles();
+  const pace = new Pace(asks.has('pace'));
+  const giving = () => pace.limited && (pace.give(Number(asks.get('pace')) || 4), requestAnimationFrame(giving));
+  giving();
   const parts: ValleyPart[] = [];
   const madeIn: Record<string, number> = {};
   for (const { name, title, code } of coming) {
     await saying(title);
     const make = await code;
     const from = performance.now();
-    const part = await make({ land, base, light, obstacles });
+    pace.who = name;
+    pace.fresh();
+    const part = await make({ land, base, light, obstacles, pace });
+    void pace.due;
     madeIn[name] = Math.round(performance.now() - from);
     parts.push(part);
     scene.add(part.object);
@@ -343,6 +351,8 @@ export async function startValleyLab(asks: URLSearchParams): Promise<void> {
   // ---- Every shader is made ready now, behind the loading screen. One that is met for the first time while driving
   // stops the picture for as long as it takes to make: in a slide, for the first dust. Most are made all together. What
   // only turns up while drawing (the shadows of each kind of thing, the evening's glow) is drawn once, on a small picture.
+  const pieces = { ...pace.longest };
+  pace.hurry();
   await saying('the paint');
   await renderer.compileAsync(scene, chase.camera);
   {
@@ -571,6 +581,7 @@ export async function startValleyLab(asks: URLSearchParams): Promise<void> {
     jobs,
     dress,
     madeIn,
+    pieces,
     work,
     part: (name: string) => parts.find((part) => part.name === name),
     /** Put the car somewhere, facing a way (degrees, 0 is north, growing to the left). Everything in sight is built at once. */

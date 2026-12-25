@@ -1,5 +1,6 @@
 import type * as THREE from 'three';
 import type { Block, Post } from '../car/labDrive';
+import type { Pace } from './pace';
 import type { ValleyLand } from './valleyLand';
 
 /**
@@ -33,6 +34,8 @@ export interface ValleyAsks {
   light: boolean;
   /** Where a part says what the car can run into. */
   obstacles: Obstacles;
+  /** Asked between two pieces of work: the valley may be being made behind a page that has to stay smooth (pace.ts). */
+  pace: Pace;
 }
 
 export interface ValleyPart {
