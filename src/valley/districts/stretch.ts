@@ -7,6 +7,7 @@ import { block, LINE, STONE } from '../dressStreetShapes';
 import { drumStage, flatBoat, greatPine, landing, lanternTower, roundKerb } from '../dressStreetSquares';
 import { clothFrame, flag, notices, roofedWell, scaffold, UNDYED, type Wares } from '../dressStreetThings';
 import { diceAt } from '../housesPlan';
+import { layUpperPostEast } from './coastUpperPost';
 import type { District } from './district';
 
 /**
@@ -360,5 +361,6 @@ export const stretch: District = {
       yield;
     }
     yield* layStreets(ground);
+    yield* layUpperPostEast(ground);
   },
 };

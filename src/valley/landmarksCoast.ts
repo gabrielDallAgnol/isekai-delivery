@@ -288,8 +288,12 @@ export function* saltYard(k: Kit): Generator<void> {
   });
   for (const [x, z, r, h] of [[-6.2, -1.2, 1.5, 2], [-2.8, -1.6, 1.6, 2.2]]) saltHeap(k, x, z, r, h), k.stopPost(x, z, r * 0.8);
   yield;
-  // The pans: low frames of board with the sea standing in them, the last of them white already.
-  for (const [n, x, z] of [[0, 3.6, -3.2], [1, 6.9, -3.2], [2, 3.6, 0], [3, 6.9, 0]]) {
+  // Two great heaps in the open, white from as far as the ring road; and before them the pans: low frames of board with the
+  // sea standing in them, one of them white already.
+  for (const [x, z, r, h] of [[3.2, -2.6, 1.9, 2.7], [7, -2.4, 1.7, 2.3]]) saltHeap(k, x, z, r, h), k.stopPost(x, z, r * 0.8);
+  k.beam(C.timberPale, [4.6, k.floor(4.6, -0.6), -0.6], [3.4, k.floor(3.2, -2.6) + 3, -1.9], 0.08, 0.08);
+  k.box(C.timberPale, 1, 0.12, 0.16, 3.4, k.floor(3.2, -2.6) + 2.95, -1.9);
+  for (const [n, x, z] of [[0, 3.6, 1.9], [2, 6.9, 1.9]]) {
     const y = k.floor(x, z);
     k.box(DRIFT, 3, 0.34, 2.9, x, y - 0.1, z);
     k.quad([x - 1.35, y + 0.26, z + 1.3], [x + 1.35, y + 0.26, z + 1.3], [x + 1.35, y + 0.26, z - 1.3], [x - 1.35, y + 0.26, z - 1.3], n > 1 ? SALT : C.water);
