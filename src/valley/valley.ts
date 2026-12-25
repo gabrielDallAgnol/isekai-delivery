@@ -102,6 +102,8 @@ export interface ValleyWants {
   say?(what: string): Promise<void>;
   /** What the view through the garage's door is drawn on. */
   door?: THREE.WebGLRenderTarget;
+  /** What the car wears that moves, once a frame: whoever dressed it sees to it. */
+  worn?(dt: number, evening: number): void;
   /** Home, if there is one: the car stands in the red gate, or the button was pressed. */
   home?(): void;
   /** The car's own settings are asked for. */
@@ -178,6 +180,7 @@ export async function openValley(asks: ValleyWants) {
   horizon.scale.set(1.85, 1, 1.85);
   horizon.children.forEach((ridge, k) => (ridge.renderOrder = 1.4 + 0.01 * k));
   scene.add(horizon);
+  if (pace.due) await pace.rest();
 
   if (pace.limited) await pace.rest();
   pace.who = 'the rest';
@@ -193,7 +196,9 @@ export async function openValley(asks: ValleyWants) {
   const dust = makeDust();
   scene.add(dust.mesh);
   const dress = parts.find((part) => part.name === 'dress') as DressPart | undefined;
+  if (pace.due) await pace.rest();
   dress?.meet(drive, dust);
+  if (pace.due) await pace.rest();
   const flames = makeFlames();
   scene.add(flames.mesh);
   // (The camera is told only of what it could reach: it works each one out anew every frame.)
@@ -295,19 +300,6 @@ export async function openValley(asks: ValleyWants) {
   else await waitAtGate();
   const back = () => go(road.x, road.z, road.heading);
 
-  // ---- Every picture is handed to the graphics chip and every shader is made ready now, behind the loading screen or
-  // the garage. One that is met for the first time while driving stops the picture for as long as it takes: in a slide,
-  // for the first dust. So each thing is drawn once by itself, very small, in a corner that the page's own picture then
-  // covers: whoever gives the pace gives it before he draws.
-  await say('the paint');
-  await makeReady({ renderer, scene, camera: chase.camera, car: asks.car.group, pace, other: asks.door, evening: (on, then) => {
-    // (The air is one for the whole page, so it is put back before the garage is drawn.)
-    hours.set(on);
-    daylight.follow(drive.x, drive.z, drive.y);
-    then();
-    hours.set(asks.home ? 0 : hour);
-  }, finish: () => grade.draw(renderer, scene, chase.camera, airUniforms.uSunWay.value) });
-
   // ---- What is on the page. It is all in one box, which is not there while the garage is.
   const page = document.createElement('div');
   page.id = 'valley';
@@ -328,6 +320,19 @@ export async function openValley(asks: ValleyWants) {
   const jobs = makeJobs({ land, lots: lotsOf(land), drive, scene, camera: chase.camera, base, light, car: car.group, page, cargo: asks.cargo, hand: asks.hand, paid: (sum, job, mark) => (asks.paid?.(sum, job, mark), relabel()), mark: (at) => map.mark(at), evening: (on) => ((evening = on), relabel()), go, mend: () => dress?.mend() });
   dress?.onBroke.push((what) => jobs.broke(what));
 
+  // ---- Every picture is handed to the graphics chip and every shader is made ready now, behind the loading screen or
+  // the garage. One that is met for the first time while driving stops the picture for as long as it takes: in a slide,
+  // for the first dust. So each thing is drawn once by itself, very small, in a corner that the page's own picture then
+  // covers: whoever gives the pace gives it before he draws.
+  await say('the paint');
+  await makeReady({ renderer, scene, camera: chase.camera, car: asks.car.group, pace, other: asks.door, evening: (on, then) => {
+    // (The air is one for the whole page, so it is put back before the garage is drawn.)
+    hours.set(on);
+    daylight.follow(drive.x, drive.z, drive.y);
+    then();
+    hours.set(asks.home ? 0 : hour);
+  }, finish: () => grade.draw(renderer, scene, chase.camera, airUniforms.uSunWay.value), between: () => void parts.find((part) => part.name === 'water')?.update(eye, 0, Infinity) });
+
   // ---- The page's few buttons: three that are wanted while driving, large enough for a thumb, and the rest behind a fourth.
   const bar = document.createElement('div');
   bar.style.cssText = 'position:fixed;left:0;top:0;padding:8px;display:flex;flex-wrap:wrap;gap:6px;font:600 14px/1.2 ui-sans-serif,system-ui,sans-serif;z-index:3;max-width:calc(100vw - 150px)';
@@ -345,7 +350,15 @@ export async function openValley(asks: ValleyWants) {
   };
   button(() => 'Jobs', () => jobs.show(!jobs.open));
   button(() => 'Map', () => map.show(!map.open));
-  if (asks.home) button(() => 'Garage', () => asks.home!());
+  if (asks.home) {
+    // (It is beside the map, and a load that is on its way is lost by it: then it has to be pressed twice.)
+    let sure = 0;
+    button(() => (performance.now() < sure && desk.inHand() ? `Leave ${desk.inHand()}?` : 'Garage'), () => {
+      if (!desk.inHand() || performance.now() < sure) return (sure = 0), asks.home!();
+      sure = performance.now() + 3000;
+      setTimeout(relabel, 3050);
+    });
+  }
   // (On keys it is R, and on a pad Y.)
   if (light || wantsTouch()) button(() => 'To the road', back);
   button(() => (more ? 'Less' : 'More'), () => (more = !more));
@@ -359,10 +372,13 @@ export async function openValley(asks: ValleyWants) {
     labels.push(() => (tin.textContent = asks.purse!()));
     bar.appendChild(tin);
   }
-  // (The figures stand under the last row of buttons, however many rows there are.)
+  // (However many rows of buttons there are, the job's line stands under the last one, and on a narrow page the figures
+  // under that line.)
   labels.push(() => {
+    const under = Math.round(bar.getBoundingClientRect().bottom);
+    page.style.setProperty('--bar', `${under}px`);
     readout.el.style.display = more ? '' : 'none';
-    if (more) readout.el.style.top = `${Math.round(bar.getBoundingClientRect().bottom)}px`;
+    if (more) readout.el.style.top = `${under + (innerWidth < innerHeight ? 84 : 0)}px`;
   });
   relabel();
   page.appendChild(bar);
@@ -475,6 +491,7 @@ export async function openValley(asks: ValleyWants) {
     car.setWheels(drive.steer, drive.speed * dt * car.rollPerMetre);
     car.setLean(drive.lean.side, drive.lean.fore);
     car.made?.lights(dt, hour > 0.4);
+    asks.worn?.(dt, hour);
     swayTrees(dt);
     drive.hold = 1 - 0.22 * seasonNow.w;
     flames.update(dt, drive, car.group);
@@ -550,7 +567,10 @@ export async function openValley(asks: ValleyWants) {
     waitAtGate,
     hud,
     /** The picture again, as things stand. */
-    draw: () => grade.draw(renderer, scene, chase.camera, airUniforms.uSunWay.value),
+    draw: () => {
+      chase.shape(innerWidth, innerHeight);
+      grade.draw(renderer, scene, chase.camera, airUniforms.uSunWay.value);
+    },
     part: (name: string) => parts.find((part) => part.name === name),
     /** Put the car somewhere, facing a way (degrees, 0 is north, growing to the left). Everything in sight is built at once. */
     place: (x: number, z: number, degrees = 0) => go(x, z, THREE.MathUtils.degToRad(degrees)),

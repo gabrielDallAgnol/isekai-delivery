@@ -28,7 +28,7 @@ import { Studio } from '../garage/studio';
 import { bars, DIALS, dialNamed, OWN_SETUPS, PRESETS, setUp, tidy } from '../garage/tuning';
 import { Turbo } from '../garage/turbo';
 import { Way } from '../garage/way';
-import { OLD_TOWN, WORK } from '../garage/work';
+import { inShort, OLD_TOWN, WORK } from '../garage/work';
 import { clock, paysFor, Ui, type Panel, type RoadView, type Showing, type Side } from '../garage/ui';
 import { Input, wantsTouch, type DriveInput } from '../input';
 import { developPicture } from '../look/daylight';
@@ -157,7 +157,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     if (mode === 'leaving' && !OLD_TOWN) return way!.ready ? '' : 'The road is being cleared';
     if (mode === 'leaving') return home.ready || home.driving ? (wantsTouch() ? 'Door is up. Hold GAS, and out.' : 'Door is up. Hold the up arrow, and out.') : 'Turning her round';
     if (mode === 'road' || save.job || s.panel) return '';
-    return Object.keys(save.done).length ? '' : 'There is work on the computer. Tap Computer.';
+    return save.trips ? '' : 'There is work on the computer. Tap Computer.';
   };
   /** The receipt was opened from the room, and not from the car. */
   let fromRoom = false;
@@ -269,19 +269,25 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
         view: { width: Math.round(PICTURE.width * sharp), height: Math.round((PICTURE.width * sharp * room.height) / room.width) },
         late: () => late(),
         home: () => goHome(),
+        worn(dt, evening, roll) {
+          // (Soft springs let the body go over further than the car's own lean allows, stiff ones hold it flat.)
+          looks.body.rotation.z *= roll;
+          looks.body.rotation.x *= roll;
+          looks.glow(dt, 0.3 + 0.35 * evening);
+        },
         setUp: () => void act('open', 'ecu'),
         purse: () => `${yen(save.money)}${save.owed ? `  +${yen(save.owed.pay)}` : ''}`,
         hand(job) {
           save.job = job?.name ?? null;
           writeSave(save);
         },
-        paid(sum, { name, title }, mark) {
+        paid(sum, { name }, mark) {
           const about = WORK.find((j) => j.name === name)!;
-          const keepsake = mark < 2 && !save.done[name] ? about.keepsake : null;
+          const gift = mark < 2 && about.keepsake && !save.decor.includes(about.keepsake) ? about.keepsake : null;
           if (mark < 2) save.done[name] = (save.done[name] ?? 0) + 1;
           if (sum > (save.best[name] ?? 0)) save.best[name] = sum;
-          save.trips++;
-          if (sum) pocket(sum, title.charAt(0).toLowerCase() + title.slice(1), keepsake);
+          // (Nothing brought, nothing counted.)
+          if (sum) save.trips++, pocket(sum, inShort(name), gift);
           writeSave(save);
         },
       });
@@ -296,6 +302,8 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
 
   const leave = async () => {
     if (busy || mode !== 'home') return;
+    // (Still rolling in from the last time out: it stands at once, and what it earned is in the tin.)
+    if (home.arriving) home.settle(), payday(true);
     s.panel = s.group = s.kind = s.place = null;
     s.leaving = false;
     byHand = {};
@@ -350,7 +358,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     const pocketed = Math.min(fine, had?.pay ?? 0);
     const tin = Math.min(fine - pocketed, save.money);
     save.money -= tin;
-    save.owed = { pay: (had?.pay ?? 0) - pocketed, words: `${had?.words ?? ''} The watch had ${yen(pocketed + tin)} for the trouble.`.trim(), keepsake: had?.keepsake ?? null };
+    save.owed = { pay: (had?.pay ?? 0) - pocketed, words: `${had?.words ?? ''} The watch had ${yen(pocketed + tin)} for the trouble.`.trim(), loads: had?.loads ?? {}, gifts: had?.gifts ?? [] };
     writeSave(save);
   };
   const goHome = () =>
@@ -371,16 +379,26 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
       home.look('leave', ui.free(), true);
     });
   /** It has come home and stands still: what it earned is counted out. */
-  const payday = () => {
+  /** One, two and three. */
+  const listed = (words: string[]) => (words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words.at(-1)}` : words[0]);
+  /** What he brought home is counted into the tin; `quiet`: he is on his way out again, and a word has to do. */
+  const payday = (quiet = false) => {
     const { owed } = save;
     if (!owed) return paint();
     save.money += owed.pay;
     save.owed = null;
-    const gift = owed.keepsake && !save.decor.includes(owed.keepsake) ? owed.keepsake : null;
-    if (gift) save.decor.push(gift);
+    const gifts = owed.gifts.filter((g) => !save.decor.includes(g));
+    save.decor.push(...gifts);
+    const gift = gifts[0];
+    if (quiet) {
+      ui.say(`${yen(owed.pay)} in the tin`, true);
+      return keep();
+    }
+    const loads = Object.entries(owed.loads).map(([from, times]) => (times > 1 ? `${from} (${times} times)` : from));
+    const from = loads.length ? `From ${listed(loads)}.` : '';
     if (gift) s.spot = decorNamed(gift)!.goes.find((n) => !save.hung[n]) ?? decorNamed(gift)!.goes[0];
     s.panel = 'note';
-    s.note = { title: `${yen(owed.pay)} in the tin`, rows: [], words: `${owed.words}${gift ? ` And something for the wall: <b>${decorNamed(gift)!.title.toLowerCase()}</b>.` : ''}`, buttons: gift ? [['hang', 'Find it a place'], ['close', 'Later']] : [['rack', 'Spend some on the car'], ['close', 'Later']] };
+    s.note = { title: `${yen(owed.pay)} in the tin`, rows: [], words: `${from} ${owed.words}${gift ? ` And something for the garage: ${listed(gifts.map((g) => `<b>${decorNamed(g)!.title.toLowerCase()}</b>`))}.` : ''}`.trim(), buttons: gift ? [['hang', 'Find it a place'], ['close', 'Later']] : [['rack', 'Spend some on the car'], ['close', 'Later']] };
     keep();
   };
 
@@ -704,7 +722,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     page.setPointerCapture(e.pointerId);
   });
   page.addEventListener('pointermove', (e) => {
-    if (thumb?.id !== e.pointerId) return;
+    if (thumb?.id !== e.pointerId || mode !== 'home') return;
     const dx = e.clientX - thumb.x;
     thumb.x = e.clientX;
     thumb.far = Math.max(thumb.far, Math.abs(e.clientX - thumb.from), Math.abs(e.clientY - thumb.y));
@@ -716,6 +734,8 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     if (thumb?.id !== e.pointerId) return;
     const tapped = thumb.far < 8 && e.type === 'pointerup';
     thumb = null;
+    // (He may have gone meanwhile, with the other thumb.)
+    if (mode !== 'home') return;
     if (!tapped || s.fit || s.panel === 'note' || s.panel === 'pay') return;
     // (While the car is being looked at, a tap on a door opens it.)
     if (focus()) {
@@ -750,9 +770,9 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     return figures ? faceOf(figures.sheet, figures.kind(who)) : '';
   };
   /** What is in his pocket grows: it is counted out at home. */
-  const pocket = (pay: number, from: string, keepsake: DecorName | null = null) => {
-    const had = save.owed;
-    save.owed = { pay: (had?.pay ?? 0) + pay, words: had?.words ? `${had.words.replace(/\.$/, '')}, and ${from}.` : `From ${from}.`, keepsake: had?.keepsake ?? keepsake };
+  const pocket = (pay: number, from: string, gift: DecorName | null = null) => {
+    const { pay: had, words, loads, gifts } = (save.owed ??= { pay: 0, words: '', loads: {}, gifts: [] });
+    save.owed = { pay: had + pay, words, loads: { ...loads, [from]: (loads[from] ?? 0) + 1 }, gifts: gift && !gifts.includes(gift) ? [...gifts, gift] : gifts };
   };
   /** Somebody has something to send: their card, with their face, what they say, what it is, who it is for and what it pays. */
   const offer = (errand: Errand) => {
@@ -906,7 +926,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
           [drive.easy, drive.spins] = [s.easy, s.spins];
           way.enter(driven(), save.job, late(), x - (DOOR.left + DOOR.right) / 2, speed, steer);
           paint();
-          if (!save.job) ui.say('The valley is open', false, 2);
+          ui.hush();
         });
       } else if (home.gone && !fade && road) {
         const { x, speed, steer } = home.drive;
@@ -955,8 +975,9 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
     const was = last;
     last = now;
-    if (!manual && !busy) frame(dt, true, now - was);
+    // (Asked for first: a fault in one picture must not be the last of the game.)
     requestAnimationFrame(tick);
+    if (!manual && !busy) frame(dt, true, now - was);
   };
   // What is made of the valley behind the garage is made before the garage is drawn, frame by frame: some of it is drawn
   // small in a corner of the picture, and must be covered again before anybody sees it (valley/ready.ts).

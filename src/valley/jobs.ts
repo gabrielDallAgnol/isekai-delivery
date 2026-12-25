@@ -153,6 +153,9 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
     // (Its string is tied to the lantern's arm, at the left of the door.)
     kite.fly(kind, at.door.x + at.out.x * 0.68 - at.out.z * 1.23, at.door.y + 2.4, at.door.z + at.out.z * 0.68 + at.out.x * 1.23, at.roof);
   };
+  // (Flown once and pulled in: it has its paper, and is drawn with all else before anybody drives out.)
+  fly(VALLEY_JOBS[0].kind, places.get(VALLEY_JOBS[0].name)!.from);
+  kite.land();
   const here = () => Object.assign(was, { x: drive.x, z: drive.z, y: drive.y, up: 0, fell: 0 });
 
   /** Nothing in hand any more. */
@@ -194,6 +197,14 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
     cards.news(job.load ? 'Roped on. The clock waits for your wheels.' : 'The clock waits for your wheels.');
   };
   const giveUp = () => {
+    if (wanted) {
+      // (Taken at home, and not fetched yet: nothing is on the roof.)
+      refused = wanted;
+      wanted = null;
+      hand?.(null);
+      cards.news('Given up. Nobody saw.');
+      return leave();
+    }
     if (phase === 'idle') return;
     last = job.name;
     leave();
@@ -342,7 +353,8 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
     if (!open) return cards.shut();
     if (phase === 'done') return paper();
     const busy = phase === 'ready' || phase === 'on';
-    cards.list(bests, busy ? job.name : (waits?.name ?? nextOf(last)), busy ? job.name : null);
+    const on = busy ? job.name : (wanted?.name ?? null);
+    cards.list(bests, on ?? waits?.name ?? nextOf(last), on, !busy);
   };
   addEventListener('keydown', (e) => {
     if (e.code === 'KeyJ' && !e.repeat && !desk.away && !(e.target instanceof HTMLTextAreaElement)) show(!cards.open);
@@ -401,7 +413,7 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
         mark(null);
       }
       // (Until the first one is taken the line says where it is, too, and pressing that opens the list.)
-      if (fresh || wanted) cards.line(near ?? false, true), cards.say('to', wanted ? `Fetch it at ${wanted.from.called}` : 'A load waits');
+      if (fresh || wanted) cards.line(near ?? false, true), cards.say('to', wanted ? `${wanted.load ? 'Fetch it' : 'It begins'} at ${wanted.from.called}` : 'A load waits');
     }
     if ((fresh || wanted) && waits) cards.say('far', far(least));
     if (fresh && !wanted && waits && !toldFresh && drive.speed > DRIVES) (toldFresh = true), cards.news('A load waits under the kite. Stop in the ring.', false, 6);

@@ -44,5 +44,9 @@ export function valleyKit(base: string, pace: Pace): Promise<ValleyKit> {
     const walls = await inPieces(takingApart(cut.front, cut.side, 2.7), pace);
     const straw = await inPieces(onCanvas(roof, 1), pace);
     return { walls, straw, plaster: plasterColour(walls) };
-  })());
+  })().catch((error) => {
+    // (A picture that did not come once is asked for again by the next one who wants it.)
+    made = null;
+    throw error;
+  }));
 }

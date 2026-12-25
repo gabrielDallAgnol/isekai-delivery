@@ -17,6 +17,8 @@ export interface ReadyAsks {
   evening(hour: number, then: () => void): void;
   /** Draw the world as the page does, with all that is laid over the picture. */
   finish(): void;
+  /** Once everything has been drawn: whatever could only be made after that. */
+  between?(): void;
   /** Something else than the page that the world will be drawn on: shaders are made for the one or for the other. */
   other?: THREE.WebGLRenderTarget;
 }
@@ -26,7 +28,7 @@ const ALONE = 31;
 /** How large it is drawn, in the page's points: it only has to be drawn at all. */
 const SMALL = 48;
 
-export async function makeReady({ renderer, scene, camera, car, pace, evening, finish, other }: ReadyAsks): Promise<void> {
+export async function makeReady({ renderer, scene, camera, car, pace, evening, finish, between, other }: ReadyAsks): Promise<void> {
   const rest = async (who: string) => {
     if (pace.due) await pace.rest();
     pace.who = who;
@@ -42,7 +44,7 @@ export async function makeReady({ renderer, scene, camera, car, pace, evening, f
     if (stood && stood !== scene) stood.add(car);
     else if (!stood) scene.remove(car);
   };
-  lend(() => scene.traverse((o) => void ((o as THREE.Mesh).isMesh && meshes.push(o as THREE.Mesh))));
+  lend(() => scene.traverse((o) => void (((o as THREE.Mesh).isMesh || (o as THREE.Line).isLine || (o as THREE.Points).isPoints) && meshes.push(o as THREE.Mesh))));
 
   // ---- The pictures.
   const pictures = new Set<THREE.Texture>();
@@ -103,13 +105,18 @@ export async function makeReady({ renderer, scene, camera, car, pace, evening, f
     renderer.render(scene, camera);
     camera.layers.mask = mask;
     mesh.layers.disable(ALONE);
-    Object.assign(mesh, { visible, frustumCulled, onBeforeShadow, onAfterShadow }, mesh.isInstancedMesh ? { count } : null);
+    // (A thing that lets itself be left out once it has been drawn keeps that.)
+    Object.assign(mesh, { visible, frustumCulled: frustumCulled || mesh.frustumCulled, onBeforeShadow, onAfterShadow }, mesh.isInstancedMesh ? { count } : null);
     for (const up of hidden) up.visible = false;
   };
   if (pace.limited) await pace.rest();
   for (const mesh of meshes) {
     await rest('a thing drawn once');
     lend(() => evening(0, () => inCorner(() => alone(mesh as THREE.InstancedMesh))));
+  }
+  if (between) {
+    await rest('a mirror drawn once');
+    lend(between);
   }
   for (const hour of [1, 0]) {
     if (pace.limited) await pace.rest();

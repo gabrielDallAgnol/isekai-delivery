@@ -104,6 +104,8 @@ export const COMPUTER_CSS = `
 /* The log book and the wallpapers. */
 #g-pc table { width:100%; border-collapse:collapse; font-size:14.5px; } #g-pc td { padding:7px 0; border-bottom:1.5px dashed #cdbb95; } #g-pc td:last-child { text-align:right; font-weight:900; font-variant-numeric:tabular-nums; } #g-pc tr:last-child td { font-size:inherit; font-weight:inherit; } #g-pc tr:last-child td:last-child { font-weight:900; }
 #g-pc .papers { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:12px; } #g-pc .papers button { font-weight:900; font-size:13.5px; } #g-pc .papers i { display:block; height:92px; border:2px solid #231a16; border-radius:5px; margin-bottom:5px; } #g-pc .papers .on i { box-shadow:0 0 0 3px #f6eedb,0 0 0 6px #c8412f; }
+/* (On a low page five jobs fit under each other, their titles on one line.) */
+@media (min-aspect-ratio:1/1) and (max-height:480px) { #g-pc .job { padding:4px 12px 5px; min-height:44px; gap:0 8px; } #g-pc .job b { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } #g-pc .work .read { padding:9px 14px; } #g-pc .work .read p { margin-bottom:5px; font-size:13.5px; line-height:1.3; } #g-pc .work .read ul { font-size:13px; margin-bottom:6px; } #g-pc .work .read li { padding-top:1px; padding-bottom:1px; } #g-pc .work .read li::before { top:7px; } #g-pc .work .read .go { min-height:44px; } }
 @media (min-aspect-ratio:1/1) and (max-height:480px) { #g-pc .find img { height:64px; } #g-pc .in:not(.play):not(.work) { padding:8px 12px; } #g-pc .card p { margin-bottom:6px; font-size:13.5px; } #g-pc .card { padding:10px 16px 14px; width:min(420px,86%); } #g-pc .card .two-up { display:flex; gap:9px; } #g-pc .card .two-up .go + .go { margin-top:0; } }
 `;
 
@@ -212,7 +214,7 @@ export class Computer {
         ['Loads brought home', String(save.trips)],
         ['Things for the garage', `${save.decor.length} of ${DECOR.filter((d) => this.art.decor.has(d.name)).length}`],
         ...(Object.keys(GAMES) as GameName[]).map((g): [string, string] => [`${GAMES[g].title}, most ${GAMES[g].counts}`, String(save.games[g] ?? 0)]),
-        ...jobs.map(([a, b]): [string, string] => [`Best pay: ${a.toLowerCase()}`, b]),
+        ...jobs.map(([a, b]): [string, string] => [`Best pay: ${a.charAt(0).toLowerCase()}${a.slice(1)}`, b]),
       ];
       return `<div class="in"><table>${rows.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</table>${jobs.length ? '' : '<p class="soft" style="margin-top:10px">The best pay for each job is written here.</p>'}</div>`;
     }

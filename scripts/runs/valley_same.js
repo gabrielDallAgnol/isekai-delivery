@@ -31,6 +31,9 @@ const picture = (t) => {
     array(x.getImageData(0, 0, im.width, im.height).data);
   }
 };
+// (The page has gone by its own clock until now, for longer or shorter: from far away everything is built anew.)
+g.place(900, -1500, 0);
+for (let i = 0; i < 30; i++) g.step(1 / 60, false);
 const out = {};
 for (const [k, at] of PLACES.entries()) {
   g.place(...at);
@@ -41,7 +44,12 @@ for (const [k, at] of PLACES.entries()) {
       if (!o.isMesh) return;
       eat(+o.visible);
       const { attributes, index, drawRange } = o.geometry;
-      for (const name of Object.keys(attributes).sort()) array(attributes[name].isInterleavedBufferAttribute ? attributes[name].data.array : attributes[name].array);
+      for (const name of Object.keys(attributes).sort()) {
+        const a = attributes[name];
+        // (Of what stands many times, only as many as there are: the rest of the list is left over from before.)
+        if (a.isInstancedBufferAttribute && Number.isFinite(o.geometry.instanceCount)) array(a.array.subarray(0, o.geometry.instanceCount * a.itemSize));
+        else array(a.isInterleavedBufferAttribute ? a.data.array : a.array);
+      }
       if (index) array(index.array);
       eat(drawRange.start), eat(drawRange.count === Infinity ? 0 : drawRange.count);
       if (o.isInstancedMesh) eat(o.count), array(o.instanceMatrix.array.subarray(0, o.count * 16));

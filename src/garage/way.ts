@@ -26,6 +26,8 @@ export interface WayAsks {
   spins: boolean;
   home(): void;
   setUp(): void;
+  /** What the car wears that moves: once a frame on the road, after it has been leant. `evening` is 0 by day and 1 at dusk; `roll` is how far its springs let it lean. */
+  worn(dt: number, evening: number, roll: number): void;
   purse(): string;
   hand(job: ValleyJob | null): void;
   paid(sum: number, job: ValleyJob, mark: number): void;
@@ -62,7 +64,8 @@ export class Way {
   failed = false;
 
   constructor(private asks: WayAsks) {
-    this.door = new THREE.WebGLRenderTarget(asks.view.width, asks.view.height, { type: THREE.HalfFloatType, samples: 4 });
+    this.door = new THREE.WebGLRenderTarget(asks.view.width, asks.view.height, { type: THREE.HalfFloatType, samples: asks.light ? 0 : 4 });
+    addEventListener('online', () => this.failed && void this.open());
   }
 
   private rest = LEAST;
@@ -81,19 +84,22 @@ export class Way {
   going = false;
   private goes = 0;
 
+  private tries = 0;
   /** Begin to make it, or go on: whoever waits for it may wait for this. */
   open(): Promise<void> {
     return (this.coming ??= this.make().catch((error) => {
       console.error(error);
       this.coming = null;
       this.failed = true;
+      // (Tried again by itself, less and less often.)
+      setTimeout(() => void this.open(), Math.min(60, 3 * 2 ** this.tries++) * 1000);
     }));
   }
   private async make(): Promise<void> {
     this.failed = false;
     const { openValley } = await import('../valley/valley');
     const { asks, pace } = this;
-    const valley = await openValley({ ...asks, base: import.meta.env.BASE_URL, season: 'summer', evening: false, pace, door: this.door, cargo: () => this.fitted.cargo });
+    const valley = await openValley({ ...asks, base: import.meta.env.BASE_URL, season: 'summer', evening: false, pace, door: this.door, cargo: () => this.fitted.cargo, worn: (dt, evening) => asks.worn(dt, evening, this.fitted.roll) });
     const { drive } = valley;
     // The turbo wakes and sleeps with each small step of the car.
     const step = drive.step.bind(drive);
@@ -136,6 +142,8 @@ export class Way {
     this.ready = false;
     valley.enter(aside, this.asks.car.length / 2 + 0.4, speed, steer, late);
     valley.jobs.fetch(job);
+    // (The view through the door is some twenty megabytes that nobody needs out here.)
+    this.door.dispose();
   }
   /** Home again: and what stands round the gate is seen to at once, for the next time out. */
   leave(): void {
@@ -143,5 +151,8 @@ export class Way {
     valley.leave();
     this.seen = null;
     this.coming = valley.waitAtGate().then(() => void (this.ready = true));
+    // (The door is open while the car rolls in: what there is of the view is seen at once, and all of it once it is made.)
+    this.look();
+    this.seen = null;
   }
 }

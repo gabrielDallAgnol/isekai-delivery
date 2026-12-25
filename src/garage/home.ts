@@ -383,6 +383,12 @@ export class Home {
     this.rolling = { from: DOOR.z - 2.2, t: 0 };
     this.drive.place(0, DOOR.z - 2.2, Math.PI);
   }
+  /** Home is where it is: no more rolling. */
+  settle(): void {
+    this.rolling = null;
+    this.drive.place(TABLE.x, TABLE.z, this.drive.heading);
+    this.stand();
+  }
   get arriving(): boolean {
     return !!this.rolling;
   }

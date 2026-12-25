@@ -25,7 +25,7 @@ export interface CarSave {
 export interface Save {
   money: number;
   /** Earned out in the valley and not yet brought home: what is in his pocket, who it is from, and anything given with it. */
-  owed: { pay: number; words: string; keepsake: DecorName | null } | null;
+  owed: { pay: number; words: string; loads: Record<string, number>; gifts: DecorName[] } | null;
   /** The job that has been taken. */
   job: string | null;
   /** How many times each of the computer's jobs has been done well, and the most each has paid. */
@@ -76,7 +76,13 @@ export function readSave(): Save {
   const from = kept ?? read(OLD);
   if (!from) return save;
   if ('money' in from) save.money = sum(from.money);
-  if (isObject(from.owed) && sum(from.owed.pay)) save.owed = { pay: sum(from.owed.pay), words: String(from.owed.words ?? ''), keepsake: decorNamed(from.owed.keepsake as string)?.name ?? null };
+  if (isObject(from.owed) && sum(from.owed.pay)) save.owed = { pay: sum(from.owed.pay), words: String(from.owed.words ?? ''), loads: {}, gifts: [] };
+  if (save.owed && isObject(from.owed)) {
+    const { loads, gifts, keepsake } = from.owed;
+    if (isObject(loads)) for (const [name, times] of Object.entries(loads)) if (sum(times)) save.owed.loads[name] = sum(times);
+    // (A save of before knew of one gift only.)
+    for (const name of Array.isArray(gifts) ? gifts : [keepsake]) if (decorNamed(name as string)) save.owed.gifts.push(decorNamed(name as string)!.name);
+  }
   save.job = WORK.find((j) => j.name === from.job)?.name ?? null;
   if (isObject(from.done)) for (const name of EVER) if (sum(from.done[name])) save.done[name] = sum(from.done[name]);
   if (isObject(from.best)) for (const name of EVER) if (sum(from.best[name])) save.best[name] = sum(from.best[name]);

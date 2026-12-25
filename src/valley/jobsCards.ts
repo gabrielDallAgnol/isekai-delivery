@@ -119,7 +119,7 @@ const CSS = `
   #vj-cards .one .words { padding-top:7px; } #vj-cards .one .do { padding:6px 12px 8px; } #vj-cards .one .do button { min-height:44px; }
   #vj-cards .end .words { padding-top:9px; } #vj-cards .end .word { font-size:24px; margin-top:4px; } #vj-cards .end .note { margin:3px 0 6px; } #vj-cards .end .do { padding:7px 14px 9px; }
 }
-#vj-hang { position:fixed; left:calc(180px + env(safe-area-inset-left)); right:calc(148px + env(safe-area-inset-right)); top:calc(58px + env(safe-area-inset-top)); z-index:4; display:flex; flex-direction:column; align-items:center; gap:6px; pointer-events:none; }
+#vj-hang { position:fixed; left:calc(180px + env(safe-area-inset-left)); right:calc(148px + env(safe-area-inset-right)); top:max(calc(58px + env(safe-area-inset-top)), var(--bar, 0px)); z-index:4; display:flex; flex-direction:column; align-items:center; gap:6px; pointer-events:none; }
 .vj #vj-line { position:relative; overflow:hidden; display:none; align-items:center; gap:9px; min-height:44px; max-width:100%; box-sizing:border-box; padding:0 14px 0 9px; background:rgba(26,18,14,.8); color:#fbeed3; border-radius:10px; white-space:nowrap; pointer-events:auto; }
 .vj #vj-line.on { display:flex; } #vj-line .to { overflow:hidden; text-overflow:ellipsis; font-weight:900; font-size:14px; } #vj-line .far { font-size:13.5px; opacity:.9; } #vj-line .pips .on { background:#ffb547; border-color:#ffb547; }
 #vj-line .count, #vj-line .left { display:flex; align-items:center; gap:4px; } #vj-line [hidden] { display:none; } #vj-line svg { flex:none; }
@@ -135,7 +135,7 @@ const CSS = `
 @media (max-width:760px) { #vj-line:not(.waits) .far { display:none; } }
 @media (max-width:620px) { #vj-line { gap:7px; } #vj-line .sigil { display:none; } }
 @media (max-aspect-ratio:1/1) {
-  #vj-hang { left:12px; right:12px; top:calc(140px + env(safe-area-inset-top)); }
+  #vj-hang { left:12px; right:12px; top:max(calc(140px + env(safe-area-inset-top)), var(--bar, 0px)); }
   #vj-cards .two { display:flex; flex-direction:column; } #vj-cards .rows { border-right:0; border-bottom:2px solid var(--ink); flex:0 1 auto; } #vj-cards .row em { -webkit-line-clamp:3; } #vj-cards .one { flex:none; max-height:62%; }
 }
 `;
@@ -148,7 +148,8 @@ const OFFER = 8;
 export interface Cards {
   readonly open: boolean;
   /** The list of jobs, with this one looked at; `on` is the one that is under way. */
-  list(bests: Bests, look: ValleyJobName, on: ValleyJobName | null): void;
+  /** `taken`: the one in hand is not on the roof yet. */
+  list(bests: Bests, look: ValleyJobName, on: ValleyJobName | null, taken?: boolean): void;
   finish(what: Finished, next: ValleyJobName): void;
   shut(): void;
   /** The line while driving: false takes it away. With `waits`, it says that this load is to be had near by. */
@@ -199,7 +200,7 @@ export function makeCards(asks: CardsAsks): Cards {
   asks.page.append(sheet, hang);
 
   let open = false;
-  let showing: { bests: Bests; on: ValleyJobName | null } | null = null;
+  let showing: { bests: Bests; on: ValleyJobName | null; taken: boolean } | null = null;
   let look: ValleyJobName = VALLEY_JOBS[0].name;
   let under: ValleyJob | false = false;
   let going = false;
@@ -228,18 +229,18 @@ export function makeCards(asks: CardsAsks): Cards {
   for (const what of ['resize', 'visibilitychange']) addEventListener(what, () => (desk.waits = false));
 
   const draw = () => {
-    const { bests, on } = showing!;
+    const { bests, on, taken } = showing!;
     const job = VALLEY_JOBS.find((j) => j.name === look)!;
     const got = VALLEY_JOBS.reduce((sum, j) => sum + 3 - (bests[j.name]?.mark ?? 3), 0);
     const rows = VALLEY_JOBS.map((j) => {
       const best = bests[j.name];
-      return `<button class="row ${j === job ? 'on' : ''}" data-look="${j.name}">${sigil(j.kind)}<span><b>${j.title}</b><em>${j.says}</em></span><span class="r"><b>${yen(most(j))}</b>${on === j.name ? 'on the way' : best ? `${pips(3 - best.mark)}<br>${yen(best.paid)}` : 'not done yet'}</span></button>`;
+      return `<button class="row ${j === job ? 'on' : ''}" data-look="${j.name}">${sigil(j.kind)}<span><b>${j.title}</b><em>${j.says}</em></span><span class="r"><b>${yen(most(j))}</b>${on === j.name ? (taken ? 'taken' : 'on the way') : best ? `${pips(3 - best.mark)}<br>${yen(best.paid)}` : 'not done yet'}</span></button>`;
     }).join('');
     const marks = ([0, 1, 2] as const).map((k) => `${pips(3 - k)}<span><b>${job.words[k]}</b>${asksFor(job, k)}</span><span class="v">${paysFor(job, k)}</span>`).join('');
     const best = bests[job.name];
     const ways = WAYS.filter(([way]) => best?.ways?.[way] !== undefined).map(([way, called]) => `${called.toLowerCase()} ${time(best!.ways![way]!)}`);
     const yours = best?.figure === undefined ? '' : `<p class="yours">Your best: ${ways.length ? ways.join(', ') : figureOf(job.kind, best.figure)}</p>`;
-    const buttons = on === job.name ? '<button class="main" data-do="shut">Drive on</button><button class="plain" data-do="take">Begin again</button><button class="plain" data-do="up">Give up</button>' : `<button class="main" data-do="take">${on ? 'Take this instead' : 'Take it'}</button>`;
+    const buttons = on === job.name ? `<button class="main" data-do="shut">Drive on</button><button class="plain" data-do="take">${taken ? 'Take me there' : 'Begin again'}</button><button class="plain" data-do="up">Give up</button>` : `<button class="main" data-do="take">${on ? 'Take this instead' : 'Take it'}</button>`;
     sheet.innerHTML = `<div class="paper list"><header><h2>Deliveries</h2><span>${got} of ${VALLEY_JOBS.length * 3} marks</span><button class="x" data-do="shut" aria-label="Close"></button></header><div class="two"><div class="rows">${rows}</div><div class="one"><div class="words"><h2>${job.title}</h2><p class="way">${job.load ? `<b>${job.load}</b>, from` : 'From'} ${job.from.called} to <b>${job.to.called}</b>.</p><div class="marks">${marks}</div>${on === job.name ? '' : `<p class="rule">${RULE[job.kind]}</p>`}${yours}</div><div class="do">${buttons}</div></div></div></div>`;
   };
   /** Putting the car there builds everything round it, which takes a moment: the button says so before the page is busy. */
@@ -290,8 +291,8 @@ export function makeCards(asks: CardsAsks): Cards {
     get open() {
       return open;
     },
-    list(bests, at, on) {
-      showing = { bests, on };
+    list(bests, at, on, taken = false) {
+      showing = { bests, on, taken };
       look = at;
       open = true;
       going = false;

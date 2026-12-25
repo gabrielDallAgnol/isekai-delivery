@@ -396,6 +396,11 @@ export class Ui {
     this.toast.style.display = 'block';
     this.toastFor = seconds;
   }
+  /** Nothing more of what was last said. */
+  hush(): void {
+    this.toastFor = 0;
+    this.toast.style.display = 'none';
+  }
   step(dt: number): void {
     if (this.toastFor > 0 && (this.toastFor -= dt) <= 0) this.toast.style.display = 'none';
   }

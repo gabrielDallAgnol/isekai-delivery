@@ -37,6 +37,7 @@ export class Pace {
   }
   /** Until there is time again. */
   rest(): Promise<void> {
+    this.mark();
     if (!this.limited) return Promise.resolve();
     return new Promise<void>((done) => this.waiting.push(done)).then(() => void (this.began = performance.now()));
   }

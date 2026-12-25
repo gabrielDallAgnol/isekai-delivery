@@ -267,7 +267,7 @@ const many = (sheet: DecorSheet, kind: SpotKind, list: Array<[name: string, titl
   list.map(([name, title, price, tall, more]) => ({ name, title, sheet, kind, tall, price, goes: GOES[kind], ...more }));
 export const DECOR: Decor[] = [
   { name: 'sandals', title: 'Straw sandals', sheet: 'decor', kind: 'hook', goes: GOES.hook, tall: 0.44, from: 'steep' },
-  { name: 'lantern', title: "The watchman's lantern", sheet: 'decor', kind: 'hook', goes: GOES.hook, tall: 0.5, from: 'night' },
+  { name: 'lantern', title: 'Paper lantern', sheet: 'decor', kind: 'hook', goes: GOES.hook, tall: 0.5, from: 'night' },
   { name: 'bell', title: 'Wind-bell', sheet: 'decor', kind: 'hook', goes: GOES.hook, tall: 0.4, price: 900 },
   { name: 'bowl', title: 'Mended tea bowl', sheet: 'decor', kind: 'shelf', goes: ['tea', ...RACK], tall: 0.13, from: 'ford' },
   { name: 'radio', title: 'Old radio', sheet: 'decor', kind: 'shelf', goes: [...RACK, 'bench'], tall: 0.29, price: 1800, side: 'left' },
