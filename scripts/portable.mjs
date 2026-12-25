@@ -12,6 +12,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { build } from 'vite';
 
 const out = path.resolve(process.argv[2] ?? 'dist-portable');
@@ -32,6 +33,28 @@ const walk = (dir) => {
   }
 };
 walk(out);
+
+// The people's sheets are big as they are drawn (about a megabyte each as PNG). For a phone they are written again
+// as WebP, a seventh of the size, if this machine has Python with Pillow; and a list of what is in the folder goes
+// beside them, so that the page asks for each sheet once and for nothing that is not there.
+const people = path.join(out, 'art', 'people');
+let shrunk = 0;
+if (fs.existsSync(people)) {
+  const shrink = spawnSync('python3', ['-I', '-c', `
+import sys, os
+from PIL import Image
+d = sys.argv[1]
+n = 0
+for name in sorted(os.listdir(d)):
+    if name.lower().endswith('.png'):
+        Image.open(os.path.join(d, name)).convert('RGB').save(os.path.join(d, name[:-4] + '.webp'), 'WEBP', quality=90, method=6)
+        os.remove(os.path.join(d, name))
+        n += 1
+print(n)
+`, people], { encoding: 'utf8' });
+  if (shrink.status === 0) shrunk = Number(shrink.stdout.trim()) || 0;
+  fs.writeFileSync(path.join(people, 'list.json'), JSON.stringify(fs.readdirSync(people).filter((name) => /\.(png|jpe?g|webp)$/i.test(name))));
+}
 let files = 0;
 let bytes = 0;
 const count = (dir) => {
@@ -45,4 +68,4 @@ const count = (dir) => {
   }
 };
 count(out);
-console.log(`${path.relative('.', out) || out}: ${files} files, ${(bytes / 1048576).toFixed(1)} MB, ${models} models written as text`);
+console.log(`${path.relative('.', out) || out}: ${files} files, ${(bytes / 1048576).toFixed(1)} MB, ${models} models written as text${shrunk ? `, ${shrunk} sheets of people written as WebP` : ''}`);

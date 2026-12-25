@@ -61,7 +61,7 @@ const KINDS = ['png', 'jpg', 'webp', 'jpeg'];
 
 /** The owner's sheet for a kind, if it is in the folder. */
 async function fetchSheet(base: string, name: string, listed: string[] | null): Promise<ImageBitmap | null> {
-  const places = listed ? listed.filter((file) => file.split('.')[0] === name).map((file) => `${base}art/people/${file}?t=${Date.now()}`) : KINDS.map((kind) => `${base}art/people/${name}.${kind}`);
+  const places = listed ? listed.filter((file) => file.split('.')[0] === name).map((file) => `${base}art/people/${file}${import.meta.env.DEV ? `?t=${Date.now()}` : ''}`) : KINDS.map((kind) => `${base}art/people/${name}.${kind}`);
   for (const url of places) {
     try {
       const res = await fetch(url);
@@ -142,14 +142,14 @@ export function cutSheet(source: CanvasImageSource, width: number, height: numbe
  * picture. `standIns` leaves the folder alone, for seeing the stand-ins while drawn sheets are there.
  */
 export async function loadSheet(base: string, members: Member[] = CAST, light = false, standIns = false): Promise<Sheet> {
+  // What is in the folder: the dev server says, and a build made for a plain host carries a list beside the
+  // pictures (scripts/portable.mjs). With neither, each name is tried under each kind of picture.
   let listed: string[] | null = null;
-  if (import.meta.env.DEV) {
-    try {
-      const res = await fetch('/__art/people');
-      if (res.ok) listed = (await res.json()) as string[];
-    } catch {
-      // (No such address: each name is tried instead.)
-    }
+  try {
+    const res = await fetch(import.meta.env.DEV ? '/__art/people' : `${base}art/people/list.json`);
+    if (res.ok && (res.headers.get('content-type') ?? '').includes('json')) listed = (await res.json()) as string[];
+  } catch {
+    // (No such address: each name is tried instead.)
   }
   const found = await Promise.all(members.map((member) => (standIns ? null : fetchSheet(base, member.name, listed))));
   // Pixels to a metre. Two kinds stand side by side in the picture, four pairs one above the other.
