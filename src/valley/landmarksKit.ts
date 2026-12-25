@@ -11,8 +11,8 @@ import { LIT_PAPER } from '../town/lights';
  * neighbourhood is one thing to draw, whatever stands in it.
  *
  * Nothing has a picture on it: colour is by the corner. Its fourth number says what kind of surface it is: 1 is plain, 0 is
- * a lamp (paper that glows in the evening), a half is falling water, three quarters is leaves that turn in autumn, and nine
- * tenths is beaten earth with its patches and pebbles (a little more: where wheels go, which shows in the snow too). A
+ * a lamp (paper that glows in the evening), three tenths is hot water, on which no snow lies, a half is
+ * falling water, three quarters is leaves that turn in autumn, and nine tenths is beaten earth with its patches and pebbles (a little more: where wheels go, which shows in the snow too). A
  * hair under 1 are the three that are drawn on when they are near: STONEWORK, TIMBER and TILES.
  *
  * The ink lines are drawn by the shader along the edges of each face, a pen's width wherever it stands, and cost no
@@ -90,7 +90,7 @@ export const C = {
   mapleLow: paint(0x43592f, 0.75),
   moss: paint(0x62753f),
   water: paint(0x4f7f86),
-  hot: paint(0x9fd0c6),
+  hot: paint(0x9fd0c6, 0.3),
   fall: paint(0xe2eef0, 0.5),
   cloth: paint(0xb5392c),
   hollow: paint(0x1d1917),
@@ -751,7 +751,7 @@ export function kitMaterial(beyond = 0): THREE.MeshToonMaterial {
       .replace('void main() {', `uniform float uFlow;\nvarying vec4 vFace;\nvarying float vInked;\nvoid main() {${step}${beyond ? `\n#ifdef USE_FOG\n  if (length(vAirWay) < ${beyond.toFixed(1)}) discard;\n#endif` : ''}`)
       .replace('#include <color_fragment>', '#include <color_fragment>\nif (vColor.a > 0.65 && vColor.a < 0.85) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.33, 0.056, 0.018) * (0.55 + 3.0 * vColor.g), uSeason.z);' + EARTH + DRAWN)
       // Lifted a little by its own colour, as the houses are: dark timber in the shade is still timber.
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif (vColor.a > 0.91 && vColor.a < 0.97) diffuseColor.rgb *= mix(vec3(1.0), vec3(0.70, 0.74, 0.80), uSeason.w);\ntotalEmissiveRadiance += diffuseColor.rgb * LIFT * (1.0 - 0.7 * uNight);'.replace('LIFT', LIFT.toFixed(2)))
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif (vColor.a > 0.25 && vColor.a < 0.4) diffuseColor.rgb = vColor.rgb;\nif (vColor.a > 0.91 && vColor.a < 0.97) diffuseColor.rgb *= mix(vec3(1.0), vec3(0.70, 0.74, 0.80), uSeason.w);\ntotalEmissiveRadiance += diffuseColor.rgb * LIFT * (1.0 - 0.7 * uNight);'.replace('LIFT', LIFT.toFixed(2)))
       .replace('#include <lights_fragment_begin>', GRAZED)
       // The edge of evening light belongs on what stands up. A deck is always seen along its edge, and would burn from end to end.
       .replace('smoothstep(0.02, 0.2, evFace) * uEdge;', 'smoothstep(0.02, 0.2, evFace) * uEdge * (1.0 - step(0.85, dot(evN, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)));')
@@ -760,7 +760,7 @@ export function kitMaterial(beyond = 0): THREE.MeshToonMaterial {
         /* glsl */ `
 #if defined( USE_COLOR_ALPHA ) && defined( USE_FOG )
   if (vColor.a < 0.25) outgoingLight = mix(outgoingLight, vColor.rgb * ${LIT_PAPER} * (1.0 - 0.6 * drawnInk), uLamp);
-  else if (vColor.a < 0.65) {
+  else if (vColor.a > 0.4 && vColor.a < 0.65) {
     vec3 fallAt = cameraPosition + vAirWay;
     float fallN = 0.6 * skyNoise(vec2((fallAt.x + fallAt.z * 0.6) * 0.9, fallAt.y * 0.09 + uFlow * 1.5)) + 0.4 * skyNoise(vec2((fallAt.x - fallAt.z * 0.4) * 2.7, fallAt.y * 0.22 + uFlow * 2.6));
     outgoingLight *= mix(vec3(0.60, 0.74, 0.80), vec3(1.12), smoothstep(0.38, 0.52, fallN));

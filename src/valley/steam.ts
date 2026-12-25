@@ -97,9 +97,11 @@ export async function makeSteam({ land, pace }: ValleyAsks): Promise<ValleyPart>
         // Lit from the upper left; rose in the evening; at night the colour of the lamps below it.
         float lit = smoothstep(0.5, 0.62, body - 0.16 * x);
         vec3 tone = mix(vec3(0.77, 0.83, 0.88), vec3(0.97, 0.98, 0.97), lit);
-        tone *= mix(vec3(1.0), vec3(1.0, 0.80, 0.68), uGolden * (1.0 - uNight));
+        tone *= mix(vec3(1.0), vec3(0.90, 0.68, 0.60), uGolden * (1.0 - uNight));
         tone *= mix(vec3(1.0), vec3(0.34, 0.42, 0.66), uNight);
-        tone += vec3(0.42, 0.20, 0.07) * uLamp * (1.0 - 0.75 * up) * (0.4 + 0.6 * uNight);
+        // (Before snow it is seen by its shade.)
+        tone *= mix(vec3(1.0), vec3(0.74, 0.80, 0.88), uSeason.w * (1.0 - 0.6 * lit));
+        tone += vec3(0.26, 0.12, 0.04) * uLamp * (1.0 - 0.75 * up) * (0.4 + 0.6 * uNight);
         gl_FragColor = vec4(tone, a);
         #include <fog_fragment>
       }`,

@@ -14,8 +14,8 @@ import type { ValleyLand } from './valleyLand';
 /** What hot water leaves on wood and stone in a hundred years. */
 const CRUST = paint(0xdcd3a0);
 /** Milky green, and paler where it runs. */
-const HOT = paint(0x86cdbf);
-const HOT_DEEP = paint(0x5fb3a6);
+const HOT = paint(0x86cdbf, 0.3);
+const HOT_DEEP = paint(0x5fb3a6, 0.3);
 const ICE = paint(0xbfe3ee);
 const ICE_DEEP = paint(0x93c6da);
 /** Old lava as it lies on the slopes there, by its three tones, the palest on top. */
