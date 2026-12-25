@@ -139,11 +139,11 @@ function* layQuay(ground: StreetGround): Steps<void> {
   const ring = (things: Array<[Stood[], number]>, far: number): Stood[] =>
     things.flatMap(([thing, turn]) => put(thing, Math.sin(turn) * far, Math.cos(turn) * far, turn));
   const QUARTER = Math.PI / 2;
-  ground.stand(969.5, -870, 0.2, [...ring([[chests([4, 3, 2]), 0], [chests([3, 2]), QUARTER], [chests([4, 3, 2]), 2 * QUARTER], [chests([3, 2]), 3 * QUARTER]], 1.75), ...put(tall(MOSS), 0)]);
+  ground.stand(969.5, -870, 0.2, [...ring([[chests([4, 3, 2, 1]), 0], [chests([3, 3, 2]), QUARTER], [chests([5, 4, 3]), 2 * QUARTER], [chests([3, 3, 2]), 3 * QUARTER]], 1.9), ...put(tall(MOSS), 0)]);
   yield;
-  ground.stand(970, -905, -0.3, [...put(crane(PERSIMMON), 0, 0, 0.6), ...ring([[bales([4, 3, 2]), 0], [barrelsUp([3, 2], PERSIMMON), QUARTER], [bales([4, 3, 2]), 2 * QUARTER], [barrelsUp([3, 2], PERSIMMON), 3 * QUARTER]], 2.1)]);
+  ground.stand(970, -905, -0.3, [...put(crane(PERSIMMON), 0, 0, 0.6), ...ring([[bales([5, 4, 3]), 0], [barrelsUp([3, 2], PERSIMMON), QUARTER], [bales([5, 4, 3]), 2 * QUARTER], [barrelsUp([3, 2], PERSIMMON), 3 * QUARTER]], 2.1)]);
   yield;
-  ground.stand(969.5, -941, 0.4, [...ring([[casks([4, 3, 2]), 0], [ropes([2, 1]), QUARTER], [casks([4, 3, 2]), 2 * QUARTER], [ropes([2, 1]), 3 * QUARTER]], 1.7), ...put(tall(INDIGO), 0)]);
+  ground.stand(969.5, -941, 0.4, [...ring([[casks([5, 4, 3, 2]), 0], [ropes([3, 2, 1]), QUARTER], [casks([5, 4, 3, 2]), 2 * QUARTER], [ropes([3, 2, 1]), 3 * QUARTER]], 2.1), ...put(tall(INDIGO), 0)]);
   yield;
   // At the foot of the light: what its keeper burns, and his seat.
   ground.stand(966, -1027.5, 1.2, trunks);

@@ -245,9 +245,9 @@ export function* quayEdge(k: Kit, site: Site, land: ValleyLand): Generator<void>
  * looks across the water.
  */
 export function canalLamp(k: Kit, site: Site): void {
-  // (Its place is as high as the water, so that the whole row hangs at one height.)
+  // (Its place is as high as the water. It hangs just over the bank's edge, or whoever drives along the bank would see none of them.)
   const foot = k.floor(0, 0);
-  const head = Math.max(foot + 2.4, 4.7);
+  const head = Math.max(foot + 3.4, 4.9);
   k.beam(C.timberDark, [0, foot - 0.7, 0], [0, head, 2.2], 0.2, 0.2, true);
   k.beam(C.timberDark, [0, head - 0.15, 1.8], [0, head - 0.3, 3.6], 0.14, 0.14, true);
   k.paperLantern(0, head - 1.7, 3.3, 0.42, 1.25, 8);
