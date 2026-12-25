@@ -236,7 +236,32 @@ export class Ui {
     this.road.append(this.roadLeft, side);
     this.root.append(this.black, this.money, this.foot, this.sheet, this.road, this.toast);
     document.body.appendChild(this.root);
+    // A phone sends a click only for a lone finger's tap, and this is driven with two thumbs: while one steers or
+    // holds a pedal, the other's tap is a touch that goes down and comes up and nothing more. So a touch that comes
+    // up on the button it went down on acts there and then, and the click a lone tap sends after it is let go by.
+    const taps = new Map<number, string>();
+    const named = (b: HTMLElement) => `${b.dataset.act}/${b.dataset.with ?? ''}`;
+    let tapped = -1000;
+    this.root.addEventListener('pointerdown', (e) => {
+      const b = e.pointerType === 'touch' && (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
+      if (b) taps.set(e.pointerId, named(b));
+    });
+    this.root.addEventListener('pointerup', (e) => {
+      const went = taps.get(e.pointerId);
+      taps.delete(e.pointerId);
+      // (A touch stays with what it went down on wherever it slides to: what is under it now has to be asked.)
+      const b = went && document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-act]');
+      if (!b || named(b) !== went || (b as HTMLButtonElement).disabled) return;
+      try {
+        this.act(b.dataset.act!, b.dataset.with ?? '');
+      } finally {
+        tapped = performance.now();
+      }
+    });
+    // (A thumb that scrolls a paper ends so, and was not a tap.)
+    this.root.addEventListener('pointercancel', (e) => taps.delete(e.pointerId));
     this.root.addEventListener('click', (e) => {
+      if (performance.now() - tapped < 500) return;
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
       if (b && !(b as HTMLButtonElement).disabled) this.act(b.dataset.act!, b.dataset.with ?? '');
     });
