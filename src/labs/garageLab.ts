@@ -188,8 +188,28 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     input.rest();
     paint();
   };
+  /**
+   * What the town's watch has fined the driver, if the watch is in the world: it is a part of the world named
+   * 'watch', built in its own file, and it says its fines as one number that only grows. Whatever is new of it is
+   * paid on the way home: out of his pocket first, then out of the tin, and neither goes below nothing.
+   */
+  let finesPaid = 0;
+  const payFines = () => {
+    const watch = road?.world.part('watch') as { fines?: unknown; state?: () => unknown } | undefined;
+    const said = watch?.fines ?? (watch?.state?.() as { fines?: unknown } | undefined)?.fines;
+    const fine = typeof said === 'number' ? Math.round(said - finesPaid) : 0;
+    if (!(fine > 0)) return;
+    finesPaid += fine;
+    const had = save.owed;
+    const pocketed = Math.min(fine, had?.pay ?? 0);
+    const tin = Math.min(fine - pocketed, save.money);
+    save.money -= tin;
+    save.owed = { pay: (had?.pay ?? 0) - pocketed, words: `${had?.words ?? ''} The watch had ${yen(pocketed + tin)} for the trouble.`.trim(), keepsake: had?.keepsake ?? null };
+    writeSave(save);
+  };
   const goHome = () =>
     through(() => {
+      payFines();
       road!.leave();
       grade.set(INDOORS, INDOORS, 0);
       mode = 'home';

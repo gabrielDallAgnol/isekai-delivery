@@ -34,6 +34,7 @@ export class Pointer {
   /** What it last showed, so that the page is touched only when that changes. */
   private last = { called: '', far: -1, kind: '', seen: false, x: -1, y: -1, turn: 99 };
   private shown = false;
+  private measure = false;
 
   constructor(into: HTMLElement) {
     const style = document.createElement('style');
@@ -96,21 +97,29 @@ export class Pointer {
       this.words.textContent = `${called}  ${metres} m`;
       this.el.className = seen ? kind : `${kind} away`;
       this.el.style.setProperty('--mark', MARKS[kind]);
-      if (this.shown) this.half = this.tag.offsetWidth / 2 || this.half;
+      this.measure = true;
     }
     px = Math.round(px);
     py = Math.round(py);
     turn = Math.round(turn * 20) / 20;
-    if (px !== last.x || py !== last.y || turn !== last.turn) {
+    if (px !== last.x || py !== last.y) {
       last.x = px;
       last.y = py;
-      last.turn = turn;
       this.el.style.transform = `translate(${px}px,${py}px)`;
-      if (!seen) this.arrow.style.transform = `rotate(${turn}rad)`;
+    }
+    // (What is remembered of the arrow is only ever what was last put on the page.)
+    if (!seen && turn !== last.turn) {
+      last.turn = turn;
+      this.arrow.style.transform = `rotate(${turn}rad)`;
     }
     if (!this.shown) {
       this.shown = true;
       this.el.style.display = 'block';
+    }
+    // (New words are measured once they are on the page: a tag that is hidden has no width.)
+    if (this.measure) {
+      this.measure = false;
+      this.half = this.tag.offsetWidth / 2 || this.half;
     }
   }
 }
