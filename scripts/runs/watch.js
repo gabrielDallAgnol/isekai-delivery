@@ -1,4 +1,4 @@
-// npm run play -- "?town&hour=day&blind&quality=low&part=drag" run=scripts/runs/watch.js   The town's watch from a command (src/town/watch.ts; docs/town.md, "The watch"). `&part=name` runs one part (or several, with commas), none runs all the parts that print numbers: drag (what one and two on the car cost, and the slide that throws them off), caught (two for four seconds, three at once, R), line (a pair across the street: straight, slid and wide, below and above three marks), never (bad driving at everyone: how near anyone ever was), away (out of the south gate below three marks), rider (one rider on the car's tracks). `&part=view` takes the pictures instead (run it with size=390x844 and without &blind): scratch/shots/watch_*.jpg.
+// npm run play -- "?town&hour=day&blind&quality=low&part=drag" run=scripts/runs/watch.js   The town's watch from a command (src/town/watch.ts; docs/town.md, "The watch"). `&part=name` runs one part (or several, with commas), none runs all the parts that print numbers: drag (what one and two on the car cost, and the slide that throws them off), caught (two for four seconds, three at once, R), line (a pair across the street: straight, slid and wide, below and above three marks), never (bad driving at everyone: how near anyone ever was), away (out of the south gate below three marks), parked (a car that will not move), rider (one rider on the car's tracks). `&part=view` takes the pictures instead (run it with size=390x844 and without &blind): scratch/shots/watch_*.jpg.
 g.names(false);
 const W = g.world.part('watch');
 if (!W || !W.there) return 'There is no watch here: it needs a town with people in it.';
@@ -295,6 +295,33 @@ const awayPart = () => {
   return got;
 };
 
+// ---- A car that will not move: called out by 12 of trouble where it stands, in the main street and in two other places.
+const parkedPart = () => {
+  const got = {};
+  for (const [x, z] of [[0, 17], [0, 30], [-20, -12]]) {
+    fresh(x, z, x ? 90 : 0);
+    W.test.call(12);
+    const said = {};
+    let t = 0;
+    let set = -1;
+    let hooked = -1;
+    frames(40, () => {
+      if (set < 0 && W.list().filter((who) => who.state === 'set').length >= 2) set = t;
+      if (hooked < 0 && W.hooks > 0) hooked = t;
+      t += 1 / 60;
+      return W.caught > 0;
+    });
+    said['two at their mark after (s)'] = set < 0 ? 'never' : r2(set);
+    said['first hook after (s; wanted within 9)'] = hooked < 0 ? 'never' : r2(hooked);
+    said['caught after (s; wanted within 14, or 20)'] = W.caught ? r2(t) : `not in 40 s: ${states().join(', ')}`;
+    said['townspeople out of doors then'] = g.state().people?.out;
+    said['nearest, before and after anyone moved'] = [stat().nearest, stat().nearestAfter];
+    said['put out, over, hidden; frames in a wall, in a post'] = [stat().putOut, stat().over, stat().hidden, stat().insideWalls, stat().insidePosts];
+    got[`parked at (${x}, ${z})`] = said;
+  }
+  return got;
+};
+
 // ---- One rider on the car's tracks: he comes up to the bow, hooks on, and his horse rears in a slide.
 const riderPart = () => {
   const got = {};
@@ -356,7 +383,11 @@ const viewPart = async () => {
   frames(0.7);
   await shot('watch_2_one_hooked');
   got['one on: speed'] = r2(speed());
-  W.test.hook(1);
+  // (Two: one at each flank.)
+  W.test.reset();
+  W.test.rest = true;
+  W.test.noCatch = true;
+  W.test.hook(2);
   frames(0.6);
   await shot('watch_3_two_hooked');
   got['two on: speed'] = r2(speed());
@@ -395,8 +426,8 @@ const viewPart = async () => {
   return got;
 };
 
-const parts = { drag, caught: caughtPart, line: linePart, never: neverPart, away: awayPart, rider: riderPart, view: viewPart };
-const wanted = part ? part.split(',') : ['drag', 'caught', 'line', 'never', 'away', 'rider'];
+const parts = { drag, caught: caughtPart, line: linePart, never: neverPart, away: awayPart, parked: parkedPart, rider: riderPart, view: viewPart };
+const wanted = part ? part.split(',') : ['drag', 'caught', 'line', 'never', 'away', 'parked', 'rider'];
 for (const name of wanted) if (!parts[name]) return `No such part: ${name}. There are: ${Object.keys(parts).join(', ')}.`;
 for (const name of wanted) {
   try {
