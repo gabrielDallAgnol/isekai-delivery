@@ -22,6 +22,7 @@ import { takeApart } from '../town/bays';
 import { makeBreaking } from '../town/breaking';
 import { TownBuilder } from '../town/builder';
 import { CarWay } from '../town/carWay';
+import { makeAnimals } from '../town/animals';
 import { buildPass, loadPass } from '../town/pass';
 import { makePeople } from '../town/people';
 import { makePieces } from '../town/pieces';
@@ -343,6 +344,7 @@ export async function buildWorld(asks: WorldAsks) {
   };
 
   // ---- PARTS: whatever lives in the world, one line each. (`import` its maker at the top of this file.)
+  world.add(await makeAnimals(world));
 
   return world;
 }
