@@ -4,6 +4,7 @@ import { Hidden } from './housesHidden';
 import type { ValleyEye } from './part';
 import { BAMBOO, BROAD, CEDAR, chance, CHERRY, MAPLE, PINE } from './woodsKinds';
 import { BELT, type WoodsPlan } from './woodsPlan';
+import type { Steps } from './woodsSteps';
 
 /**
  * The woods from afar: stands of trees, one picture each, about one for every 25 m of wood. They are there for the
@@ -43,7 +44,7 @@ export function manyCards(card: THREE.BufferGeometry, at: Float32Array, how: Flo
   return geo;
 }
 
-export function makeFar(plan: WoodsPlan, card: THREE.BufferGeometry, look: THREE.Material): { group: THREE.Group; stands: number; bytes: number; update(eye: ValleyEye): void } {
+export function* makeFar(plan: WoodsPlan, card: THREE.BufferGeometry, look: THREE.Material): Steps<{ group: THREE.Group; stands: number; bytes: number; update(eye: ValleyEye): void }> {
   const group = new THREE.Group();
   group.name = 'Far woods';
   const { land } = plan;
@@ -58,7 +59,7 @@ export function makeFar(plan: WoodsPlan, card: THREE.BufferGeometry, look: THREE
       const corner = new THREE.Vector3();
       /** The highest stand of every fifth of it: a wood lies over hills, and one flat lid over all of it would never be hidden. */
       const tallest = new Map<number, number[]>();
-      for (let j = bz; j < Math.min(side, bz + MANY); j++)
+      const line = (j: number) => {
         for (let i = bx; i < Math.min(side, bx + MANY); i++) {
           const [mx, mz] = [land.x0 + (i + 0.5) * STEP, land.z0 + (j + 0.5) * STEP];
           // One stand in each square, somewhere in it, and two where it is steep, since a slope shows more of its
@@ -87,6 +88,11 @@ export function makeFar(plan: WoodsPlan, card: THREE.BufferGeometry, look: THREE
             box.expandByPoint(corner.set(x - r, y - 1, z - r)).expandByPoint(corner.set(x + r, y + STAND.high * size, z + r));
           }
         }
+      };
+      for (let j = bz; j < Math.min(side, bz + MANY); j++) {
+        line(j);
+        yield;
+      }
       if (!at.length) continue;
       const tops = [...tallest.values()].flat();
       const geo = manyCards(card, new Float32Array(at), new Float32Array(how));

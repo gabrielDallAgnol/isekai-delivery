@@ -5,6 +5,7 @@ import { cardShape, makeFar, manyCards } from './woodsFar';
 import { BAMBOO, bareTree, buildKinds, BUSH, FENCE, KINDS, MILE, PLUME, POST, RICE, ROCK, STONE, SWATHE, TEA, TREES, TUFT } from './woodsKinds';
 import { BARKS, cardMaterial, LOSES_LEAVES, nearMaterial, turnLeaves, woodsUniforms } from './woodsLook';
 import { PATCHES, SQUARE, STRIDE, WoodsPlan, type Stood } from './woodsPlan';
+import { atPace } from './woodsSteps';
 
 /**
  * What grows, and what stands beside the roads.
@@ -76,7 +77,7 @@ interface Near {
 /** What goes from one place to another, and is only ever drawn out in length. */
 const LONG = new Set<number>([FENCE, TEA, RICE, SWATHE]);
 
-export function makeWoods({ land, light, obstacles }: ValleyAsks): ValleyPart {
+export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): Promise<ValleyPart> {
   const set = light ? PHONE : DESK;
   const object = new THREE.Group();
   object.name = 'Woods';
@@ -88,23 +89,23 @@ export function makeWoods({ land, light, obstacles }: ValleyAsks): ValleyPart {
       return Math.abs(dx * c - dz * s) < b.halfW + room && Math.abs(dx * s + dz * c) < b.halfD + room;
     });
   };
-  const plan = new WoodsPlan(land, set.thick, taken);
+  const plan = await atPace(pace, WoodsPlan.made(land, set.thick, taken));
   turnLeaves();
   woodsUniforms.uWoodsFar.value = set.cards;
 
   // ---- The shapes, their pictures and their paint.
-  const shapes = buildKinds();
+  const shapes = await atPace(pace, buildKinds());
   const bare = bareTree();
-  const marks = strokes();
+  const marks = await atPace(pace, strokes());
   const picture = strokesPicture(marks);
-  const sheet = drawSheet(shapes, bare, BARKS.map((c) => c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11), marks);
+  const sheet = await atPace(pace, drawSheet(shapes, bare, BARKS.map((c) => c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11), marks));
   const card = cardShape();
   const cardLook = cardMaterial(sheet, true);
-  const far = makeFar(plan, card, cardMaterial(sheet, false));
+  const far = await atPace(pace, makeFar(plan, card, cardMaterial(sheet, false)));
   for (const kind of GRASSES) placeGrass(shapes[kind], kind);
   object.add(far.group);
 
-  const near: Near[] = KINDS.map((name, kind) => {
+  const nearOf = (name: string, kind: number): Near => {
     const tree = kind < TREES.length;
     const most = Math.round((tree ? TREES_MOST : REACH[kind][1]) * (light ? 1 : 2.4));
     const reach = tree ? set.shape * 1.13 : REACH[kind][0] * set.reach;
@@ -125,7 +126,12 @@ export function makeWoods({ land, light, obstacles }: ValleyAsks): ValleyPart {
     }
     object.add(mesh);
     return one;
-  });
+  };
+  const near: Near[] = [];
+  for (const [kind, name] of KINDS.entries()) {
+    near.push(nearOf(name, kind));
+    if (pace.due) await pace.rest();
+  }
 
   // ---- Squares of ground, coming and going.
   const squares = new Map<number, Square>();

@@ -4,6 +4,7 @@ import type { ValleyLand, ValleyRoad } from './valleyLand';
 import { ON_BRIDGE, ROAD_REACH } from './valleyLand';
 import { MOATS } from './waterPlaces';
 import { BAMBOO, BROAD, BUSH, CEDAR, chance, CHERRY, FENCE, FENCE_LONG, KINDS, MAPLE, MILE, PINE, PLUME, POST, RICE, RICE_LONG, ROCK, STONE, SWATHE, SWATHE_LONG, TEA, TEA_LONG, TREE_SIZE, TRUNK, TUFT, WILLOW } from './woodsKinds';
+import type { Steps } from './woodsSteps';
 
 /**
  * What stands where: the trees, the growth beside the roads, and the small things that go by the window. No three.js
@@ -101,12 +102,12 @@ const GRID = 12.5;
 export class WoodsPlan {
   private n: number;
   /** How far it is to the edge of the nearest road, and to where houses stand along a street or by themselves. */
-  private roadFar: Float32Array;
-  private houseFar: Float32Array;
+  private roadFar!: Float32Array;
+  private houseFar!: Float32Array;
   /** The level of the still or running water near a place; -99 where there is none. */
-  private water: Float32Array;
+  private water!: Float32Array;
   /** 1 in the walls of the city. */
-  private walled: Uint8Array;
+  private walled!: Uint8Array;
   /** How far along each road its points are, and how it bends there: one over the radius, more than 0 to the right. */
   private along: Float32Array[] = [];
   private bends: Float32Array[] = [];
@@ -122,7 +123,7 @@ export class WoodsPlan {
   private looks: Array<{ x: number; y: number; z: number; dx: number; dz: number; down: number; rises: boolean; far: number }> = [];
   private lists: number[][] = KINDS.map(() => []);
 
-  constructor(
+  private constructor(
     readonly land: ValleyLand,
     /** How thick the small growth is: 1 for a phone. */
     private thick: number,
@@ -130,12 +131,27 @@ export class WoodsPlan {
     private taken: (x: number, z: number, room: number) => boolean = () => false
   ) {
     this.n = Math.ceil((land.x1 - land.x0) / GRID) + 1;
-    this.roadFar = this.far(() => true);
-    this.houseFar = this.far((road, r, i) => (road.city && !this.isCountry(road, i)) || road.name === 'Steam Street' || (road.name === 'The springs ring' && Math.hypot(road.x[i] + 950, road.z[i] + 1150) < 175) || this.farmed(road, i));
-    this.water = this.wetness();
-    this.walled = this.wall();
-    land.roads.forEach((road, r) => this.measure(road, r));
-    land.roads.forEach((road) => !road.round && [true, false].forEach((first) => this.endOf(road, first)));
+  }
+  /** The plan of a valley, with all that is worked out once already done. */
+  static *made(land: ValleyLand, thick: number, taken?: (x: number, z: number, room: number) => boolean): Steps<WoodsPlan> {
+    const plan = new WoodsPlan(land, thick, taken);
+    yield* plan.survey();
+    return plan;
+  }
+  private *survey(): Steps {
+    const { land } = this;
+    this.roadFar = yield* this.far(() => true);
+    this.houseFar = yield* this.far((road, r, i) => (road.city && !this.isCountry(road, i)) || road.name === 'Steam Street' || (road.name === 'The springs ring' && Math.hypot(road.x[i] + 950, road.z[i] + 1150) < 175) || this.farmed(road, i));
+    this.water = yield* this.wetness();
+    this.walled = yield* this.wall();
+    for (const [r, road] of land.roads.entries()) {
+      this.measure(road, r);
+      yield;
+    }
+    for (const road of land.roads) {
+      if (!road.round) [true, false].forEach((first) => this.endOf(road, first));
+      yield;
+    }
     for (const site of landmarkSites(land)) {
       const r = Math.hypot(site.halfW, site.halfD);
       // (Some of what is on that list is a whole harbour or a castle on its hill: nothing of ours grows there anyway, or it is looked after below.)
@@ -147,6 +163,7 @@ export class WoodsPlan {
         this.looks.push({ x: site.x, y: site.y + 2.2, z: site.z, dx: (to.x - site.x) / long, dz: (to.z - site.z) / long, down: Math.max(0.012, (1.15 * (site.y + 2.2 - land.height(to.x, to.z))) / long), rises: land.height(to.x, to.z) > site.y + 40, far: Math.min(700, long + 40) });
       }
     }
+    yield;
     for (const gate of gateSites(land)) this.rounds.push({ x: gate.x, z: gate.z, r: 5.2 });
   }
 
@@ -165,10 +182,11 @@ export class WoodsPlan {
     return grid[Math.min(n - 1, Math.max(0, Math.round((z - land.z0) / GRID))) * n + Math.min(n - 1, Math.max(0, Math.round((x - land.x0) / GRID)))];
   }
   /** Distances from every point of the grid to some of the roads: measured close to them, and passed on from point to point beyond. */
-  private far(which: (road: ValleyRoad, r: number, i: number) => boolean): Float32Array {
+  private *far(which: (road: ValleyRoad, r: number, i: number) => boolean): Steps<Float32Array> {
     const { n, land } = this;
     const out = new Float32Array(n * n).fill(1e4);
-    land.roads.forEach((road, r) => {
+    yield;
+    const along = (road: ValleyRoad, r: number) => {
       for (let i = 0; i + 1 < road.x.length; i++) {
         if (!which(road, r, i)) continue;
         const [ax, az, bx, bz] = [road.x[i], road.z[i], road.x[i + 1] - road.x[i], road.z[i + 1] - road.z[i]];
@@ -181,13 +199,29 @@ export class WoodsPlan {
             if (d < out[j * n + k]) out[j * n + k] = d;
           }
       }
-    });
+    };
+    for (const [r, road] of land.roads.entries()) {
+      along(road, r);
+      yield;
+    }
     const pass = (k: number, q: number, more: number) => {
       if (out[q] + more < out[k]) out[k] = out[q] + more;
     };
     const [one, across] = [GRID, GRID * Math.SQRT2];
-    for (let j = 1; j < n; j++) for (let i = 1, k = j * n + 1; i < n - 1; i++, k++) pass(k, k - 1, one), pass(k, k - n, one), pass(k, k - n - 1, across), pass(k, k - n + 1, across);
-    for (let j = n - 2; j >= 0; j--) for (let i = n - 2, k = j * n + n - 2; i > 0; i--, k--) pass(k, k + 1, one), pass(k, k + n, one), pass(k, k + n + 1, across), pass(k, k + n - 1, across);
+    const down = (j: number) => {
+      for (let i = 1, k = j * n + 1; i < n - 1; i++, k++) pass(k, k - 1, one), pass(k, k - n, one), pass(k, k - n - 1, across), pass(k, k - n + 1, across);
+    };
+    const up = (j: number) => {
+      for (let i = n - 2, k = j * n + n - 2; i > 0; i--, k--) pass(k, k + 1, one), pass(k, k + n, one), pass(k, k + n + 1, across), pass(k, k + n - 1, across);
+    };
+    for (let j = 1; j < n; j++) {
+      down(j);
+      if (j % 16 === 0) yield;
+    }
+    for (let j = n - 2; j >= 0; j--) {
+      up(j);
+      if (j % 16 === 0) yield;
+    }
     return out;
   }
   /** A street of the old town that runs on out into the fields: no houses stand along it there. */
@@ -199,33 +233,45 @@ export class WoodsPlan {
     // (Points lie about six metres apart, less in a bend: near enough for keeping a tree off a farm.)
     return !!those && those.some(([from, to]) => i * 5.9 > from - 12 && i * 5.9 < to + 26);
   }
-  private wetness(): Float32Array {
+  private *wetness(): Steps<Float32Array> {
     const { n, land } = this;
     const out = new Float32Array(n * n).fill(-99);
+    yield;
     const stamp = (x: number, z: number, reach: number, level: number) => {
       const r = Math.ceil(reach / GRID);
       const [ci, cj] = [Math.round((x - land.x0) / GRID), Math.round((z - land.z0) / GRID)];
       for (let j = Math.max(0, cj - r); j <= Math.min(n - 1, cj + r); j++)
         for (let i = Math.max(0, ci - r); i <= Math.min(n - 1, ci + r); i++) if (Math.hypot(land.x0 + i * GRID - x, land.z0 + j * GRID - z) <= reach) out[j * n + i] = level;
     };
-    for (const river of land.rivers) for (let i = 0; i < river.x.length; i++) stamp(river.x[i], river.z[i], river.width / 2 + 14, river.level[i]);
+    for (const river of land.rivers) {
+      for (let i = 0; i < river.x.length; i++) stamp(river.x[i], river.z[i], river.width / 2 + 14, river.level[i]);
+      yield;
+    }
     const ring = land.lakeRing;
-    for (let z = -1160; z < -900; z += GRID) for (let x = -2320; x < -1560; x += GRID) if (inRing(ring.x, ring.z, x, z)) stamp(x, z, 20, land.lake);
+    for (let z = -1160; z < -900; z += GRID) {
+      for (let x = -2320; x < -1560; x += GRID) if (inRing(ring.x, ring.z, x, z)) stamp(x, z, 20, land.lake);
+      yield;
+    }
     for (const { from, to } of MOATS) for (let a = 0; a < 6.283; a += 0.02) stamp(KEEP.x + Math.cos(a) * (from + to) * 0.5, KEEP.z + Math.sin(a) * (from + to) * 0.5, (to - from) / 2 + 9, land.moat);
     return out;
   }
-  private wall(): Uint8Array {
+  private *wall(): Steps<Uint8Array> {
     const { n, land } = this;
     const out = new Uint8Array(n * n);
     const ring = land.roads.find((road) => road.name === 'The great ring')!;
     const [x, z]: [number[], number[]] = [[], []];
     for (let i = 0; i < ring.x.length; i += 8) x.push(ring.x[i]), z.push(ring.z[i]);
-    for (let j = 0; j < n; j++)
+    const line = (j: number) => {
       for (let i = 0; i < n; i++) {
         const [px, pz] = [land.x0 + i * GRID, land.z0 + j * GRID];
         if (px < -720 || px > 1010 || pz < -1720 || pz > -480) continue;
         if (inRing(x, z, px, pz) || (px > 860 && pz > -1260 && pz < -560)) out[j * n + i] = 1;
       }
+    };
+    for (let j = 0; j < n; j++) {
+      line(j);
+      if (j % 4 === 3) yield;
+    }
     return out;
   }
   private measure(road: ValleyRoad, r: number): void {
@@ -428,6 +474,7 @@ export class WoodsPlan {
         this.beside(those[k], those[k + 1]);
         if (k % 4 === 0) yield;
       }
+      yield;
       this.banks(x0, z0);
       this.mouths(sx, sz);
       yield;

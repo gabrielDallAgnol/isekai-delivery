@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Steps } from './woodsSteps';
 
 /**
  * What grows in the valley, one kind after another: how each is built, close by, out of as few triangles as still read
@@ -428,7 +429,7 @@ function tea(): THREE.BufferGeometry {
   return s.done();
 }
 /** Every kind's shape, in the order of KINDS. */
-export function buildKinds(): THREE.BufferGeometry[] {
+export function* buildKinds(): Steps<THREE.BufferGeometry[]> {
   const make: Record<KindName, () => THREE.BufferGeometry> = {
     cedar,
     pine,
@@ -449,7 +450,12 @@ export function buildKinds(): THREE.BufferGeometry[] {
     rice: () => grass(RICE),
     swathe: () => grass(SWATHE),
   };
-  return KINDS.map((name) => make[name]());
+  const all: THREE.BufferGeometry[] = [];
+  for (const name of KINDS) {
+    all.push(make[name]());
+    yield;
+  }
+  return all;
 }
 /** Drawn from both sides, and lit from above whichever is seen. */
 export const THIN = new Set<number>([BUSH, TUFT, PLUME, FENCE, RICE, SWATHE]);
