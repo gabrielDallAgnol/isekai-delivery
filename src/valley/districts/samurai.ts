@@ -176,11 +176,11 @@ function* laySteps(ground: StreetGround): Steps<void> {
   }
 }
 
-/** Bowyers' Street: seven hundred metres dead straight, and its makers have the street for a yard. From the edge to half a metre short of the middle, now from the left and now from the right. */
+/** Bowyers' Street: seven hundred metres dead straight, and its makers have the street for a yard. From the edge to a step short of the middle, now from the left and now from the right. */
 function* layBowyers(ground: StreetGround): Steps<void> {
   const road = ground.road('Bowyers\' Street');
   const yard: Stood[][] = [
-    // (Told as they lie from the left: -0.5 is half a metre short of the middle.)
+    // (Told as they lie from the left, and all of it moved three quarters of a metre further to that side below.)
     [...put(stavesOf(3.2), -2.2, 0.3), ...put(arrowsOf([[0, 0]]), -4.3, 0.1), ...put(mark(MOSS, UNDYED), -1, -0.9)],
     [...put(targetOf(0.85, 1.6), -1.35), ...put(targetOf(0.85, 1.6), -3.1, -0.3), ...put(bales([2, 2, 1]), -4.15, 0.6), ...put(mark(INDIGO, UNDYED), -2.4, -0.9)],
     [...put(arrowsOf(), -1.5, 0.2), ...put(bowsOf(4), -3.5, -0.1), ...put(mark(PERSIMMON, INDIGO), -1.2, -0.9)],
@@ -189,13 +189,13 @@ function* layBowyers(ground: StreetGround): Steps<void> {
     yield;
     const way = ground.on(road, 'z', z);
     // (The last of them leaves the middle free: a lit candle is delivered along here.)
-    if (way) reach(ground, way, i % 2 ? 1 : -1, z === -1400 ? put(yard[i % yard.length], -1.5) : yard[i % yard.length]);
+    if (way) reach(ground, way, i % 2 ? 1 : -1, put(yard[i % yard.length], z === -1400 ? -1.5 : -0.75));
   }
   // Horse Street is wider and bends only a little: what is brought for the horses stands in it twice.
   const horse = ground.road('Horse Street');
   for (const [z, side, things] of [
-    [-758, 1, [...put(cart('bales'), -0.6), ...put(sheaves, -3.2, 0.2), ...put(stack(1, 2.7), -5.2), ...put(mark(INDIGO, UNDYED), 0.7, -0.7)]],
-    [-1040, -1, [...put(sheaves, -0.5, 0.1), ...put(cart('bales'), -3.2, 0.1), ...put(saddleOf(MADDER), -5.4), ...put(mark(MOSS, UNDYED), 0.7, -0.7)]],
+    [-758, 1, aside([...put(cart('bales'), -0.6), ...put(sheaves, -3.2, 0.2), ...put(mark(INDIGO, UNDYED), 0.7, -0.7)])],
+    [-1040, -1, aside([...put(sheaves, -0.5, 0.1), ...put(cart('bales'), -3.2, 0.1), ...put(mark(MOSS, UNDYED), 0.7, -0.7)])],
   ] as Array<[number, number, Stood[]]>) {
     yield;
     const way = ground.on(horse, 'z', z);
