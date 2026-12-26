@@ -140,7 +140,7 @@ export async function makeAtlas(base: string, light: boolean, pace: Pace): Promi
   const scale = light ? 1 : 2;
   const sent = await helped('atlas', pace);
   if (sent) return asAtlas(paintedPixels(sent.map, WIDE * scale, HIGH * scale), paintedPixels(sent.lamps, WIDE / 2, HIGH / 2), light);
-  const { walls, straw } = await valleyKit(base, pace);
+  const { walls, straw } = await valleyKit(base, light, pace);
   const { canvas, lamps } = await inPieces(atlasDrawn(walls, straw, light), pace);
   const glow = new THREE.CanvasTexture(lamps);
   glow.format = THREE.RedFormat;

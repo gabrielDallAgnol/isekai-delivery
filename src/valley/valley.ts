@@ -13,6 +13,7 @@ import { Grade } from '../look/grade';
 import { mountains } from '../look/horizon';
 import { Hours } from '../look/hour';
 import { seasonNow, SEASONS, turnTo, type Season } from '../look/season';
+import { READY } from '../look/readyArt';
 import { addSky, AIR } from '../look/sky';
 import { yen } from '../garage/goods';
 import { swayTrees } from '../look/trees';
@@ -56,7 +57,7 @@ const PARTS: Array<[string, string, () => Promise<MakePart>]> = [
   ['steam', 'the hot springs', async () => (await import('./steam')).makeSteam],
 ];
 /** Pictures the houses will ask for. */
-const EARLY = ['art/house/walls.jpg', 'art/house/roof.jpg'];
+const earlyFor = (light: boolean) => [READY ? `art/ready/${READY.wall_sheet}` : 'art/house/walls.jpg', READY && light ? `art/ready/${READY.straw}` : 'art/house/roof.jpg'];
 /** Where the air begins to thicken, and where nothing more is seen through it, metres. */
 const AIR_FROM = 160;
 const AIR_TO = 5200;
@@ -165,7 +166,7 @@ export async function openValley(asks: ValleyWants) {
   for (const { code } of coming) code.catch(() => {});
   // (With a helper it is the helper that wants them.)
   if (coming.some(({ name }) => name === 'houses') && !isComing('kit'))
-    for (const url of EARLY) document.head.append(Object.assign(document.createElement('link'), { rel: 'preload', as: 'fetch', crossOrigin: 'anonymous', href: base + url }));
+    for (const url of earlyFor(light)) document.head.append(Object.assign(document.createElement('link'), { rel: 'preload', as: 'fetch', crossOrigin: 'anonymous', href: base + url }));
   await say('the valley');
   pace.who = 'land';
   const land = await loadValleyLand(base, pace);
@@ -645,14 +646,11 @@ export async function openValley(asks: ValleyWants) {
       eye.updateMatrixWorld();
       // (The sky is a ball round whoever looks, and may still be where the car last was.)
       sky.update(0, eye);
-      const was = renderer.toneMapping;
       const shown = ring?.visible;
       if (ring) ring.visible = false;
-      renderer.toneMapping = THREE.NoToneMapping;
       renderer.setRenderTarget(asks.door!);
       renderer.render(scene, eye);
       renderer.setRenderTarget(null);
-      renderer.toneMapping = was;
       if (ring) ring.visible = !!shown;
       hours.set(0);
     },

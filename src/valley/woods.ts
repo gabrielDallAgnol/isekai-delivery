@@ -278,6 +278,7 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
   const choose = (one: Near, eye: THREE.Vector3): void => {
     const { mesh, kind } = one;
     const tree = kind < TREES.length;
+    const long = LONG.has(kind);
     const out = mesh.instanceMatrix.array as Float32Array;
     const most = mesh.instanceMatrix.count;
     let n = 0;
@@ -294,16 +295,22 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
       const c = word % 16;
       const whole = !tree && d + round < one.reach * 0.98;
       for (let i = from[c] * STRIDE; i < from[c + 1] * STRIDE && n < most; i += STRIDE) {
-        const [x, y, z] = [list[i], list[i + 1], list[i + 2]];
+        const x = list[i];
+        const y = list[i + 1];
+        const z = list[i + 2];
         if (!whole) {
-          const [dx, dy, dz] = [x - eye.x, y - eye.y, z - eye.z];
+          const dx = x - eye.x;
+          const dy = y - eye.y;
+          const dz = z - eye.z;
           const least = tree ? shapeOf(kind, list[i + 4]) : one.reach;
           if (dx * dx + dz * dz + (tree ? dy * dy : 0) >= least * least) continue;
         }
-        const [ax, az, tall] = [list[i + 3], list[i + 5], list[i + 6]];
+        const ax = list[i + 3];
+        const az = list[i + 5];
+        const tall = list[i + 6];
         const ay = tree ? 0 : list[i + 4];
         // Its depth is square to its length: as much as its width, but for the long things, which are always as deep.
-        const deep = LONG.has(kind) ? 1 / (Math.hypot(ax, az) || 1) : 1;
+        const deep = long ? 1 / (Math.hypot(ax, az) || 1) : 1;
         const o = n * 16;
         (out[o] = ax), (out[o + 1] = ay), (out[o + 2] = az), (out[o + 3] = 0);
         (out[o + 4] = 0), (out[o + 5] = tall), (out[o + 6] = 0), (out[o + 7] = 0);

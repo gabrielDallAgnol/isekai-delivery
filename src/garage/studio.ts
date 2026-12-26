@@ -27,6 +27,20 @@ export class Studio {
     this.scene.add(sun, sun.target);
   }
 
+  /**
+   * Its shaders, made beside the page: the studio's light is another than the room's, so the car needs all of its shaders a
+   * second time here. Taken unasked, the first photograph stood in the way of the garage's own first picture.
+   */
+  async ready(car: THREE.Object3D): Promise<void> {
+    const { renderer } = this;
+    const was = renderer.toneMapping;
+    // (As `snapshot` draws.)
+    renderer.toneMapping = THREE.NoToneMapping;
+    const made = renderer.compileAsync(car, this.eye, this.scene);
+    renderer.toneMapping = was;
+    await made;
+  }
+
   /** The car is borrowed for the picture and put back where it was. */
   shoot(car: THREE.Object3D, pose: Pose, width: number, height: number, paper: THREE.ColorRepresentation = 0xe3d3ae): HTMLCanvasElement {
     const was = { parent: car.parent, at: car.position.clone(), turn: car.rotation.clone() };

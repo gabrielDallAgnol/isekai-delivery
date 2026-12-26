@@ -1,6 +1,7 @@
 import { preparing } from '../labs/house/pictures';
 import { inPieces, type Steps } from '../steps';
 import { plasterColour, takingApart, type Bay, type WallKit } from '../town/bays';
+import { READY, readyPicture } from '../look/readyArt';
 import { helped } from './helper';
 import type { Pace } from './pace';
 
@@ -50,18 +51,24 @@ function* kitSent({ walls, straw, plaster }: KitSent): Steps<ValleyKit> {
 }
 
 let made: Promise<ValleyKit> | null = null;
-export function valleyKit(base: string, pace: Pace): Promise<ValleyKit> {
+/** The wall sheet, half as large, and the thatch: from what was made ready beforehand, or from the owner's own files. */
+async function drawnFor(base: string, light: boolean, pace: Pace): Promise<[HTMLCanvasElement, HTMLCanvasElement]> {
+  const ready = async (file: string | undefined, whole: string, by: number) => {
+    const had = file && (await readyPicture(file, base).catch(() => null));
+    return had ? inPieces(onCanvas(had, 1), pace) : inPieces(onCanvas(await picture(`${base}art/house/${whole}`), by), pace);
+  };
+  // (Half the sheet's size is still twice what a wall here is drawn at, and is taken apart in a quarter of the time.)
+  return Promise.all([ready(READY?.wall_sheet, 'walls.jpg', 0.5), ready(light ? READY?.straw : undefined, 'roof.jpg', 1)]);
+}
+export function valleyKit(base: string, light: boolean, pace: Pace): Promise<ValleyKit> {
   return (made ??= (async () => {
     const sent = await helped('kit', pace);
     if (sent) return inPieces(kitSent(sent), pace);
-    const [sheet, roof] = await Promise.all([picture(`${base}art/house/walls.jpg`), picture(`${base}art/house/roof.jpg`)]);
+    const [half, straw] = await drawnFor(base, light, pace);
     pace.fresh();
-    // (Half the sheet's size is still twice what a wall here is drawn at, and is taken apart in a quarter of the time.)
-    const half = await inPieces(onCanvas(sheet, 0.5), pace);
     const cut = (await inPieces(preparing('walls', half, half.width, half.height, 'file'), pace)).walls;
     if (!cut?.front) throw new Error('no wall was found on the wall sheet (public/art/house/walls.jpg)');
     const walls = await inPieces(takingApart(cut.front, cut.side, 2.7), pace);
-    const straw = await inPieces(onCanvas(roof, 1), pace);
     return { walls, straw, plaster: plasterColour(walls) };
   })().catch((error) => {
     // (A picture that did not come once is asked for again by the next one who wants it.)

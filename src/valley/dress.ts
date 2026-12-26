@@ -143,7 +143,7 @@ export interface Dress extends DressPart {
 }
 
 export async function makeDress({ land, base, light, obstacles, pace }: ValleyAsks): Promise<Dress> {
-  const kit = await valleyKit(base, pace);
+  const kit = await valleyKit(base, light, pace);
   const lots = await lotsSoon(land, pace);
   const seen = light ? SEEN.light : SEEN.full;
   const maker = new DressKit(kit, await inPieces(sheetsOf(kit, light), pace), seen);

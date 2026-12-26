@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { defineConfig, type Plugin } from 'vite';
+import { readyList } from './scripts/ready_list.mjs';
 
 /**
  * While the game is developed, a picture dropped on a lab's page is kept as a file under public/art, so it is there on
@@ -102,11 +103,59 @@ function art(): Plugin {
   };
 }
 
-export default defineConfig({
-  plugins: [art()],
-  // (Which of the garage's pictures there are: src/garage/art.ts.)
-  define: { 'import.meta.env.VITE_GARAGE_ART': JSON.stringify(fs.readdirSync(path.resolve(__dirname, 'public/art/garage')).join(' ')) },
+function readyArt(): string {
+  const list = readyList();
+  if (!list) console.warn('\nThe pictures made ready beforehand are not those of today\'s drawings and code: the page will have to do that work itself, and starts seconds later. Run\n  node scripts/ready_art.mjs\nand commit public/art/ready.\n');
+  return list ? JSON.stringify(list) : '';
+}
+
+/**
+ * What the garage cannot be shown without is asked for by the page itself, before any script has run: the garage's code and
+ * all that it asks for in its turn, and the pictures that are seen first. Otherwise each is only heard of from the one before
+ * it, and on a phone's network every such step is a tenth of a second and more in which nothing comes.
+ */
+const FIRST = ['src/labs/garageLab.ts', 'src/car/maker/made.ts', 'src/car/maker/coupe.ts', 'src/car/roadCar.ts'];
+function askedForAtOnce(): Plugin {
+  let base = '/';
+  return {
+    name: 'asked-for-at-once',
+    apply: 'build',
+    configResolved: (config) => void (base = config.base),
+    transformIndexHtml: {
+      order: 'post',
+      handler(html, { bundle }) {
+        const code = new Set<string>();
+        const take = (file: string) => {
+          const chunk = bundle?.[file];
+          if (chunk?.type !== 'chunk' || chunk.isEntry || code.has(file)) return;
+          code.add(file);
+          chunk.imports.forEach(take);
+        };
+        const all = Object.values(bundle ?? {});
+        for (const first of FIRST) {
+          const chunk = all.find((each) => each.type === 'chunk' && each.moduleIds.some((id) => id.endsWith(first)));
+          if (!chunk) throw new Error(`${first} is in no file of the build any more: see askedForAtOnce in vite.config.ts`);
+          take(chunk.fileName);
+        }
+        const list = readyList() as { room: string; sheets: Record<string, { file: string }> } | null;
+        const pictures = list ? [list.sheets.frames.file, list.sheets.icons.file, list.room, list.sheets.parts.file].map((file) => `art/ready/${file}`) : [];
+        // (Only for the garage: a lab named in the address has no use for them.)
+        const script = `if(!/[?&#](town|pass|house|people|valley|bench|flat)\\b/.test(location.search+location.hash)){const ask=(rel,href,as)=>{const l=document.createElement('link');l.rel=rel;l.href=${JSON.stringify(base)}+href;l.crossOrigin='';if(as)l.as=as;document.head.append(l)};for(const f of ${JSON.stringify([...code])})ask('modulepreload',f);for(const f of ${JSON.stringify(pictures)})ask('preload',f,'fetch')}`;
+        return { html, tags: [{ tag: 'script', children: script, injectTo: 'head-prepend' }] };
+      },
+    },
+  };
+}
+
+export default defineConfig(({ command }) => ({
+  plugins: [art(), askedForAtOnce()],
+  define: {
+    // (Which of the garage's pictures there are: src/garage/art.ts.)
+    'import.meta.env.VITE_GARAGE_ART': JSON.stringify(fs.readdirSync(path.resolve(__dirname, 'public/art/garage')).join(' ')),
+    // The pictures made ready beforehand (src/look/readyArt.ts). The development server uses the owner's own, always.
+    'import.meta.env.VITE_READY_ART': JSON.stringify(command === 'build' ? readyArt() : ''),
+  },
   build: { target: 'es2022', chunkSizeWarningLimit: 1200 },
   // The valley's helpers (src/valley/helperWork.ts) are one plain file each host can serve and each phone can start.
   worker: { format: 'iife', rollupOptions: { output: { inlineDynamicImports: true } } },
-});
+}));

@@ -56,7 +56,9 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
   document.title = 'Isekai Delivery: the garage';
   document.body.style.cssText = 'margin:0;overflow:hidden;background:#000;touch-action:none;user-select:none;-webkit-user-select:none';
   const light = isLight(asks);
-  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+  // (The last picture is kept only for a run from a command, which reads it back. Keeping it costs a phone one more copy of
+  // the whole page in every frame, and the memory for it.)
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: asks.has('keep') || navigator.webdriver || /Headless/.test(navigator.userAgent), powerPreference: 'high-performance' });
   developPicture(renderer);
   /** Drawn finer at home, where the picture stands still and is looked at closely, than on the road. */
   const fineness = (atHome: boolean) => renderer.setPixelRatio(Math.min(devicePixelRatio || 1, light && !atHome ? 1.5 : 2));
@@ -67,10 +69,13 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
   const input = new Input(page);
   const grade = new Grade();
 
-  const arriving = Promise.all([loadArt(), loadCar(import.meta.env.BASE_URL, asks.get('car'))]);
+  let save: Save = asks.has('fresh') ? fresh() : readSave();
+  // (What hangs on the walls, what is still to be given to him, and the rims he drives on are waited for. The shop's other pictures are not.)
+  const seenAtOnce = new Set<string>([...Object.values(save.hung), ...(save.owed?.gifts ?? []), save.cars[save.car]!.wears.wheel]);
+  const arriving = Promise.all([loadArt({}, seenAtOnce), loadCar(import.meta.env.BASE_URL, asks.get('car'))]);
   if (!OLD_TOWN) askForValley();
   const [art, car] = await arriving;
-  let save: Save = asks.has('fresh') ? fresh() : readSave();
+  let shopThere = !art.rest;
   const looks = dress(car, save.car, true);
   const load = new Load(looks);
   const room = art.room ?? garageView(renderer, false, !light);
@@ -118,6 +123,8 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     return had ?? '';
   };
   const develop = () => {
+    // (Not while a rim he tries on may still be on its way.)
+    if (!shopThere) return;
     const next = wanted.shift();
     if (!next || photoId(next.shelf, next.option) !== next.id) return;
     const { shelf, option } = next;
@@ -141,7 +148,9 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
 
   // ---- The page's small picture of the car itself, as it now is.
   let taken = '';
+  let lit = false;
   const snap = () => {
+    if (!lit) return;
     const now = JSON.stringify([mine().wears, mine().stance]);
     if (taken === now) return;
     taken = now;
@@ -190,7 +199,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     }
     if (s.panel === 'car' && s.side === 'parts' && !s.kind) return KINDS.map((k) => ({ name: k.name, title: k.title, act: 'kind', lead: PART_PINS[k.name].lead, at: () => home.onCar(PART_PINS[k.name].at), has: !!mine().fitted[k.name], tries: !!s.picks.parts[k.name] }));
     if (s.panel === 'room' && !s.place)
-      return PLACES.filter((p) => DECOR.some((d) => p.spots.some((n) => fits(d, n)) && art.decor.has(d.name))).map((p) => ({ name: p.name, title: p.title, act: 'place', at: () => p.pin ?? SPOTS[p.spots[0]].at, has: p.spots.some((n) => save.hung[n]), tries: p.spots.some((n) => s.picks.hung[n]) }));
+      return PLACES.filter((p) => DECOR.some((d) => p.spots.some((n) => fits(d, n)) && art.known.has(d.name))).map((p) => ({ name: p.name, title: p.title, act: 'place', at: () => p.pin ?? SPOTS[p.spots[0]].at, has: p.spots.some((n) => save.hung[n]), tries: p.spots.some((n) => s.picks.hung[n]) }));
     return [];
   };
   /** What he has opened or shut himself, whatever the part being looked at wants open. */
@@ -507,7 +516,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
       s.app = isApp(with_) ? with_ : null;
       s.peek = null;
       if (s.app === 'market') {
-        if (save.finds.at !== save.trips) save.finds = { at: save.trips, names: newFinds(save, (n) => art.decor.has(n)) };
+        if (save.finds.at !== save.trips) save.finds = { at: save.trips, names: newFinds(save, (n) => art.known.has(n)) };
         save.seen = save.trips;
       }
     } else if (what === 'peek') s.peek = WORK.find((j) => j.name === with_)?.name ?? null;
@@ -718,7 +727,10 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
   };
   const ui = new Ui(art, (what, with_) => void act(what, with_), (down) => (holding = down), photo);
   if (art.room) ui.setIcon('jobs', computerFrom(art.room));
-  ui.setIcon('room', art.decor.get('lantern')!);
+  const lantern = () => art.decor.has('lantern') && ui.setIcon('room', art.decor.get('lantern')!);
+  lantern();
+  // The shop's own pictures are here now: whatever is open is shown again, with them.
+  void art.rest?.then(() => ((shopThere = true), home.bringMoving(), lantern(), wear(), mode !== 'road' && paint()));
 
   // ---- Thumbs on the picture: turn the car, slide the page along the wall, tap a thing to go to it.
   let thumb: { id: number; x: number; y: number; from: number; far: number; car: boolean } | null = null;
@@ -1018,6 +1030,8 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     setTimeout(() => void way.open(), asks.has('late') ? 1e9 : 100);
   }
   requestAnimationFrame(tick);
+  // (The car's own picture on the bar is taken once the garage has been seen.)
+  setTimeout(() => void studio.ready(car.group).finally(() => (lit = true)), 60);
 
   (window as unknown as Record<string, unknown>).__LAB__ = {
     /** For `npm run play`: ready, step(seconds), and time only when stepped once `manual` is set. */
