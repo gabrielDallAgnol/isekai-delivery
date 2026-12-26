@@ -120,6 +120,8 @@ export interface ValleyWants {
   spins: boolean;
   season: Season;
   evening: boolean;
+  /** And in the middle of the night. (To look at: nothing in the game makes it night yet.) */
+  night?: boolean;
   pace: Pace;
   /** Only these parts, or all but these: for trying one by itself. */
   only?: string[];
@@ -194,6 +196,7 @@ export async function openValley(asks: ValleyWants) {
   let season: Season = asks.season;
   turnTo(season, 1);
   hours.set(hour);
+  if (asks.night) hours.night = 1;
 
   // Everything that has to come over the network is asked for at once, and then made in its order.
   const { only, without = [] } = asks;

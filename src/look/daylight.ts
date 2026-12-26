@@ -23,7 +23,8 @@ export const EVENING_SUN = new THREE.Vector3(-0.42, 0.272, -0.91).normalize();
  * How a shadow's edge is drawn. Three takes five looks at the shadows' picture for each dot, thrown about at random, which
  * shows as grain and crawls when the car moves. These are four at fixed places, each a shadow dot further on along both
  * axes than the last: together one even slope, a hand wide on the ground, as the edge of a wash of paint is. And toward the
- * rim of the ground that has shadows they fade, so that none is seen to end or to begin.
+ * rim of the ground that has shadows they fade, so that none is seen to end or to begin (unless there are wider ones beyond,
+ * look/wideShade.ts, into which they pass).
  */
 function softShadows(): void {
   const chunks = THREE.ShaderChunk as Record<string, string>;
@@ -46,8 +47,10 @@ function softShadows(): void {
 					texture( shadowMap, vec3( shadowCoord.xy + vec2( 0.5, -1.5 ) * washEdge, shadowCoord.z ) ) +
 					texture( shadowMap, vec3( shadowCoord.xy + vec2( 1.5, 0.5 ) * washEdge, shadowCoord.z ) )
 				);
+				#if NUM_DIR_LIGHT_SHADOWS < 2
 				vec2 washRim = abs( shadowCoord.xy - 0.5 );
 				shadow = mix( shadow, 1.0, smoothstep( 0.27, 0.49, max( washRim.x, washRim.y ) ) );
+				#endif
 				}`;
   chunks.shadowmap_pars_fragment = old.slice(0, a) + washed + old.slice(b + to.length);
 }

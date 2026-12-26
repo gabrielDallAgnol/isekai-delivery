@@ -16,7 +16,7 @@ import { openValley } from '../valley/valley';
  * is in the game yet, and the game's own world (src/world/world.ts) knows nothing of it.
  *
  *   &quality=low|high   a phone's settings, or a desktop's
- *   &hour=evening       start in the evening; &season=autumn
+ *   &hour=evening       start in the evening (or in the night, &hour=night); &season=autumn
  *   &at=x,z,degrees     start there
  *   &pace=4             make it as it is made behind the garage, so many milliseconds a frame, and say the longest piece of work of each part
  *   &only=terrain,water build only these parts; &without=woods all but these
@@ -84,7 +84,8 @@ export async function startValleyLab(asks: URLSearchParams): Promise<void> {
     easy: chosenHandling(asks),
     spins: chosenSpins(asks),
     season: isSeason(season) ? season : 'summer',
-    evening: asks.get('hour') === 'evening',
+    evening: asks.get('hour') === 'evening' || asks.get('hour') === 'night',
+    night: asks.get('hour') === 'night',
     only: asks.get('only')?.split(','),
     without: asks.get('without')?.split(','),
     at: (asks.get('at') ?? '0,150,0').split(',').map(Number),
