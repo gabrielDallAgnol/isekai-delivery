@@ -8,9 +8,9 @@ import type { Broke } from './dressing';
 import type { Lot } from './housesPlan';
 import { heardOf } from '../kept';
 import { better, BESTS, doneIn, figureOf, keepBests, readBests, time, topOf, WAYS, type Best, type Way } from './jobsBest';
-import { asksFor, clock, makeCards, type Finished } from './jobsCards';
+import { clock, makeCards, type Finished } from './jobsCards';
 import { desk } from './jobsDesk';
-import { openedBy, SHARES, TOO_LATE, VALLEY_JOBS, valleyJob, type ValleyJob, type ValleyJobName } from './jobsList';
+import { asksFor, openedBy, SHARES, TOO_LATE, VALLEY_JOBS, valleyJob, type ValleyJob, type ValleyJobName } from './jobsList';
 import { byTheRoad, doorAt, HAND_OVER, type DoorPlace } from './jobsPlace';
 import { JobThings } from './jobsThings';
 import { ON_BRIDGE, type ValleyLand } from './valleyLand';
@@ -54,6 +54,11 @@ export interface JobsAsks {
   hand?(job: ValleyJob | null): void;
   /** What one was paid when it was handed in, and by which mark. */
   paid?(sum: number, job: ValleyJob, mark: number): void;
+  /** How a slide is done with what is in his hands, in a sentence; and whether what he presses for it is to be lit. */
+  slides?(): string;
+  showSlide?(on: boolean): void;
+  /** What is paid is only his once he is home. */
+  home?: boolean;
 }
 export interface Jobs {
   /** Whether a card is open that the world should wait behind. */
@@ -72,6 +77,8 @@ export interface Jobs {
   giveUp(): void;
   /** A job was taken at home: its load is fetched where it waits, and is on the roof as soon as the car stops there. Or none was. */
   fetch(name: string | null): void;
+  /** What he has to know before all else, for as long as he does not: how the car is driven. '' when he does. */
+  teach(text: string): void;
   /** A few words for a moment. */
   say(text: string): void;
   /** The name of a place that has just been found, and what lay there. */
@@ -90,8 +97,13 @@ const NEAR_BY = 0.5;
 const WAITS_WITHIN = 420;
 /** Whoever goes on to the next one and has further to it than this is told that he may be put there, metres. */
 const A_LONG_WAY = 1000;
-/** Seconds from the hand-over to the paper: time to see the door slide. */
-const PAPER_AFTER = 1.3;
+/** Seconds from the hand-over to the paper: time to turn to the door and see it slide. */
+const PAPER_AFTER = 2.1;
+/** So near to a ring, metres, somebody new is told to stop in it; and so long, seconds, he is told by what he finds the way there, or how a slide is done. */
+const SEES_RING = 70;
+const TOLD_FOR = 9;
+/** For so many deliveries it is said that the money is his at home. */
+const NEW_TO_IT = 2;
 /**
  * A drop from the crest of a bridge taken fast: the car falls away from under its load quicker than the load can fall, and
  * the load comes down on the roof. By how fast the two part, metres a second: its ropes hold so much of that, and the
@@ -104,8 +116,6 @@ const HELD_FOR = 0.8;
 const A_TRY = 0.3;
 /** East of here whoever carries the ice has gone by the sea. */
 const BY_THE_SEA = 780;
-/** Faster than this, m/s, and whoever has never taken a load has found the pedal, and is told what there is to do. */
-const DRIVES = 3;
 /** Water on the roof (`spills`): over how long a push has to go on to move it, seconds, and how much of it is lost in a second for each m/s² too many. */
 const SWELLS = 0.22;
 const SPILLS = 0.0107;
@@ -127,7 +137,7 @@ const IN_HAND = 4;
 
 type Phase = 'idle' | 'ready' | 'on' | 'done';
 
-export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening, go, mend, page, cargo, hand, paid }: JobsAsks): Jobs {
+export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening, go, mend, page, cargo, hand, paid, slides, showSlide, home }: JobsAsks): Jobs {
   const things = new JobThings(land, car);
   const kite = new Kite();
   scene.add(things.group, kite.group);
@@ -162,9 +172,13 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
   let hurried = false;
   /** Trouble: the way over is shown. */
   let over = false;
-  /** Somebody who has never taken a load: he is shown where one waits, and has been told so. */
+  /** Somebody who has never taken a load: he is shown where one waits. */
   let fresh = Object.keys(bests).length === 0;
-  let toldFresh = false;
+  /** What the page teaches him before that; for how long he has been told the way, and how a slide is done; and whether he has done one. */
+  let first = '';
+  let toldWay = 0;
+  let toldSlide = 0;
+  let slid = VALLEY_JOBS.some(({ name, kind }) => kind === 'sideways' && (bests[name]?.figure ?? 0) > 0);
   /** The last job that was finished or given up: the list opens at the next. */
   let last: ValleyJobName | null = null;
   /** How far off any road the car is, and whether it is on a bridge: looked at a few times a second. */
@@ -249,6 +263,7 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
     down = off = 0;
     short = bridge = touched = lost = hurried = over = fresh = false;
     refused = looked = way = null;
+    toldSlide = 0;
     here();
     things.carry(name);
     water.spilt = water.calm = 0;
@@ -381,9 +396,12 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
     // (What this one has opened is said on its paper, where there is time to read it.)
     const more = opened().filter((j) => !had.includes(j));
     if (more.length) rows.push(['New work', more.map((j) => `${j.title} (${j.part.replace(/^The /, '').toLowerCase()})`).join('; ')]);
+    const tells: string[] = [];
+    if (job.kind === 'sideways' && !delivery.slides && slides) tells.push(slides());
+    if (home && paid > 0 && doneIn(bests) <= NEW_TO_IT) tells.push('Yours once you are home: the red gate, or Garage.');
     const word = inTime ? job.words[mark] : TOO_LATE.word;
     const note = inTime ? job.notes[mark < 2 ? 0 : 1] : TOO_LATE.notes[reached < 3 ? 0 : 1];
-    return { job, mark, word, note, rows, paid, best, was: old?.paid ?? null };
+    return { job, mark, word, note, rows, paid, best, was: old?.paid ?? null, tells };
   };
   /** Handed in; or, for trouble, the bell has rung first. */
   const handIn = (inTime: boolean) => {
@@ -420,8 +438,9 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
     evening(wanted.hour !== 'day');
     sinceNear = 0;
     lookNear();
-    const metres = from(wanted.name);
-    cards.news(on && metres > A_LONG_WAY ? 'A long way. Jobs can take you there.' : 'Follow the kite, and stop in its ring.', false, 5);
+    // (The kite is out of sight from most places, and behind the trees from the gate: the way on the small map never is.)
+    if (on && from(wanted.name) > A_LONG_WAY) cards.news('A long way. Jobs can take you there.', false, 5);
+    else if (!fresh) cards.news('Follow the orange line, and stop in its ring.', false, 4);
   };
   const cards = makeCards({
     page,
@@ -459,8 +478,27 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
     if (e.code === 'KeyJ' && !e.repeat && !desk.away && !(e.target instanceof HTMLTextAreaElement)) show(!cards.open);
   });
 
+  /** Somebody new is led from one thing to the next, and is told one thing at a time. */
+  const lead = (dt: number) => {
+    const fetches = phase === 'idle' && fresh && waits;
+    const brings = phase === 'on' && !Object.keys(bests).length;
+    const learns = (phase === 'ready' || phase === 'on') && job.kind === 'sideways' && !slid && !!slides;
+    showSlide?.(learns);
+    let says = '';
+    if (cards.open) says = '';
+    else if (first) says = first;
+    else if (learns && toldSlide < TOLD_FOR) (toldSlide += phase === 'on' ? dt : 0), (says = slides!());
+    else if (fetches || brings) {
+      const ring = fetches ? places.get(waits!.name)!.from : (there ?? places.get(job.name)!.to);
+      if (Math.hypot(drive.x - ring.x, drive.z - ring.z) < SEES_RING) says = 'Stop in the ring.';
+      else if (fetches && toldWay < TOLD_FOR) (toldWay += dt), (says = 'Follow the orange line on the small map.');
+    }
+    cards.stands(says);
+  };
+
   const told = (news: News) => {
     if (news.kind === 'slide') {
+      slid = true;
       cards.news(`Clean slide, ${yen(news.by)}`, true);
       // (One on the road to the dunes is paid for as well, but the dunes are still where the work is.)
       if (there && (delivery.slides >= delivery.most || land.cover('sand', drive.x, drive.z) > SANDY)) point(null);
@@ -550,7 +588,6 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
       if (told) cards.say('to', wanted ? `${wanted.load ? 'Fetch it' : 'It begins'} at ${wanted.from.short ?? wanted.from.called}` : waits!.load ? 'A load waits' : 'There is work');
     }
     if (waits && (wanted || !bests[waits.name])) cards.say('far', far(least));
-    if (fresh && !wanted && waits && !toldFresh && drive.speed > DRIVES) (toldFresh = true), cards.news('A load waits under the kite. Stop in the ring.', false, 6);
     if (refused && least > HAND_OVER * 2) refused = null;
     if (waits && waits !== refused && least < HAND_OVER && Math.abs(drive.speed) < 0.8) {
       refused = waits;
@@ -574,6 +611,7 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
       fetch(name && valleyJob(name) ? (name as ValleyJobName) : null);
       last = null;
     },
+    teach: (text) => void (first = text),
     say: (text) => cards.news(text, false, 4),
     place: (title, under) => cards.place(title, under),
     leave() {
@@ -583,6 +621,7 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
       leave();
       // (What was said last on this trip is not the first word of the next.)
       cards.hush();
+      showSlide?.(false);
       here();
     },
     stepped(dt) {
@@ -641,6 +680,7 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
       } else if (phase === 'done') {
         if ((until -= dt) <= 0) paper();
       } else if (!cards.open && (sinceNear += dt) >= NEAR_BY) (sinceNear = 0), lookNear();
+      lead(dt);
       things.update(dt, drive.x, drive.z);
       kite.update(dt, camera);
       cards.update(dt);

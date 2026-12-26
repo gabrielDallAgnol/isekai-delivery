@@ -30,6 +30,8 @@ export class Chase {
   view: number[] | null = null;
   /** Something worth looking at while the car stands: the camera turns to it, and back when this is null again. */
   glance: { x: number; y: number; z: number } | null = null;
+  /** Where in the picture it is looked at, from the middle to the right and up, in halves of the page: a paper stands in the middle. */
+  beside = { right: 0, up: 0 };
   private glancing = 0;
   private toward = new THREE.Vector3();
   /** How fast the car is going, 0 to 1 of what it can do and past 1 on nitro, eased; how hard it is pulling, eased; and the time, for the tremble. */
@@ -120,6 +122,11 @@ export class Chase {
       if (this.glance) this.toward.copy(this.glance as THREE.Vector3).sub(camera.position).setLength(look);
       if (this.glancing > 0.002) ahead.lerp(spot.copy(camera.position).add(this.toward), this.glancing);
       camera.lookAt(ahead);
+      if (this.glancing > 0.002 && (this.beside.right || this.beside.up)) {
+        const half = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+        camera.rotateY(Math.atan(half * camera.aspect * this.beside.right) * this.glancing);
+        camera.rotateX(-Math.atan(half * this.beside.up) * this.glancing);
+      }
     }
     // (From above the haze is pushed back, or it would hide the far half of the town.)
     (world.scene.fog as THREE.Fog).near = this.above || this.view ? 200 : 70;

@@ -1,5 +1,5 @@
 import { doneIn, readBests, type Bests } from '../valley/jobsBest';
-import { nextOpens, openedBy, SHARES, VALLEY_JOBS, valleyJob, type ValleyJob, type ValleyJobName } from '../valley/jobsList';
+import { asksFor, nextOpens, openedBy, SHARES, VALLEY_JOBS, valleyJob, type ValleyJob, type ValleyJobName } from '../valley/jobsList';
 import { clock } from '../valley/clock';
 import { JOBS, yen, type DecorName, type Job } from './goods';
 
@@ -30,9 +30,9 @@ function paysOf(job: ValleyJob): string[] {
   if (job.kind === 'sideways') return [`${yen(job.slide)} a clean slide, up to ${job.most}, and ${yen(job.pays)} for arriving`];
   return job.rule && job.kind === 'trouble' ? [job.rule] : [];
 }
-/** The three marks of a job that is paid by them: they stand side by side, which leaves a phone's screen room for the rest. */
+/** The three marks of a job, with what is paid from each on, unless it is paid slide by slide: they stand side by side, which leaves a phone's screen room for the rest. */
 const ratesOf = (job: ValleyJob): Array<[string, string]> | undefined =>
-  job.kind === 'clock' || job.kind === 'trouble' ? job.marks!.map((mark, k) => [job.kind === 'clock' ? `Under ${clock(mark)}` : `${mark} pots`, yen(job.pays * SHARES[k])]) : undefined;
+  job.kind === 'careful' ? ([0, 1, 2] as const).map((k) => [asksFor(job, k), `from ${yen(Math.round((job.pays * job.marks![k]) / 100) * 100)}`]) : job.kind === 'clock' || job.kind === 'trouble' ? job.marks!.map((mark, k) => [job.kind === 'clock' ? `Under ${clock(mark)}` : `${mark} pots`, yen(job.pays * SHARES[k])]) : undefined;
 
 export const WORK: Job[] = OLD_TOWN
   ? JOBS

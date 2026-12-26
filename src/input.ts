@@ -57,6 +57,13 @@ export class Input {
   touching = false;
 
   private has = true;
+  private lit: Push | null = null;
+  /** One side of the stick shines by itself, for whoever has yet to find it; null: none does. */
+  light(push: Push | null): void {
+    if (push === this.lit) return;
+    this.lit = push;
+    this.shows();
+  }
   /** Whether the car has nitro: without it the stick has nothing at the top, and its keys do nothing. */
   set nitrous(has: boolean) {
     this.has = has;
@@ -121,7 +128,7 @@ export class Input {
     let at = { x: 0, y: 0 };
     this.shows = () => {
       const push = this.stick?.push;
-      for (const each of lights) each.setAttribute('opacity', each.dataset.push === push ? '.8' : '0');
+      for (const each of lights) each.setAttribute('opacity', each.dataset.push === push ? '.8' : each.dataset.push === this.lit ? '.5' : '0');
       top.setAttribute('visibility', this.has ? 'visible' : 'hidden');
       const far = Math.hypot(at.x, at.y);
       const by = push ? (Math.min(1, 46 / Math.max(far, 1)) * 160) / STICK : 0;

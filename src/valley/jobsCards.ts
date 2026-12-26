@@ -5,7 +5,7 @@ import { yen } from '../garage/goods';
 import { clock } from './clock';
 import { doneIn, figureOf, time, WAYS, type Bests } from './jobsBest';
 import { desk } from './jobsDesk';
-import { nextOpens, SHARES, VALLEY_JOBS, type ValleyJob, type ValleyJobName } from './jobsList';
+import { asksFor, nextOpens, SHARES, VALLEY_JOBS, type ValleyJob, type ValleyJobName } from './jobsList';
 
 /**
  * The deliveries' papers: the list of jobs, the one line that is read while driving, and the paper when a load has been
@@ -41,7 +41,11 @@ export interface Finished {
   best: boolean;
   /** What the best was before this, if there was one. */
   was: number | null;
+  /** What somebody new has to be told now, in a sentence each. */
+  tells: string[];
 }
+/** How wide the paper at a door is, and about how high on an upright page, CSS pixels: the camera shows the door beside it (valley.ts). */
+export const END = { wide: 470, high: 330 };
 
 /** The kite's paper and disc for each kind (garage/kite.ts), as a small square mark. */
 const SIGIL: Record<ValleyJob['kind'], [string, string]> = { careful: ['#f4ead2', '#4f7a45'], sideways: ['#f4ead2', '#2f4f8f'], clock: ['#b5301f', '#f0a030'], trouble: ['#231a16', '#f4ead2'] };
@@ -49,14 +53,6 @@ const sigil = (kind: ValleyJob['kind']) => `<i class="sigil" style="background:r
 export { clock };
 const pips = (got: number) => `<span class="pips" role="img" aria-label="${got} of 3">${[1, 2, 3].map((k) => `<i class="${k <= got ? 'on' : ''}"></i>`).join('')}</span>`;
 
-/** What a mark asks for, in a few words. */
-export function asksFor(job: ValleyJob, mark: 0 | 1 | 2): string {
-  const n = job.marks![mark];
-  if (job.kind === 'clock') return `under ${clock(n)}`;
-  if (job.kind === 'sideways') return n === 1 ? 'one clean slide' : `${n} clean slides`;
-  if (job.kind === 'trouble') return `${n} pots’ worth`;
-  return `${Math.round(n * 100)}% ${job.unit ?? 'whole'}${mark === 0 ? `, by ${clock(job.bell!)}` : ''}`;
-}
 /** The most a job pays. */
 const most = (job: ValleyJob) => job.pays + job.slide * (job.most ?? 0);
 const paysFor = (job: ValleyJob, mark: 0 | 1 | 2) => (job.kind === 'clock' || job.kind === 'trouble' ? yen(job.pays * SHARES[mark]) : job.kind === 'sideways' ? yen(job.pays + job.slide * job.marks![mark]) : '');
@@ -107,11 +103,13 @@ const CSS = `
 #vj-cards .marks { display:grid; grid-template-columns:auto 1fr auto; gap:3px 10px; font-size:12.5px; line-height:1.2; align-items:center; } #vj-cards .marks b { display:block; font-size:13px; } #vj-cards .marks span.v { text-align:right; font-weight:900; }
 #vj-cards .do { flex:none; padding:8px 14px 12px; display:flex; gap:8px; flex-wrap:wrap; } #vj-cards .do .main { flex:1 1 auto; } #vj-cards .do .plain { flex:1 1 auto; }
 #vj-cards .one .do > * + *, #vj-cards .one .do > :not(:last-child) { padding-left:11px; padding-right:11px; }
-#vj-cards .end { width:min(470px,100%); } #vj-cards .end .words { padding:13px 16px 2px; }
+/* (It stands aside, and on an upright page at the foot: the door that has just been opened is seen beside it.) */
+#vj-cards .end { width:min(${END.wide}px,100%); margin-right:auto; } #vj-cards .end .words { padding:13px 16px 2px; }
 #vj-cards .end .top { display:flex; align-items:center; gap:10px; font-weight:900; font-size:14px; } #vj-cards .end .top span { flex:1; }
 #vj-cards .end .word { display:flex; align-items:center; gap:14px; margin:7px 0 3px; font:400 27px/1.05 var(--sign); } #vj-cards .end .word .pips { gap:6px; } #vj-cards .end .word .pips i { width:18px; height:18px; border-width:2.5px; }
 #vj-cards .end .note { margin:5px 0 9px; padding:7px 11px 8px; background:#fffaf0; border-left:4px solid var(--red); font-size:14px; line-height:1.3; }
 #vj-cards .sum { display:grid; grid-template-columns:1fr auto; gap:1px 12px; font-size:13.5px; } #vj-cards .sum span:nth-child(even) { text-align:right; font-weight:900; } #vj-cards .sum .all { font:400 21px/1.35 var(--sign); border-top:1.5px solid #33261f55; margin-top:4px; padding-top:2px; } #vj-cards .sum .new { color:var(--red); font-size:12.5px; font-weight:900; font-family:"Zen Maru Gothic",sans-serif; margin-left:9px; vertical-align:middle; }
+#vj-cards .end .tells { margin:7px 0 0; font-size:13px; line-height:1.3; font-weight:900; }
 #vj-cards .end .on { margin:7px 0 0; padding-top:6px; border-top:1.5px solid #33261f33; font-size:13px; line-height:1.3; }
 #vj-cards .end .do { padding:10px 16px 14px; }
 /* (A low page: a phone on its side inside a browser with its bars. Five jobs and the whole of one are seen without scrolling.) */
@@ -144,6 +142,7 @@ const CSS = `
 @media (max-aspect-ratio:1/1) {
   #vj-hang { left:12px; right:12px; top:max(calc(140px + env(safe-area-inset-top)), var(--bar, 0px)); }
   #vj-cards .two { display:flex; flex-direction:column; } #vj-cards .rows { border-right:0; border-bottom:2px solid var(--ink); flex:0 1 auto; } #vj-cards .one { flex:none; max-height:62%; }
+  #vj-cards .end { margin:auto auto 0; }
 }
 `;
 
@@ -173,6 +172,8 @@ export interface Cards {
   again(): void;
   /** A few words for a moment, or for so many seconds. */
   news(text: string, good?: boolean, seconds?: number): void;
+  /** What somebody new has to know now: it stands where the news does, for as long as nothing else is said there, until it is taken away with ''. */
+  stands(text: string): void;
   /** Nothing is said any more: neither the news nor a place's name. */
   hush(): void;
   /** A place's name, quietly, for a while: under everything else that is said, and never in place of it. */
@@ -324,6 +325,17 @@ export function makeCards(asks: CardsAsks): Cards {
   let share = 0;
   let since = 0;
   let named = 0;
+  let passing = '';
+  let isGood = false;
+  let stood = '';
+  /** The one box for words on the road: the news, then a place's name (which has its own), and only then what stands. */
+  const write = () => {
+    const text = since > 0 ? passing : named > 0 ? '' : stood;
+    // (What goes keeps its words while it fades.)
+    if (text && news.textContent !== text) news.textContent = text;
+    news.classList.toggle('good', since > 0 && isGood);
+    news.classList.toggle('on', !!text);
+  };
   /** (One thing is said at a time: a place's name waits until the news is gone.) */
   let waits = false;
   const say = (what: Said, text: string) => {
@@ -346,7 +358,7 @@ export function makeCards(asks: CardsAsks): Cards {
       const [rows, at_] = [sheet.querySelector<HTMLElement>('.rows')!, sheet.querySelector<HTMLElement>('.row.on')];
       if (at_) rows.scrollTop = at_.offsetTop + at_.offsetHeight - rows.offsetTop - rows.clientHeight + 24;
     },
-    finish({ job, mark, word, note, rows, paid, best, was }, next, far) {
+    finish({ job, mark, word, note, rows, paid, best, was, tells }, next, far) {
       showing = null;
       open = true;
       going = false;
@@ -355,7 +367,7 @@ export function makeCards(asks: CardsAsks): Cards {
       // (The red one is what there is to do now: the next job, or this one once more if there is much left to be had from it.)
       const red = mark < 2 ? 'next' : 'again';
       const buttons = `<button class="${red === 'again' ? 'main' : 'plain'}" data-do="take">Again</button><button class="${red === 'next' ? 'main' : 'plain'}" data-do="next" data-with="${next.name}">Next</button>`;
-      sheet.innerHTML = `<div class="paper end"><div class="words"><div class="top">${sigil(job.kind)}<span>${job.title}</span></div><div class="word">${word}${pips(3 - mark)}</div><div class="note">${note}</div><div class="sum">${rows.map(([what, how]) => `<span>${what}</span><span>${how}</span>`).join('')}<span class="all">Paid${more}</span><span class="all">${yen(paid)}</span></div><p class="on">Next, ${far} from here: <b>${next.title}</b>, ${yen(most(next))}</p></div><div class="do"><button class="plain" data-do="shut">Drive on</button>${buttons}</div></div>`;
+      sheet.innerHTML = `<div class="paper end"><div class="words"><div class="top">${sigil(job.kind)}<span>${job.title}</span></div><div class="word">${word}${pips(3 - mark)}</div><div class="note">${note}</div><div class="sum">${rows.map(([what, how]) => `<span>${what}</span><span>${how}</span>`).join('')}<span class="all">Paid${more}</span><span class="all">${yen(paid)}</span></div>${tells.map((each) => `<p class="tells">${each}</p>`).join('')}<p class="on">Next, ${far} from here: <b>${next.title}</b>, ${yen(most(next))}</p></div><div class="do"><button class="plain" data-do="shut">Drive on</button>${buttons}</div></div>`;
       seen();
     },
     shut,
@@ -398,15 +410,21 @@ export function makeCards(asks: CardsAsks): Cards {
       seen();
     },
     news(text, good = false, seconds = NEWS) {
-      news.textContent = text;
-      news.classList.toggle('good', good);
-      news.classList.add('on');
+      passing = text;
+      isGood = good;
       since = seconds;
+      write();
+    },
+    stands(text) {
+      if (text === stood) return;
+      stood = text;
+      write();
     },
     hush() {
       since = named = 0;
       waits = false;
-      news.classList.remove('on');
+      stood = '';
+      write();
       place.classList.remove('on');
     },
     place(title, under) {
@@ -416,9 +434,9 @@ export function makeCards(asks: CardsAsks): Cards {
       waits = true;
     },
     update(dt) {
-      if (waits && !news.classList.contains('on')) (waits = false), (named = NAMED), place.classList.add('on');
-      if (named > 0 && (named -= dt) <= 0) place.classList.remove('on');
-      if (since > 0 && (since -= dt) <= 0) news.classList.remove('on');
+      if (waits && since <= 0) (waits = false), (named = NAMED), place.classList.add('on'), write();
+      if (named > 0 && (named -= dt) <= 0) place.classList.remove('on'), write();
+      if (since > 0 && (since -= dt) <= 0) write();
       if (offered > 0 && (offered -= dt) <= 0) seen();
       desk.waits = !!showing;
     },
