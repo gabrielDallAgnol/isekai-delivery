@@ -74,6 +74,8 @@ const SPARE = { light: 3, full: 4 };
  * first time then. (Whoever turns round at once has it made as it comes round to the front.)
  */
 const AT_FIRST = 1.5;
+/** On a phone the sun's shadows are seen so far round the car, metres. */
+const SHADES = 34;
 /** Whoever is put back on the road from nearer than this, metres, still has round him what stood there. */
 const FEW_STEPS = 60;
 /** How far the camera sees: to the last of the mountains from the far corner of the map. */
@@ -169,7 +171,7 @@ export async function openValley(asks: ValleyWants) {
   scene.fog = fog;
   // (The sky and the far mountains are drawn after the ground, which hides most of them, and before the water.)
   const sky = addSky(scene, 1.5);
-  const daylight = addDaylight(scene, light ? 34 : drawn().shade.reach, light ? 1024 : drawn().shade.side);
+  const daylight = addDaylight(scene, light ? SHADES : drawn().shade.reach, light ? 1024 : drawn().shade.side);
   /** The sun's shadows where they are wanted: round the car, and on a computer further out before it than behind. */
   const shades = () => {
     if (light) return daylight.follow(drive.x, drive.z, drive.y);
@@ -263,6 +265,8 @@ export async function openValley(asks: ValleyWants) {
     camera.getWorldDirection(way);
     const long = Math.hypot(way.x, way.z) || 1;
     Object.assign(eye, { x: camera.position.x, y: camera.position.y, z: camera.position.z, dx: way.x / long, dz: way.z / long, speed: Math.abs(drive.speed) });
+    const { reach, ahead } = light ? { reach: SHADES, ahead: 0 } : drawn().shade;
+    Object.assign((eye.shades ??= { x: 0, y: 0, z: 0, reach }), { x: drive.x + eye.dx * ahead, y: drive.y, z: drive.z + eye.dz * ahead, reach });
   };
   /** What a lookout shows, if the car is at one and faces it: whoever stops there is shown it. (Not all the way up to a summit, or the lake at its foot would be lost. And hardly down: the ground under a rock that stands in the sea is the sea's bed, and whoever looks there does not see the rock.) */
   const sights = VIEWS.map((view) => {

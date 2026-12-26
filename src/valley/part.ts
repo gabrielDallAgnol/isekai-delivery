@@ -25,6 +25,8 @@ export interface ValleyEye {
   camera: THREE.PerspectiveCamera;
   /** Whether a row of houses near the eye stands before all of a box. Not there before the houses' own things are, which know it. */
   hides?: (box: THREE.Box3) => boolean;
+  /** The middle of the ground that has the sun's shadows, and how far they reach from it to every side as the sun sees it, metres (look/daylight.ts). */
+  shades?: { x: number; y: number; z: number; reach: number };
   /** Metres a second the car is going, for looking further ahead when it goes fast. */
   speed: number;
   /**
