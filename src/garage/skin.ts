@@ -258,18 +258,34 @@ const PIECES: Record<Piece, { draw: () => HTMLCanvasElement; cut: [number, numbe
   },
 };
 
-let laidOut = false;
+let laidOut: Promise<void> | null = null;
 /** Put them where the page's style can use them: `class="sk-red"`, or `var(--sk-paper)`. Once: whoever is first with the painted ones does it. */
-export function layOutSkin(painted: Map<string, HTMLCanvasElement>): void {
-  if (laidOut) return;
-  laidOut = true;
+export const layOutSkin = (painted: Map<string, HTMLCanvasElement>): Promise<void> => (laidOut ??= laying(painted));
+/**
+ * A canvas as a file the style can name, packed beside the page. (All of them packed on the page, as addresses that hold the
+ * whole picture, were the longest piece of work before the garage was seen.) It is unpacked once before it is used, so that
+ * no plate comes up empty for a moment.
+ */
+async function fileOf(canvas: HTMLCanvasElement): Promise<string> {
+  try {
+    const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/webp', 0.9));
+    const url = URL.createObjectURL(blob!);
+    await Object.assign(new Image(), { src: url }).decode();
+    return url;
+  } catch {
+    // (A host may forbid such addresses.)
+    return canvas.toDataURL('image/webp', 0.9);
+  }
+}
+async function laying(painted: Map<string, HTMLCanvasElement>): Promise<void> {
   const css = [
     ['"Dela Gothic One"', 400, dela], ['"Zen Maru Gothic"', 500, zen], ['"Zen Maru Gothic"', 900, zenBlack],
   ].map(([name, weight, url]) => `@font-face { font-family:${name}; font-weight:${weight}; font-display:block; src:url(${url}) format("woff2"); }`);
   const names: string[] = [];
-  for (const [name, { draw, cut, at }] of Object.entries(PIECES)) {
+  const urls = await Promise.all(Object.entries(PIECES).map(([name, { draw }]) => fileOf(painted.get(name) ?? draw())));
+  for (const [i, [name, { cut, at }]] of Object.entries(PIECES).entries()) {
     const given = painted.get(name);
-    const url = (given ?? draw()).toDataURL('image/webp', 0.9);
+    const url = urls[i];
     names.push(`--sk-${name}:url(${url});`);
     // (A painted one has its bolts in its outer fifth, whatever its shape.)
     const [down, across] = given ? [typeof at[0] === 'string' ? 0.5 : 0.24, 0.135] : cut;

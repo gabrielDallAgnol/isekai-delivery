@@ -183,7 +183,7 @@ export interface CutSent {
  * have one of them are waited for, and the shop's others come while he looks round (`rest`). `framed` is told of the page's
  * own plates as soon as they are there, which is long before the room is; `canvas`: the room is wanted as a canvas.
  */
-export async function loadArt(given: Partial<Record<Slot, HTMLCanvasElement>> = {}, wanted: ReadonlySet<string> | null = null, { framed, canvas = false }: { framed?(frames: Art['frames']): void; canvas?: boolean } = {}): Promise<Art> {
+export async function loadArt(given: Partial<Record<Slot, HTMLCanvasElement>> = {}, wanted: ReadonlySet<string> | null = null, { framed, canvas = false }: { framed?(frames: Art['frames']): void | Promise<void>; canvas?: boolean } = {}): Promise<Art> {
   const at = import.meta.env.BASE_URL;
   const says = {} as Art['says'];
   const cut = async <T extends string>(slot: SheetName, priority?: RequestPriority): Promise<Array<[T, HTMLCanvasElement]>> => {
@@ -215,9 +215,9 @@ export async function loadArt(given: Partial<Record<Slot, HTMLCanvasElement>> = 
         if (into === decor) known.add(name as DecorName);
       }
     });
-  const plates = cut('frames').then((pieces) => {
+  const plates = cut('frames').then(async (pieces) => {
     const frames = new Map(pieces);
-    framed?.(frames);
+    await framed?.(frames);
     return frames;
   });
   const [painted, parts, nitro, icons, frames, apps] = await Promise.all([given.room ? roomOn(given.room) : roomPainted(at, canvas), cut<KindName>('parts'), cut('nitro'), cut<IconName>('icons'), plates, cut('apps'), ...first.map((one) => bring(one))]);
