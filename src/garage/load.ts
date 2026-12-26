@@ -7,7 +7,8 @@ import { addInk, toonMaterial } from '../look/toon';
 export const LOAD_BACK = -0.33;
 /**
  * How high the roof is where a load stands on it, in the body's own metres: found by looking straight down on it, whatever
- * car this is. (Every face of the car is asked whether that place lies in it as seen from above. A line sent through all of
+ * car this is. What rides on it (RIDES) is no part of it: the garage's own crate is there when it is not seen, and the valley's
+ * loads stood on top of that, forty centimetres over the roof. (Every face of the car is asked whether that place lies in it as seen from above. A line sent through all of
  * it with three's own means took a phone nearly half a second before the garage was seen.)
  */
 export function roofHeight(body: THREE.Object3D): number {
@@ -17,7 +18,9 @@ export function roofHeight(body: THREE.Object3D): number {
   // (Beside the middle: a car of panels is two halves, and a line exactly down the seam falls through between them now and then.)
   const [x, z] = [0.04, LOAD_BACK];
   let high = -Infinity;
-  body.traverse((o) => {
+  const measure = (o: THREE.Object3D): void => {
+    if (o.userData[RIDES]) return;
+    o.children.forEach(measure);
     const { isMesh, geometry, userData } = o as THREE.Mesh;
     const at = isMesh && !userData.ink ? geometry.getAttribute('position') : null;
     if (!at) return;
@@ -44,7 +47,8 @@ export function roofHeight(body: THREE.Object3D): number {
       if (wb < 0 || wc < 0 || wb + wc > 1) continue;
       high = Math.max(high, ys[a] + (ys[b] - ys[a]) * wb + (ys[c] - ys[a]) * wc);
     }
-  });
+  };
+  measure(body);
   return high > 0 ? high : 1.2;
 }
 

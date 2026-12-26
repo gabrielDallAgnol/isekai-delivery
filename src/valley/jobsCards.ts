@@ -326,6 +326,11 @@ export function makeCards(asks: CardsAsks): Cards {
   let named = 0;
   /** (One thing is said at a time: a place's name waits until the news is gone.) */
   let waits = false;
+  const say = (what: Said, text: string) => {
+    if (said[what] === text) return;
+    parts[what].textContent = said[what] = text;
+    if (what === 'count' || what === 'left') find(`.${what}`).hidden = !text;
+  };
   return {
     get open() {
       return open;
@@ -358,6 +363,9 @@ export function makeCards(asks: CardsAsks): Cards {
       if (under === job && line.classList.contains('waits') === waits) return;
       under = job;
       offered = 0;
+      // (The clock and the count belong to the job that was under way, and go with it: beside a load that waits they would
+      // say that it is hurt already.)
+      if (!job || waits) say('count', ''), say('left', '');
       line.classList.toggle('waits', waits);
       if (job) {
         const [paper, disc] = SIGIL[job.kind];
@@ -370,11 +378,7 @@ export function makeCards(asks: CardsAsks): Cards {
       }
       seen();
     },
-    say(what, text) {
-      if (said[what] === text) return;
-      parts[what].textContent = said[what] = text;
-      if (what === 'count' || what === 'left') find(`.${what}`).hidden = !text;
-    },
+    say,
     got(marks, late, hurt) {
       const now = marks * 4 + Number(late) * 2 + Number(hurt);
       if (now === marked) return;

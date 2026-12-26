@@ -235,9 +235,6 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
     kite.land();
     mark(null);
     cards.line(false);
-    // (The last one's clock and count go with it.)
-    cards.say('count', '');
-    cards.say('left', '');
   };
   const begin = (name: ValleyJobName) => {
     leave();
@@ -416,7 +413,8 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
   /** One that is wanted: its load is fetched where it waits. `on`: from here, and not out of the garage. */
   const fetch = (name: ValleyJobName | null, on = false) => {
     leave();
-    refused = null;
+    // (He drives on: the door he has just been at is not looked at any more.)
+    refused = looked = null;
     wanted = name && valleyJob(name)!;
     if (!wanted) return;
     evening(wanted.hour !== 'day');
@@ -573,7 +571,6 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
     begin,
     giveUp,
     fetch(name) {
-      looked = null;
       fetch(name && valleyJob(name) ? (name as ValleyJobName) : null);
       last = null;
     },

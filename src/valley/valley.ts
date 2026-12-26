@@ -606,7 +606,8 @@ export async function openValley(asks: ValleyWants) {
     }
     if (dt > 0 && turnTo(season, dt / 4)) hours.set(hour * hour * (3 - 2 * hour));
     wallsNear();
-    chase.glance = jobs.look ?? (Math.abs(drive.speed) < 1.5 ? worthALook() : null);
+    // (Only while the car stands: whoever drives looks where he drives.)
+    chase.glance = Math.abs(drive.speed) < 1.5 ? (jobs.look ?? worthALook()) : null;
     chase.update(dt);
     fog.near = AIR_FROM;
     look();
