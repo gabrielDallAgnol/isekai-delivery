@@ -10,6 +10,7 @@ import { gateSites, landmarkSites, offRoad, type Lookout, type Mouth, type Site 
 import { drawRuns, type Run } from './landmarksRuns';
 import { hide, lookout, mouth } from './landmarksSmall';
 import { farLamps, templeThings } from './landmarksTemples';
+import { watersOf } from './landmarksPaint';
 import { bankWall, wallGate, whiteWall } from './landmarksWalls';
 import { paced, type Work as Slow } from './paceWork';
 import type { ValleyAsks, ValleyEye, ValleyPart } from './part';
@@ -66,6 +67,7 @@ interface Group {
 export async function makeLandmarks({ land, light, obstacles, pace }: ValleyAsks): Promise<ValleyPart> {
   const object = new THREE.Group();
   object.name = 'Landmarks';
+  watersOf(land);
   const material = kitMaterial(0, !light);
   const ground = land.height;
   const groups: Group[] = [];

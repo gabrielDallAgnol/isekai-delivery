@@ -1,4 +1,4 @@
-import { C, chance, Kit, type Paint, type Point, type RoofPaints } from './landmarksKit';
+import { C, chance, Kit, paint, TURF, type Paint, type Point, type RoofPaints } from './landmarksKit';
 import type { ValleyLand } from './valleyLand';
 
 /**
@@ -122,6 +122,10 @@ export function wallGate(k: Kit, half: number, open: boolean): void {
   k.gable({ w: w + 2, d: 2.6, y: 6.5, rise: 1.9, sag: 0.35, curl: 0.35, cols: 6 }, TILED, C.ivory);
 }
 
+/** The stones of the bank came from more than one quarry. And the grass on top of them. */
+const STONES = [C.stonePale, C.stonePale, C.stone, paint(0xa8987f, C.stone[3]), paint(0x8b9088, C.stone[3])];
+const BANK = paint(0x6f8748, TURF);
+
 /** A length of the stone that holds the castle's bank up over the outer moat: `at(i, r)` is a place on a ring round the keep. It lies in front of the earth, and leaves room under a bridge. */
 export function bankWall(k: Kit, land: ValleyLand, at: (i: number, r: number) => [number, number], i: number): void {
   const TOP = 267.2;
@@ -145,11 +149,12 @@ export function bankWall(k: Kit, land: ValleyLand, at: (i: number, r: number) =>
   for (let c = 0; c < COLS; c++) {
     for (let row = 0; row < ROWS; row++) {
       const [l, r] = [joint(c, row), joint(c + 1, row)];
-      k.quad(place(l, row), place(r, row), place(r, row + 1), place(l, row + 1), C.stonePale, 0.8 + 0.32 * chance(i * 7 + c, row, 4));
+      k.quad(place(l, row), place(r, row), place(r, row + 1), place(l, row + 1), STONES[Math.floor(chance(c, i * 5 + row, 2) * STONES.length)], 0.74 + 0.36 * chance(i * 7 + c, row, 4));
     }
     // The strip of earth between it and the wall.
     const [p, q] = [place(c, ROWS), place(c + 1, ROWS)];
     const [a, b] = [at(i + c / COLS, 261.4), at(i + (c + 1) / COLS, 261.4)];
-    k.quad(p, q, [b[0], q[1] + 0.05, b[1]], [a[0], p[1] + 0.05, a[1]], C.moss);
+    // (Without ink: a lawn has no joints.)
+    k.plain(() => k.quad(p, q, [b[0], q[1] + 0.05, b[1]], [a[0], p[1] + 0.05, a[1]], BANK));
   }
 }

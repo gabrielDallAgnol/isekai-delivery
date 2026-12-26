@@ -4,6 +4,7 @@ import { SEASON_GROUND, SNOW } from '../look/season';
 import { toonMaterial } from '../look/toon';
 import type { Block, Post } from '../car/labDrive';
 import { atOnce, type Work } from './paceWork';
+import { DECK, DECKED, PAINT_PARS, paintUniforms, STONED, WETTED } from './landmarksPaint';
 import type { Obstacles } from './part';
 import { LIT_PAPER } from '../town/lights';
 
@@ -68,6 +69,9 @@ export const C = {
   timberPale: paint(0x8d7354, TIMBER),
   plank: paint(0x8d7860, TIMBER),
   plankOld: paint(0x7f7363, TIMBER),
+  /** The same on a bridge, where wheels go over it (landmarksPaint.ts). */
+  deck: paint(0x97806a, DECK),
+  deckOld: paint(0x867867, DECK),
   earth: paint(0xb29a74, 0.88),
   /** Where wheels have gone over it. */
   rut: paint(0x9c8562, 0.94),
@@ -751,7 +755,7 @@ const DRAWN = /* glsl */ `
     // Dots of the picture from one side of the face to the other, and metres to each dot.
     vec2 drawnDots = 1.0 / drawnStep;
     vec2 drawnSize = vFace.zw * 25.5;
-    if (vColor.a > 0.988 && vColor.a < 0.9942) {
+    ${STONED}${DECKED}if (vColor.a > 0.988 && vColor.a < 0.9942) {
       vec2 drawnCount = max(vec2(1.0), floor(drawnSize / vec2(0.46, 0.44) + 0.5));
       vec2 drawnAt = fract(vFace.xy * drawnCount);
       vec2 drawnSee = smoothstep(vec2(2.0, 4.0), vec2(5.0, 10.0), drawnDots / drawnCount);
@@ -824,6 +828,8 @@ const DRAWN = /* glsl */ `
       float drawnTurn = abs(dot(normalize(vNormal), normalize(vViewPosition)));
       drawnInk = max(drawnInk, 1.0 - smoothstep(0.16, 0.26, drawnTurn));
     }
+    // (Planks are told from each other by their tones and the dark between them: in black ink a bridge was a ladder.)
+    if (vColor.a > 0.978 && vColor.a < 0.9824) drawnInk *= 0.35;
     drawnInk *= 0.82 * (1.0 - smoothstep(70.0, 150.0, drawnFar));
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012, 0.009, 0.009), drawnInk);
   }
@@ -927,7 +933,7 @@ export function kitMaterial(beyond = 0, fine = false): THREE.MeshToonMaterial {
   const toon = mat.onBeforeCompile;
   mat.onBeforeCompile = (shader, renderer) => {
     toon.call(mat, shader, renderer);
-    shader.uniforms.uFlow = flow;
+    Object.assign(shader.uniforms, { uFlow: flow }, paintUniforms);
     // (The sky as the still water has it. Its other numbers every material knows already.)
     for (const name of ['uSkyHigh', 'uCloud', 'uCloudLit', 'uSkyTime'] as const) shader.uniforms[name] = skyUniforms[name];
     shader.vertexShader = shader.vertexShader
@@ -935,8 +941,8 @@ export function kitMaterial(beyond = 0, fine = false): THREE.MeshToonMaterial {
     // (How fast a face goes by from dot to dot is asked for every dot, or a phone may answer nonsense.)
     const step = '\n#ifdef USE_FOG\n  float drawnFar = length(vAirWay);\n  vec2 drawnStep = max(fwidth(vFace.xy), vec2(1e-5));\n  float drawnInk = 0.0;\n#endif';
     shader.fragmentShader = shader.fragmentShader
-      .replace('void main() {', `uniform float uFlow;\nuniform vec3 uSkyHigh;\nuniform vec3 uCloud;\nuniform vec3 uCloudLit;\nuniform float uSkyTime;\nvarying vec4 vFace;\nvarying float vInked;\n${SEASON_GROUND}\nvoid main() {${step}${beyond ? `\n#ifdef USE_FOG\n  if (length(vAirWay) < ${beyond.toFixed(1)}) discard;\n#endif` : ''}`)
-      .replace('#include <color_fragment>', '#include <color_fragment>\nif (vColor.a > 0.65 && vColor.a < 0.85) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.33, 0.056, 0.018) * (0.55 + 3.0 * vColor.g), uSeason.z);\nif (vColor.a > 0.65 && vColor.a < 0.72) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.22, 0.15), uSeason.w);' + GRASSED + EARTH + DRAWN)
+      .replace('void main() {', `${PAINT_PARS}uniform float uFlow;\nuniform vec3 uSkyHigh;\nuniform vec3 uCloud;\nuniform vec3 uCloudLit;\nuniform float uSkyTime;\nvarying vec4 vFace;\nvarying float vInked;\n${SEASON_GROUND}\nvoid main() {${step}${beyond ? `\n#ifdef USE_FOG\n  if (length(vAirWay) < ${beyond.toFixed(1)}) discard;\n#endif` : ''}`)
+      .replace('#include <color_fragment>', '#include <color_fragment>\nif (vColor.a > 0.65 && vColor.a < 0.85) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.33, 0.056, 0.018) * (0.55 + 3.0 * vColor.g), uSeason.z);\nif (vColor.a > 0.65 && vColor.a < 0.72) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.22, 0.15), uSeason.w);' + GRASSED + EARTH + DRAWN + WETTED)
       // Lifted a little by its own colour, as the houses are: dark timber in the shade is still timber.
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif (vColor.a > 0.33 && vColor.a < 0.42) diffuseColor.rgb = vColor.rgb;' + WHEELED + 'totalEmissiveRadiance += diffuseColor.rgb * LIFT * (1.0 - 0.7 * uNight);'.replace('LIFT', LIFT.toFixed(2)))
       .replace(`diffuseColor.rgb, ${SNOW}, uSnows`, `diffuseColor.rgb, ${SNOWED}, uSnows`)

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { SKY_PARS, skyUniforms } from '../look/sky';
+import { inCloth, REEDS } from '../look/dyes';
 import { inkMaterial, toonMaterial } from '../look/toon';
 import type { Steps } from '../steps';
 import { boards } from '../town/bays';
@@ -216,7 +217,7 @@ export class DressKit implements Maker {
     return this.token(`straw${tint}_${rim}_${lift}`, () => new THREE.Color(tint), () => ({ rim, lift, sheet: STRAW }));
   }
   cloth(colour: number): THREE.Material {
-    return this.token(`cloth${colour}`, () => new THREE.Color(colour).lerp(new THREE.Color(0xb7a48c), 0.28), () => ({ through: 1 }));
+    return this.token(`cloth${colour}`, () => (colour === REEDS ? new THREE.Color(colour) : inCloth(colour)), () => ({ through: colour === REEDS ? 0.4 : 1 }));
   }
   planks(): THREE.Material {
     return this.token('planks', () => new THREE.Color(0xffffff), () => ({ rim: 0.05, lift: 0.2, sheet: PLANKS }));
@@ -525,12 +526,23 @@ export class DressKit implements Maker {
         ...(come ? [['#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) >= vCome) discard;'] as [string, string]] : []),
         // (The picture is asked for even where it is not used: asked for only sometimes, it would come out coarse along the edges between.)
         ['#include <color_fragment>', `vec3 own = vPaint.rgb * mix(vec3(1.0), texture(uSheets, vec3(vSheet.xy, max(vSheet.z, 0.0))).rgb, step(-0.5, vSheet.z));
+          if (vHow.w > 0.2 && vHow.w < 0.5) {
+            // A blind: stalk beside stalk, each with its own tone, its dark side and here and there a knot, and wider bundles of lighter
+            // and darker ones where they can no longer be told apart.
+            float stalk = vSheet.x * 24.0;
+            float told = 1.0 - smoothstep(0.35, 0.9, fwidth(stalk));
+            float which = skyHash(vec2(floor(stalk), 3.0));
+            float round_ = fract(stalk);
+            own *= mix(vec3(0.80, 0.77, 0.72), vec3(1.10, 1.08, 1.02), skyNoise(vec2(vSheet.x * 5.0, 1.5)));
+            own *= 1.0 + told * (0.30 * (which - 0.5) - 0.42 * smoothstep(0.62, 0.95, round_) + 0.12 * smoothstep(0.5, 0.2, round_));
+            own *= 1.0 - 0.30 * told * step(0.93, fract(vSheet.y * 1.3 + which * 7.0));
+          }
           if (vHow.w > 0.5 && vSheet.z < -0.5) {
             // Cloth hangs in folds, slack ones that wander: only for as long as they can be told apart.
             float fold = vSheet.x * 13.0 + 0.9 * sin(vSheet.y * 1.7 + vSheet.x * 2.0);
             float seen = 1.0 - smoothstep(0.7, 1.8, fwidth(fold));
             float lies = 0.62 * sin(fold) + 0.38 * sin(fold * 2.3 + 1.0);
-            own *= mix(vec3(1.0), mix(vec3(0.52, 0.50, 0.62), vec3(1.14, 1.12, 1.08), 0.5 + 0.5 * lies), 0.85 * seen);
+            own *= mix(vec3(1.0), mix(vec3(0.56, 0.56, 0.60), vec3(1.12, 1.11, 1.08), 0.5 + 0.5 * lies), 0.85 * seen);
           }
           diffuseColor.rgb = own;`],
         ['#include <emissivemap_fragment>', 'totalEmissiveRadiance = own * vPaint.a;'],
