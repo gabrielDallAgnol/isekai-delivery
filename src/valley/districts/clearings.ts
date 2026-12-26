@@ -55,6 +55,8 @@ const SPRINGS: Clearing[] = [
   [783, -2263, 9, LOW], [799, -2264, 10, LOW], [815, -2264, 12, LOW], [832, -2264, 13, LOW], [870, -2262, 12, LOW],
   // Where the straight under the cliffs ends the wood steps back for the width of a meadow: one comes round the fire's foot into the light.
   [866, -2258, 22, LOW], [893, -2232, 22, LOW], [838, -2198, 18, LOW], [860, -2178, 22, LOW], [885, -2158, 20, LOW],
+  // No tree in the wall of rock on the way down from the lake.
+  ...Array.from({ length: 13 }, (_, i): Clearing => [-1590 + i * 10, -887 + Math.max(0, i - 4) * 1.3, 7.5]),
   // The long fall, its pagoda and the mountain over both, one behind the other from the road that comes up to them.
   // (The two before the last keep one cedar out of the water from the first hundred metres of the road.)
   [-1512, -606, 26, LOW], [-1502, -644, 24, LOW], [-1546, -640, 24, LOW], [-1504, -686, 28, LOW], [-1548, -700, 34, LOW], [-1502, -728, 26, LOW], [-1534, -760, 22, LOW], [-1472, -742, 16, LOW], [-1524, -664, 12, LOW], [-1482, -778, 20, LOW],

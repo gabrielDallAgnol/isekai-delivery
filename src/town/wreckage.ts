@@ -374,12 +374,12 @@ export function wreck(pieces: Pieces, part: Part, blow: Blow | null, dice: () =>
       break;
     }
     case 'snow': {
-      // Wet and heavy: it goes up in lumps, and most of them come down again close by.
+      // Wet and heavy: it goes up in lumps no larger than a fist or a head, and in a cloud.
       const [radius, high] = n;
-      burst(2, 3.4, 0.6, 5, 34, 0.25);
-      for (let k = 0; k < 9; k++) {
+      burst(2, 3.4, 0.6, 9, 34, 0.25);
+      for (let k = 0; k < 16; k++) {
         const a = chance() * Math.PI * 2;
-        const big = 0.18 + 0.34 * chance() * high;
+        const big = 0.09 + 0.17 * chance() ** 2 * high;
         fling(LUMP, PLASTER, PLASTER, Math.sin(a) * radius * 0.6 * chance(), high * (0.2 + 0.6 * chance()), Math.cos(a) * radius * 0.5 * chance(), big * 1.3, big, big);
       }
       break;

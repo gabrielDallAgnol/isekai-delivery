@@ -1,6 +1,6 @@
 import { C, chance, Kit, paint, type Paint, type Point } from './landmarksKit';
 import { BARK, patch, whiteWall } from './landmarksWalls';
-import { CEDARS, CUTTING, type Site } from './landmarksSites';
+import { CEDARS, CUTTING, ROCK_WALL, type Site } from './landmarksSites';
 import type { ValleyLand, ValleyRoad } from './valleyLand';
 
 /**
@@ -213,6 +213,32 @@ export function* snowCutting(k: Kit, _far: boolean, _site: Site, land: ValleyLan
       k.stopBox(mx - (ez / long) * off, mz + (ex / long) * off, long / 2 + 0.3, deep, Math.atan2(-ez, ex));
     }
     yield;
+  }
+}
+
+// ---- The rock.
+
+/** Grown, and not laid: the kit's own stone has the joints of a wall drawn on it. */
+const CLIFF = [paint(0x77706c), paint(0x868079), paint(0x67615f)];
+
+/**
+ * Where the road comes down from the lake, one bank for a hundred metres is bare rock, in upright slabs higher than the
+ * lower branches, close to the road: the wood on the other side stays, and the picture is no longer the same on both.
+ */
+export function* rockWall(k: Kit, _far: boolean, _site: Site, land: ValleyLand): Generator<void> {
+  const line = lineOf(land.roads.find((r) => r.name === ROCK_WALL.road)!, ROCK_WALL.from, ROCK_WALL.to, 6.2);
+  k.stand(0, 0, 0);
+  for (const [i, { x, z, y, dx, dz, s }] of line.entries()) {
+    // (It grows out of the bank at either end.)
+    const g = Math.min(1, 0.35 + 0.3 * Math.min(i, line.length - 1 - i));
+    for (const back of [0, 1]) {
+      const [wide, deep, high] = [4.4 + 1.6 * chance(s, back, 1), 3.4 + 0.8 * chance(s, back, 2), (back ? 10.5 : 6.4) * g * (0.6 + 0.75 * chance(s, back, 3))];
+      const off = ROCK_WALL.off + 3.8 + back * 4.4 + 0.9 * chance(s, back, 4);
+      const [px, pz] = [x - dz * off + dx * back * 3, z + dx * off + dz * back * 3];
+      k.within(px, y - 1.2, pz, Math.atan2(-dz, dx) + 0.3 * (chance(s, back, 5) - 0.5), () => k.rock(CLIFF[Math.floor(3 * chance(s, back, 6))], 0, 0, 0, wide, high + 1.2, deep, i * 2 + back, 7, 4, 0.36, chance(s, back, 7) < 0.3 ? C.moss : undefined));
+      if (!back) k.stopPost(px, pz, deep * 0.86);
+    }
+    if (i % 5 === 4) yield;
   }
 }
 
