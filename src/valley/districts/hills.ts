@@ -149,6 +149,15 @@ export function* layWestRoads(ground: StreetGround): Steps<void> {
   yield* reaches(ground, 'Upper Post Street', [[-60, -215, 1, aside(LOADING)], [-140, -215, -1, aside(ROLLED)], [-265, -215, 1, back(DYED, 2.2)], [-385, -215, -1, aside(LOADING)]]);
 }
 
+/**
+ * The valley ring between the end of the grass road and the row of lanterns, where the wood opens: the harvest is brought to the road
+ * from both sides, a load every forty metres, so that at speed one swings from side to side four times. Each ends short of the
+ * middle: whoever goes straight on is not stopped. It lies on the coast's ground, whose file asks for it.
+ */
+export function* layHarvest(ground: StreetGround): Steps<void> {
+  yield* reaches(ground, 'The valley ring', [[318, 1320, -1, back(STRAW, 2.8)], [357, 1331, 1, back(REAPED, 1.6)], [396, 1340, -1, back(REAPED_LOW, 1.6)], [435, 1346, 1, back(STRAW, 2.8)]]);
+}
+
 // ---- The passes.
 
 /** Where the six hairpins begin to turn, metres from the road's own beginning at the tea house. */
