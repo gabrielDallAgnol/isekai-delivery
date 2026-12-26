@@ -9,6 +9,7 @@
  * there now, which nobody meant: the button that opened the map would set a mark on it, and Close would open it again.
  * So a tap on the heels of another, in the same place but on another thing, is no tap.
  */
+/** By the clock of the taps themselves: on a page that is busy opening the paper both are only heard afterwards. */
 const HEELS = 400;
 /** Pixels between two taps of one hurried thumb. */
 const SAME_PLACE = 30;

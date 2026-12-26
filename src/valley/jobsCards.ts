@@ -132,7 +132,7 @@ const CSS = `
 /* (How long the tail has been out, against how long it has to be: it fills the line's foot, and is lit when that is enough.) */
 #vj-line .held { position:absolute; left:0; bottom:0; width:100%; height:5px; background:#ffb547; transform:scaleX(0); transform-origin:0 0; } #vj-line .held.enough { background:#8fe07a; height:7px; }
 .vj #vj-again { display:none; min-height:44px; padding:2px 20px 5px; border-radius:10px; background:var(--red); color:#fff6e2; font:400 15px/1 var(--sign); pointer-events:auto; } .vj #vj-again.on { display:block; }
-#vj-news { padding:5px 13px 6px; border-radius:8px; background:rgba(26,18,14,.8); color:#fbeed3; font-weight:900; font-size:14px; line-height:1.25; opacity:0; transition:opacity .18s; max-width:min(330px,100%); width:max-content; text-align:center; box-sizing:border-box; } #vj-news.on { opacity:1; } #vj-news.good { background:#b5301f; color:#fff1d6; }
+#vj-news { padding:5px 13px 6px; border-radius:8px; background:rgba(26,18,14,.8); color:#fbeed3; font-weight:900; font-size:14px; line-height:1.25; opacity:0; transition:opacity .18s; max-width:min(330px,100%); width:max-content; text-align:center; box-sizing:border-box; } #vj-news.on { opacity:1; } .taught #vj-news { visibility:hidden; } #vj-news.good { background:#b5301f; color:#fff1d6; }
 /* (A place's name is no news: ink on the air, with no box round it.) */
 #vj-place { display:flex; flex-direction:column; align-items:center; gap:1px; padding:3px 12px 5px; color:#fff6e2; text-align:center; text-shadow:0 0 3px #231a16,0 1px 2px #231a16,0 0 9px rgba(35,26,22,.75); opacity:0; transition:opacity .5s; } #vj-place.on { opacity:1; } #vj-place b { font:400 20px/1.15 var(--sign); } #vj-place span { font-weight:900; font-size:13px; } #vj-place:not(.on) { height:0; padding:0; }
 @media (min-width:1101px) and (min-height:561px) { #vj-hang { right:192px; left:192px; } }
@@ -414,7 +414,8 @@ export function makeCards(asks: CardsAsks): Cards {
     update(dt) {
       if (waits && !news.classList.contains('on')) (waits = false), (named = NAMED), place.classList.add('on');
       if (named > 0 && (named -= dt) <= 0) place.classList.remove('on');
-      if (since > 0 && (since -= dt) <= 0) news.classList.remove('on');
+      // (It is not seen while the page says how to drive in its place, and its time has not begun: valley.ts, `taught`.)
+      if (since > 0 && !asks.page.classList.contains('taught') && (since -= dt) <= 0) news.classList.remove('on');
       if (offered > 0 && (offered -= dt) <= 0) seen();
       desk.waits = !!showing;
     },

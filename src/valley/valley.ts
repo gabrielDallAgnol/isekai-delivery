@@ -93,6 +93,8 @@ const STEP = 1 / 120;
 const ARM = 14;
 /** How long the page says how to drive, seconds. */
 const HINT = 8;
+/** How far under the buttons the news about the job reaches, pixels: the job's line, and two lines of news. */
+const NEWS_UNDER = 100;
 /** Home: the car stands this near to the middle of the gate, and has been this far from it first, metres. */
 const HOME_WITHIN = 5;
 const LEFT_HOME = 26;
@@ -477,6 +479,11 @@ export async function openValley(asks: ValleyWants) {
   if (!wantsTouch()) Object.assign(hint.style, { left: '14px', top: 'auto', bottom: '14px', transform: 'none', textAlign: 'left', maxWidth: 'min(330px, 28vw)' });
   page.appendChild(hint);
   let hinted = 0;
+  // (On a low page, or with two rows of buttons, the news would stand in the same place, and neither could be read. Then it
+  // waits until this is gone: jobsCards.ts.)
+  const taught = () => page.classList.toggle('taught', !!hint && wantsTouch() && bar.getBoundingClientRect().bottom + NEWS_UNDER > hint.offsetTop);
+  labels.push(taught);
+  taught();
 
   // ---- Out of deep water, and back from the edge of the land. Shallows only slow the car. Where it would swim, or where
   // the land ends, the picture goes dark for a moment and it stands on the road again where it last was, facing the way
@@ -569,7 +576,7 @@ export async function openValley(asks: ValleyWants) {
     // (Behind the large map the valley waits: nothing moves there and nothing is drawn.)
     if (map.open) return map.update(dt);
     if (read.reset) back();
-    if (hint && (read.steer !== 0 || jobs.state().phase !== 'idle' || (hinted += dt) > HINT)) hint.remove(), (hint = null);
+    if (hint && (read.steer !== 0 || jobs.state().phase !== 'idle' || (hinted += dt) > HINT)) hint.remove(), (hint = null), taught();
     // (All steps of a frame are equally long. What was left over used to be a step by itself, and as short as chance had it:
     // the lip at a bridge's end, met in a ten-thousandth of a second, was a fall that broke half the load.)
     const steps = Math.max(1, Math.round(dt / STEP));
