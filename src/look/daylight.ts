@@ -35,7 +35,11 @@ function softShadows(): void {
     if (!old.includes('washEdge')) console.warn('daylight: the shadows keep three.js’s own edge');
     return;
   }
-  const washed = /* glsl */ `vec2 washEdge = shadowRadius / shadowMapSize;
+  // (A very soft shadow, as the garage's lamps throw, would come apart into four: it keeps three's own way, and has no rim.)
+  const washed = /* glsl */ `if ( shadowRadius > 2.0 ) {
+				${old.slice(a, b + to.length)}
+				} else {
+				vec2 washEdge = shadowRadius / shadowMapSize;
 				shadow = 0.25 * (
 					texture( shadowMap, vec3( shadowCoord.xy + vec2( -1.5, -0.5 ) * washEdge, shadowCoord.z ) ) +
 					texture( shadowMap, vec3( shadowCoord.xy + vec2( -0.5, 1.5 ) * washEdge, shadowCoord.z ) ) +
@@ -43,7 +47,8 @@ function softShadows(): void {
 					texture( shadowMap, vec3( shadowCoord.xy + vec2( 1.5, 0.5 ) * washEdge, shadowCoord.z ) )
 				);
 				vec2 washRim = abs( shadowCoord.xy - 0.5 );
-				shadow = mix( shadow, 1.0, smoothstep( 0.27, 0.49, max( washRim.x, washRim.y ) ) );`;
+				shadow = mix( shadow, 1.0, smoothstep( 0.27, 0.49, max( washRim.x, washRim.y ) ) );
+				}`;
   chunks.shadowmap_pars_fragment = old.slice(0, a) + washed + old.slice(b + to.length);
 }
 
