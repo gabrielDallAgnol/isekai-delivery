@@ -22,9 +22,13 @@ export const WIDE = 5;
 /** Half the width of the ground in the picture, metres; its side in dots. */
 const REACH = 190;
 const SIDE = 2048;
-/** The eye may go this far before it is drawn again, metres; and the sun may turn this far, as a cosine. */
+/**
+ * The eye may go this far before it is drawn again, metres. And the sun may turn this far, as a cosine: a degree and a half
+ * while it is on its way (in the four seconds in which the evening comes it would be drawn in every second frame), next to nothing once it stands.
+ */
 const STRAYS = 22;
-const TURNS = 0.99995;
+const TURNS = 0.99966;
+const STANDS = 0.9999999;
 /** From how far off the shadows grow faint and where they end: shares of its reach. (Both hold wherever the eye has strayed to.) */
 const FADES = [0.6, 0.86];
 /** The rim of the fine shadows' ground, over which they pass into the wide ones: shares of its half width. */
@@ -111,6 +115,7 @@ export function addWideShade(scene: THREE.Scene): WideShade {
   const step = (REACH * 2) / SIDE;
   const way = new THREE.Vector3();
   const drawnWay = new THREE.Vector3();
+  const lastWay = new THREE.Vector3();
   const drawnAt = new THREE.Vector3(1e6, 0, 0);
   const across = new THREE.Vector3();
   const up = new THREE.Vector3();
@@ -121,7 +126,9 @@ export function addWideShade(scene: THREE.Scene): WideShade {
     follow(x, y, z, sun) {
       way.subVectors(sun.position, sun.target.position).normalize();
       at.set(x, y, z);
-      if (stale || way.dot(drawnWay) < TURNS || at.distanceToSquared(drawnAt) > STRAYS * STRAYS) {
+      const turned = way.dot(drawnWay) < (way.dot(lastWay) < STANDS ? TURNS : STANDS);
+      lastWay.copy(way);
+      if (stale || turned || at.distanceToSquared(drawnAt) > STRAYS * STRAYS) {
         stale = false;
         drawnWay.copy(way);
         // The picture's own two axes, as the sun's fine one has them: it moves by whole dots along them.

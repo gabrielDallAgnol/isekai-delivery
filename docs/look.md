@@ -28,6 +28,21 @@ Six work at the same time. What one changes in another's file is told, not done.
 | Houses and things in the streets | `src/valley/{housesShape,housesAtlas,dressHouses*,landmarks*}.ts` |
 | The car | `src/car/{looks,roadCar}.ts`, dust, light under and behind it |
 
+## Nothing changes before the eye
+
+At speed one saw shadows begin ahead of the car and trees change their shape. What was found, and what is done instead:
+
+| What was seen | Now |
+|---|---|
+| All shadows ended 34 m from the car, in a line that ran ahead of it over the road | A second, wide and coarse picture of the shadows of all that is large and stands still (`src/look/wideShade.ts`): 190 m to each side, drawn again only when the car has gone 22 m or the sun has turned. The fine shadows pass into it over ten metres |
+| A tree became a card from one frame to the next, 47 to 88 m off, and stands of trees grew and sank | The two share the picture's dots over some thirty metres (`src/valley/woodsSwap.ts`). Never seen through, and only the trees that are changing just now are drawn so |
+| A tree's shadow changed with it: under the evening sun up to 18% of the picture in one frame | A tree's shadow is its card's, turned to the sun, near and far |
+| Evening shadows went out while their tree was still there, behind the sun's eye | The sun's eye stands 170 m back (`BACK` in `src/look/daylight.ts`) |
+
+Whatever is large and throws a shadow says `mesh.layers.enable(WIDE)`. The fine shadows must not fade by themselves at their rim, or a bright ring lies between the two. There may be no third light with a shadow in the valley.
+
+`scripts/runs/valley_steady.js` finds such changes: the same camera, once with what was chosen for the frame before and once with what is chosen now. More than 0.3% of the picture in one step at 200 km/h is a change that is seen; there should be none.
+
 ## Rules
 
 - One light for all: by day the sun comes from the side of the valley the evening's comes from, about 38 degrees high; the light's part of the six holds the numbers.
