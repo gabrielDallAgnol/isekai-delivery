@@ -3,7 +3,7 @@ import { seasonNow, SNOW } from '../look/season';
 import { toonMaterial } from '../look/toon';
 import { RED_GARDENS } from './districts/shoreTrees';
 import { BENT, GRASSES, LIGHTEST, pictures, SHEET, STAND, STANDS, TURNED_AWAY } from './woodsCards';
-import { BARE, BROAD, BUSH, KINDS, TUFT, MAPLE, CHERRY, WILLOW, THIN, TREES, TREE_SIZE, type KindName } from './woodsKinds';
+import { BAMBOO, BARE, BROAD, BUSH, KINDS, TUFT, MAPLE, CHERRY, WILLOW, THIN, TREES, TREE_SIZE, type KindName } from './woodsKinds';
 
 /**
  * How the woods are painted: the materials of what stands near and of the cards further off, and the one table of
@@ -154,6 +154,8 @@ float woodsShade(vec3 at) {
 float woodsShade(vec3 at) { return 1.0; }
 #endif
 `;
+/** The place in the paint of a low sun (toon.ts) where it is told how much of that sun there is: ours stands in its own shade as well. */
+const LOW_SUN = 'float evLit = 1.0;';
 /** The sun's own light where that says so; the sky's stays. */
 const SHADED = '#include <lights_fragment_begin>\nreflectedLight.directDiffuse *= vShade;';
 
@@ -163,15 +165,16 @@ vec3 woodsWash(float light) { return mix(vec3(0.70, 0.90, 1.16), vec3(1.10, 1.05
 vec3 woodsSnow(vec3 on, float up, float light) { return mix(on, ${SNOW} * (0.62 + 0.42 * min(light, 1.2)), uSeason.w * smoothstep(0.24, 0.40, up + 0.30 * (light - 0.75))); }
 `;
 /**
- * By day a crown that stands between the eye and the sun lets some of it through where it is thin. (In the evening toon.ts
- * does it for whatever has a \`through\`.)
+ * A crown that stands between the eye and the sun lets some of it through where it is thin. (In the evening toon.ts adds a
+ * little to whatever has a \`through\`; that alone left the woods before a low sun black.)
  */
 const SHINES = /* glsl */ `
 {
   vec3 shSun = (viewMatrix * vec4(uSunWay, 0.0)).xyz;
   float shBack = smoothstep(-0.25, 0.75, dot(normalize(-vViewPosition), shSun));
   float shThin = woodsThin * smoothstep(0.55, -0.35, dot(normal, shSun));
-  outgoingLight += diffuseColor.rgb * vec3(1.25, 1.15, 0.45) * (shThin * (0.25 + 1.2 * shBack) * (1.0 - uGolden) * (1.0 - uNight) * (1.0 - 0.8 * uSeason.w));
+  // (In the evening it is gold, and only where one looks into the sun.)
+  outgoingLight += diffuseColor.rgb * mix(vec3(1.25, 1.15, 0.45), vec3(2.0, 0.95, 0.2), uGolden) * (shThin * (0.25 * (1.0 - uGolden) + 1.2 * shBack) * (1.0 - uNight) * (1.0 - 0.8 * uSeason.w));
 }
 #include <opaque_fragment>`;
 /** The plumes of the silver grass. */
@@ -299,7 +302,7 @@ vMapUv.x += floor(fract(woodsOwn(instanceMatrix[3].xz) * 57.3${turns ? ' + mid.x
         ${tree ? 'float woodsUp = dot(normal, viewMatrix[1].xyz) - 0.25 * (1.0 - vLeaf) + 0.7 * (1.0 - vLeaf) * (card.g - 0.5) * step(0.13, vMapUv.x);\n        diffuseColor.rgb = woodsSnow(diffuseColor.rgb, woodsUp, mix(1.0, woodsLight * vColor.r, vLeaf));' : ''}
         ${kind === BUSH ? 'diffuseColor.rgb = woodsSnow(diffuseColor.rgb, card.b * 2.0 - 1.0, woodsLight);' : ''}`
       );
-    if (shaded) shader.fragmentShader = swap(shader.fragmentShader, '#include <lights_fragment_begin>', SHADED);
+    if (shaded) shader.fragmentShader = swap(shader.fragmentShader, '#include <lights_fragment_begin>', SHADED).replace(LOW_SUN, 'float evLit = vShade;');
     shader.fragmentShader = swap(shader.fragmentShader, '#include <opaque_fragment>', SHINES.replace('woodsThin *', 'vShade * woodsThin *'));
   });
   return mat;
@@ -329,7 +332,7 @@ export function cardMaterial(sheet: THREE.Texture, one: boolean): THREE.MeshToon
       uniform vec3 uWoodsSwap;
       varying vec3 vTint;
       varying vec3 vBark;
-      varying float vOver;
+      varying float vOver, vFoot;
       ${TELLING}`
     );
     shader.vertexShader = swap(
@@ -344,6 +347,8 @@ export function cardMaterial(sheet: THREE.Texture, one: boolean): THREE.MeshToon
       // (Half of them are seen the other way round.)
       vOver = fract(cardOwn * 77.0) > 0.5 ? -1.0 : 1.0;
       vec2 cardUv = vec2(0.5 + vOver * position.x, position.y);
+      // (How far up a crown begins. A bamboo's leaves hang all the way down, and a willow's; and a bare tree, 2, has no shade.)
+      vFoot = cell == ${BARE}.0 || cell == 15.0 ? 2.0 : cardKind == ${WILLOW} || cardKind == ${BAMBOO} ? 1.0 : position.y;
       // (The sheet, from its foot: a third of it grasses and bushes, a third two rows of stands, and a third trees.)
       vMapUv = cell < 7.5 ? vec2((cell + cardUv.x) / 8.0, (2.0 + cardUv.y) / 3.0) : vec2((mod(cell - 8.0, 4.0) + cardUv.x) / 4.0, (cardUv.y + (cell < 11.5 ? 3.0 : 2.0)) / 6.0);`
     );
@@ -371,7 +376,7 @@ export function cardMaterial(sheet: THREE.Texture, one: boolean): THREE.MeshToon
       vec3 transformed = at.xyz + cardRight * position.x * cardBox.x * how.z + cardUp * position.y * cardBox.y;
       ${one ? 'transformed.xz += woodsWind(at.xz) * 0.0012 * cardBox.y * cardBox.y * position.y;' : ''}`
     );
-    shader.fragmentShader = swap(shader.fragmentShader, '#include <common>', '#include <common>\nvarying vec3 vTint;\nvarying vec3 vBark;\nvarying float vOver;');
+    shader.fragmentShader = swap(shader.fragmentShader, '#include <common>', '#include <common>\nvarying vec3 vTint;\nvarying vec3 vBark;\nvarying float vOver, vFoot;');
     shader.fragmentShader = swap(shader.fragmentShader, '#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n${WASH}`);
     shader.fragmentShader = swap(
       shader.fragmentShader,
@@ -382,7 +387,8 @@ export function cardMaterial(sheet: THREE.Texture, one: boolean): THREE.MeshToon
       float woodsLeafy = smoothstep(0.18, 0.36, card.g);
       diffuseColor.rgb = mix(vBark, vTint * woodsWash(woodsLight), woodsLeafy) * woodsLight;
       diffuseColor.rgb = woodsSnow(diffuseColor.rgb, card.b * 2.0 - 1.0, woodsLight);
-      float woodsThin = 0.35 * woodsLeafy;`
+      float cardSun = vFoot > 1.5 ? 0.62 : mix(0.3, 1.0, woodsLeafy) * mix(0.25, 1.0, smoothstep(0.08, 0.3, vFoot));
+      float woodsThin = 0.35 * woodsLeafy * cardSun;`
     );
     shader.fragmentShader = swap(
       shader.fragmentShader,
@@ -394,6 +400,8 @@ export function cardMaterial(sheet: THREE.Texture, one: boolean): THREE.MeshToon
       vec3 normal = normalize(cross(cardHigh, cardFront) * cardLooks.x + cardHigh * cardLooks.y + cardFront * sqrt(max(0.02, 1.0 - dot(cardLooks, cardLooks))));
       vec3 nonPerturbedNormal = normal;`
     );
+    // (A trunk stands in the shade of its own crown, and so does what grows about its foot.)
+    shader.fragmentShader = swap(shader.fragmentShader, '#include <lights_fragment_begin>', '#include <lights_fragment_begin>\nreflectedLight.directDiffuse *= cardSun;').replace(LOW_SUN, 'float evLit = cardSun;');
     shader.fragmentShader = swap(shader.fragmentShader, '#include <opaque_fragment>', SHINES);
   });
   return mat;

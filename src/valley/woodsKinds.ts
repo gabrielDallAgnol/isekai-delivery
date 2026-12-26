@@ -101,7 +101,7 @@ class Shape {
   }
 
   /** One bough: its middle, how wide and high it is, which way the part of the crown looks that it belongs to, and how light it is at its top and foot. */
-  bough(mid: P, wide: number, high: number, way: P, name: BoughName, top: number, foot: number, turned = 0, back = false, leaf = 1): void {
+  bough(mid: P, wide: number, high: number, way: P, name: BoughName, top: number, foot: number, turned = 0, back = false, leaf = 1, hue: Rgb = [1, 1, 1]): void {
     const { x, y, wide: w, high: h } = BOUGH[name];
     const [x0, y0, x1, y1] = FILLS[name] ?? [0, 0, w, h];
     const long = Math.hypot(...way) || 1;
@@ -116,7 +116,7 @@ class Shape {
       const [a, b] = [((back ? 1 - across : across) - 0.5) * wide, (along - 0.5) * high];
       const [r, t] = [a * c - b * s, a * s + b * c];
       const [u, v] = [(x + across * w) / BOUGHS, (y + along * h) / BOUGHS];
-      return this.turning(mid, r, t, [mid[0] + right[0] * r + up[0] * t, mid[1] + right[1] * r + up[1] * t, mid[2] + right[2] * r + up[2] * t], n, grey(j > 0 ? top : foot), leaf, u, v);
+      return this.turning(mid, r, t, [mid[0] + right[0] * r + up[0] * t, mid[1] + right[1] * r + up[1] * t, mid[2] + right[2] * r + up[2] * t], n, dim(hue, j > 0 ? top : foot), leaf, u, v);
     });
     // (Seen the other way round, its corners go the other way about.)
     if (back) this.tri(k[1], k[0], k[3]), this.tri(k[0], k[2], k[3]);
@@ -251,7 +251,7 @@ function cedar(): THREE.BufferGeometry {
   s.ribbon([[0, -0.6, 0], [0, 0.35, 0], [0, 1.5, 0], [0, 8, 0]], [0.72, 0.53, 0.42, 0.3], [dim(CEDAR_BARK, 0.6), dim(CEDAR_BARK, 0.95), dim(CEDAR_BARK, 1.15), dim(CEDAR_BARK, 0.5)]);
   s.roots(0.44, CEDAR_BARK, 3, 0.75);
   s.heart([0, 6.2, 0], 1.75, 10.6, 0.46, 5, 1.6);
-  const storeys: Array<[number, number, number, number]> = [[4.9, 2.35, 6, 3.3], [6.5, 2.5, 7, 3.3], [8.2, 2.25, 7, 3.1], [9.9, 1.95, 6, 2.9], [11.6, 1.6, 6, 2.6], [13.2, 1.25, 5, 2.35], [14.7, 0.9, 4, 2.05], [16.1, 0.55, 3, 1.8], [17.6, 0.12, 2, 1.65]];
+  const storeys: Array<[number, number, number, number]> = [[4.9, 2.35, 6, 3.3], [6.5, 2.5, 6, 3.4], [8.2, 2.25, 6, 3.25], [9.9, 1.95, 6, 2.9], [11.6, 1.6, 5, 2.7], [13.2, 1.25, 5, 2.35], [14.7, 0.9, 4, 2.05], [16.1, 0.55, 3, 1.8], [17.6, 0.12, 2, 1.65]];
   storeys.forEach(([y, out, many, size], k) => {
     for (let i = 0; i < many; i++) {
       const own = (n: number) => chance(k, i, n + 11);
@@ -263,6 +263,8 @@ function cedar(): THREE.BufferGeometry {
       s.bough([c * r, y + 0.5 * (own(5) - 0.5), q * r], high * 0.98, high, [c, 0.42 + 0.05 * k, q], i % 2 ? 'cedarA' : 'cedarB', light * 0.8, light * 1.2, (own(6) - 0.5) * 0.2, own(7) > 0.5);
     }
   });
+  // (What grows in its shade about its foot: a cedar wood seen from the road is then no row of poles.)
+  for (const [x, z, size, at] of [[0.95, 0.5, 1.9, 0.55], [-0.85, 0.75, 1.6, 0.42], [-0.15, -1.05, 2.0, 0.6]]) s.bough([x, at, z], size * 1.3, size, [x * 0.6, 0.6, z * 0.6], x > 0 ? 'broadA' : 'broadB', 0.92, 0.4, 0, z > 0.6, 1, [1.55, 1.12, 0.62]);
   return s.done();
 }
 
@@ -282,10 +284,10 @@ function pine(): THREE.BufferGeometry {
       const top = i > 4;
       const a = ((i + 0.5 * own(1)) / (top ? 3 : 5)) * Math.PI * 2 + k;
       const r = wide * (top ? 0.24 : 0.62);
-      const at: P = [p[0] + Math.cos(a) * r, p[1] + high * (top ? 0.52 : 0.08 + 0.12 * own(2)), p[2] + Math.sin(a) * r];
+      const at: P = [p[0] + Math.cos(a) * r, p[1] + high * (top ? 0.62 : 0.06 + 0.24 * own(2)), p[2] + Math.sin(a) * r];
       const size = wide * (1.12 + 0.2 * own(3));
       const light = (top ? 1.12 : 0.9) * (0.93 + 0.03 * k) * (0.94 + 0.12 * own(4));
-      s.bough(at, size * 1.5, size * 0.78, [Math.cos(a) * (top ? 0.35 : 0.8) + (at[0] - crown[0]) * 0.12, 0.85, Math.sin(a) * (top ? 0.35 : 0.8) + (at[2] - crown[2]) * 0.12], 'pine', light * 1.2, light * 0.7, (own(5) - 0.5) * 0.16, own(6) > 0.5);
+      s.bough(at, size * 1.45, size * 0.98, [Math.cos(a) * (top ? 0.35 : 0.8) + (at[0] - crown[0]) * 0.12, 0.85, Math.sin(a) * (top ? 0.35 : 0.8) + (at[2] - crown[2]) * 0.12], 'pine', light * 1.2, light * 0.7, (own(5) - 0.5) * 0.16, own(6) > 0.5);
     }
   });
   return s.done();
