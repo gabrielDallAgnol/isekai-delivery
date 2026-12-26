@@ -203,7 +203,7 @@ const AGES: Age[] = (() => {
   return [
     row('shop', { wash: 0.6, eave: [0.55, 0.45], soil: [0.2, 0.5], posts }),
     row('plain', { wash: 0.75, eave: [0.55, 0.45], soil: [0.24, 0.55], posts }),
-    row('store', { wash: 0.85, eave: [0.34, 0.5], soil: [0.2, 0.3] }),
+    row('store', { wash: 0.62, eave: [0.34, 0.5], soil: [0.2, 0.3] }),
     row('nagaya', { wash: 0.75, eave: [0.45, 0.52], soil: [0.24, 0.55] }),
     row('lattice', { wash: 0.85, eave: [0.62, 0.48], soil: [0.12, 0.2], posts }),
     row('paper', { wash: 0.45, eave: [0.6, 0.52], posts }),

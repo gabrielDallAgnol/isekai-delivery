@@ -62,7 +62,7 @@ const step = (from: number, to: number, x: number) => {
 };
 
 /** Lines worked on in one go. */
-const LINES = 10;
+const LINES = 6;
 
 export function* aged(g: CanvasRenderingContext2D, scale: number, ages: Age[]): Steps<void> {
   for (const age of ages) {
