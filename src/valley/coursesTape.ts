@@ -92,7 +92,10 @@ export function unpacked(text: unknown): Tape | null {
       tape.slip[i] = view.getInt8(at + 6) / SLIP;
       tape.t[i] = t += view.getUint8(at + 7) / 100;
     }
-    return tape;
+    // (The end is read whenever it comes, and may be a hundredth of a second after the moment before it. Led through in a
+    // bow, two places so close in time are a leap: the one before the end is left out then.)
+    if (n < 3 || tape.t[n - 1] - tape.t[n - 2] > EVERY * 0.6) return tape;
+    return Object.fromEntries(Object.entries(tape).map(([name, list]: [string, Float32Array]) => ((list[n - 2] = list[n - 1]), [name, list.subarray(0, n - 1)]))) as unknown as Tape;
   } catch {
     return null;
   }
