@@ -8,6 +8,7 @@
  *   npm run bench -- parts         each part on its own, and what the best car loses without it
  *   npm run bench -- jobs          how long each job takes each driver in each car, and marks to set by it
  *   npm run bench -- handling      whether the car does what the hands asked: slides started, kept and ended, and corners, for every part and ECU preset
+ *   npm run bench -- courses       the valley's roads that are driven for their driving: each driver's time, what each slider's points come to, and the marks
  *   npm run bench -- roads         record the game's roads again, after moving a road, a building or a door (needs a browser)
  *   npm run bench -- page out.html the page as one file that opens anywhere
  *   ... drift                      in the drift handling and not the street one
@@ -16,6 +17,7 @@ import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 
 process.chdir(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'));
@@ -121,6 +123,28 @@ async function report() {
       table(['', ...FEELS.map((f) => f.name)], rows.map((r) => [r.title, ...FEELS.map((f) => cell(r, f))]));
       console.log(`\n${FEELS.map((f) => `  ${f.name.padEnd(8)} ${f.title}, ${f.unit}`).join('\n')}`);
     }
+    if (what === 'all' || what === 'courses') {
+      const { clocked, slide, slideBest, SLIDERS } = await load('courses');
+      const { allAt, plain } = await load('rig');
+      const { coursesOf } = await server.ssrLoadModule('/src/valley/coursesLine.ts');
+      const { markOf } = await server.ssrLoadModule('/src/valley/coursesRun.ts');
+      const { readValleyLand } = await server.ssrLoadModule('/src/valley/valleyLand.ts');
+      const land = readValleyLand(new Uint8Array(zlib.gunzipSync(Buffer.from(JSON.parse(fs.readFileSync('public/land/valley.json', 'utf8')).gz, 'base64'))));
+      const mark = (marks, figure, less) => ['gold', 'silver', 'bronze', 'none'][markOf(marks, figure, less)];
+      const builds = [['as found', plain()], ['every part at stage 1', { ...plain(), stages: allAt(1) }], ['every part at stage 3', { ...plain(), stages: allAt(3) }]].map(([name, build]) => [name, { ...build, easy }]);
+      for (const [name, build] of builds) {
+        title(`ROADS TO DRIVE WELL, ${name}: the clock, seconds, and the mark each driver earns (! touched the road's edge)`);
+        table(['', 'metres', 'marks', ...SKILLS.map((k) => k.name)], coursesOf(land).map((c) => [c.def.name, Math.round(c.to - c.from), c.def.clock.join(' / '), ...SKILLS.map((k) => {
+          const { seconds, clean } = clocked(build, c, k.name);
+          return `${seconds.toFixed(1)}${clean ? '' : '!'} ${mark(c.def.clock, seconds, true)}`;
+        })]));
+        title(`ROADS TO DRIVE WELL, ${name}: the slide, points; and somebody who swings her from side to side all the way`);
+        table(['', 'bends', 'marks', ...Object.keys(SLIDERS), 'weaves'], coursesOf(land).map((c) => [c.def.name, c.many, c.def.slide.join(' / '), ...Object.keys(SLIDERS).map((k) => {
+          const { points } = slideBest(build, c, k);
+          return `${Math.round(points)} ${mark(c.def.slide, points, false)}`;
+        }), Math.round(slide(build, c, 'good', 1, undefined, true).points)]));
+      }
+    }
     if (what === 'all' || what === 'jobs') {
       const rows = R.all(R.jobsReport('coupe', easy));
       title('JOBS: seconds, for each driver in the car as found, and in the best one');
@@ -140,7 +164,7 @@ async function report() {
 
 if (what === 'roads') await roads();
 else if (what === 'page') await page(where ?? 'scratch/bench.html');
-else if (['all', 'cars', 'parts', 'handling', 'jobs'].includes(what)) await report();
+else if (['all', 'cars', 'parts', 'handling', 'jobs', 'courses'].includes(what)) await report();
 else {
   console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').match(/\/\*\*([\s\S]*?)\*\//)[1].replace(/^ \* ?/gm, ''));
   process.exit(1);
