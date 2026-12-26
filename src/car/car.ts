@@ -47,8 +47,32 @@ type Lamps = { inner: number; outer: number; high: number; radius: number };
 const LAMPS: Lamps = { inner: 0.458, outer: 0.673, high: 0.766, radius: 0.066 };
 /** How hard the car is braking, 0 to 1: the tail lamps burn brighter for it, and by day they light for it alone. Set by whoever drives the car (car/lamps.ts). */
 export const carLights = { uBrake: { value: 0 } };
+/**
+ * The lamps of the car made of panels, with something in them: a bowl of dark red glass, light gathered at its foot, the
+ * bulb's own ring in the middle and a slip of sky on its shoulder. Lit, the bulb goes to amber and under the brake to
+ * white, and the glass round it burns.
+ */
+const drawnTail = ({ inner, outer, high, radius }: Lamps): string => /* glsl */ `
+  if (vBodyAt.z < -1.9) {
+    float tailOn = max(0.72 * uLamp, uBrake);
+    float tailSide = abs(vBodyAt.x) < ${((inner + outer) / 2).toFixed(4)} ? ${inner} : ${outer};
+    vec2 tailIn = vec2(vBodyAt.x - sign(vBodyAt.x) * tailSide, vBodyAt.y - ${high}) / ${radius};
+    float tailFar = length(tailIn);
+    float tailGlass = 1.0 - smoothstep(0.97, 1.0, tailFar);
+    float tailBulb = 1.0 - smoothstep(0.46, 0.50, tailFar);
+    float tailDay = mix(0.5, 1.0, carSun) * mix(1.0, 0.25, uNight);
+    vec3 tailSeen = mix(vec3(0.085, 0.002, 0.004), vec3(0.62, 0.022, 0.016), smoothstep(1.05, 0.15, length(tailIn - vec2(0.0, -0.62))));
+    tailSeen = mix(tailSeen, mix(vec3(0.30, 0.008, 0.008), vec3(0.95, 0.10, 0.05), smoothstep(0.3, -0.45, tailIn.y)), tailBulb) * tailDay;
+    vec2 tailSlip = vec2(tailIn.x * 0.8 + tailIn.y * 0.6, tailIn.y * 0.8 - tailIn.x * 0.6) - vec2(0.02, 0.70);
+    tailSeen += vec3(0.95, 0.80, 0.78) * tailDay * (1.0 - smoothstep(0.85, 1.1, length(tailSlip / vec2(0.34, 0.11)))) * 0.8;
+    vec3 tailLit = mix(vec3(0.80, 0.012, 0.006), vec3(1.55, 0.11, 0.03), smoothstep(1.0, 0.45, tailFar));
+    tailLit = mix(tailLit, mix(vec3(2.0, 0.62, 0.16), vec3(3.2, 2.3, 1.5), uBrake), 1.0 - smoothstep(0.18, 0.46, tailFar)) * (1.0 + 0.5 * uBrake);
+    outgoingLight = mix(outgoingLight, mix(tailSeen, tailLit, tailOn), tailGlass);
+    outgoingLight += (1.0 - tailGlass) * tailOn * (0.55 + 1.1 * uBrake) * vec3(0.42, 0.012, 0.0) * exp(-(tailFar - 1.0) * 1.1);
+  }
+  #include <opaque_fragment>`;
 /** `moved`: a kit may have moved its points, and where they were is told beside where they are. */
-function lightTail(material: THREE.Material, moved: boolean, LAMPS_: Lamps = LAMPS): void {
+function lightTail(material: THREE.Material, moved: boolean, LAMPS_: Lamps = LAMPS, drawn = false): void {
   const inner = material.onBeforeCompile;
   const key = material.customProgramCacheKey();
   material.onBeforeCompile = (shader, renderer) => {
@@ -57,7 +81,7 @@ function lightTail(material: THREE.Material, moved: boolean, LAMPS_: Lamps = LAM
     shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vBodyAt;${moved ? '\nattribute vec3 aRest;' : ''}`).replace('#include <begin_vertex>', `#include <begin_vertex>\nvBodyAt = ${moved ? 'aRest' : 'position'};`);
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBodyAt;\nuniform float uBrake;').replace(
       '#include <opaque_fragment>',
-      `float tailOn = max(uLamp, uBrake);
+      drawn ? drawnTail(LAMPS_) : `float tailOn = max(uLamp, uBrake);
       if (tailOn > 0.0 && vBodyAt.z < -1.6) {
         float tailFar = min(distance(vec2(abs(vBodyAt.x), vBodyAt.y), vec2(${LAMPS_.inner}, ${LAMPS_.high})), distance(vec2(abs(vBodyAt.x), vBodyAt.y), vec2(${LAMPS_.outer}, ${LAMPS_.high})));
         float tailLit = 1.0 - smoothstep(${LAMPS_.radius} * 0.82, ${LAMPS_.radius}, tailFar);
@@ -116,7 +140,7 @@ async function madeCar(): Promise<Car> {
   // (Cut a slot at a time: the page can still draw, and take in its pictures.)
   for (const _ of cutOwn()) await aMoment();
   const made = makeCoupe();
-  lightTail(made.whole.material as THREE.Material, false, LAMP);
+  lightTail(made.whole.material as THREE.Material, false, LAMP, true);
   const [root, body] = [new THREE.Group(), new THREE.Group()];
   body.name = 'body';
   body.add(made.whole, made.lamps);

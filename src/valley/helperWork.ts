@@ -8,7 +8,7 @@ import { Pace } from './pace';
 import { atOnce } from './paceWork';
 import { tableOf } from './table';
 import { reaches, top } from './terrain';
-import { groundPictures, tileSide } from './terrainMaps';
+import { earthSide, groundPictures, tileSide } from './terrainMaps';
 import { readLand, ValleyLand, type LandSent } from './valleyLand';
 import { paintingMap } from './valleyMap';
 import { kitToSend, valleyKit } from './wallKit';
@@ -90,10 +90,10 @@ function makers({ who, base, light, land: port }: HelperAsks): { [K in ValleyNam
     },
     ground: async () => {
       const land = await reading;
-      return { ...atOnce(groundPictures(land)), reaches: atOnce(reaches(land)), top: atOnce(top(land)) };
+      return { ...atOnce(groundPictures(land, atOnce(WoodsPlan.made(land, 0, undefined, (await wood()).tables)))), reaches: atOnce(reaches(land)), top: atOnce(top(land)) };
     },
     tiles: async () => {
-      const { turf, earth, mould } = atOnce(paintTiles(tileSide(light)));
+      const { turf, earth, mould } = atOnce(paintTiles(tileSide(light), earthSide(light)));
       return { turf: pixelsOf(turf.image as HTMLCanvasElement), earth: pixelsOf(earth.image as HTMLCanvasElement), mould: pixelsOf(mould.image as HTMLCanvasElement) };
     },
     woods: async () => (await wood()).tables,

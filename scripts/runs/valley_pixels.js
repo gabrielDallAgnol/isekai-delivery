@@ -1,5 +1,5 @@
 // PLAY_PORT=5613 npm run play -- "?valley&quality=low" size=844x390 run=scripts/runs/valley_pixels.js   What a frame asks of the graphics chip, at the ten heaviest places of the roads: calls and triangles of the picture and of the sun's shadow picture, and how many times each dot of the picture is painted, by what paints it.
-// &at=0,-463,0;1091,986,28 for places of your own (metres east, south, degrees); &when=day,dusk,winter for the hours; &shots takes each picture too (scratch/shots/pixels_1_day.jpg).
+// &at=0,-463,0;1091,986,28 for places of your own (metres east, south, degrees); &when=day,dusk,night,morning,winter for the hours; &shots takes each picture too (scratch/shots/pixels_1_day.jpg).
 // How it counts: every material is built once more so that it paints a number instead of a colour, added to what is there, with the depth of things as it is. A dot that something nearer hides already is not painted, and not counted. What is cut out of its picture (leaves, grass) is worked out where nothing of it is seen, too: "tried" counts those dots as well.
 g.manual = true;
 const asked = new URLSearchParams(location.search);
@@ -110,7 +110,7 @@ const round = (n, d = 2) => +n.toFixed(d);
 const looks = WHENS.flatMap((when) => PLACES.map((place, k) => ({ when, place, k })));
 const go = ({ when, place }) => {
   g.season(when === 'winter' ? 'winter' : when === 'autumn' ? 'autumn' : 'summer');
-  g.hour(when === 'dusk' ? 1 : 0);
+  g.hour({ dusk: 1, night: 2, morning: 3 }[when] ?? 0);
   g.place(...place);
   g.step(1 / 60, false);
 };

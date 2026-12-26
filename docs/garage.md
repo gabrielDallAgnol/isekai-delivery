@@ -90,7 +90,7 @@ The first three and the last were timed on a machine nearly quiet, the old build
 | To the road | 37.0 s | 27.5 s |
 | To the garage at 1.6 Mbit/s | 46.8 s | 22.5 s |
 
-Timed one after the other on a machine shared with others. Two more pairs, when it was busier, gave 23.4 and 12.4 s to the garage, and without the slowing 16.8 and 10.9 s. A second visit asks the host once for each file and gets none of them again. There is no service worker: it would save those questions, and the garage waits for the processor by then, not for them.
+Timed one after the other on a machine shared with others. Two more pairs, when it was busier, gave 23.4 and 12.4 s to the garage, and without the slowing 16.8 and 10.9 s. A second visit asks the host once for each file and gets none of them again. (Since 26 December there is a service worker, for playing without the net: [keep.md](keep.md).)
 
 **Shorter pieces, an earlier door, less to hold (26 December 2026, at night)**
 
@@ -128,6 +128,33 @@ Timed by turns on a nearly quiet machine, with no graphics chip: a real phone ha
 The seconds are longer than in the tables above because the machine was busier, so compare them only with each other. What is left before the door is mostly the chip making some thirty shaders ready, which is the processor's work here: a phone's own figure is still not known.
 
 **On the road**: the car driven over every road for 15 minutes of game time, 38 km, leaves nothing behind (memory, shapes, pictures and shaders stay where they were after the first minute). A dot of the picture is shaded 1.2 to 1.7 times, since what is near is drawn first. More than half of all shading is the ground's (`src/valley/terrainSkin.ts`): whoever wants a phone to work less begins there.
+
+### The day's board (26 December 2026)
+
+After the eleven there was no reason to drive. Now there are five deliveries more every day, the same five for everybody, and others tomorrow. They open one after another, after the fourth, fifth, seventh, ninth and eleventh delivery of any kind, and stand above the written ones on the computer and in the list on the road. Whoever has done all five is asked once more, if he likes: one more lies under the flat stone at the gate, and when that is done another, for as long as he cares to.
+
+**What one is made of.** A load with its words (`src/valley/boardLoads.ts`), one of the ways it goes, and the doors on that way with a line of their own (`src/valley/boardPlaces.ts`). A load is judged as the written ones are: whole, level, against the clock, sideways, or by what is brought down; and there is one new sort with **two doors**, where half of it is left at the first (stop in the ring, as anywhere), and it goes on to the second. A few have to go **past a place** first, under the thousand gates or round the headland. Some are for the evening. Four are **rare**, about one a week: they pay a third more, and three of them bring a season along for as long as they are on the roof, with everything that season does to the road.
+
+**The five for all five.** Doing the whole board brings one thing for the garage that is not his yet, up to ¥20,000 in the shop, named on the board beforehand; when he has all of those it is ¥15,000 (`src/garage/dayGift.ts`). Nothing counts days, nothing has to be done on two of them running, and a day that was left out has taken nothing away.
+
+**Nothing about a day is kept but what was done.** A delivery's name says all there is to know: `day:20813:plates:potter>steaminn`. So one that was on the roof at midnight is still there, counts for its own day, and is paid. A clock that is set back shows the earlier day as it was left. The results are kept with the others (`isekai-valley-jobs`); of more than sixty the oldest go, and only their number stays. One of the day's is paid in full once; done again it pays 15%, and what was done better.
+
+**The marks and the pay are measured.** `scripts/runs/valley_board.js` with `&measure` sends the bench's drivers down every way there is, on the page's own car, along the roads as the map shows them and round whatever stands in them. Against the clock the three marks are the quick, the ordinary and the careful one's, with the same few percent more as the written ones have. Whole and level have the usual shares, and a bell an eighth later than one who never goes over 60 and slows down for every crest. Sideways it is what the better of two sliders comes to, one who takes only the corners and one who swings her on the straights as well: never more than five, nor closer together than one in 230 m. What is to be brought down is two thirds of what the greediest of three did, since it is luck, too, what a cart takes with it. The pay is by the minute of the whole trip, out of the gate, to the load, to its door and home, by the ordinary driver.
+
+| The board in figures | |
+|---|---|
+| Loads, places, ways | 64, 58, 167; every way was driven for real, by the drivers of its sort |
+| Loads by how they are judged | 11 whole, 9 level, 12 against the clock, 11 sideways, 8 with two doors, 13 by what is brought down |
+| How long a way is | 0.5 to 3.2 km, half of them under 1.35 km; the rare one from the sea 5 km |
+| Pay for a minute of the whole trip | ¥8,900 to ¥9,800, a rare one a third more; the written ones by the table above ¥8,400 to ¥10,400 |
+| 365 days from 26 December 2026 | no place twice in a day or on two days running, no load twice in a week; 60 rare ones, 154 for the evening |
+| Where the 1,825 begin | post town and city 364, springs 308, samurai and moat 269, coast 267, harbour 253, hills 215, temples 149 |
+
+A way whose slides could not be had, or with too little in it to break, is not on the board: about thirty were tried and thrown out. Of 32 days running, one delivery each was driven again for real: every one gave all three marks to one of the drivers, and against the clock two to the ordinary one and one to the careful one.
+
+**The days are dealt beforehand**, for two years, after which they come round again (`src/valley/boardDays.ts`, written by `scripts/deal_board.mjs`): five different sorts out of six, from five of the seven districts, no place twice; no load again within a week, and none of yesterday's places; at most two evenings and one rare one.
+
+**To add to it**: a load, or a way of one, is some lines in `boardLoads.ts`; a door is one in `boardPlaces.ts`, with about where it is. Then `&measure&new`, `node scripts/deal_board.mjs what_it_said.txt`, and the run without switches, which says "All checks hold." or what is wrong: that every way can be driven and is as long as it was when it was measured, that the pay is in the band of the written ones, 365 days of dealing, the opening of the five, midnight, a clock set back, rubbish in what is kept. `&sample=5` drives some of the coming days for real. `scripts/runs/day_board.js` goes from the garage's list to the gift at home. After a road or a door has moved, or the car drives otherwise, it is measured again.
 
 ## Running it
 
@@ -263,7 +290,7 @@ Nine kinds, three stages each, from ¥3,000 to ¥58,000; the best of everything 
 | Brakes | Pads, discs, calipers | Stops shorter |
 | Suspension | Dampers, matched springs, coilovers | Flatter, and kinder to the load |
 | Differential | Tightened, plate, two-way | A slide that can go deeper, and a better pull out of the bend |
-| Steering | Bushes, quick rack, rally rack | Answers sooner, turns further |
+| Steering | Bushes, quick rack, rally rack | Answers sooner, turns further. In a slide it leaves the wheels to the hands |
 | Weight | Back seat out, stripped, light panels | A little of everything |
 | Nitro | Small bottle, big bottle, twin bottles | The burst at the top of the stick (Shift on keys). **The car as found has none** |
 
@@ -279,7 +306,7 @@ The bottle lies in the boot, which opens when nitro is chosen. Its place in the 
 
 **The differential and the turbo were made stronger the same day**, because the [test bench](bench.md) said that neither was worth its price. The three differentials now deepen a slide by 13, 18 and 26% (they were 2, 4 and 6; street handling was [changed again](town.md#a-tap-is-a-drift) since, which doubled it), and the three turbos shorten 60 to 120 km/h by 18, 34 and 47% (9, 17 and 26).
 
-**The two-way differential gives back what the best tyres take (26 December 2026).** With everything on the car she went sideways later and less far than as she was found (0.40 s and 46° for 0.34 s and 52°), and the third differential was no better than the second. It now lets the nose bite, eases the tail and makes the handbrake throw it out: the slide is 24% deeper with it alone (the second: 13%), and the car with everything is sideways after 0.35 s, goes to 54° and keeps every slide through a correction (it was 96 in a hundred). The first stages of steering and weight are half as strong again, since neither could be felt. By the bench: nothing odd in any part, and the car with everything rates 125.0 (it was 123.9).
+**The two-way differential gives back what the best tyres take (26 December 2026).** With everything on the car she went sideways later and less far than as she was found (0.40 s and 46° for 0.34 s and 52°), and the third differential was no better than the second. It now lets the nose bite, eases the tail and makes the handbrake throw it out: the slide is 24% deeper with it alone (the second: 13%), and the car with everything is sideways after 0.35 s, goes to 54° and keeps every slide through a correction (it was 96 in a hundred). Later the same day the reason was found to be the steering box, which worked against the hands in a slide, and that was put right ([bench.md](bench.md#in-the-streets-with-every-part)): so the two-way differential has less of all this, 19% deeper by itself, and the car with everything goes to 59°. The first stages of steering and weight are half as strong again, since neither could be felt. By the bench: nothing odd in any part, and the car with everything rates 124.5 (it was 123.9).
 
 Measured on flat, open ground with the same hands on the same pedals:
 
@@ -369,6 +396,7 @@ How it is made:
 
 | To add | Do this |
 |---|---|
+| A setting | One object in `ROWS` in `src/garage/settings.ts` ([keep.md](keep.md#the-settings)) |
 | A paint, a metal, an under-glow | One line in `src/car/wardrobe.ts` |
 | A wing, a bumper, a roof piece | One line there, and a few in `kit.ts` that say its shape |
 | A rim | One line there, and a cell on a sheet of wheels |
@@ -501,7 +529,7 @@ The ink line used to be drawn round the outside of the cut-out, where a hair of 
 
 **The page no longer looks closer than the painting can bear.** And the painting can bear more: `room.jpg`, `doors.jpg` and `tables.jpg` were made larger (3456 across for the room, where it was 2304; 2304 for the other two, where they were 1152) with a small free network for drawings, run on our own machine, with a third of the plain picture mixed back in to keep the owner's brush. Later the same day the five sheets of parts and smaller things followed (2304 across, where they were 1152). `scripts/enlarge.py` does it and says how. (On that day it spoiled two sheets with a dark smear in the corner of every tile; it now holds each tile against the original and makes it again if it strays.) The owner's originals are in the repository's history, and a picture drawn larger to begin with is still better than one made larger.
 
-Money, parts, setups, looks, keepsakes, what hangs where, the job taken and money earned but not yet brought home are kept in the browser, under one name (`src/garage/save.ts`). They are kept on that phone only. A save from the first slice is read and turned into the new one.
+Money, parts, setups, looks, keepsakes, what hangs where, the job taken and money earned but not yet brought home are kept in the browser, under one name (`src/garage/save.ts`). They are kept on that phone only, with two copies, and can be carried to another by a save code from the settings: [keep.md](keep.md). A save from the first slice is read and turned into the new one.
 
 ## The computer (25 December 2026)
 

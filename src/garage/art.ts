@@ -181,9 +181,10 @@ export interface CutSent {
  * Everything ready to use. `given` are pictures dropped on the page, which go before those in the folder. `wanted` are the
  * things that are seen as soon as the garage is (the rim he drives on, whatever hangs on his walls): only the sheets that
  * have one of them are waited for, and the shop's others come while he looks round (`rest`). `framed` is told of the page's
- * own plates as soon as they are there, which is long before the room is; `canvas`: the room is wanted as a canvas.
+ * own plates as soon as they are there, which is long before the room is; `canvas`: the room is wanted as a canvas; `after`: the
+ * shop's others are not sent for before that.
  */
-export async function loadArt(given: Partial<Record<Slot, HTMLCanvasElement>> = {}, wanted: ReadonlySet<string> | null = null, { framed, canvas = false }: { framed?(frames: Art['frames']): void | Promise<void>; canvas?: boolean } = {}): Promise<Art> {
+export async function loadArt(given: Partial<Record<Slot, HTMLCanvasElement>> = {}, wanted: ReadonlySet<string> | null = null, { framed, canvas = false, after = null }: { framed?(frames: Art['frames']): void | Promise<void>; canvas?: boolean; after?: Promise<unknown> | null } = {}): Promise<Art> {
   const at = import.meta.env.BASE_URL;
   const says = {} as Art['says'];
   const cut = async <T extends string>(slot: SheetName, priority?: RequestPriority): Promise<Array<[T, HTMLCanvasElement]>> => {
@@ -251,7 +252,7 @@ export async function loadArt(given: Partial<Record<Slot, HTMLCanvasElement>> = 
       const all = shop.filter(({ slot }) => gone.delete(slot));
       await Promise.all(all.map((one) => bring(one, 'low')));
     },
-    rest: later.length ? Promise.all(later.map((one) => bring(one, 'low'))).then(() => {}) : null,
+    rest: later.length ? Promise.resolve(after).then(() => Promise.all(later.map((one) => bring(one, 'low')))).then(() => {}) : null,
     says,
   };
 }

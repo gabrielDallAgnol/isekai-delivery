@@ -336,8 +336,8 @@ Also measured: at rest nothing moves. Backing up for 3 s with full lock turns th
 
 | Technique | Here | Where |
 |---|---|---|
-| Low sun | 15 degrees up, ahead and to the left on the main street, a plain round disc. By day it is 50 degrees up, behind | `src/look/hour.ts`, the table of hours |
-| Edge light | Gold, only on edges turned to the sun and not in shadow | `EVENING` in `src/look/toon.ts` |
+| Low sun | 15 degrees up, ahead and to the left on the main street, a plain round disc. By day it stands 38 degrees up in the north west (from [look.md](look.md) on; it was 50 degrees up and behind, and everything was flat) | `src/look/hour.ts`, the table of hours |
+| Edge light | Gold, only on edges turned to the sun and not in shadow | `LOW_SUN` in `src/look/toon.ts` |
 | Subsurface scattering | A number for each material, `through`: cloth, leaves and rice are lit when the sun is behind them | the same |
 | Emissive | Paper screens (found in the drawn walls by their paleness), paper lanterns and the car's four tail lamps light up late in the change | `paperOf` in `src/town/bays.ts`, `lightTail` in `src/car/car.ts` |
 | Bloom, sun shafts | Made from the finished picture at a quarter size and less; only what is bright and warm spills | `src/look/grade.ts` |

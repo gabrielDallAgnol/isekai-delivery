@@ -17,7 +17,9 @@
  * A lab can also be named after a # (the page's address may keep nothing else where it is hosted), and the buttons
  * that change lab remember the choice for the visit.
  */
+import { watchHomeScreen } from './homeScreen';
 import { isLight } from './input';
+import { openSafe } from './safe';
 import { startHelpers } from './valley/helperStart';
 
 const asks = new URLSearchParams(location.search);
@@ -54,13 +56,15 @@ function change(lab: string): void {
 
 async function start(): Promise<void> {
   const lab = chosen();
+  watchHomeScreen();
   // (Before anything else: what the valley needs is worked out beside the page while the page itself is still arriving. `&alone`: without helpers.)
   if ((lab === 'valley' || (lab === 'garage' && asks.get('world') !== 'town')) && !asks.has('alone')) startHelpers(isLight(asks), lab === 'garage');
   if (lab === 'house') {
     const { startHouseLab } = await import('./labs/houseLab');
     await startHouseLab(asks, change);
   } else if (lab === 'garage') {
-    const { startGarageLab } = await import('./labs/garageLab');
+    // (The save is looked after while the garage's code is still coming: safe.ts.)
+    const [{ startGarageLab }] = await Promise.all([import('./labs/garageLab'), openSafe()]);
     await startGarageLab(asks);
   } else if (lab === 'people') {
     const { startPeopleLab } = await import('./labs/peopleLab');
@@ -84,5 +88,9 @@ async function start(): Promise<void> {
 start().catch((err) => {
   console.error(err);
   const loading = document.getElementById('loading');
-  if (loading) loading.textContent = `It did not start: ${err instanceof Error ? err.message : String(err)}`;
+  if (!loading) return;
+  // (Opened from the home screen there is no button of a browser to load it again: so a tap anywhere does.)
+  loading.style.cssText = 'white-space:pre-line;text-align:center;overflow-wrap:anywhere;padding:0 24px';
+  loading.textContent = `The game did not start. Tap to try again.\n\n${err instanceof Error ? err.message : String(err)}`;
+  loading.onclick = () => location.reload();
 });

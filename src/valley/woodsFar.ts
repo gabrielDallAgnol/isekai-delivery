@@ -1,16 +1,17 @@
 import * as THREE from 'three';
-import { STAND } from './woodsCards';
+import { ROWS, STAND } from './woodsCards';
 import { Hidden } from './housesHidden';
 import type { ValleyEye } from './part';
 import type { ValleyLand } from './valleyLand';
 import { BAMBOO, BROAD, CEDAR, chance, CHERRY, MAPLE, PINE } from './woodsKinds';
+import { throwsShade } from './woodsSwap';
 import { BELT, type WoodsPlan } from './woodsPlan';
 import type { Steps } from './woodsSteps';
 
 /**
  * The woods from afar: stands of trees, one picture each, about one for every 25 m of wood. They are there for the
  * whole valley from the start and are never built again. Where single trees stand along a road (woodsPlan.ts), a stand
- * sinks out of the way as the eye comes near, and the single trees take its place.
+ * goes dot by dot as the eye comes near, and the single trees take its place (woodsSwap.ts).
  *
  * (A roof of leaves laid over the land under them was tried, and taken out again: the ground under a wood is painted
  * dark by whoever draws the ground, and the stands alone look more like a wood than anything smooth does.)
@@ -25,13 +26,18 @@ const PICTURE: Record<number, number> = { [CEDAR]: 8, [PINE]: 10, [BROAD]: 11, [
 /** How high a wood of each kind stands, metres. */
 const HIGH: Record<number, number> = { [CEDAR]: 18.5, [PINE]: 11.5, [BROAD]: 11, [MAPLE]: 8, [CHERRY]: 7.4, [BAMBOO]: 12.5 };
 
-/** One card, its foot in the middle of its lower edge. */
-export function cardShape(): THREE.BufferGeometry {
+/**
+ * One card: rows of two corners, of which each says only which side it is on and which row it is. Where that lies is in its
+ * picture's outline (woodsCards.ts). A tree has all four rows of it. A stand, which fills its picture from side to side, has
+ * the lowest and the highest, and a box for an outline.
+ */
+export const [TREE_ROWS, STAND_ROWS] = [Array.from({ length: ROWS }, (_, k) => k), [0, ROWS - 1]];
+export function cardShape(rows: readonly number[]): THREE.BufferGeometry {
   const card = new THREE.BufferGeometry();
-  card.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, -0.5, 1, 0, 0.5, 1, 0], 3));
-  card.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
-  card.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2));
-  card.setIndex([0, 1, 2, 2, 1, 3]);
+  card.setAttribute('position', new THREE.Float32BufferAttribute(rows.flatMap((k) => [-1, k, 0, 1, k, 0]), 3));
+  card.setAttribute('normal', new THREE.Float32BufferAttribute(rows.flatMap(() => [0, 0, 1, 0, 0, 1]), 3));
+  card.setAttribute('uv', new THREE.Float32BufferAttribute(rows.flatMap((k) => [0, k / (ROWS - 1), 1, k / (ROWS - 1)]), 2));
+  card.setIndex(rows.slice(1).map((_, i) => i + 1).flatMap((k) => [k * 2 - 2, k * 2 - 1, k * 2, k * 2, k * 2 - 1, k * 2 + 1]));
   return card;
 }
 /** So many cards drawn at once, all of the one shape. */
@@ -105,7 +111,8 @@ export function* standsOf(plan: WoodsPlan): Steps<StandsSent[]> {
   return all;
 }
 
-export function* makeFar(land: ValleyLand, all: StandsSent[], card: THREE.BufferGeometry, look: THREE.Material): Steps<{ group: THREE.Group; stands: number; bytes: number; update(eye: ValleyEye): void }> {
+export function* makeFar(land: ValleyLand, all: StandsSent[], look: THREE.Material, shade: THREE.Material): Steps<{ group: THREE.Group; stands: number; bytes: number; update(eye: ValleyEye): void }> {
+  const card = cardShape(STAND_ROWS);
   const group = new THREE.Group();
   group.name = 'Far woods';
   // (A square behind a hill is not drawn.)
@@ -117,6 +124,7 @@ export function* makeFar(land: ValleyLand, all: StandsSent[], card: THREE.Buffer
     const mesh = new THREE.Mesh(geo, look);
     mesh.renderOrder = 2;
     mesh.matrixAutoUpdate = false;
+    throwsShade(mesh, shade);
     group.add(mesh);
     hidden.watch(tops, (is) => (mesh.visible = !is));
     counts.stands += at.length / 4;

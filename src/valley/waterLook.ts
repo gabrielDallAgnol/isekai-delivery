@@ -119,11 +119,13 @@ void main() {
     body = mix(vec3(0.075, 0.27, 0.25), body, over(1.3, under));
     body = mix(vec3(0.24, 0.40, 0.31), body, over(0.52, under));
   #elif defined(LAKE)
-    vec3 body = mix(vec3(0.05, 0.145, 0.15), vec3(0.02, 0.07, 0.095), over(2.1, under));
-    body = mix(vec3(0.16, 0.24, 0.17), body, over(0.56, under));
+    vec3 body = mix(vec3(0.055, 0.175, 0.185), vec3(0.018, 0.072, 0.105), over(2.1, under));
+    body = mix(vec3(0.12, 0.26, 0.22), body, over(1.0, under));
+    body = mix(vec3(0.26, 0.34, 0.24), body, over(0.42, under));
   #else
-    vec3 body = mix(vec3(0.05, 0.14, 0.13), vec3(0.024, 0.085, 0.095), over(1.5, under));
-    body = mix(vec3(0.15, 0.21, 0.145), body, over(0.48, under));
+    vec3 body = mix(vec3(0.045, 0.160, 0.168), vec3(0.018, 0.085, 0.115), over(1.7, under));
+    body = mix(vec3(0.085, 0.215, 0.190), body, over(0.8, under));
+    body = mix(vec3(0.19, 0.27, 0.195), body, over(0.34, under));
   #endif
   vec3 c = developed(body * mix(mix(vec3(1.0), vec3(1.15, 0.72, 0.80), uGolden), vec3(0.16, 0.24, 0.50), uNight));
 
@@ -156,6 +158,9 @@ void main() {
     }
   #else
     vec3 sky = plainSky(back);
+    // (Of the clouds only that there are some: soft patches of light, pulled along by the ripples.)
+    vec2 drifts = back.xz / (back.y + 0.18) * 1.5 + t * vec2(0.012, 0.007);
+    sky = mix(sky, uCloud * mix(1.0, 0.45, uNight), 0.42 * smoothstep(0.48, 0.64 - 0.1 * uOvercast, skyNoise(drifts)) * smoothstep(0.02, 0.12, back.y));
     #ifdef SEA
       float mirror = 0.16 + 0.60 * pow(1.0 - level, 5.0);
     #else
@@ -179,9 +184,16 @@ void main() {
     c = mix(c, airAt(back), 0.26 * over(0.71, n) * shows);
   #else
     float lies = 0.56 * n + 0.44 * n2;
-    c = mix(c, lit(vec3(0.30, 0.44, 0.50), vec3(0.95, 0.52, 0.36), vec3(0.05, 0.09, 0.21)), 0.36 * over(0.612, lies) * shows);
-    c = mix(c, c * 0.82, (1.0 - over(0.39, lies)) * shows);
+    // (Each is a thin wash with a drawn line round it, as water is drawn; from far off only the wash is left.)
+    float tone = over(0.612, lies);
+    float drawn = tone * (1.0 - over(0.612 + clamp(1.1 * fwidth(lies), 0.012, 0.05), lies)) * (1.0 - smoothstep(60.0, 220.0, far));
+    c = mix(c, lit(vec3(0.42, 0.58, 0.62), vec3(0.95, 0.52, 0.36), vec3(0.05, 0.09, 0.21)), (0.24 * tone + 0.42 * drawn) * shows);
+    c = mix(c, c * 0.80, (1.0 - over(0.37, lies)) * shows);
   #endif
+
+  // By day the sun glitters on it, on the side it stands: small hard strokes, many under it and fewer to either side.
+  float bright = (1.0 - uGolden) * (1.0 - uNight) * (1.0 - 0.6 * uOvercast) * smoothstep(0.55, 0.985, dot(normalize(back.xz), normalize(uSunWay.xz + vec2(1e-5)))) * smoothstep(0.30, 0.04, level);
+  if (bright > 0.01) c = mix(c, vec3(1.0, 0.985, 0.92), 0.9 * over(0.80 - 0.17 * bright, 0.62 * n2 + 0.38 * n) * open);
 
   // The low sun's road over the water, broken into strokes; at night the moon's.
   if (uGolden + uNight > 0.0) {
@@ -220,6 +232,10 @@ void main() {
       float first = 0.24 + 0.12 * sin(t * 0.8 + wander * 9.0) + 0.3 * (n2 - 0.5);
       float line = 1.0 - smoothstep(0.03 + pen, 0.06 + pen * 1.6, abs(shore - first));
       line *= smoothstep(0.30, 0.40, skyNoise(vAt.xz * 0.45 + 0.04 * t));
+      // A second one further out follows it, thinner and in pieces, and under the bank it is dark.
+      float next = 1.15 + 0.5 * wander + 0.22 * sin(t * 0.55 + wander * 7.0) + 0.5 * (n2 - 0.5);
+      line = max(line, 0.6 * (1.0 - smoothstep(0.02 + 0.8 * pen, 0.05 + 1.5 * pen, abs(shore - next))) * smoothstep(0.50, 0.58, wander + 0.35 * (n - 0.5)));
+      c *= 1.0 - 0.34 * (1.0 - smoothstep(0.1, 0.55 + pen, shore));
     #endif
     c = mix(c, white, line * seen * 0.9);
     #ifdef RIVER

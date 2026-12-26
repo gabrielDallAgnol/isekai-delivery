@@ -1,6 +1,7 @@
 import type { LabDrive } from '../car/labDrive';
 import { districtAt, DISTRICTS, QUARTERS, SIGHTS, VALLEY, VIEWS, WILDS, type DistrictName, type PlaceName } from '../map/valley';
 import { drawnSights } from '../map/sights';
+import type { Courses } from './courses';
 import type { Found } from './found';
 import { helped } from './helper';
 import { desk } from './jobsDesk';
@@ -37,6 +38,7 @@ export interface Marked {
   /** The way there is shown: with the load in hand, or to the one he means to fetch. */
   way?: boolean;
 }
+type Way = { x: ArrayLike<number>; z: ArrayLike<number> };
 export interface ValleyMap {
   /** The small map in the corner. */
   el: HTMLElement;
@@ -46,6 +48,10 @@ export interface ValleyMap {
   /** Show one place on both maps, at the small one's rim if it is further off than that shows; null: no place. `waits`: a load is to be had there. */
   mark(at: Marked | null): void;
   update(dt: number): void;
+  /** The roads to drive well (courses.ts) have a list of their own, over all others. */
+  roads(list: Courses['list']): void;
+  /** The road he is on now of those, to be shown on the small map: in the streets nobody else says where it turns. */
+  follow(way: Way | null): void;
 }
 
 /**
@@ -257,7 +263,9 @@ export function makeValleyMap({ land, drive, go, painted = atOnce(paintingMap(la
   /** The place that is shown, if one is. */
   let marked: Marked | null = null;
   /** The place he has marked himself, on a road: until he is there, or takes it off. */
-  let aim: { x: number; z: number; title: string } | null = null;
+  let aim: { x: number; z: number; title: string; heading?: number; way?: Way } | null = null;
+  let follows: Way | null = null;
+  let roads = null as ReturnType<Courses['list']> | null;
   let anew = false;
   const last = { x: Infinity, z: 0, turn: 0, reach: 0 };
   let turn = drive.heading;
@@ -285,20 +293,32 @@ export function makeValleyMap({ land, drive, go, painted = atOnce(paintingMap(la
     onRim(pin, aim);
     if (Math.hypot(aim.x - drive.x, aim.z - drive.z) < ARRIVED) there?.(aim.title), aimAt(null);
   };
-  /** The way to where the load goes, or else to his own mark. */
+  /** What of a road lies near the car, every other of its points. */
+  const traceNear = ({ x, z }: Way): boolean => {
+    pen.beginPath();
+    let on = false;
+    let any = false;
+    for (let i = 0; i < x.length; i += 2) {
+      const near = Math.abs(x[i] - drive.x) < reach * 1.5 && Math.abs(z[i] - drive.z) < reach * 1.5;
+      if (near) on ? pen.lineTo(x[i], z[i]) : pen.moveTo(x[i], z[i]), (any = true);
+      on = near;
+    }
+    return any;
+  };
+  /** The road that he is driving for its marks, or the way to where the load goes, or else to his own mark. */
   const drawOver = (mid: number, metre: number) => {
     if (drawnOver) pen.setTransform(1, 0, 0, 1, 0, 0), pen.clearRect(0, 0, over.width, over.height);
     drawnOver = false;
-    if (!line.shows) return;
+    if (!line.shows && !follows) return;
     const sharp = over.width / size;
     const [cos, sin] = [Math.cos(turn) * metre * sharp, Math.sin(turn) * metre * sharp];
     const [cx, cy] = [mid * sharp, (mid + mid * LOW) * sharp];
     pen.setTransform(cos, sin, -sin, cos, cx - drive.x * cos + drive.z * sin, cy - drive.x * sin - drive.z * cos);
-    if (!line.trace(pen, reach * 1.45)) return;
+    if (follows ? !traceNear(follows) : !line.trace(pen, reach * 1.45)) return;
     drawnOver = true;
     pen.lineJoin = pen.lineCap = 'round';
     // (The highway is painted much like a load that waits: so the way to one has a dark edge, as its mark has.)
-    for (const [wide, colour] of [[6, marked?.way && marked.waits ? INK : '#fffaf0'], [3.4, marked?.way ? (marked.waits ? WAITS_PAINT : GOAL_PAINT) : AIM_PAINT]] as const) {
+    for (const [wide, colour] of [[6, marked?.way && marked.waits ? INK : '#fffaf0'], [3.4, follows ? '#c8412f' : marked?.way ? (marked.waits ? WAITS_PAINT : GOAL_PAINT) : AIM_PAINT]] as const) {
       pen.lineWidth = wide / metre;
       pen.strokeStyle = colour;
       pen.stroke();
@@ -398,7 +418,7 @@ export function makeValleyMap({ land, drive, go, painted = atOnce(paintingMap(la
     leads();
     pin.hidden = !at;
     anew = true;
-    if (open) findWays();
+    if (open) findWays(), roads?.write(aim?.title);
   };
   /** In which district the car is, and on which road, if it is on one. */
   const whereIs = (): string => {
@@ -454,6 +474,7 @@ export function makeValleyMap({ land, drive, go, painted = atOnce(paintingMap(la
     if (!on) return fingers.clear();
     says.textContent = whereIs();
     if (found) count(districtAt(drive.x, drive.z).name);
+    roads?.write(aim?.title);
     for (const [title, b] of lookouts) b.hidden = !found!.has(title);
     const left = lookouts.filter(([, b]) => b.hidden).length;
     unseen.textContent = left ? `${left === lookouts.length ? left : `${left} more`} to be found. Each is here from then on.` : '';
@@ -502,7 +523,7 @@ export function makeValleyMap({ land, drive, go, painted = atOnce(paintingMap(la
     else if (does === 'ask') count(button!.dataset.with as DistrictName);
     else if (does === 'keep') (asked = null), (ask.hidden = true), (about.hidden = !aim);
     else if (does === 'off') aimAt(null);
-    else if (does === 'now' && aim) jump(nearestRoad(land, aim.x, aim.z, { x: -Math.sin(drive.heading), z: -Math.cos(drive.heading) }), aim.title);
+    else if (does === 'now' && aim) jump(aim.heading !== undefined ? { ...aim, heading: aim.heading } : nearestRoad(land, aim.x, aim.z, { x: -Math.sin(drive.heading), z: -Math.cos(drive.heading) }), aim.title);
     else if (does === 'leave' && asked) {
       const { to, title } = asked;
       ask.hidden = true;
@@ -666,6 +687,7 @@ export function makeValleyMap({ land, drive, go, painted = atOnce(paintingMap(la
     drawLand(g, land, ink, scale);
     // (The highways are painted much like the way to a load that waits: that one has a dark edge, as on the small map.)
     for (const { way, paint } of ways) drawWay(g, way, paint, scale, paint === WAITS_PAINT ? INK : undefined);
+    if (aim?.way) drawWay(g, aim.way, '#c8412f', scale);
     g.lineWidth = 2 / scale;
     g.strokeStyle = INK;
     g.strokeRect(VALLEY.x0, VALLEY.z0, VALLEY.size, VALLEY.size);
@@ -813,6 +835,17 @@ export function makeValleyMap({ land, drive, go, painted = atOnce(paintingMap(la
       anew = true;
       if (open) findWays();
     },
+    roads(give) {
+      roads = give((at) => {
+        aimAt(at);
+        // (All of it is seen, and where it begins.)
+        const [xs, zs] = [Array.from(at.way.x), Array.from(at.way.z)];
+        const [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+        look((x0 + x1) / 2, (z0 + z1) / 2, Math.min((page.w * 0.72) / (x1 - x0 + 60), (page.h * 0.62) / (z1 - z0 + 60)));
+      });
+      list.prepend(roads.el);
+    },
+    follow: (way) => ((follows = way), void (anew = true)),
     update(dt) {
       if (!open) return slide(dt);
       measure();

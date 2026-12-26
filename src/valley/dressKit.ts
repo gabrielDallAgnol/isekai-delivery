@@ -1,12 +1,15 @@
 import * as THREE from 'three';
 import { SKY_PARS, skyUniforms } from '../look/sky';
+import { inCloth, REEDS } from '../look/dyes';
 import { inkMaterial, toonMaterial } from '../look/toon';
 import type { Steps } from '../steps';
 import { boards } from '../town/bays';
 import { drumOf } from '../town/lent';
 import { LIT_PAPER, type Lamp } from '../town/lights';
 import { Things, type Thing } from '../town/things';
+import { layFeet, SOFT_FRAGMENT, SOFT_VERTEX, type Poured } from './dressFoot';
 import type { Maker } from './dressing';
+import type { Clump } from './greens';
 import type { ValleyKit } from './wallKit';
 
 /**
@@ -68,6 +71,8 @@ const BOLD = 0.03;
 /** Faces that look down are left out below this height: nobody's eye is ever under them. (The line round one is seen past its edge, and is only left out on the ground itself.) */
 const LOW = 0.7;
 const ON_GROUND = 0.12;
+/** Up to this height above the ground a thing lies in the dark that is at the foot of everything, metres. */
+const FORM_HIGH = 0.75;
 
 /** What is added is not there at `to` metres from the eye and all there at `from`: between them it comes dot by dot. */
 export interface Rim {
@@ -128,6 +133,8 @@ function bytesOf(colour: THREE.Color): [number, number, number] {
 export class DressKit implements Maker {
   things = new Things();
   lamps: Lamp[] = [];
+  /** The boughs of what is green: they are drawn with all others of the valley (greens.ts). */
+  greens: Clump[] = [];
   readonly kit;
   readonly plaster: number;
   /** The paint of all solid things, and the line's. */
@@ -156,6 +163,8 @@ export class DressKit implements Maker {
   private thinnest = 0;
   /** Whose the corners are, in the order they lie in: [thing, first corner, how many]. */
   private spans: Array<[Thing, number, number]> = [];
+  /** The shapes laid down since the last feet were. */
+  private poured: Poured[] = [];
 
   /** For each corner of the shape being added: where it went, or -1. */
   private went = new Int32Array(1024);
@@ -214,7 +223,7 @@ export class DressKit implements Maker {
     return this.token(`straw${tint}_${rim}_${lift}`, () => new THREE.Color(tint), () => ({ rim, lift, sheet: STRAW }));
   }
   cloth(colour: number): THREE.Material {
-    return this.token(`cloth${colour}`, () => new THREE.Color(colour).lerp(new THREE.Color(0xb7a48c), 0.28), () => ({ through: 1 }));
+    return this.token(`cloth${colour}`, () => (colour === REEDS ? new THREE.Color(colour) : inCloth(colour)), () => ({ through: colour === REEDS ? 0.4 : 1 }));
   }
   planks(): THREE.Material {
     return this.token('planks', () => new THREE.Color(0xffffff), () => ({ rim: 0.05, lift: 0.2, sheet: PLANKS }));
@@ -247,7 +256,7 @@ export class DressKit implements Maker {
   add(geometry: THREE.BufferGeometry, material: THREE.Material, at: THREE.Matrix4, ink = 0, cast = true, receive = true): void {
     const place = geometry.getAttribute('position').array;
     if (!geometry.getAttribute('normal')) geometry.computeVertexNormals();
-    this.pour(place, geometry.getAttribute('normal').array, geometry.getAttribute('uv')?.array ?? null, geometry.index?.array ?? null, null, at, material, ink, cast, receive, CLOSED.has(geometry.type));
+    this.pour(place, geometry.getAttribute('normal').array, geometry.getAttribute('uv')?.array ?? null, geometry.index?.array ?? null, null, at, material, ink, cast, receive, CLOSED.has(geometry.type), geometry.getAttribute('tint')?.array ?? null);
   }
 
   box(material: THREE.Material, at: THREE.Matrix4, w: number, h: number, d: number, x: number, y: number, z: number, ink = 0, turn = 0): void {
@@ -270,7 +279,7 @@ export class DressKit implements Maker {
   }
 
   /** Lay a shape down where it stands, corner by corner. */
-  private pour(place: ArrayLike<number>, normal: ArrayLike<number>, uv: ArrayLike<number> | null, index: ArrayLike<number> | null, welded: ArrayLike<number> | null, at: THREE.Matrix4, material: THREE.Material, ink: number, cast: boolean, receive: boolean, closed: boolean): void {
+  private pour(place: ArrayLike<number>, normal: ArrayLike<number>, uv: ArrayLike<number> | null, index: ArrayLike<number> | null, welded: ArrayLike<number> | null, at: THREE.Matrix4, material: THREE.Material, ink: number, cast: boolean, receive: boolean, closed: boolean, tint: ArrayLike<number> | null = null): void {
     const token = material.userData.token as Token | undefined;
     if (!token) throw new Error(`the things at the doors are painted with what the builder hands out, not with a material of their own (${material.name || material.type})`);
     const corners = place.length / 3;
@@ -284,6 +293,9 @@ export class DressKit implements Maker {
     const row = this.row(token, receive);
     const sheet = token.recipe.sheet >= 0 && uv !== null;
     const [red, green, blue] = token.colour;
+    const cloth = token.recipe.through > 0;
+    // (A lamp has its own light, and water the sky's.)
+    const formed = !tint && token.recipe.what === 0;
     const m = at.elements;
     const n = this.turner.getNormalMatrix(at).elements;
     const line = ink > 0 ? Math.max(1, Math.round((Math.min(ink, THICKEST) / THICKEST) * 127)) : 0;
@@ -332,14 +344,24 @@ export class DressKit implements Maker {
           // (A corner with no line keeps its place in the list, so that both meshes can share it.)
           turnInto(this.welded, n, line && welded ? welded : normal, k * 3, 1, line);
           const q = this.painted.length;
-          this.painted.data[q] = red;
-          this.painted.data[q + 1] = green;
-          this.painted.data[q + 2] = blue;
+          let [ownRed, ownGreen, ownBlue] = [red, green, blue];
+          if (tint) (ownRed *= Math.min(1, tint[k * 3])), (ownGreen *= Math.min(1, tint[k * 3 + 1])), (ownBlue *= Math.min(1, tint[k * 3 + 2]));
+          else if (formed) {
+            // What looks up is lighter, what looks down lies in shade, and everything is darker where it stands on the ground.
+            const up = cloth ? 0 : this.normal.data[this.normal.length - 3] / 127;
+            const high = (this.place.data[p + 1] - this.foot) / FORM_HIGH;
+            const shade = Math.min(1, (0.86 + (up > 0 ? 0.2 : 0.3) * up) * (high < 1 && up < 0.8 ? 0.68 + 0.32 * Math.max(0, high) : 1) * 1.08);
+            (ownRed *= shade), (ownGreen *= shade), (ownBlue *= 0.2 + 0.8 * shade);
+          }
+          this.painted.data[q] = ownRed;
+          this.painted.data[q + 1] = ownGreen;
+          this.painted.data[q + 2] = ownBlue;
           this.painted.data[q + 3] = row;
           this.painted.length += 4;
           const u = this.uv.length;
-          this.uv.data[u] = sheet ? Math.max(-32767, Math.min(32767, Math.round(uv[k * 2] * FINE))) : 0;
-          this.uv.data[u + 1] = sheet ? Math.max(-32767, Math.min(32767, Math.round(uv[k * 2 + 1] * FINE))) : 0;
+          // (Where on it a cloth's folds are goes by metres, whatever its shape: along it and down it.)
+          this.uv.data[u] = sheet ? Math.max(-32767, Math.min(32767, Math.round(uv[k * 2] * FINE))) : cloth ? Math.max(-32767, Math.min(32767, Math.round((x + 0.7 * z) * FINE))) : 0;
+          this.uv.data[u + 1] = sheet ? Math.max(-32767, Math.min(32767, Math.round(uv[k * 2 + 1] * FINE))) : cloth ? Math.max(-32767, Math.min(32767, Math.round(y * FINE))) : 0;
           this.uv.length += 2;
         }
         if (!hidden) {
@@ -359,9 +381,10 @@ export class DressKit implements Maker {
       }
     }
     const thing = this.things.open;
+    const count = this.place.length / 3 - first;
+    if (count) this.poured.push({ thing, first, count, ux: m[0], uz: m[2] });
     if (!thing) return;
     const last = this.spans[this.spans.length - 1];
-    const count = this.place.length / 3 - first;
     if (last && last[0] === thing && last[1] + last[2] === first) last[2] += count;
     else if (count) this.spans.push([thing, first, count]);
   }
@@ -400,6 +423,29 @@ export class DressKit implements Maker {
     return weld;
   }
 
+  /** Lay the soft dark round the feet of all that was made since the last time (dressFoot.ts), among the ink. */
+  feet(height: (x: number, z: number) => number): void {
+    const { place, normal, painted, uv, welded, boldInk } = this;
+    layFeet(this.poured, place.data, this.foot, height, (thing, corners, faces) => {
+      const first = place.length / 3;
+      const count = corners.length / 4;
+      for (const run of [place, normal, painted, uv, welded]) run.room(count * 4);
+      for (let k = 0; k < corners.length; k += 4) {
+        place.data.set([corners[k], corners[k + 1], corners[k + 2]], place.length);
+        normal.data.set([0, 127, 0, 0], normal.length);
+        painted.data.fill(0, painted.length, painted.length + 4);
+        uv.data.fill(0, uv.length, uv.length + 2);
+        welded.data.set([0, 127, 0, -Math.round(127 * corners[k + 3])], welded.length);
+        (place.length += 3), (normal.length += 4), (painted.length += 4), (uv.length += 2), (welded.length += 4);
+      }
+      boldInk.room(faces.length);
+      for (const at of faces) boldInk.data[boldInk.length++] = first + at;
+      this.thickest = Math.max(this.thickest, BOLD);
+      if (thing) this.spans.push([thing, first, count]);
+    });
+    this.poured = [];
+  }
+
   /** How many corners have been laid down, and the room that is taken up by those from one of them on. */
   get laid(): number {
     return this.place.length / 3;
@@ -420,9 +466,11 @@ export class DressKit implements Maker {
   clear(): void {
     for (const run of [this.place, this.normal, this.painted, this.uv, this.welded, this.casting, this.resting, this.boldInk, this.thinInk]) run.length = 0;
     this.spans = [];
+    this.poured = [];
     this.thickest = this.thinnest = 0;
     this.things = new Things();
     this.lamps = [];
+    this.greens = [];
   }
 
   /**
@@ -509,7 +557,26 @@ export class DressKit implements Maker {
         // Coming in at the rim: dot by dot, in an order that has no pattern to it.
         ...(come ? [['#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) >= vCome) discard;'] as [string, string]] : []),
         // (The picture is asked for even where it is not used: asked for only sometimes, it would come out coarse along the edges between.)
-        ['#include <color_fragment>', 'vec3 own = vPaint.rgb * mix(vec3(1.0), texture(uSheets, vec3(vSheet.xy, max(vSheet.z, 0.0))).rgb, step(-0.5, vSheet.z));\ndiffuseColor.rgb = own;'],
+        ['#include <color_fragment>', `vec3 own = vPaint.rgb * mix(vec3(1.0), texture(uSheets, vec3(vSheet.xy, max(vSheet.z, 0.0))).rgb, step(-0.5, vSheet.z));
+          if (vHow.w > 0.2 && vHow.w < 0.5) {
+            // A blind: stalk beside stalk, each with its own tone, its dark side and here and there a knot, and wider bundles of lighter
+            // and darker ones where they can no longer be told apart.
+            float stalk = vSheet.x * 24.0;
+            float told = 1.0 - smoothstep(0.35, 0.9, fwidth(stalk));
+            float which = skyHash(vec2(floor(stalk), 3.0));
+            float round_ = fract(stalk);
+            own *= mix(vec3(0.80, 0.77, 0.72), vec3(1.10, 1.08, 1.02), skyNoise(vec2(vSheet.x * 5.0, 1.5)));
+            own *= 1.0 + told * (0.30 * (which - 0.5) - 0.42 * smoothstep(0.62, 0.95, round_) + 0.12 * smoothstep(0.5, 0.2, round_));
+            own *= 1.0 - 0.30 * told * step(0.93, fract(vSheet.y * 1.3 + which * 7.0));
+          }
+          if (vHow.w > 0.5 && vSheet.z < -0.5) {
+            // Cloth hangs in folds, slack ones that wander: only for as long as they can be told apart.
+            float fold = vSheet.x * 13.0 + 0.9 * sin(vSheet.y * 1.7 + vSheet.x * 2.0);
+            float seen = 1.0 - smoothstep(0.7, 1.8, fwidth(fold));
+            float lies = 0.62 * sin(fold) + 0.38 * sin(fold * 2.3 + 1.0);
+            own *= mix(vec3(1.0), mix(vec3(0.56, 0.56, 0.60), vec3(1.12, 1.11, 1.08), 0.5 + 0.5 * lies), 0.85 * seen);
+          }
+          diffuseColor.rgb = own;`],
         ['#include <emissivemap_fragment>', 'totalEmissiveRadiance = own * vPaint.a;'],
         ['#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replaceAll('receiveShadow', '(receiveShadow && vHow.y > 0.5)')],
         [
@@ -561,15 +628,21 @@ function swapped(text: string, changes: Array<[string, string]>): string {
 }
 
 /** The line round things (look/toon.ts, inkMaterial), whose thickness is each corner's own, and which thins away where it would be finer than a dot. */
-function inkOf(): THREE.Material {
+export function inkOf(): THREE.Material {
   const ink = inkMaterial(1);
+  // (The soft dark at the feet of things is among its triangles, and lets the ground through. It is laid on the ground, and must not
+  // keep the light of lanterns or the marks of tyres from being laid there too.)
+  ink.transparent = true;
+  ink.depthWrite = false;
   const first = ink.onBeforeCompile;
   ink.onBeforeCompile = (shader, renderer) => {
     first.call(ink, shader, renderer);
     shader.vertexShader = swapped(shader.vertexShader, [
       ['uniform float uInk;', 'attribute vec4 welded;'],
-      ['normalize(normal) * (uInk *', `welded.xyz / max(length(welded.xyz), 0.001) * (welded.w * ${THICKEST} * (1.0 - smoothstep(0.65, 1.0, inkDist / (welded.w * ${(THICKEST * INK_REACH).toFixed(1)}))) *`],
+      ['normalize(normal) * (uInk *', `welded.xyz / max(length(welded.xyz), 0.001) * (max(welded.w, 0.0) * ${THICKEST} * (1.0 - smoothstep(0.65, 1.0, inkDist / (max(welded.w, 0.001) * ${(THICKEST * INK_REACH).toFixed(1)}))) *`],
+      ...SOFT_VERTEX,
     ]);
+    shader.fragmentShader = swapped(shader.fragmentShader, SOFT_FRAGMENT);
   };
   ink.customProgramCacheKey = () => 'valley-dress-ink';
   ink.name = 'Dress_ink';

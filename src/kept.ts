@@ -8,7 +8,8 @@
 export function heardOf(name: string, again: () => void): void {
   const now = (): string | null => {
     try {
-      return localStorage.getItem(name);
+      // (An empty text is no news: it only says that there was no room here, safe.ts.)
+      return localStorage.getItem(name) || null;
     } catch {
       // (A browser that keeps nothing has nothing to tell either.)
       return null;
@@ -17,7 +18,7 @@ export function heardOf(name: string, again: () => void): void {
   // (Nobody writes to it here while the page is away, so what differs when it is back is another's.)
   let left: string | null = null;
   addEventListener('storage', (e) => {
-    if (e.key === name && e.newValue !== null) (left = e.newValue), again();
+    if (e.key === name && e.newValue) (left = e.newValue), again();
   });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') left = now();

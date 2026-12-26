@@ -4,7 +4,8 @@ import { airUniforms } from '../look/air';
 import { makeBreaking, type Breaking, type Load, type Screen } from '../town/breaking';
 import type { TownBuilder } from '../town/builder';
 import { atOnce, inPieces, type Steps } from '../steps';
-import { laidOn, makeLoosePools, poolsOf, type Lamp, type Pool } from '../town/lights';
+import { lanternsHang } from '../car/underfoot';
+import { makeLoosePools, poolsOf, type Lamp, type Pool } from '../town/lights';
 import { makePieces, type Pieces } from '../town/pieces';
 import type { Circle } from '../town/props';
 import { Things, type Thing } from '../town/things';
@@ -15,10 +16,12 @@ import { RowsHide } from './dressHidden';
 import { screenOf } from './dressHouses';
 import type { Broke, DressItem, DressPart } from './dressing';
 import { DressKit, sheetsOf, type Joined } from './dressKit';
+import { greens, type Clump } from './greens';
 import { lotsSoon, type Lot } from './housesPlan';
 import { more, MOST } from './more';
 import { isBehind, type ValleyAsks, type ValleyEye } from './part';
 import { valleyKit } from './wallKit';
+import { makeWindowLight } from './windowLight';
 
 /**
  * What stands at the doors and in the streets, there only when the car is near: dressing.ts says what it is and what the
@@ -80,7 +83,7 @@ const CORNERS = 14;
 const LATE = 0.5;
 /** How many pools of light there can be at once, and how far off they are lit. */
 const POOLS = { light: 160, full: 320 };
-const LIT = 95;
+const LIT = 106;
 /** The camera minds a scaffold only once the car is this far out from under it, metres. */
 const CLEAR_OF = 3;
 
@@ -138,6 +141,8 @@ interface Standing {
   tall: Array<{ thing: Thing; block: Block }>;
   /** How much of it has come, if it was late; and the paint that says so. */
   late: { come: { value: number }; paint: THREE.Material } | null;
+  /** The boughs of what is green in it. */
+  greens: Clump[];
 }
 
 export interface Dress extends DressPart {
@@ -152,6 +157,7 @@ export async function makeDress({ land, base, light, obstacles, pace }: ValleyAs
   const seen = light ? { ...SEEN } : { ...more().dress };
   let shades = SHADES;
   const maker = new DressKit(kit, await inPieces(sheetsOf(kit, light), pace), seen);
+  greens.rimAt(seen.from, seen.to);
   if (pace.due) await pace.rest();
   const object = new THREE.Group();
   object.name = 'Dress';
@@ -254,7 +260,9 @@ export async function makeDress({ land, base, light, obstacles, pace }: ValleyAs
 
   // ---- The light on the ground, and the paints. (One small triangle of each, never seen, so that all of them are made ready while the page loads.)
   const pools = makeLoosePools(light ? POOLS.light : POOLS.full, LIT);
-  object.add(pools.mesh);
+  // (That of the windows reaches further than the things at the doors: it is a matter of its own, windowLight.ts.)
+  const windows = makeWindowLight(lots, land, light);
+  object.add(pools.mesh, windows.mesh);
   let poolsStale = false;
   const atRim = maker.coming({ value: 1 });
   const lates = [0, 1, 2].map(() => {
@@ -264,6 +272,7 @@ export async function makeDress({ land, base, light, obstacles, pace }: ValleyAs
   {
     const flat = new THREE.Matrix4();
     maker.box(maker.planks(), flat, 1, 1, 1, 0, 0, 0, 0.02);
+    maker.feet(() => 0);
     const { solid, ink } = maker.join(new THREE.Mesh());
     maker.clear();
     for (const [shape, paint] of [[solid, maker.paint], [solid, atRim], [ink!, maker.ink]] as const) {
@@ -305,6 +314,7 @@ export async function makeDress({ land, base, light, obstacles, pace }: ValleyAs
         thing.broken = cell.gone.get(item)?.has(k) ?? false;
       });
       if (maker.laid > corner) rooms.push(maker.roomFrom(corner));
+      maker.feet(land.height);
       if (maker.lamps.length > lamp) pools.push(...poolsOf(maker.lamps.slice(lamp), wallBehind(cell), land.height));
       thousand += ((performance.now() - began) / Math.max(0.05, item.weighs / 1000) - thousand) * 0.05;
       return false;
@@ -348,7 +358,8 @@ export async function makeDress({ land, base, light, obstacles, pace }: ValleyAs
     const load: Load = { things, screens: cell.screens, x, z, reach: Math.max(0, ...[...things, ...cell.screens].map((each) => Math.hypot(each.x - x, each.z - z))) };
     breaking?.take(load);
     for (const ring of rings) obstacles.post(ring);
-    const standing: Standing = { solid: mesh, ink, joined, box, rooms, fresh: true, load, from, rings: [...rings], pools: pools.concat(beforeScreens(cell)), tall: things.flatMap((thing) => scaffoldIn(thing, things) ?? []), late: null };
+    const standing: Standing = { solid: mesh, ink, joined, box, rooms, fresh: true, load, from, rings: [...rings], pools, tall: things.flatMap((thing) => scaffoldIn(thing, things) ?? []), late: null, greens: maker.greens };
+    greens.plant(standing.greens, () => !cell.hidden && !standing.late, true);
     cell.up = standing;
     up.add(cell);
     poolsStale = true;
@@ -364,19 +375,13 @@ export async function makeDress({ land, base, light, obstacles, pace }: ValleyAs
     });
     return wall ? { x: -wall.uz, z: wall.ux } : null;
   };
-  /** The light before a cell's paper screens. */
-  const beforeScreens = (cell: Cell): Pool[] =>
-    (cell.screens ?? []).flatMap(({ x, z, angle, paper }) => {
-      const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
-      return paper.map((each) => laidOn({ x: x + cos * each.x, z: z - sin * each.x, out: { x: sin, z: cos }, half: each.width / 2 + 0.8, reach: 4.6, bright: 0.55, thing: null }, land.height));
-    });
-
   const letGo = (cell: Cell) => {
     const { solid, ink, joined, load, rings, late } = cell.up!;
     object.remove(solid);
     if (ink) object.remove(ink);
     joined.solid.dispose();
     joined.ink?.dispose();
+    greens.clear(cell.up!.greens);
     breaking?.drop(load);
     obstacles.clearPosts(rings);
     if (late) lates.push(late);
@@ -486,6 +491,7 @@ export async function makeDress({ land, base, light, obstacles, pace }: ValleyAs
         const { dress, shade } = more();
         Object.assign(seen, dress);
         maker.rimAt(seen.from, seen.to);
+        greens.rimAt(seen.from, seen.to);
         shades = shade.ahead + shade.reach + CORNERS;
       }
       const began = performance.now();
@@ -517,10 +523,14 @@ export async function makeDress({ land, base, light, obstacles, pace }: ValleyAs
       show(eye, dt, moved);
       if (poolsStale && airUniforms.uLamp.value > 0) {
         poolsStale = false;
-        pools.set([...up].flatMap((cell) => cell.up!.pools));
+        const all = [...up].flatMap((cell) => cell.up!.pools);
+        pools.set(all);
+        lanternsHang(all);
       }
       // (While the sun is still on the street its light is laid over by the lamps' only a little.)
-      pools.update(dt, airUniforms.uLamp.value * (0.32 + 0.68 * airUniforms.uNight.value), eye);
+      const strong = airUniforms.uLamp.value * (0.32 + 0.68 * airUniforms.uNight.value);
+      pools.update(dt, strong, eye);
+      windows.update(dt, strong, eye);
       return next.waiting > 0 || soon?.due === true;
     },
     counts: () => {

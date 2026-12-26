@@ -346,7 +346,7 @@ const HIDE_MAKERS: Record<string, (k: Kit, site: Site, land: ValleyLand) => void
         const [x, z] = [s * (2.6 + 3 * chance(i, s, 1)), (chance(i, s, 2) - 0.5) * 11];
         k.rod(C.bamboo, 0.1, 0.05, 9 + 4 * chance(i, s, 3), x, k.floor(x, z) - 0.2, z, 4, false, s * 0.9 * chance(i, 4) - s * 1.1, chance(i, 5) - 0.5, 0.85 + 0.25 * chance(i, 6));
       }
-      for (let i = 0; i < 13; i++) k.pad(i % 3 ? C.bamboo : C.leaf, C.leaf, s * (2 + 3.4 * chance(i, s, 7)), 5.2 + 5.4 * chance(i, s, 8), (i / 12 - 0.5) * 11, 1.5 + 0.8 * chance(i, 9), 1.9, 6, i + s);
+      for (let i = 0; i < 13; i++) k.pad(C.bamboo, C.leaf, s * (2 + 3.4 * chance(i, s, 7)), 5.2 + 5.4 * chance(i, s, 8), (i / 12 - 0.5) * 11, 1.5 + 0.8 * chance(i, 9), 1.9, 6, i + s);
       k.stopBox(s * 4.1, 0, 1.4, 5.4);
     }
   },

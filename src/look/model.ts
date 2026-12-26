@@ -1,4 +1,4 @@
-import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 /**
  * Loading a model file (a GLB) from the page's own folder.
@@ -33,6 +33,8 @@ async function bytes(url: string): Promise<ArrayBuffer | null> {
 export async function loadModelIfThere(url: string): Promise<GLTF | null> {
   const data = await bytes(url);
   if (!data || data.byteLength < 12 || new DataView(data).getUint32(0, true) !== 0x46546c67) return null;
+  // (The game's own car is made in code: its page has no model to read, and need not fetch what reads them.)
+  const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
   return await new GLTFLoader().parseAsync(data, url.slice(0, url.lastIndexOf('/') + 1));
 }
 

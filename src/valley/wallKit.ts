@@ -13,7 +13,7 @@ export interface ValleyKit {
 }
 
 async function picture(url: string): Promise<ImageBitmap> {
-  const res = await fetch(url);
+  const res = await fetch(url, { priority: 'low' });
   if (!res.ok) throw new Error(`the houses need a picture that did not arrive: ${url}`);
   return createImageBitmap(await res.blob());
 }

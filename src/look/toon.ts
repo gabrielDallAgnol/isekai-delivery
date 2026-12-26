@@ -20,31 +20,43 @@ let sharedRamp: THREE.DataTexture | null = null;
 export const glossUniforms = { uGloss: { value: 0 } };
 
 /**
- * The four bands by day, and in the evening, when what is turned from a low sun is properly in shade; and at night,
- * when the moon is weak and the shade must not go to black.
+ * How much of the sun's light a face gets by how it is turned to it: facing away from it, half away, half to it, and to
+ * it. The colour of the shade is the sky's and the ground's, so what the two in shade get here only takes it off that.
+ * `full` is from where on a face has all of it (0.5 is edgeways on, 1 square to the sun). The numbers of each hour are in hour.ts.
  */
-const BANDS = { day: [108, 166, 222, 255], evening: [44, 84, 226, 255], night: [70, 112, 214, 255] };
+export interface Bands {
+  light: [away: number, turned: number, half: number, full: number];
+  full: number;
+}
+/** How many dots the ramp has, and over how much of it one tone runs into the next: a wash of paint has a soft edge, but it has one. */
+const RAMP = 128;
+const SOFT = 0.022;
 
-/** Light in four bands, from deep shadow to full. The floor is lifted so a painted picture never crushes to black. */
+/** The tones where there is no hour: in a room, and in whatever shows a thing by itself. */
+export const EVEN: Bands = { light: [0.42, 0.65, 0.87, 1], full: 0.75 };
+
+/** Light in bands, from shade to full. */
 export function toonRamp(): THREE.DataTexture {
   if (sharedRamp) return sharedRamp;
-  const bands = new Uint8Array([108, 108, 108, 255, 166, 166, 166, 255, 222, 222, 222, 255, 255, 255, 255, 255]);
-  const tex = new THREE.DataTexture(bands, 4, 1, THREE.RGBAFormat);
-  tex.minFilter = THREE.NearestFilter;
-  tex.magFilter = THREE.NearestFilter;
+  const tex = new THREE.DataTexture(new Uint8Array(RAMP * 4).fill(255), RAMP, 1, THREE.RGBAFormat);
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
   tex.generateMipmaps = false;
-  tex.needsUpdate = true;
   sharedRamp = tex;
+  setBands(EVEN);
   return tex;
 }
 
-/** Move the bands between the day's (0) and the evening's (1), and on from there to the night's. Every cel material shares them. */
-export function setBands(evening: number, night = 0): void {
+/** Lay the ramp anew. Every cel material shares it. */
+export function setBands({ light, full }: Bands): void {
   const tex = toonRamp();
   const data = tex.image.data as Uint8Array;
-  for (let i = 0; i < 4; i++) {
-    const before = BANDS.day[i] + (BANDS.evening[i] - BANDS.day[i]) * evening;
-    data.fill(Math.round(before + (BANDS.night[i] - before) * night), i * 4, i * 4 + 3);
+  const edges = [0.25, 0.5 + SOFT, full];
+  for (let i = 0; i < RAMP; i++) {
+    const at = (i + 0.5) / RAMP;
+    let has = light[0];
+    edges.forEach((edge, k) => (has += (light[k + 1] - light[k]) * THREE.MathUtils.smoothstep(at, edge - SOFT, edge + SOFT)));
+    data.fill(Math.round(255 * has), i * 4, i * 4 + 3);
   }
   tex.needsUpdate = true;
 }
@@ -68,7 +80,7 @@ export interface ToonOptions {
   facing?: THREE.Vector3;
   /** How much of an evening sun comes through it from behind: cloth, leaves, rice. 0 none. */
   through?: number;
-  /** For a wall, which takes no shadows by day (its shade is drawn on it): let an evening's long shadows fall on it. */
+  /** For a wall whose mesh asks for no shadows itself: they fall on it here, where only the side that has the sun is looked at. */
   shadowed?: boolean;
   /** Which parts of the picture are paper with a lamp behind it in the evening: white is lit, laid as `map` is. */
   lampMap?: THREE.Texture;
@@ -80,23 +92,24 @@ export interface ToonOptions {
   lamp?: boolean;
 }
 
-/** What an evening does to a cel surface, worked out only when there is one. Laid before the picture is developed. */
-const EVENING = /* glsl */ `
-if (uGolden > 0.0) {
+/** What a low sun does to a cel surface: its shadows on walls, the light along an edge, and what comes through a leaf from behind. Laid before the picture is developed. */
+const LOW_SUN = /* glsl */ `
+if (uSunRim > 0.0) {
   vec3 evN = normalize(normal);
   vec3 evSun = normalize((viewMatrix * vec4(uSunWay, 0.0)).xyz);
   float evFace = dot(evN, evSun);
   float evEdge = smoothstep(0.42, 0.6, 1.0 - max(dot(evN, normalize(vViewPosition)), 0.0)) * smoothstep(0.02, 0.2, evFace) * uEdge;
   float evThrough = smoothstep(0.0, 0.35, -evFace) * uThrough;
+  float evWall = uShadowed * step(0.0, evFace);
   float evLit = 1.0;
   #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
-    if (evEdge + evThrough + uShadowed > 0.0) {
+    if (evEdge + evThrough + evWall > 0.0) {
       DirectionalLightShadow evS = directionalLightShadows[0];
       evLit = getShadow(directionalShadowMap[0], evS.shadowMapSize, evS.shadowIntensity, evS.shadowBias, evS.shadowRadius, vDirectionalShadowCoord[0]);
     }
   #endif
-  outgoingLight -= reflectedLight.directDiffuse * uShadowed * uGolden * (1.0 - evLit) * 0.85;
-  outgoingLight += uGolden * evLit * uSunEdge * (evEdge * (0.16 + 0.9 * diffuseColor.rgb) + evThrough * diffuseColor.rgb * 1.5);
+  outgoingLight -= reflectedLight.directDiffuse * evWall * (1.0 - evLit) * mix(1.0, 0.85, uGolden);
+  outgoingLight += uSunRim * evLit * uSunEdge * (evEdge * (0.16 * uGolden + 0.9 * diffuseColor.rgb) + evThrough * diffuseColor.rgb * 1.5);
 }
 #ifdef LAMP_MAP
   if (uLamp > 0.0) {
@@ -174,7 +187,7 @@ export function toonMaterial(o: ToonOptions = {}): THREE.MeshToonMaterial {
     Object.assign(shader.uniforms, uniforms);
     breathe(shader);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <opaque_fragment>', flat ? '#include <opaque_fragment>' : `${EVENING}\n#include <opaque_fragment>`)
+      .replace('#include <opaque_fragment>', flat ? '#include <opaque_fragment>' : `${LOW_SUN}\n#include <opaque_fragment>`)
       .replace('#include <color_fragment>', flat ? '#include <color_fragment>' : WEATHERED)
       // (What a wall or a stone gives off of its own colour, to be read in the shade by day, would make it shine at night.)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= 1.0 - 0.7 * uNight;')

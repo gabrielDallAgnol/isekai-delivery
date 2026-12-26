@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Steps } from '../../steps';
-import { addInk, inkMaterial, toonMaterial } from '../../look/toon';
+import { addInk } from '../../look/toon';
+import { carFlat, carInk } from '../carLight';
 import { lineMaterial, TOUGE_LINE, tougeMade } from '../touge';
 import { bodyOf, fixed, lampAt, OWN, PIECES, popUp, RISE, roomFor, type Piece, type Pieces, type Slot } from './coupe';
 import type { Beside } from '../thinBeside';
@@ -68,7 +69,7 @@ export function* cutOwn(): Steps<void> {
 export function makeCoupe(): Made {
   const paint = tougeMade();
   const ink = lineMaterial(TOUGE_LINE.colour);
-  const edge = inkMaterial(TOUGE_LINE.thick, TOUGE_LINE.colour);
+  const edge = carInk(TOUGE_LINE.thick, TOUGE_LINE.colour);
   let worn: Pieces[] = [];
   let as = '';
   let lampsWorn = 'own';
@@ -87,7 +88,7 @@ export function makeCoupe(): Made {
   };
   const show = (of: readonly Piece[], then?: Shown['then']): Shown => {
     const mesh = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([], 3)), paint);
-    mesh.castShadow = true;
+    mesh.castShadow = mesh.receiveShadow = true;
     const line = new THREE.Mesh(new THREE.BufferGeometry(), ink);
     line.userData.ink = true;
     const outline = new THREE.Mesh(new THREE.BufferGeometry(), edge);
@@ -109,7 +110,7 @@ export function makeCoupe(): Made {
   };
   const lampMesh = new THREE.Mesh(new THREE.BufferGeometry(), paint);
   lampMesh.name = 'lamps';
-  lampMesh.castShadow = true;
+  lampMesh.castShadow = lampMesh.receiveShadow = true;
   const [lampLine, lampInk] = [new THREE.Mesh(new THREE.BufferGeometry(), ink), new THREE.Mesh(new THREE.BufferGeometry(), edge)];
   lampLine.userData.ink = lampInk.userData.ink = true;
   lampInk.renderOrder = -1;
@@ -216,14 +217,14 @@ const RIM = 0.262;
 export function makeWheels(): THREE.Object3D[] {
   const RADIUS = 0.366;
   const HALF = 0.108;
-  const rubber = toonMaterial({ bare: true, color: 0x232126, rimStrength: 0.1 });
-  const silver = toonMaterial({ bare: true, color: 0xb9bdc1, rimStrength: 0.15 });
-  const dull = toonMaterial({ bare: true, color: 0x8b8f94, rimStrength: 0.1 });
-  const dark = toonMaterial({ bare: true, color: 0x1c1b1f, rimStrength: 0 });
+  const rubber = carFlat({ color: 0x232126, rimStrength: 0.1 });
+  const silver = carFlat({ color: 0xb9bdc1, rimStrength: 0.15, metal: 0.75 });
+  const dull = carFlat({ color: 0x8b8f94, rimStrength: 0.1, metal: 0.6 });
+  const dark = carFlat({ color: 0x1c1b1f, rimStrength: 0 });
   // (From the rim's edge out over the wall, round the shoulder, across the tread, and back.)
   const half = [[RIM, 0.8], [RIM + 0.02, 0.98], [RIM + 0.055, 1], [RADIUS - 0.026, 0.95], [RADIUS - 0.011, 0.86], [RADIUS - 0.003, 0.73], [RADIUS, 0.55]];
   const profile = [...half.map(([r, y]) => [r, -y]), ...[...half].reverse()].map(([r, y]) => new THREE.Vector2(r, y * HALF));
-  const tyre = new THREE.LatheGeometry(profile, 56).rotateZ(-Math.PI / 2);
+  const tyre = new THREE.LatheGeometry(profile, 44).rotateZ(-Math.PI / 2);
   const face = new THREE.Shape(Array.from({ length: 48 }, (_, i) => new THREE.Vector2(Math.cos((i / 24) * Math.PI) * RIM, Math.sin((i / 24) * Math.PI) * RIM)));
   const polar = (r: number, a: number): [number, number] => [Math.cos(a) * r, Math.sin(a) * r];
   for (let i = 0; i < 5; i++) {
@@ -253,9 +254,10 @@ export function makeWheels(): THREE.Object3D[] {
     wheel.add(turned);
     const add = (g: THREE.BufferGeometry, m: THREE.Material, line = 0, front = Infinity): void => {
       const mesh = new THREE.Mesh(g, m);
-      mesh.castShadow = true;
+      mesh.castShadow = mesh.receiveShadow = true;
       if (line) {
         const outline = addInk(mesh, line, TOUGE_LINE.colour);
+        outline.material = carInk(line, TOUGE_LINE.colour);
         if (front < Infinity) outline.geometry = without(outline.geometry, front);
       }
       turned.add(mesh);

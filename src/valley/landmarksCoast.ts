@@ -358,7 +358,7 @@ export function sandRibs(k: Kit): void {
 export function sandPine(k: Kit): void {
   const y = k.floor(0, 0);
   const line: Point[] = [[0, y - 0.6, 0], [0.5, y + 2.4, 0.1], [-0.9, y + 4.7, -0.2], [-3.3, y + 6.2, 0.1], [-5.6, y + 6.7, 0.3]];
-  for (let i = 0; i < 4; i++) k.rod(C.bark, 0.52 - 0.1 * i, 0.42 - 0.1 * i, line[i + 1][1] - line[i][1], ...line[i], 6, false, line[i + 1][0] - line[i][0], line[i + 1][2] - line[i][2]);
+  for (let i = 0; i < 4; i++) k.rod(i ? C.barkRed : C.bark, 0.52 - 0.1 * i, 0.42 - 0.1 * i, line[i + 1][1] - line[i][1], ...line[i], 6, false, line[i + 1][0] - line[i][0], line[i + 1][2] - line[i][2]);
   for (const [x, up, z, r, h] of [[-6.2, 6.3, 0.4, 2.3, 1.1], [-3.9, 7, -1.2, 2.2, 1.2], [-3.4, 6.6, 1.7, 2, 1.05], [-1.4, 6, -0.4, 1.9, 1.1], [-7.6, 5.6, -0.6, 1.5, 0.8]]) k.pad(C.pine, C.pineDark, x, y + up, z, r, h, 8, x + z);
   // Its roots, bare on the side the sand has gone from, and a rope that somebody has tied round it.
   for (const a of [0.4, 1.7, 2.9, 4.4, 5.5]) k.beam(C.bark, [0, y + 0.5, 0], [Math.sin(a) * 1.9, k.floor(Math.sin(a) * 1.9, Math.cos(a) * 1.9) - 0.1, Math.cos(a) * 1.9], 0.26, 0.22, false, 0.9);

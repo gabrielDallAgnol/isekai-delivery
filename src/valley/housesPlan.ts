@@ -200,6 +200,15 @@ function next(quarter: Quarter, x: number, z: number, last: Lot | null): Design 
 
 const FARM: Design = { ...HOUSE, kind: 'free', wide: 13, deep: 9, eave: 2.35, pitch: 1.12, over: 0.8, cover: 'thatch', face: 'plain', side: 'boards' };
 /**
+ * The inside of three of the turns that the samurai's letter is slid round (jobsList.ts): where two walls meet, and where they meet
+ * now. Whoever cut the turn by a hand too much ended in the corner of a wall that he could not see from behind his own bonnet.
+ */
+const CUT_BACK: Array<[x: number, z: number, toX: number, toZ: number]> = [
+  [-466.6, -866.5, -463.2, -866.5],
+  [-473, -1115.2, -469.6, -1112.6],
+  [-492.4, -1085.1, -495.8, -1087.7],
+];
+/**
  * Houses in the country that stand where a slide out of a bend ends, so many metres further from the road than their neighbours:
  * whoever comes out of it five metres wide is to pass before the door, and not to end in the wall. The road, how far along it, the side (1 is its right), the metres.
  */
@@ -571,6 +580,21 @@ function* layHouses(land: ValleyLand): Steps<Lot[]> {
   yield* rows(named('Steam Street'), () => true);
   yield* rows(named('The springs ring'), (x, z) => Math.hypot(x + 950, z + 1150) < 165);
 
+  // ---- The corners that are cut back. (Every lot is laid already, so none of them moves by it.)
+  for (const [x, z, toX, toZ] of CUT_BACK)
+    for (const lot of lots) {
+      const i = [0, 1].find((k) => Math.hypot(lot.x[k] - x, lot.z[k] - z) < 0.5);
+      if (i === undefined) continue;
+      ground.remove(lot);
+      const [lx, lz] = [lot.x.slice(), lot.z.slice()];
+      [lx[i], lz[i]] = [toX, toZ];
+      const wide = Math.hypot(lx[1] - lx[0], lz[1] - lz[0]);
+      // (The back corner on that side follows its front one; the other stays where the next lot has it.)
+      const [ix, iz] = [(lz[1] - lz[0]) / wide, -(lx[1] - lx[0]) / wide];
+      [lx[3 - i], lz[3 - i]] = [toX + ix * lot.deep, toZ + iz * lot.deep];
+      Object.assign(lot, { x: lx, z: lz, wide, y: lx.map((px, k) => land.height(px, lz[k])) });
+      ground.add(lot);
+    }
   // ---- The gaps through which one sees out of a row.
   for (const view of ground.views) {
     for (let i = lots.length - 1; i >= 0; i--) {

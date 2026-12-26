@@ -1,4 +1,6 @@
-import { VALLEY_JOBS, type ValleyJob, type ValleyJobName } from './jobsList';
+import { keepText, readKept } from '../safe';
+import { isBoard } from './board';
+import { valleyJob, VALLEY_JOBS, type ValleyJob, type ValleyJobName } from './jobsList';
 
 /** The best each job has been done, kept in the browser under one key. The garage's save is not touched. */
 export const BESTS = 'isekai-valley-jobs';
@@ -18,21 +20,34 @@ export interface Best {
   times?: number;
 }
 export type Bests = Partial<Record<ValleyJobName, Best>>;
+/**
+ * WHAT WAS DONE OF THE DAY'S BOARD (board.ts) is kept here as well, under each one's own name, and so is seen again when a
+ * clock is set back. It is not kept for ever: of more than KEPT the oldest go, and how many deliveries that were is kept
+ * under GONE, since by their number further work has opened, which is not to close again.
+ */
+const GONE = 'day:gone';
+const KEPT = 60;
+function thinned(bests: Bests): Bests {
+  const days = (Object.keys(bests) as ValleyJobName[]).filter((name) => isBoard(name) && name !== GONE);
+  if (days.length <= KEPT) return bests;
+  // (Those written first are the first in the list.)
+  const gone = days.slice(0, days.length - KEPT + 10);
+  const times = gone.reduce((sum, name) => sum + (bests[name]!.times ?? 1), bests[GONE]?.times ?? 0);
+  for (const name of gone) delete bests[name];
+  bests[GONE] = { mark: 3, paid: 0, times };
+  return bests;
+}
 
 const fair = (v: unknown): v is number => Number.isFinite(v) && (v as number) >= 0;
 
 /** (Whatever else has got into it is left out: it may have been written by an older game, or by nobody.) */
 export function readBests(): Bests {
   const out: Bests = {};
-  let counted: Record<string, unknown> = {};
+  const counted = (readKept(GARAGE) as { done?: Record<string, unknown> } | undefined)?.done ?? {};
   try {
-    counted = (JSON.parse(localStorage.getItem(GARAGE) ?? 'null') as { done?: Record<string, unknown> } | null)?.done ?? {};
-  } catch {
-    // (No garage, or none that can be read.)
-  }
-  try {
-    const kept = JSON.parse(localStorage.getItem(BESTS) ?? 'null') as Record<string, Partial<Best> | null> | null;
-    for (const { name } of VALLEY_JOBS) {
+    const kept = readKept(BESTS) as Record<string, Partial<Best> | null> | undefined;
+    const days = Object.keys(kept ?? {}).filter((name) => name === GONE || (isBoard(name) && valleyJob(name))) as ValleyJobName[];
+    for (const name of [...VALLEY_JOBS.map((job) => job.name), ...days]) {
       const { mark, paid, figure, ways, times } = kept?.[name] ?? {};
       if (!Number.isInteger(mark) || !fair(mark) || mark > 3 || !fair(paid)) continue;
       const best: Best = (out[name] = { mark, paid });
@@ -40,7 +55,8 @@ export function readBests(): Bests {
       const whole = (v: unknown): v is number => Number.isInteger(v) && fair(v);
       // (Its own count may be nought: a load that was brought and nothing done for it. The garage's counts every one.)
       best.times = whole(times) ? times : whole(counted[name]) ? Math.max(1, counted[name]) : 1;
-      for (const [way] of WAYS) if (fair(ways?.[way])) (best.ways ??= {})[way] = ways[way];
+      const by: Best = best;
+      for (const [way] of WAYS) if (fair(ways?.[way])) (by.ways ??= {})[way] = ways[way];
     }
   } catch {
     // (Nothing kept, or nothing that can be read: it begins empty.)
@@ -48,14 +64,10 @@ export function readBests(): Bests {
   return out;
 }
 export function keepBests(bests: Bests): void {
-  try {
-    localStorage.setItem(BESTS, JSON.stringify(bests));
-  } catch {
-    // (A browser that keeps nothing: they last as long as the page.)
-  }
+  keepText(BESTS, JSON.stringify(thinned(bests)));
 }
 /** How many deliveries that makes in all: by this the further ones open (jobsList.ts, `after`). */
-export const doneIn = (bests: Bests): number => Object.values(bests).reduce((sum, best) => sum + (best.times ?? 1), 0);
+export const doneIn = (bests: Bests): number => Object.values(bests).reduce((sum, best) => sum + (best ? (best.times ?? 1) : 0), 0);
 /** Whether this is better than what there was: by its mark, and then by what it paid. */
 export const better = (now: Best, was: Best | undefined): boolean => !was || now.mark < was.mark || (now.mark === was.mark && now.paid > was.paid);
 /** The better of two figures of a job: the shorter time, or the more of anything else. */

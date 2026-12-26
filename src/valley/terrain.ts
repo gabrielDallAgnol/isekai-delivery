@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { helped } from './helper';
+import { lotsSoon } from './housesPlan';
 import { paced, type Work } from './paceWork';
 import type { ValleyAsks, ValleyEye, ValleyPart } from './part';
 import { makeTerrainMaps } from './terrainMaps';
@@ -179,6 +180,8 @@ class Tiles {
 /** The ground. */
 export async function makeTerrain({ land, light, pace }: ValleyAsks): Promise<ValleyPart> {
   const made = await helped('ground', pace);
+  // (Without a helper the page lays out the houses here, a few at a time: their walls are in the ground's pictures.)
+  if (!made) await lotsSoon(land, pace);
   const maps = await makeTerrainMaps(land, light, pace, made);
   const slides = SLIDES[light ? 'light' : 'full'];
   const { geometry, tiles } = sheet(640);

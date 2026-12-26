@@ -5,7 +5,8 @@ Drives the game's own cars with no world built, and says what comes out: how fas
 | How | What |
 |---|---|
 | `npm run dev`, then `/?bench` | The page: **Drive** (two cars on one road, replayed from above, with their speed and the gap between them), **Parts** (what each is worth, and its numbers to change and try), **Handling** (whether a tap starts a slide, whether it lives through a correction, how it ends, how much room a corner takes, for every part and preset), **Missions** (who can do what in how long, and the marks) |
-| `npm run bench` | The same as tables in the terminal, in about 20 seconds. `-- cars`, `-- parts`, `-- handling` or `-- jobs` for one of them, and `drift` after it for the drift handling |
+| `npm run bench` | The same as tables in the terminal, in about 20 seconds. `-- cars`, `-- parts`, `-- handling`, `-- jobs` or `-- courses` (the eight roads to drive well, [courses.md](courses.md)) for one of them, and `drift` after it for the drift handling |
+| `npm run bench -- streets` | The two sideways deliveries, slid through the valley's recorded streets forty-five times in each car ([below](#in-the-streets-with-every-part)). `streets all` adds each part alone and each ECU preset (four minutes); `streets record` records the streets again, after something in them has moved |
 | `npm run bench -- page out.html` | The page as one file that opens anywhere, a phone included |
 | `npm run bench -- roads` | Records the game's roads again (needs a browser; about ten seconds) |
 
@@ -39,7 +40,7 @@ What it does not know:
 - **He never slides on purpose**, in the times and the rating. "Best possible" is the best by grip. Somebody who drifts well may beat it where a bend is tight.
 - **His roads are empty.** In the game people and carts can be in the way.
 - **Whether it is fun.** The handling tests say that the car obeys, and not how that feels. That takes a person.
-- **It does not judge a sideways job**, which is paid by its slides, or whether a brewer's stall comes down.
+- **It does not judge the town's sideways jobs**, which are paid by their slides, or whether a brewer's stall comes down. The valley's two have a test of their own, `-- streets`.
 
 ## What it says now, and what was changed by it (25 December 2026)
 
@@ -152,6 +153,29 @@ The owner found that a drift lost its speed and was hard to keep, and that a car
 
 With every part one correction in 27 now ends the slide, and two with On rails. Grip driving, ratings and job times did not move.
 
+### In the streets, with every part
+
+On 26 December 2026 the umbrellas and the letter were driven at each stage of parts by one who slides, and the more was bought the worse he did: eight to ten slides in the car as found, none to seven in the full one. Two things were behind it.
+
+**Most of it was the driver.** He came to every corner at 50 km/h with the wheel full over and the gas down, whatever he drove. In the same slide the full car draws its way in some 2 m/s² harder, so from the same hands it turned a metre or two tighter and went into the inside of the corner. A person does not drive like that. `src/bench/streetSlider.ts` learns on open ground how hard his car draws round at which angle, looks how much room each corner has, comes to it as fast as this car can go round it sideways, and holds the angle that takes him round, a tenth of a second late, by thumb or by keys.
+
+**The rest was the steering box.** By thumb the full car was then as good as the one found. By keys it was not, and of all the parts it was the steering alone: its quicker answer worked in the slide too, where the wheels follow the car by themselves, so that every tap of a key had nearly twice its force. It now works for as long as the tyres hold, and fades as they let go (`steer` in `src/car/labDrive.ts`). The two-way differential, which had been made sharper against the same trouble, needs less of that.
+
+The mean of forty-five goes at each: slides that count (six are there to be had with the umbrellas, five with the letter), by thumb and by keys, and all four together:
+
+| | Umbrellas, thumb | Letter, thumb | Umbrellas, keys | Letter, keys | Together | Before |
+|---|---|---|---|---|---|---|
+| As found | 5.1 | 4.5 | 4.1 | 3.8 | 17.6 | 17.6 |
+| Every part at stage 1 | 5.6 | 4.6 | 3.9 | 3.4 | 17.5 | 16.9 |
+| Stage 2 | 5.6 | 4.8 | 4.1 | 3.7 | 18.2 | 16.9 |
+| Stage 3 | 5.3 | 4.7 | 3.9 | 3.7 | 17.6 | 15.8 |
+
+The full car does it two or three seconds sooner and brings more of the load home whole. One part alone gives 16.6 (suspension) to 19.2 (tyres). A preset on the full car gives 17.5 to 18.6, and On rails, which is made not to slide, 14.7. A difference under half a slide is noise.
+
+What it cost: the car as found did not change in any figure of `-- cars` or `-- handling`. The full car rates 124.5 (it was 125.0), corners at 80 km/h with 2.16 g (2.19), takes 2.08 s to 100 (2.07) and has the same top speed. Its slide goes deeper, 59° for 54°, and it comes straight harder, 135°/s for 118. The owner's dial for how fast it answers does as before on grip, and above the middle no longer acts in a slide.
+
+**Who still comes in at fifty with the wheel full over** hits the inside of a corner in the full car (`&by=crude` in `scripts/runs/valley_jobs.js`): more grip turns tighter from the same hands, and that was left, because it is what the tyres are bought for.
+
 ## Empty ground
 
 The owner: "for the tests is better if you use a clean environment with no assets". `?flat` (`src/labs/flatLab.ts`) is that: the game's own car, hands, camera and dial on a chequered plain, with a car made of boxes that draws its line on the ground, a row of posts to weave through and a ring of them to slide round. Nothing is loaded, so it opens at once and a run of `tap.js` takes a second or two. The driving is tried and tested there. The built world is for what only it can say: walls, crowds, the jobs, and `bench_check.js`, which asks whether the two agree.
@@ -165,4 +189,5 @@ The owner: "for the tests is better if you use a clean environment with no asset
 | A car | Its line in `src/car/cars.ts`. `tune` says how it drives before parts, against the coupe: `tune: { push: 1.2, rear: 0.9 }` is a fifth more engine and a tail that lets go sooner. It is then in the page's lists and in `npm run bench -- cars`. The Parts and Missions tabs measure the first car only |
 | A part, or a stage's numbers | `KINDS` in `src/garage/goods.ts`. A new kind also needs its test in `MEANT_FOR` (`src/bench/reports.ts`) |
 | A job or an errand | As [garage.md](garage.md) says, then `npm run bench -- roads`. It is left out, and the command says so, until its way has been recorded |
+| A new thing in the streets of the umbrellas or the letter | `npm run bench -- streets record`, then `-- streets` |
 | A road to rate cars on | `RATED` in `src/bench/roads.ts`. All ratings change with it |

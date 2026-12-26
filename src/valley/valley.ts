@@ -5,16 +5,18 @@ import { makeDust } from '../car/dust';
 import { makeFlames } from '../car/flames';
 import { LabDrive, type Block } from '../car/labDrive';
 import { poseCar } from '../car/pose';
-import { makeTracks } from '../car/tracks';
+import { makeUnderfoot } from '../car/underfoot';
 import { wantsTouch, type DriveInput, type Input } from '../input';
 import { airUniforms } from '../look/air';
 import { addDaylight } from '../look/daylight';
 import { Grade } from '../look/grade';
 import { mountains } from '../look/horizon';
 import { Hours } from '../look/hour';
+import { lampsOut } from '../look/lamplight';
 import { seasonNow, SEASONS, turnTo, type Season } from '../look/season';
 import { READY } from '../look/readyArt';
 import { addSky, AIR } from '../look/sky';
+import { addWideShade } from '../look/wideShade';
 import { yen } from '../garage/goods';
 import { hasPad } from '../pad';
 import { swayTrees } from '../look/trees';
@@ -22,6 +24,7 @@ import { inPieces } from '../steps';
 import { districtNamed, SIGHTS, SQUARES, VIEWS } from '../map/valley';
 import { Chase } from '../world/chase';
 import type { DressPart } from './dressing';
+import { makeCourses } from './courses';
 import { ALL_FOUND, makeFound, type Find } from './found';
 import { helperTook, isComing } from './helper';
 import { lotsOf } from './housesPlan';
@@ -40,6 +43,7 @@ import { loadValleyLand } from './valleyLand';
 import { paintValleyMap, makeValleyMap } from './valleyMap';
 import { nearestRoad } from './valleyMapPaint';
 import { everyTap } from './taps';
+import { makeTime, type Held } from './timeOfDay';
 import { makeWading, makeWater } from './water';
 import { makeLastResort, makeWayOut } from './wayOut';
 import { netOf } from './wayTo';
@@ -76,8 +80,8 @@ const SPARE = { light: 3, full: 4 };
 const AT_FIRST = 1.5;
 /** What is drawn once and was not there in time is drawn on the road, with so many frames between two. */
 const BETWEEN = 8;
-/** On a phone the sun's shadows are seen so far round the car, metres. */
-const SHADES = 34;
+/** On a phone the sun's fine shadows are drawn on so much ground, half its width in metres, its middle so far ahead of the car; and so many dots a side. (Beyond it are the wide ones: look/wideShade.ts.) */
+const PHONE_SHADES = { reach: 34, side: 1024, ahead: 9 };
 /** Whoever is put back on the road from nearer than this, metres, still has round him what stood there. */
 const FEW_STEPS = 60;
 /** How far the camera sees: to the last of the mountains from the far corner of the map. */
@@ -118,7 +122,8 @@ export interface ValleyWants {
   easy: boolean;
   spins: boolean;
   season: Season;
-  evening: boolean;
+  /** The time it is at first (timeOfDay.ts); in the game it is kept, and passes. */
+  time?: { held: Held; at: number };
   pace: Pace;
   /** Only these parts, or all but these: for trying one by itself. */
   only?: string[];
@@ -144,8 +149,10 @@ export interface ValleyWants {
   paid?(sum: number, job: ValleyJob, mark: number, worth: number): void;
   /** Every delivery has been made once: what is said of that at home. */
   round?(text: string): void;
-  /** A few coins lay where he has just been for the first time. */
-  coins?(sum: number): void;
+  /** What there is at home for whoever has done the five of the day. */
+  gift?(day?: number): string;
+  /** A few coins lay where he has just been for the first time; or `from` a road he has driven well. */
+  coins?(sum: number, from?: string): void;
 }
 export type Valley = Awaited<ReturnType<typeof openValley>>;
 
@@ -159,9 +166,7 @@ function ringAt({ x, y, z }: { x: number; y: number; z: number }): THREE.Mesh {
 }
 
 /** The code of every part asked for, before anybody has a moment to make one. */
-export const askForParts = (): void => {
-  for (const [, , code] of PARTS) code().catch(() => {});
-};
+export const askForParts = (): Promise<unknown> => Promise.allSettled(PARTS.map(([, , code]) => code()));
 
 export async function openValley(asks: ValleyWants) {
   const { renderer, input, base, light, car, pace } = asks;
@@ -175,22 +180,22 @@ export async function openValley(asks: ValleyWants) {
   scene.fog = fog;
   // (The sky and the far mountains are drawn after the ground, which hides most of them, and before the water.)
   const sky = addSky(scene, 1.5);
-  const daylight = addDaylight(scene, light ? SHADES : drawn().shade.reach, light ? 1024 : drawn().shade.side);
+  const daylight = addDaylight(scene, (light ? PHONE_SHADES : drawn().shade).reach, (light ? PHONE_SHADES : drawn().shade).side);
+  /** And those further out, for what is large (look/wideShade.ts). */
+  const wide = addWideShade(scene);
   /** The sun's shadows where they are wanted: round the car, and on a computer further out before it than behind. */
   const shades = () => {
-    if (light) return daylight.follow(drive.x, drive.z, drive.y);
-    const { reach, side, ahead } = drawn().shade;
-    daylight.shape(reach, side);
+    const { reach, side, ahead } = light ? PHONE_SHADES : drawn().shade;
+    if (!light) daylight.shape(reach, side);
     daylight.follow(drive.x + eye.dx * ahead, drive.z + eye.dz * ahead, drive.y);
+    wide.follow(drive.x, drive.y, drive.z, daylight.sun);
   };
   const hours = new Hours(daylight, grade, fog);
-  let hour = asks.evening ? 1 : 0;
   /** Whether the car is out here and the page is the valley's. (By itself it always is.) */
   let out = !asks.home;
-  let evening = hour > 0;
   let season: Season = asks.season;
   turnTo(season, 1);
-  hours.set(hour);
+  const time = makeTime(hours, asks.time ?? { held: 'passes', at: 0 }, { is: !!asks.home, fresh: new URLSearchParams(location.search).has('fresh') });
 
   // Everything that has to come over the network is asked for at once, and then made in its order.
   const { only, without = [] } = asks;
@@ -242,10 +247,12 @@ export async function openValley(asks: ValleyWants) {
   drive.blocks = obstacles.nearBlocks;
   const ground = (x: number, z: number) => land.ground(x, z, drive.y);
   drive.ground = ground;
-  const tracks = makeTracks(light ? 500 : 900, ground);
-  scene.add(tracks.mesh);
   const dust = makeDust();
   scene.add(dust.mesh);
+  if (pace.due) await pace.rest();
+  const underfoot = makeUnderfoot(land, dust, light, ground);
+  scene.add(underfoot.group);
+  if (pace.due) await pace.rest();
   const dress = parts.find((part) => part.name === 'dress') as DressPart | undefined;
   if (pace.due) await pace.rest();
   dress?.meet(drive, dust);
@@ -270,7 +277,7 @@ export async function openValley(asks: ValleyWants) {
     camera.getWorldDirection(way);
     const long = Math.hypot(way.x, way.z) || 1;
     Object.assign(eye, { x: camera.position.x, y: camera.position.y, z: camera.position.z, dx: way.x / long, dz: way.z / long, speed: Math.abs(drive.speed) });
-    const { reach, ahead } = light ? { reach: SHADES, ahead: 0 } : drawn().shade;
+    const { reach, ahead } = light ? PHONE_SHADES : drawn().shade;
     Object.assign((eye.shades ??= { x: 0, y: 0, z: 0, reach }), { x: drive.x + eye.dx * ahead, y: drive.y, z: drive.z + eye.dz * ahead, reach });
   };
   /** What a lookout shows, if the car is at one and faces it: whoever stops there is shown it. (Not all the way up to a summit, or the lake at its foot would be lost. And hardly down: the ground under a rock that stands in the sea is the sea's bed, and whoever looks there does not see the rock.) */
@@ -397,8 +404,12 @@ export async function openValley(asks: ValleyWants) {
   const map = makeValleyMap({ land, drive, base, go, painted: await paintValleyMap(land, pace), found, there: (title) => jobs.say(`Here it is: ${title.replace(/^The /, 'the ')}`) });
   page.appendChild(map.el);
   if (pace.limited) await pace.rest();
-  const jobs = makeJobs({ land, lots: lotsOf(land), drive, scene, camera: chase.camera, base, light, car: car.group, page, cargo: asks.cargo, hand: asks.hand, paid: (sum, job, mark, worth) => (asks.paid?.(sum, job, mark, worth), relabel()), mark: (at) => map.mark(at), evening: (on) => ((evening = on), relabel()), go, mend: () => parts.forEach((part) => part.mend?.()), home: !!asks.home, hidden: () => found.all.filter(({ title }) => !found.has(title)).length, round: asks.round, showSlide: (on) => input.light(on ? 'HANDBRAKE' : null), slides: () => `To slide: steer into a bend and ${wantsTouch() ? 'flick the right thumb to HAND BRAKE' : hasPad() ? 'tap A' : 'tap Space'}.` });
+  const jobs = makeJobs({ land, lots: lotsOf(land), drive, scene, camera: chase.camera, base, light, car: car.group, page, cargo: asks.cargo, hand: asks.hand, paid: (sum, job, mark, worth) => (asks.paid?.(sum, job, mark, worth), relabel()), mark: (at) => map.mark(at), evening: (on) => (time.wants(on), relabel()), season: (name) => void (season = name ?? asks.season), gift: asks.gift, go, mend: () => parts.forEach((part) => part.mend?.()), home: !!asks.home, hidden: () => found.all.filter(({ title }) => !found.has(title)).length, round: asks.round, showSlide: (on) => input.light(on ? 'HANDBRAKE' : null), slides: () => `To slide: steer into a bend and ${wantsTouch() ? 'flick the right thumb to HAND BRAKE' : hasPad() ? 'tap A' : 'tap Space'}.` });
   dress?.onBroke.push((what) => jobs.broke(what));
+  pace.who = 'the roads to drive well';
+  const courses = await makeCourses({ land, drive, car, obstacles, page, camera: chase.camera, pace, go, mend: () => parts.forEach((part) => part.mend?.()), place: (title, under) => jobs.place(title, under), follow: (way) => map.follow(way), coins: asks.coins && ((sum, from) => (asks.coins!(sum, from), relabel())) });
+  scene.add(courses.object);
+  map.roads(courses.list);
 
   // ---- Every picture is handed to the graphics chip and every shader is made ready now, behind the loading screen or
   // the garage. One that is met for the first time while driving stops the picture for as long as it takes: in a slide,
@@ -413,18 +424,21 @@ export async function openValley(asks: ValleyWants) {
     if (pace.limited) await pace.rest();
     await inPieces(car.road.make(), pace);
   }
-  const later = await readying.all({ camera: chase.camera, car: car.road?.show() ?? car.group, late: () => !!asks.late?.(), evening: (on, then) => {
+  const later = await readying.all({ camera: chase.camera, car: car.road?.show() ?? car.group, late: () => !!asks.late?.() || time.late > 0.5, evening: (on, then) => {
     // (The air is one for the whole page, so it is put back before the garage is drawn.)
-    hours.set(on);
-    daylight.follow(drive.x, drive.z, drive.y);
+    hours.wheel(on);
+    shades();
     then();
-    hours.set(asks.home && !out ? 0 : hour * hour * (3 - 2 * hour));
+    if (asks.home && !out) hours.wheel(0);
+    else time.again();
   }, finish: () => grade.draw(renderer, scene, chase.camera, airUniforms.uSunWay.value), between: () => void parts.find((part) => part.name === 'water')?.update(eye, 0, Infinity) });
 
   // ---- The page's few buttons: three that are wanted while driving, large enough for a thumb, and the rest behind a fourth.
   const bar = document.createElement('div');
   bar.style.cssText = 'position:fixed;left:0;top:0;padding:8px;display:flex;flex-wrap:wrap;gap:6px;font:600 14px/1.2 ui-sans-serif,system-ui,sans-serif;z-index:3;max-width:calc(100vw - 150px)';
+  // (Clear of a phone's notch, whichever way he holds it.)
   bar.style.paddingTop = 'max(8px, env(safe-area-inset-top))';
+  bar.style.paddingLeft = 'calc(8px + env(safe-area-inset-left))';
   let more = false;
   /** The panel of numbers is for whoever tries the valley out: in the game it is there with `&frames` in the address. */
   const measures = !asks.home || new URLSearchParams(location.search).has('frames');
@@ -473,7 +487,8 @@ export async function openValley(asks: ValleyWants) {
     if (may !== mayGoBack) (mayGoBack = may), relabel();
   };
   if (asks.setUp) button(() => 'Set up the car', () => asks.setUp!(), true);
-  button(() => (evening ? 'Day' : 'Evening'), () => (evening = !evening), true);
+  button(courses.ghostSays, courses.ghostNext, true);
+  button(() => time.says(), () => time.press(), true);
   button(() => `Season: ${season}`, () => (season = SEASONS[(SEASONS.indexOf(season) + 1) % 4]), true);
   if (asks.purse) {
     // (What is in the tin at home, and what is on the way to it.)
@@ -583,9 +598,9 @@ export async function openValley(asks: ValleyWants) {
   const comesFree = makeWayOut(drive);
   /** Whether the car stands in the ring of the job it has, or of the load that waits: whoever stands there is where he is to be. */
   const inRing = (): boolean => {
-    const { job, waits, places } = jobs.state() as { job: string | null; waits: string | null; places: Record<string, Record<'from' | 'to', { x: number; z: number }>> };
+    const { job, waits, places } = jobs.state() as { job: string | null; waits: string | null; places: Record<string, Record<'from' | 'to' | 'first', { x: number; z: number } | null>> };
     const place = places[job ?? waits ?? ''];
-    return !!place && [place.from, place.to].some((ring) => Math.hypot(drive.x - ring.x, drive.z - ring.z) < HAND_OVER);
+    return !!place && [place.from, place.to, place.first].some((ring) => !!ring && Math.hypot(drive.x - ring.x, drive.z - ring.z) < HAND_OVER);
   };
   const holdsFast = makeLastResort(drive);
 
@@ -625,7 +640,8 @@ export async function openValley(asks: ValleyWants) {
     }
     // (Behind the large map the valley waits: nothing moves there and nothing is drawn.)
     if (map.open) return map.update(dt);
-    if (read.reset) back();
+    // (A gamepad has no button left for "again": while the paper of a road is up, the one that puts him back takes him to its start. The paper says so. On keys that is T.)
+    if (read.reset && !(courses.paper && hasPad() && courses.again())) back();
     if (!wantsTouch() && how !== howTo()) saysAnew();
     if (hint && !jobs.open && ((hinted += dt) > HINT || (read.throttle > 0.3 && (pressed += dt) > FOUND_IT))) hint.remove(), (hint = null), jobs.teach('');
     // (All steps of a frame are equally long. What was left over used to be a step by itself, and as short as chance had it:
@@ -645,6 +661,7 @@ export async function openValley(asks: ValleyWants) {
         break;
       }
       jobs.stepped(step);
+      courses.stepped(step);
     }
     dress?.after(dt);
     mindWhere(dt);
@@ -654,18 +671,16 @@ export async function openValley(asks: ValleyWants) {
     poseCar(car.group, drive);
     car.setWheels(drive.steer, drive.speed * dt * car.rollPerMetre);
     car.setLean(drive.lean.side, drive.lean.fore);
-    car.made?.lights(dt, hour > 0.4);
-    asks.worn?.(dt, hour);
+    car.made?.lights(dt, airUniforms.uLamp.value > 0.1);
+    asks.worn?.(dt, time.late);
     swayTrees(dt);
     drive.hold = 1 - 0.22 * seasonNow.w;
     flames.update(dt, drive, car.group);
-    tracks.update(drive);
-    dust.update(drive, dt, seasonNow.w);
-    if (hour !== Number(evening)) {
-      hour = THREE.MathUtils.clamp(hour + (evening ? dt : -dt) / 4, 0, 1);
-      hours.set(hour * hour * (3 - 2 * hour));
-    }
-    if (dt > 0 && turnTo(season, dt / 4)) hours.set(hour * hour * (3 - 2 * hour));
+    underfoot.update(drive, dt, car.group);
+    // (A delivery that is done, or given up, wants no evening any more.)
+    if (time.wanted && !desk.inHand() && jobs.state().phase === 'idle' && !jobs.state().waits) time.wants(false), relabel();
+    time.update(dt, drive.speed);
+    if (dt > 0 && turnTo(season, dt / 4)) time.again(), wide.anew();
     wallsNear();
     // (Only while the car stands: whoever drives looks where he drives.)
     chase.glance = Math.abs(drive.speed) < 1.5 ? (jobs.look ?? worthALook()) : null;
@@ -674,6 +689,8 @@ export async function openValley(asks: ValleyWants) {
     else if (chase.glance) chase.beside = { right: 0, up: 0 };
     chase.update(dt);
     fog.near = AIR_FROM;
+    // (Their lanterns are lit when the lamps are.)
+    courses.update(dt, airUniforms.uLamp.value);
     look();
     // (The time there is for building is for all the parts together: each is given what those before it have left, and
     // another one is first in every frame. One that is given nothing still does one small step of what it has begun.)
@@ -731,8 +748,16 @@ export async function openValley(asks: ValleyWants) {
     obstacles,
     readout,
     steady,
+    /** Where the shadows are, and the eye as the parts are given it: for whoever looks for what changes on the way (scripts/runs/valley_steady.js). */
+    shadesAt: () => {
+      const { ahead } = light ? PHONE_SHADES : drawn().shade;
+      Object.assign(eye.shades!, { x: drive.x + eye.dx * ahead, y: drive.y, z: drive.z + eye.dz * ahead });
+      shades();
+    },
+    eye,
     map,
     jobs,
+    courses,
     found,
     dress,
     madeIn,
@@ -765,15 +790,17 @@ export async function openValley(asks: ValleyWants) {
     above: (on: boolean) => (chase.above = on),
     /** Another step of what a computer shows more than a phone (more.ts), at once: for pictures and for what they cost. */
     more: (step: number) => light || setMore(step, true),
+    /** The time at once, and held there: 0 day, 1 evening, 2 night, 3 morning. */
     hour: (t: number) => {
-      evening = t >= 0.5;
+      time.put(t);
       relabel();
-      hours.set((hour = t));
     },
+    time,
     season: (name: Season) => {
       turnTo((season = name), 1);
+      wide.anew();
       relabel();
-      hours.set(hour);
+      time.again();
     },
     get building() {
       return building;
@@ -786,8 +813,9 @@ export async function openValley(asks: ValleyWants) {
      * door. It is drawn in a corner of the page's picture and copied into this one: whoever asks draws over it.
      */
     throughTheDoor(eye: THREE.PerspectiveCamera, late: boolean, into: THREE.FramebufferTexture) {
-      hours.set(late ? 1 : 0);
-      daylight.follow(drive.x, drive.z, drive.y);
+      time.asSeen(late);
+      lampsOut();
+      shades();
       eye.applyMatrix4(new THREE.Matrix4().makeRotationY(gate.heading).setPosition(gate.x, gate.y, gate.z));
       eye.updateMatrixWorld();
       // (The sky is a ball round whoever looks, and may still be where the car last was.)
@@ -797,7 +825,7 @@ export async function openValley(asks: ValleyWants) {
       inCorner(renderer, into.image.width, into.image.height, () => renderer.render(scene, eye));
       renderer.copyFramebufferToTexture(into);
       if (ring) ring.visible = !!shown;
-      hours.set(0);
+      hours.wheel(0);
     },
     /** Out of the gate, moving as it was when it went out of the garage's door: so far aside, so fast. */
     enter(aside: number, ahead: number, speed: number, steer: number, late: boolean) {
@@ -807,10 +835,8 @@ export async function openValley(asks: ValleyWants) {
       size.set(0, 0);
       renderer.setSize(innerWidth, innerHeight, false);
       chase.shape(innerWidth, innerHeight);
-      evening = late;
-      hour = late ? 1 : 0;
       turnTo(season, 1);
-      hours.set(hour);
+      time.comesOut(late);
       scene.add(car.group);
       car.road?.on();
       const [sin, cos] = [Math.sin(gate.heading), Math.cos(gate.heading)];
@@ -826,11 +852,14 @@ export async function openValley(asks: ValleyWants) {
       out = false;
       map.show(false);
       jobs.leave();
+      courses.leave();
+      turnTo(season, 1);
       hud(false);
       // (Home now: it is not to be seen from there through the door.)
       scene.remove(car.group);
       car.road?.off();
-      hours.set(0);
+      hours.wheel(0);
+      lampsOut();
       renderer.info.autoReset = true;
     },
     state: () => ({

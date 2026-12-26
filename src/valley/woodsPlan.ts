@@ -155,7 +155,7 @@ export class WoodsPlan {
 
   private constructor(
     readonly land: ValleyLand,
-    /** How thick the small growth is: 1 for a phone. */
+    /** How thick the small growth is: 1 for a phone, and 0 for whoever wants only the trees and the bushes. */
     private thick: number,
     /** Whether something is built within so many metres of a place. */
     private taken: (x: number, z: number, room: number) => boolean = () => false
@@ -428,7 +428,8 @@ export class WoodsPlan {
       if (Math.hypot(Math.abs(x) - CLOTHS.x0 - bx * t, z - CLOTHS.z0 - bz * t) < CLOTHS.half + 0.5) return false;
     }
     for (const look of this.looks) {
-      const [dx, dz] = [x - look.x, z - look.z];
+      const dx = x - look.x;
+      const dz = z - look.z;
       const on = dx * look.dx + dz * look.dz;
       // (Where it is a mountain that is looked at, a wood may stand at its foot.)
       if (on < -8 || on > (look.rises ? 260 : row ? Math.min(ROW_FROM, look.far) : look.far)) continue;
@@ -522,8 +523,11 @@ export class WoodsPlan {
     for (let j = 0; j <= 4; j++) for (let i = 0; i <= 4; i++) least = Math.min(least, this.fromRoad(x0 + (i * SQUARE) / 4, z0 + (j * SQUARE) / 4));
     if (least < BELT + 20) {
       yield* this.trees(sx, sz, x0, z0);
-      yield* this.openGround(sx, sz, x0, z0);
-      yield* this.fields(x0, z0);
+      // (Whoever asks for no small growth at all wants to know where there is shade: only trees and bushes, for the ground's pictures.)
+      if (this.thick) {
+        yield* this.openGround(sx, sz, x0, z0);
+        yield* this.fields(x0, z0);
+      }
       const those = this.pieces.get(sx * 64 + sz) ?? [];
       for (let k = 0; k < those.length; k += 2) {
         this.beside(those[k], those[k + 1]);

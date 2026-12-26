@@ -239,6 +239,10 @@ export function* wisteria(k: Kit, far: boolean): Generator<void> {
     if (f === frames - 1) continue;
     const next = Math.max(k.floor(-half, z + step), k.floor(half, z + step), 0) + high;
     const up = (t: number) => top + (next - top) * t;
+    // (At its edges they hang over, thick and uneven: that is what one sees of it from outside and in front.)
+    if (!far)
+      for (const s of [-1, 1]) for (const t of [0.2, 0.7]) k.pad(C.arbour, C.arbour, s * (half + 0.3 + 0.5 * chance(f, s + t, 11)), up(t) + 0.42, z + step * t, 1.5 + 0.4 * chance(f, s + t, 12), 0.62, 7, f + t);
+    if (!far && (f === 0 || f === frames - 2)) for (let i = 0; i < 6; i++) k.pad(C.arbour, C.arbour, ((i + 0.5) / 6 - 0.5) * half * 2, up(f ? 1 : 0) + 0.45, z + (f ? step + 0.3 : -0.3), 1.5 + 0.4 * chance(f, i, 13), 0.6, 7, i);
     const strips = far ? 2 : 5;
     for (let i = 0; i < strips; i++) {
       // The leaves lie on it in lengths, with the sky between them, so that the light on the road is in patches.

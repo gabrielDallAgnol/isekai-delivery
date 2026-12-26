@@ -1,5 +1,5 @@
 import type { Art, IconName } from './art';
-import { OLD_TOWN, WORK } from './work';
+import { OLD_TOWN, WORK, workNamed } from './work';
 import { STANCE, STANCE_NAMES, STANDS, isFree, optionsOf, type LookName, type StanceName, type Wears } from '../car/wardrobe';
 import { wantsTouch } from '../input';
 import { hasPad } from '../pad';
@@ -12,6 +12,7 @@ import { Pins, PIN_CSS } from './pins';
 import { PLACES, SPOT_NAMES, SPOTS, type PlaceName, type SpotName } from './place';
 import { owns, type Save } from './save';
 import { basket, GROUPS, KIT_CHOICES, kitOf, kitWorn, SHELVES, shelvesOf, sold, wornLines, type GroupName, type Line, type Picks, type Shelf } from './shop';
+import { gear, Settings, SETTINGS_CSS } from './settings';
 import { layOutSkin } from './skin';
 import { bars, DIALS, PRESETS, same, setUp, type Dials } from './tuning';
 
@@ -25,7 +26,7 @@ import { bars, DIALS, PRESETS, same, setUp, type Dials } from './tuning';
  * out, and the one red plate at its right is always what comes next: drive, or pay for what has been picked. The few
  * things that are more than a row (the job board, every dial of the ECU, the receipt) are sheets.
  */
-export type Panel = 'computer' | 'car' | 'room' | 'ecu' | 'stance' | 'pay' | 'fit' | 'note' | null;
+export type Panel = 'computer' | 'car' | 'room' | 'settings' | 'ecu' | 'stance' | 'pay' | 'fit' | 'note' | null;
 export type Side = 'looks' | 'parts' | 'feel';
 export interface Showing {
   panel: Panel;
@@ -105,7 +106,7 @@ const CSS = `
 .g .num { font-variant-numeric:tabular-nums; }
 .g h2, .g h3 { margin:0; font:400 18px/1.15 var(--sign); }
 #g-money, #g-road .tin { border:1px solid transparent; border-image:var(--bi-tag); color:#231a16; font-family:var(--sign); font-size:16px; line-height:1.2; padding:8px 14px 10px 29px; transform:rotate(-1.4deg); }
-#g-money { cursor:pointer; position:fixed; left:9px; top:calc(8px + env(safe-area-inset-top)); z-index:4; }
+#g-money { cursor:pointer; position:fixed; left:calc(9px + env(safe-area-inset-left)); top:calc(8px + env(safe-area-inset-top)); z-index:4; }
 /* The one plate on the page: what comes next. */
 .g .main { border:1px solid transparent; border-image:var(--bi-red); color:#fff1d6; font:400 17px/1.15 var(--sign); text-align:center; min-height:54px; padding:6px 24px 10px; display:block; width:100%; }
 .g .main small { display:block; font:500 12.5px/1.2 "Zen Maru Gothic",sans-serif; margin-top:1px; }
@@ -125,7 +126,7 @@ const CSS = `
 #g-bar .keys { flex:1; align-self:flex-end; margin:0 24px 5px; font-size:13px; line-height:1.3; color:var(--soft); text-align:center; }
 @media (max-width:899px) { #g-bar .keys { display:none; } }
 /* A large window is looked at from further away than a phone is. (The pins stand where the things are, so of them only the words grow.) */
-@media (min-height:940px) and (min-width:1500px) and (pointer:fine) { #g-bar, #g-money, #g-hint, #g-sheet, #g-stay, #g-pc .win { zoom:1.25; } #g-toast { font-size:20px; } .g #g-pins .name { font-size:15px; } .g #g-pins .word { font-size:17px; } }
+@media (min-height:940px) and (min-width:1500px) and (pointer:fine) { #g-bar, #g-money, #g-hint, #g-sheet, #g-stay, #g-gear, #g-pc .win { zoom:1.25; } #g-toast { font-size:20px; } .g #g-pins .name { font-size:15px; } .g #g-pins .word { font-size:17px; } }
 #g-bar .back { flex:none; width:44px; height:52px; position:relative; } #g-bar .back::before { content:""; position:absolute; left:18px; top:19px; width:11px; height:11px; border-left:3px solid var(--ink); border-bottom:3px solid var(--ink); transform:rotate(45deg); }
 #g-bar .what { flex:0 1 auto; min-width:0; } #g-bar .what h2 { white-space:nowrap; } #g-bar .what p { margin:1px 0 0; font-size:13px; line-height:1.2; color:var(--soft); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } #g-bar .what p b { color:var(--ink); }
 /* Words to turn between: the chosen one is underlined in red. */
@@ -155,10 +156,10 @@ const CSS = `
 #g-sheet { position:fixed; left:0; right:0; bottom:0; z-index:6; max-height:min(66vh,560px); background:var(--paper); border-top:var(--line); display:flex; flex-direction:column; }
 #g-sheet header { flex:none; display:flex; align-items:center; gap:8px; padding:4px 6px 0 18px; min-height:48px; } #g-sheet header h2 { flex:1; }
 #g-sheet .shut { flex:none; width:46px; height:46px; position:relative; font-size:0; } #g-sheet .shut::before, #g-sheet .shut::after { content:""; position:absolute; left:14px; top:21.5px; width:18px; height:3px; background:currentColor; transform:rotate(45deg); } #g-sheet .shut::after { transform:rotate(-45deg); }
-#g-sheet .in { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; touch-action:pan-y; padding:4px 18px 14px; }
+#g-sheet .in { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; touch-action:pan-y; padding:4px 18px 14px; } #g-sheet .in:last-child { padding-bottom:calc(14px + env(safe-area-inset-bottom)); }
 #g-sheet .foot { flex:none; padding:8px 18px calc(12px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; gap:2px; }
 @media (min-aspect-ratio:1/1) {
-  #g-sheet { left:auto; top:0; width:min(360px,48vw); max-height:none; border-top:0; border-left:var(--line); }
+  #g-sheet { left:auto; top:0; width:min(360px,48vw); max-height:none; border-top:0; border-left:var(--line); padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 0; }
   #g-sheet .foot.two { flex-direction:row; }
 }
 /* The receipt. */
@@ -175,7 +176,7 @@ const CSS = `
 @media (min-aspect-ratio:1/1) { .g .bolts { flex-direction:column; text-align:center; gap:8px; } .g .bolts div { max-width:none; } }
 /* The ECU: a steel box with its lid off. */
 #g-sheet.ecu { --soft:#c6ccc2; background:none; border:1px solid transparent; border-image:var(--bi-box); padding:21px 21px 20px; box-sizing:border-box; color:#ece6d4; height:min(60vh,500px); } #g-sheet.ecu .in { padding:4px 12px 12px; } #g-sheet.ecu .in, #g-sheet.ecu header { background:rgba(14,20,19,.6); } #g-sheet.ecu header { padding:0 0 0 12px; border-bottom:1.5px solid rgba(8,10,10,.8); }
-@media (min-aspect-ratio:1/1) { #g-sheet.ecu { height:auto; } }
+@media (min-aspect-ratio:1/1) { #g-sheet.ecu { height:auto; right:env(safe-area-inset-right); } }
 .ecu .tabs { margin:0 -12px; padding:0 4px; } .ecu .tabs .on { color:#f2b13c; } .ecu .tabs .on::after { background:#f2b13c; }
 .ecu .says { color:#d3d4c8; margin:4px 0 10px; font-size:13.5px; }
 .g .bars { display:grid; grid-template-columns:auto 1fr auto 1fr; gap:4px 10px; align-items:center; font-size:12.5px; font-weight:900; margin:0 0 8px; }
@@ -192,7 +193,7 @@ const CSS = `
 .g .own { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:6px; } .g .own div { display:flex; flex-direction:column; } .g .own button { min-height:44px; font-size:14px; font-weight:900; } .g .own .on { color:#f2b13c; } .g .own button:disabled { opacity:.5; } .g .own button + button { font-weight:500; text-decoration:underline; text-underline-offset:3px; }
 .g table { width:100%; border-collapse:collapse; } .g td { padding:7px 0; border-bottom:1.5px dashed rgba(251,238,211,.2); } .g td:last-child { text-align:right; font-weight:900; font-variant-numeric:tabular-nums; } .g tr:last-child td { font-size:17px; font-weight:900; border-bottom:0; }
 /* On the road. */
-#g-road { position:fixed; left:8px; right:8px; top:calc(8px + env(safe-area-inset-top)); z-index:4; display:flex; align-items:flex-start; justify-content:space-between; gap:8px; pointer-events:none; }
+#g-road { position:fixed; left:calc(8px + env(safe-area-inset-left)); right:calc(8px + env(safe-area-inset-right)); top:calc(8px + env(safe-area-inset-top)); z-index:4; display:flex; align-items:flex-start; justify-content:space-between; gap:8px; pointer-events:none; }
 #g-road .left { display:flex; flex-direction:column; align-items:flex-start; gap:5px; min-width:0; }
 #g-road .tin { position:relative; }
 #g-road .tin small { font-size:12.5px; color:#2f6a4c; margin-left:7px; }
@@ -205,7 +206,7 @@ const CSS = `
 #g-road .marks.few i { width:8px; height:8px; border-width:1.5px; }
 #g-road .time { font:400 24px/1 var(--sign); font-variant-numeric:tabular-nums; margin-top:6px; } #g-road .time small { display:block; font:900 12px/1.2 "Zen Maru Gothic",sans-serif; margin-top:4px; color:var(--soft); }
 #g-road .side { display:flex; flex-direction:column; gap:5px; pointer-events:auto; } #g-road .side button, #g-stay { min-height:44px; min-width:82px; padding:4px 12px 5px; background:var(--paper); border:var(--line); border-radius:3px; font-weight:900; font-size:13.5px; }
-#g-stay { position:fixed; right:10px; top:calc(8px + env(safe-area-inset-top)); z-index:4; }
+#g-stay { position:fixed; right:calc(10px + env(safe-area-inset-right)); top:calc(8px + env(safe-area-inset-top)); z-index:4; }
 #g-road #trouble { margin:1px 0 0 2px; }
 /* Whose words a paper's are. */
 .g .face { display:flex; gap:12px; align-items:center; margin:0 0 9px; } .g .face img { width:60px; height:60px; flex:none; border:var(--line); border-radius:3px; background:#e3d3ae; object-fit:cover; }
@@ -221,6 +222,7 @@ body.at-home #g-toast { top:calc(64px + env(safe-area-inset-top)); }
 body.at-home #pedals { display:none!important; }
 ${PIN_CSS}
 ${COMPUTER_CSS}
+${SETTINGS_CSS}
 `;
 
 /** Where a thing comes from that is not sold in the room: given with a job, won at a game, or on the computer's market. */
@@ -243,6 +245,8 @@ export class Ui {
   private hint = document.createElement('div');
   readonly pins = new Pins();
   readonly computer: Computer;
+  /** The card behind the small wheel (settings.ts). */
+  readonly settings: Settings;
   private sheet = document.createElement('div');
   private road = document.createElement('div');
   /** The left of the paper on the road: whatever else belongs under the job is put in here. */
@@ -270,6 +274,7 @@ export class Ui {
     private photo: (shelf: Shelf, option: string) => string
   ) {
     void layOutSkin(this.art.frames);
+    this.settings = new Settings(() => act('set', ''), (words, good) => this.say(words, good, 2.6));
     this.computer = new Computer(art, (name) => this.image('decor', name), paysFor, act);
     const style = document.createElement('style');
     style.textContent = CSS;
@@ -344,7 +349,7 @@ export class Ui {
     this.root.addEventListener('pointerdown', (e) => {
       if ((e.target as HTMLElement).closest('#g-hold')) (e.preventDefault(), hold(true));
     });
-    this.root.addEventListener('contextmenu', (e) => e.preventDefault());
+    this.root.addEventListener('contextmenu', (e) => !(e.target as HTMLElement).closest('textarea') && e.preventDefault());
     for (const end of ['pointerup', 'pointercancel', 'blur']) addEventListener(end, () => hold(false));
     this.root.addEventListener('keydown', (e) => {
       if (['Space', 'Enter'].includes(e.code) && (e.target as HTMLElement).id === 'g-hold') (e.preventDefault(), hold(true));
@@ -430,7 +435,8 @@ export class Ui {
     this.hint.style.display = hint ? 'block' : 'none';
     this.hint.textContent = hint;
     this.hint.className = mode === 'leaving' ? 'top' : '';
-    this.root.querySelector('#g-stay')?.remove();
+    this.root.querySelectorAll('#g-stay, #g-gear').forEach((b) => b.remove());
+    if (mode === 'home' && !s.panel) this.root.insertAdjacentHTML('beforeend', gear());
     // (One word at the top right, when there is one: to stay after all, or to throw the whole car open.)
     const top = mode === 'leaving' ? ['stay', '', 'Stay'] : mode === 'home' && s.panel === 'car' && !s.group && !s.kind && s.side !== 'feel' ? ['swing', 'all', s.opens ? 'Shut her up' : 'Open her up'] : null;
     if (top) this.root.insertAdjacentHTML('beforeend', `<button data-act="${top[0]}" data-with="${top[1]}" id="g-stay">${top[2]}</button>`);
@@ -467,6 +473,7 @@ export class Ui {
     sheet.className = s.panel === 'ecu' ? 'ecu' : s.panel === 'note' ? 'note' : '';
     this.middle();
     if (!sheetUp) return;
+    if (s.panel === 'settings') return this.settings.into(sheet);
     const [title, body, foot] = this.panel(save, s);
     sheet.innerHTML = `<header><h2>${title}</h2>${s.panel === 'note' || s.panel === 'fit' ? '' : '<button class="shut" data-act="back" aria-label="Close"></button>'}</header><div class="in">${body}</div>${foot ? `<div class="foot ${s.panel === 'note' ? 'two' : ''}">${foot}</div>` : ''}`;
     sheet.querySelector('.in')!.scrollTop = kept;
@@ -490,7 +497,7 @@ export class Ui {
     const { lines, sum } = basket(save, s.wears, s.picks);
     const pay = lines.length ? `<button class="main num" data-act="pay">Checkout<small><span class="n">${lines.length} thing${lines.length > 1 ? 's' : ''}, </span>${yen(sum)}</small></button>` : '';
     if (!s.panel) {
-      const job = WORK.find((j) => j.name === save.job);
+      const job = workNamed(save.job);
       const to = (act: string, words: string, icon: string, wide = '') => `<button class="far-to" data-act="open" data-with="${act}"><span>${this.icon(icon).replace('<img', `<img class="${wide}"`)}</span>${words}</button>`;
       return ['far', `<div class="head">${to('computer', 'Computer', 'jobs')}${to('car', 'Car', 'car', 'wide')}${to('room', 'Garage', 'room')}${wantsTouch() ? '' : keysSaid()}<button class="main" data-act="out">Drive<small>${lines.length ? `${lines.length} not paid for` : job ? job.load || job.title : 'No load'}</small></button></div>`];
     }

@@ -1,5 +1,8 @@
 import type { Paid } from '../garage/delivery';
 import type { Job } from '../garage/goods';
+import type { Season } from '../look/season';
+import { boardJob, type BoardName } from './board';
+import type { Look } from './boardLoads';
 import { clock } from './clock';
 
 /**
@@ -23,15 +26,20 @@ import { clock } from './clock';
  * down each way. What they came to stands with each job below, in seconds, for the found car. When a street has got
  * something new standing in it, run that again and set MARKS by what it says.
  */
-export type ValleyJobName = 'bowls' | 'eel' | 'umbrellas' | 'market' | 'ice' | 'storm' | 'candle' | 'letter' | 'eggs' | 'carp' | 'rake';
+export type WrittenJob = 'bowls' | 'eel' | 'umbrellas' | 'market' | 'ice' | 'storm' | 'candle' | 'letter' | 'eggs' | 'carp' | 'rake';
+/** One of the eleven, or one of the day's board, whose name says which day's and which (board.ts). */
+export type ValleyJobName = WrittenJob | BoardName;
 
-/** Where a job is done that is not done on the way to its door: it is shown first, until something has been done there. */
+/** Where a job is done that is not done on the way to its door: it is shown first, until something has been done there: a slide, or (`how`) it has been gone past, or stopped at to leave half of the load. */
 export interface First {
   called: string;
   /** In a word or two, for the line. */
   goal: string;
   x: number;
   z: number;
+  how?: 'pass' | 'stop';
+  /** What is said when half of the load has been left there. */
+  half?: string;
 }
 /** A door: what it is called, in a few words, and about where its front is. The nearest house front to that is it (jobsPlace.ts). */
 export interface Door {
@@ -89,6 +97,8 @@ export interface ValleyJob extends Paid {
   /** The note on the door: for the two better marks, and for less; and for one that came in time and in pieces, with how much of it (`{}`). */
   notes: [string, string];
   hurt?: string;
+  /** It is one of the day's board: which day's, whether it is a rare one, its load in a word or two and what of it is seen on the roof, and the season it brings along. */
+  board?: { day: number; rare: boolean; brief: string; look: Look; season?: Season };
 }
 
 /**
@@ -108,7 +118,7 @@ export interface ValleyJob extends Paid {
  * is 1,600 m, and the bench's `level`, who slows down for each bend, is at the door after 80 seconds with nine tenths of the
  * water; by the hairpins after 53.)
  */
-export const MARKS: Record<ValleyJobName, [number, number, number]> = {
+export const MARKS: Record<WrittenJob, [number, number, number]> = {
   bowls: [0.94, 0.8, 0.5],
   eel: [27, 32, 58],
   umbrellas: [4, 2, 1],
@@ -255,4 +265,4 @@ export function nextOpens(open: ValleyJob[], done: number): string {
   const left = Math.max(1, next.after - done);
   return `${left === 1 ? 'One more delivery' : `${['', '', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven'][left] ?? left} more deliveries`}, whichever you like, and there is work further out: the ${next.part.replace(/^The /, '').toLowerCase()}.`;
 }
-export const valleyJob = (name: string): ValleyJob | undefined => VALLEY_JOBS.find((job) => job.name === name);
+export const valleyJob = (name: string): ValleyJob | undefined => VALLEY_JOBS.find((job) => job.name === name) ?? (name.startsWith('day:') ? boardJob(name) : undefined);

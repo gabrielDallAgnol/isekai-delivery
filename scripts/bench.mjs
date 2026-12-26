@@ -8,6 +8,9 @@
  *   npm run bench -- parts         each part on its own, and what the best car loses without it
  *   npm run bench -- jobs          how long each job takes each driver in each car, and marks to set by it
  *   npm run bench -- handling      whether the car does what the hands asked: slides started, kept and ended, and corners, for every part and ECU preset
+ *   npm run bench -- courses       the valley's roads that are driven for their driving: each driver's time, what each slider's points come to, and the marks
+ *   npm run bench -- streets       the two sideways deliveries, slid through the valley's own streets forty-five times by thumb and keys: as found and with every part at each stage (`streets all`: each part alone and each ECU preset as well, four minutes)
+ *   npm run bench -- streets record   record those streets again, after something in them has moved (needs a browser)
  *   npm run bench -- roads         record the game's roads again, after moving a road, a building or a door (needs a browser)
  *   npm run bench -- page out.html the page as one file that opens anywhere
  *   ... drift                      in the drift handling and not the street one
@@ -16,6 +19,7 @@ import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 
 process.chdir(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'));
@@ -23,6 +27,8 @@ const words = process.argv.slice(2);
 const easy = !words.includes('drift');
 const [what = 'all', where] = words.filter((w) => w !== 'drift');
 const SAVED = 'src/bench/roads.json';
+/** The valley's streets for the sideways deliveries, packed: only the bench reads them, and no page of the game carries them. */
+const STREETS = 'src/bench/streets.json';
 
 /** A mark of the files that lay the roads out: another mark, and the roads may be others. */
 function layout() {
@@ -31,21 +37,29 @@ function layout() {
   return hash.digest('hex').slice(0, 12);
 }
 
-async function roads() {
-  const record = (switches, port) => new Promise((resolve, reject) => {
-    const run = spawn(process.execPath, ['scripts/play.mjs', switches, 'run=scripts/runs/bench_roads.js'], { env: { ...process.env, PLAY_PORT: String(port) }, stdio: ['ignore', 'pipe', 'inherit'] });
-    let said = '';
-    run.stdout.on('data', (d) => (said += d));
-    run.on('error', reject);
-    run.on('exit', (code) => {
-      const line = said.split('\n').find((l) => l.startsWith('{'));
-      if (code || !line) reject(new Error(`the roads were not recorded (${switches})`));
-      else resolve(JSON.parse(line));
-    });
+/** What a run file on the real page says: its line of JSON. */
+const recorded = (switches, port, file) => new Promise((resolve, reject) => {
+  const run = spawn(process.execPath, ['scripts/play.mjs', switches, `run=scripts/runs/${file}.js`], { env: { ...process.env, PLAY_PORT: String(port) }, stdio: ['ignore', 'pipe', 'inherit'] });
+  let said = '';
+  run.stdout.on('data', (d) => (said += d));
+  run.on('error', reject);
+  run.on('exit', (code) => {
+    const line = said.split('\n').find((l) => l.startsWith('{'));
+    if (code || !line) reject(new Error(`the roads were not recorded (${switches})`));
+    else resolve(JSON.parse(line));
   });
-  const [town, pass] = await Promise.all([record('?town&blind&people=0&animals=0', 5196), record('?pass&blind&animals=0', 5197)]);
+});
+
+async function roads() {
+  const [town, pass] = await Promise.all([recorded('?town&blind&people=0&animals=0', 5196, 'bench_roads'), recorded('?pass&blind&animals=0', 5197, 'bench_roads')]);
   fs.writeFileSync(SAVED, `${JSON.stringify({ from: layout(), town, pass })}\n`);
   console.log(`${SAVED}: ${town.roads.length} roads of the town, ${Object.keys(town.jobs).length} jobs, ${Object.keys(town.errands).length} errands, and the pass`);
+}
+
+async function streets() {
+  const kept = await recorded('?valley&quality=low&blind&record', process.env.PLAY_PORT ?? 5198, 'valley_jobs');
+  fs.writeFileSync(STREETS, `${JSON.stringify({ gz: zlib.gzipSync(JSON.stringify(kept), { level: 9 }).toString('base64') })}\n`);
+  console.log(`${STREETS}: ${Object.keys(kept).join(' and ')}, ${Math.round(fs.statSync(STREETS).size / 1024)} KB`);
 }
 
 async function page(out) {
@@ -121,6 +135,40 @@ async function report() {
       table(['', ...FEELS.map((f) => f.name)], rows.map((r) => [r.title, ...FEELS.map((f) => cell(r, f))]));
       console.log(`\n${FEELS.map((f) => `  ${f.name.padEnd(8)} ${f.title}, ${f.unit}`).join('\n')}`);
     }
+    if (what === 'streets') {
+      const { streetsReport } = await load('streets');
+      const kept = JSON.parse(zlib.gunzipSync(Buffer.from(JSON.parse(fs.readFileSync(STREETS, 'utf8')).gz, 'base64')));
+      title('THE SIDEWAYS DELIVERIES: slides that count, of so many goes the mean; how whole the load comes, and in how many seconds');
+      let first = true;
+      const cell = (m) => `${m.slides.toFixed(2)} ${Math.round(m.whole * 100)}% ${m.seconds.toFixed(1)}`;
+      for (const row of streetsReport(kept, where === 'all' ? 'all' : 'stages')) {
+        if (first) console.log(''.padEnd(26) + row.of.map((o) => `${o.name}, ${o.hands}`.padEnd(20)).join('') + 'slides, all four');
+        first = false;
+        console.log(row.title.padEnd(26) + row.of.map((o) => cell(o.mean).padEnd(20)).join('') + row.of.reduce((sum, o) => sum + o.mean.slides, 0).toFixed(1));
+      }
+    }
+    if (what === 'all' || what === 'courses') {
+      const { clocked, slide, slideBest, SLIDERS } = await load('courses');
+      const { allAt, plain } = await load('rig');
+      const { coursesOf } = await server.ssrLoadModule('/src/valley/coursesLine.ts');
+      const { markOf } = await server.ssrLoadModule('/src/valley/coursesRun.ts');
+      const { readValleyLand } = await server.ssrLoadModule('/src/valley/valleyLand.ts');
+      const land = readValleyLand(new Uint8Array(zlib.gunzipSync(Buffer.from(JSON.parse(fs.readFileSync('public/land/valley.json', 'utf8')).gz, 'base64'))));
+      const mark = (marks, figure, less) => ['gold', 'silver', 'bronze', 'none'][markOf(marks, figure, less)];
+      const builds = [['as found', plain()], ['every part at stage 1', { ...plain(), stages: allAt(1) }], ['every part at stage 3', { ...plain(), stages: allAt(3) }]].map(([name, build]) => [name, { ...build, easy }]);
+      for (const [name, build] of builds) {
+        title(`ROADS TO DRIVE WELL, ${name}: the clock, seconds, and the mark each driver earns (! touched the road's edge)`);
+        table(['', 'metres', 'marks', ...SKILLS.map((k) => k.name)], coursesOf(land).map((c) => [c.def.name, Math.round(c.to - c.from), c.def.clock.join(' / '), ...SKILLS.map((k) => {
+          const { seconds, clean } = clocked(build, c, k.name);
+          return `${seconds.toFixed(1)}${clean ? '' : '!'} ${mark(c.def.clock, seconds, true)}`;
+        })]));
+        title(`ROADS TO DRIVE WELL, ${name}: the slide, points; and somebody who swings her from side to side all the way`);
+        table(['', 'bends', 'marks', ...Object.keys(SLIDERS), 'weaves'], coursesOf(land).map((c) => [c.def.name, c.many, c.def.slide.join(' / '), ...Object.keys(SLIDERS).map((k) => {
+          const { points } = slideBest(build, c, k);
+          return `${Math.round(points)} ${mark(c.def.slide, points, false)}`;
+        }), Math.round(slide(build, c, 'good', 1, undefined, true).points)]));
+      }
+    }
     if (what === 'all' || what === 'jobs') {
       const rows = R.all(R.jobsReport('coupe', easy));
       title('JOBS: seconds, for each driver in the car as found, and in the best one');
@@ -139,8 +187,9 @@ async function report() {
 }
 
 if (what === 'roads') await roads();
+else if (what === 'streets' && where === 'record') await streets();
 else if (what === 'page') await page(where ?? 'scratch/bench.html');
-else if (['all', 'cars', 'parts', 'handling', 'jobs'].includes(what)) await report();
+else if (['all', 'cars', 'parts', 'handling', 'jobs', 'courses', 'streets'].includes(what)) await report();
 else {
   console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').match(/\/\*\*([\s\S]*?)\*\//)[1].replace(/^ \* ?/gm, ''));
   process.exit(1);

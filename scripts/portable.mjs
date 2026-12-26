@@ -11,6 +11,7 @@
  * site), and each model is written as text inside a JSON file (`<name>.glb.json`), because some hosts will not serve a
  * .glb file to a page. src/look/model.ts reads either.
  */
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -20,7 +21,13 @@ const out = path.resolve(process.argv[2] ?? 'dist-portable');
 process.env.VITE_MODELS_AS_JSON = '1';
 if (process.argv[3]) process.env.VITE_LAB = process.argv[3];
 if (process.argv[4]) process.env.VITE_CARLOOK = process.argv[4];
-await build({ base: './', build: { outDir: out, emptyOutDir: true }, logLevel: 'warn' });
+/**
+ * THE SWITCH for playing without the net (docs/keep.md): `on`, or `off`, which takes it away again from every browser that has
+ * it, the next time it opens the game. For good: set it here, and put the page up. For one build: OFFLINE=off before the command.
+ */
+const OFFLINE = process.env.OFFLINE ?? 'on';
+process.env.VITE_OFFLINE = OFFLINE;
+const made = await build({ base: './', build: { outDir: out, emptyOutDir: true }, logLevel: 'warn' });
 
 let models = 0;
 const walk = (dir) => {
@@ -57,6 +64,32 @@ print(n)
   if (shrink.status === 0) shrunk = Number(shrink.stdout.trim()) || 0;
   fs.writeFileSync(path.join(people, 'list.json'), JSON.stringify(fs.readdirSync(people).filter((name) => /\.(png|jpe?g|webp)$/i.test(name))));
 }
+
+// ---- What the game needs to be played without the net: a list of its files, each with the sum over what is in it, named in the
+// page. Only the game's own: the labs, the town of before and everybody in it are asked from the net, as ever.
+const LEFT_OUT = [/\/src\/labs\/(?!garageLab)/, /\/src\/garage\/(road|faces)\.ts$/, /GLTFLoader/, /\/src\/town\/people/];
+const chunks = new Map(made.output.filter((each) => each.type === 'chunk').map((each) => [each.fileName, each]));
+const needed = new Set(made.output.filter((each) => each.type === 'asset' && /^assets\/.*\.js$/.test(each.fileName)).map((each) => each.fileName));
+const take = (name) => {
+  const chunk = chunks.get(name);
+  if (!chunk || needed.has(name) || LEFT_OUT.some((one) => one.test(chunk.facadeModuleId ?? ''))) return;
+  needed.add(name);
+  [...chunk.imports, ...chunk.dynamicImports].forEach(take);
+};
+for (const [name, chunk] of chunks) if (chunk.isEntry) take(name);
+for (const folder of ['art/ready', 'land']) for (const name of fs.readdirSync(path.join(out, folder))) if (/\.[0-9a-f]{8}\.\w+$/.test(name)) needed.add(`${folder}/${name}`);
+const list = JSON.stringify(Object.fromEntries([...needed].sort().map((name) => [name, `sha256-${createHash('sha256').update(fs.readFileSync(path.join(out, name))).digest('base64')}`])));
+const listed = `files.${createHash('sha256').update(list).digest('hex').slice(0, 12)}.json`;
+fs.writeFileSync(path.join(out, listed), list);
+const page = path.join(out, 'index.html');
+const html = fs.readFileSync(page, 'utf8').replace('<meta charset="UTF-8" />', `<meta charset="UTF-8" />\n    <meta name="files" content="${listed}" />`);
+// (By these three the workers that are out there know the game from a hotel's page, isGame and listIn in worker/on.js: without them they would go on opening the old one.)
+if (!html.includes(`content="${listed}"`) || !html.includes('<title>Isekai Delivery</title>') || !/<\/html>\s*$/.test(html)) throw new Error('The page has no list of its files, another title or no end: see scripts/worker/on.js.');
+fs.writeFileSync(page, html);
+fs.copyFileSync(new URL(`worker/${OFFLINE === 'on' ? 'on' : 'off'}.js`, import.meta.url), path.join(out, 'sw.js'));
+const offline = [...needed].reduce((sum, name) => sum + fs.statSync(path.join(out, name)).size, 0);
+console.log(`To play without the net: ${needed.size} files, ${(offline / 1048576).toFixed(1)} MB, switched ${OFFLINE}`);
+
 let files = 0;
 let bytes = 0;
 const count = (dir) => {

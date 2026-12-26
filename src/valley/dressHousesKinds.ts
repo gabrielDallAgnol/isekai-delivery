@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { REEDS } from '../look/dyes';
 import type { TownBuilder } from '../town/builder';
 import { DYES, MADDER, MOSS, PERSIMMON, within } from '../town/props';
 import type { Thing } from '../town/things';
@@ -169,15 +170,16 @@ export function sandals(b: TownBuilder, at: THREE.Matrix4, wide: number): void {
   }
 }
 
-/** A blind of reeds let down from the eave to the ground, aslant, for shade (40). `at` is on the ground below the eave, `up` how high its upper edge is. */
+/** A blind of reeds let down from the eave to the ground, aslant, for shade (36). `at` is on the ground below the eave, `up` how high its upper edge is. */
 export function reedScreen(b: TownBuilder, at: THREE.Matrix4, wide: number, up: number): void {
   b.things.part('bale', within(at, -wide / 4, 0.6));
   b.things.part('bale', within(at, wide / 4, 0.6));
   const lean = at.clone().multiply(new THREE.Matrix4().makeRotationX(-Math.atan2(0.62, up)).setPosition(0, 0, 0.98));
   const long = Math.hypot(up, 0.62);
-  for (const face of [0, Math.PI]) b.add(sheet(wide, long, 0, long, 0.012).rotateY(face), b.flat(0xdcc08a, 0.03, 0.12), lean);
+  // (Stalk beside stalk, which its paint draws: dressKit.ts. In smooth strips of light and dark it was a sheet of tin.)
+  b.add(new THREE.PlaneGeometry(wide, long).translate(0, long / 2, 0.012), b.cloth(REEDS), lean, 0, true, false);
   // (Bound across with cord, and a lath along each end.)
-  for (const t of [0.2, 0.4, 0.6, 0.8]) slight(b, sheet(wide, 0.025, 0, long * t, 0.02), ROPE(b), lean);
+  for (const t of [0.2, 0.4, 0.6, 0.8]) slight(b, sheet(wide, 0.045, 0, long * t, 0.022), ROPE(b), lean);
   for (const t of [0.02, 0.97]) slight(b, block(wide + 0.08, 0.05, 0.05, 0, long * t, 0), WOOD(b), lean);
 }
 
