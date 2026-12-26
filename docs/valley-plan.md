@@ -159,9 +159,25 @@ In this order, each finished before the next is begun:
 
 The country is mostly land, trees and road, so it costs far less than the city. Its empty land stays empty on purpose.
 
+**Built (26 December 2026):** all six districts beside the first stretch, of this step and the one before it, and gone over a second time. On phone settings, looked at from the car's camera on every road, the heaviest frame of each:
+
+| District | Triangles | Most things drawn |
+|---|---|---|
+| Stretch (post town, long streets) | 381,000 | 138 |
+| Samurai quarter and castle | 327,000 | 135 |
+| Temples and cherry hill | 344,000 | 151 |
+| Harbour and Fan Island | 354,000 | 156 |
+| White mountain, moor and springs | 326,000 | 140 |
+| Coast and dunes | 340,000 | 138 |
+| Terraces, shrine road and maples | 332,000 | 142 |
+
+Not done: people and animals, on purpose; drawings where simple shapes stand in (below); and none of it has been measured on a real phone yet.
+
 ### 6. Play over the whole map
 
 Jobs between districts, the watch in each, discoveries, and the map screen with the painting in it (a first version was made and set aside). Then the PC and Mac app, then the phone apps. Jobs begin in step 3 and grow with each district; this step joins them up.
+
+**Done of it (26 December 2026):** eleven deliveries over the whole map, each beginning near where the last one ended ([garage.md](garage.md)); six lookouts, thirteen secrets and eight short cuts to find; the painted map with the way drawn on it. **Left:** the watch, which waits for the people; sound, of which the game has none; and the apps.
 
 ## Limits to keep
 
