@@ -1,3 +1,4 @@
+import { keepText, readKept } from '../safe';
 import { VALLEY_JOBS, type ValleyJob, type ValleyJobName } from './jobsList';
 
 /** The best each job has been done, kept in the browser under one key. The garage's save is not touched. */
@@ -24,14 +25,9 @@ const fair = (v: unknown): v is number => Number.isFinite(v) && (v as number) >=
 /** (Whatever else has got into it is left out: it may have been written by an older game, or by nobody.) */
 export function readBests(): Bests {
   const out: Bests = {};
-  let counted: Record<string, unknown> = {};
+  const counted = (readKept(GARAGE) as { done?: Record<string, unknown> } | undefined)?.done ?? {};
   try {
-    counted = (JSON.parse(localStorage.getItem(GARAGE) ?? 'null') as { done?: Record<string, unknown> } | null)?.done ?? {};
-  } catch {
-    // (No garage, or none that can be read.)
-  }
-  try {
-    const kept = JSON.parse(localStorage.getItem(BESTS) ?? 'null') as Record<string, Partial<Best> | null> | null;
+    const kept = readKept(BESTS) as Record<string, Partial<Best> | null> | undefined;
     for (const { name } of VALLEY_JOBS) {
       const { mark, paid, figure, ways, times } = kept?.[name] ?? {};
       if (!Number.isInteger(mark) || !fair(mark) || mark > 3 || !fair(paid)) continue;
@@ -48,11 +44,7 @@ export function readBests(): Bests {
   return out;
 }
 export function keepBests(bests: Bests): void {
-  try {
-    localStorage.setItem(BESTS, JSON.stringify(bests));
-  } catch {
-    // (A browser that keeps nothing: they last as long as the page.)
-  }
+  keepText(BESTS, JSON.stringify(bests));
 }
 /** How many deliveries that makes in all: by this the further ones open (jobsList.ts, `after`). */
 export const doneIn = (bests: Bests): number => Object.values(bests).reduce((sum, best) => sum + (best.times ?? 1), 0);

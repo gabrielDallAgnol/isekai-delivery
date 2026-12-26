@@ -25,6 +25,10 @@ There is a test bench that drives the game's real cars with no world built. Use 
 - After a road, a building or a door has moved: `npm run bench -- roads`.
 - A new kind of part needs its test in `MEANT_FOR` (`src/bench/reports.ts`).
 
+## What a player has is kept in one way
+
+Anything kept for the player goes through `keepText` and `readKept` (`src/safe.ts`), so that it has its copies and is in the save code; a setting is one object in `src/garage/settings.ts`; and a file that the game fetches by itself has what is in it as a part of its name, or two versions could mix. All three: [docs/keep.md](docs/keep.md).
+
 ## Before a change is done
 
 `npm run build` checks the types and builds. The game's whole loop is played by the line at the top of `scripts/runs/loop.js`, and the way out of the garage is timed by `scripts/runs/way.js`. The town of before (`?world=town`) has its own: `scripts/runs/world.js`. The car is drawn on the road from other meshes than in the garage ([docs/car.md](docs/car.md#the-car-on-the-road)): after a new part, paint or wheel, or anything new that is put on her, `scripts/runs/road_car.js` says whether the two still look the same.

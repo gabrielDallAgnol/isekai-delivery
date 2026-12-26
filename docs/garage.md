@@ -90,7 +90,7 @@ The first three and the last were timed on a machine nearly quiet, the old build
 | To the road | 37.0 s | 27.5 s |
 | To the garage at 1.6 Mbit/s | 46.8 s | 22.5 s |
 
-Timed one after the other on a machine shared with others. Two more pairs, when it was busier, gave 23.4 and 12.4 s to the garage, and without the slowing 16.8 and 10.9 s. A second visit asks the host once for each file and gets none of them again. There is no service worker: it would save those questions, and the garage waits for the processor by then, not for them.
+Timed one after the other on a machine shared with others. Two more pairs, when it was busier, gave 23.4 and 12.4 s to the garage, and without the slowing 16.8 and 10.9 s. A second visit asks the host once for each file and gets none of them again. (Since 26 December there is a service worker, for playing without the net: [keep.md](keep.md).)
 
 **Shorter pieces, an earlier door, less to hold (26 December 2026, at night)**
 
@@ -369,6 +369,7 @@ How it is made:
 
 | To add | Do this |
 |---|---|
+| A setting | One object in `ROWS` in `src/garage/settings.ts` ([keep.md](keep.md#the-settings)) |
 | A paint, a metal, an under-glow | One line in `src/car/wardrobe.ts` |
 | A wing, a bumper, a roof piece | One line there, and a few in `kit.ts` that say its shape |
 | A rim | One line there, and a cell on a sheet of wheels |
@@ -501,7 +502,7 @@ The ink line used to be drawn round the outside of the cut-out, where a hair of 
 
 **The page no longer looks closer than the painting can bear.** And the painting can bear more: `room.jpg`, `doors.jpg` and `tables.jpg` were made larger (3456 across for the room, where it was 2304; 2304 for the other two, where they were 1152) with a small free network for drawings, run on our own machine, with a third of the plain picture mixed back in to keep the owner's brush. Later the same day the five sheets of parts and smaller things followed (2304 across, where they were 1152). `scripts/enlarge.py` does it and says how. (On that day it spoiled two sheets with a dark smear in the corner of every tile; it now holds each tile against the original and makes it again if it strays.) The owner's originals are in the repository's history, and a picture drawn larger to begin with is still better than one made larger.
 
-Money, parts, setups, looks, keepsakes, what hangs where, the job taken and money earned but not yet brought home are kept in the browser, under one name (`src/garage/save.ts`). They are kept on that phone only. A save from the first slice is read and turned into the new one.
+Money, parts, setups, looks, keepsakes, what hangs where, the job taken and money earned but not yet brought home are kept in the browser, under one name (`src/garage/save.ts`). They are kept on that phone only, with two copies, and can be carried to another by a save code from the settings: [keep.md](keep.md). A save from the first slice is read and turned into the new one.
 
 ## The computer (25 December 2026)
 

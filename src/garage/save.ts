@@ -7,6 +7,7 @@ import { GAMES, type GameName } from './games';
 import { DECOR, decorNamed, fits, KINDS, type DecorName, type Hung, type Stages } from './goods';
 import { SPOT_NAMES } from './place';
 import { OWN_SETUPS, tidy, type Dials } from './tuning';
+import { keepText, readKept } from '../safe';
 
 /** What is remembered of one car. */
 export interface CarSave {
@@ -71,9 +72,10 @@ const read = (from: string): Loose | null => {
   }
 };
 
-export function readSave(): Save {
+/** What is kept, or what is given: a save code is looked at by the same eyes (saveCode.ts). */
+export function readSave(given: unknown = readKept(KEY)): Save {
   const save = fresh();
-  const kept = read(KEY);
+  const kept = isObject(given) ? given : null;
   const from = kept ?? read(OLD);
   if (!from) return save;
   if ('money' in from) save.money = sum(from.money);
@@ -162,12 +164,5 @@ function fromOld(save: Save, old: Loose): Save {
   return save;
 }
 
-export function writeSave(save: Save): boolean {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(save));
-    return true;
-  } catch {
-    // (Private browsing, or a host that keeps nothing: it lasts for this visit.)
-    return false;
-  }
-}
+/** False if nothing keeps it (private browsing, or a host that allows no store): it lasts for this visit then. */
+export const writeSave = (save: Save): boolean => keepText(KEY, JSON.stringify(save));

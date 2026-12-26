@@ -62,7 +62,7 @@ const SHARE = 0.3;
  * The valley's code, asked for while the garage's own pictures are still being cut up beside the page, which has nothing else to do
  * then. (If it does not come, it is asked for again when it is wanted.)
  */
-export const askForValley = (): void => void import('../valley/valley').then((code) => code.askForParts(), () => {});
+export const askForValley = (): Promise<unknown> => import('../valley/valley').then((code) => code.askForParts(), () => {});
 
 export class Way {
   valley: Valley | null = null;

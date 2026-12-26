@@ -84,9 +84,9 @@ export function makeDial(touch: () => boolean): Dial {
     placed = now;
     const upright = innerHeight > innerWidth;
     const wide = thumbs ? 92 : 158;
-    Object.assign(el.style, { width: `${wide}px`, height: `${(wide * 150) / 160}px`, left: `calc(50% - ${wide / 2}px)`, bottom: thumbs ? '4px' : '10px' });
+    Object.assign(el.style, { width: `${wide}px`, height: `${(wide * 150) / 160}px`, left: `calc(50% - ${wide / 2}px)`, bottom: `calc(${thumbs ? 4 : 10}px + env(safe-area-inset-bottom))` });
     const round = thumbs ? 136 : 132;
-    Object.assign(wheel.style, { width: `${round}px`, height: `${round}px`, left: thumbs ? '14px' : 'auto', right: thumbs ? 'auto' : '18px', bottom: thumbs && upright ? `${HANDS_UP + 8}px` : '14px' });
+    Object.assign(wheel.style, { width: `${round}px`, height: `${round}px`, left: thumbs ? 'calc(14px + env(safe-area-inset-left))' : 'auto', right: thumbs ? 'auto' : '18px', bottom: thumbs && upright ? `calc(${HANDS_UP + 8}px + env(safe-area-inset-bottom))` : 'max(14px, env(safe-area-inset-bottom))' });
   };
   addEventListener('resize', seat);
 
