@@ -42,7 +42,7 @@ const thisPhone = (): string => {
   const [has, here] = [holds(found!.kept), holds(allKept())];
   // (What there is none of on either side is left out: on a phone held sideways the paper is low.)
   const row = (title: string, read: (h: typeof has) => string | number) => (!read(has) && !read(here) ? '' : `<tr><td>${title}</td><td>${read(has)}</td><td>${read(here)}</td></tr>`);
-  return `<table class="held"><tr><th></th><th>${found!.back ? 'Before' : 'In the code'}</th><th>Here now</th></tr>${row('Money', (h) => yen(h.money))}${row('Loads brought home', (h) => h.loads)}${row('Different deliveries', (h) => h.jobs)}${row('Parts for the car', (h) => h.parts)}${row('Things for the garage', (h) => h.things)}${row('Places found', (h) => h.found)}${row('Marks on the timed roads', (h) => h.marks)}</table>`;
+  return `<table class="held"><tr><th></th><th>${found!.back ? 'Before' : 'In the code'}</th><th>Here now</th></tr>${row('Money', (h) => yen(h.money))}${row('Loads brought home', (h) => h.loads)}${row('Different deliveries', (h) => h.jobs)}${row('Parts for the car', (h) => h.parts)}${row('Things for the garage', (h) => h.things)}${row('Places found', (h) => h.found)}${row('Marks on the roads', (h) => h.marks)}</table>`;
 };
 
 export const savePaper: Paper = {
