@@ -144,7 +144,7 @@ function* layLongRoads(ground: StreetGround): Steps<void> {
 export function* layWestRoads(ground: StreetGround): Steps<void> {
   yield* reaches(ground, 'The river road', [[-265, -345, 1, RAFTED], [-385, -345, -1, CUT]]);
   yield* reaches(ground, 'The west fields road', [[-440, 170, 1, REAPED]]);
-  yield* reaches(ground, 'Upper Post Street', [[-60, -215, 1, aside(LOADING)], [-150, -215, -1, aside(ROLLED)], [-265, -215, 1, back(DYED, 2.2)], [-385, -215, -1, aside(LOADING)]]);
+  yield* reaches(ground, 'Upper Post Street', [[-60, -215, 1, aside(LOADING)], [-140, -215, -1, aside(ROLLED)], [-265, -215, 1, back(DYED, 2.2)], [-385, -215, -1, aside(LOADING)]]);
 }
 
 // ---- The passes.
