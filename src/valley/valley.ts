@@ -250,7 +250,7 @@ export async function openValley(asks: ValleyWants) {
   chase.camera.far = SEES;
   chase.camera.updateProjectionMatrix();
 
-  const eye: ValleyEye = { x: 0, y: 0, z: 0, dx: 0, dz: -1, camera: chase.camera, speed: 0 };
+  const eye: ValleyEye = { x: 0, y: 0, z: 0, dx: 0, dz: -1, camera: chase.camera, speed: 0, hides: dress?.hides };
   const way = new THREE.Vector3();
   const look = () => {
     const { camera } = chase;

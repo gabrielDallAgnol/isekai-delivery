@@ -633,6 +633,17 @@ export class Kit {
     this.quad([x - w1, y + h, z + d1], [x + w1, y + h, z + d1], [x + w1, y + h, z - d1], [x - w1, y + h, z - d1], c, 1.05);
   }
 
+  /** How long the list is by now: what is made next begins here. */
+  get laid(): number {
+    return this.marks;
+  }
+  /** The room that everything takes up which was made since there were so many corners. */
+  roomFrom(corner: number): THREE.Box3 {
+    const box = new THREE.Box3();
+    for (let k = corner * 3; k < this.corners * 3; k += 3) box.expandByPoint(spot.set(this.at[k], this.at[k + 1], this.at[k + 2]));
+    return box;
+  }
+
   /** What was made, as one shape; null if there is nothing. */
   finish(): THREE.BufferGeometry | null {
     return atOnce(this.finishing());
@@ -655,6 +666,8 @@ export class Kit {
     return geo;
   }
 }
+
+const spot = new THREE.Vector3();
 
 /** Bytes a shape takes. */
 export const bytesOf = (geo: THREE.BufferGeometry): number => [...new Set(Object.values(geo.attributes))].reduce((sum, a) => sum + (a as THREE.BufferAttribute).array.byteLength, geo.index?.array.byteLength ?? 0);

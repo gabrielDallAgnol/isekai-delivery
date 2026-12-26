@@ -550,6 +550,7 @@ export async function makeDress({ land, base, light, obstacles, pace }: ValleyAs
         torn: breaking?.torn() ?? 0,
       };
     },
+    hides: (box) => rows.hides(box),
     meet(drive, dust) {
       const ground = (x: number, z: number) => land.ground(x, z, drive.y);
       pieces = makePieces(kit.walls, kit.straw, kit.plaster, light ? 12000 : 24000, ground);

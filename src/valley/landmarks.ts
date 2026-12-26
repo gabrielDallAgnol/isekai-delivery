@@ -6,6 +6,7 @@ import { hillWorks } from './landmarksHills';
 import { bytesOf, flow, Kit, kitMaterial, shade } from './landmarksKit';
 import { smallGate, SIGHT_KINDS } from './landmarksSights';
 import { gateSites, landmarkSites, offRoad, type Lookout, type Mouth, type Site } from './landmarksSites';
+import { drawRuns, type Run } from './landmarksRuns';
 import { hide, lookout, mouth } from './landmarksSmall';
 import { farLamps, templeThings } from './landmarksTemples';
 import { bankWall, wallGate, whiteWall } from './landmarksWalls';
@@ -36,6 +37,8 @@ const EARLY = 130;
 const LATE = 330;
 /** How far the eye goes before it is asked again what is near it. */
 const STEP = 9;
+/** And before it is asked again which of them houses stand before. */
+const ASKS = 0.5;
 
 type Work = (k: Kit) => Generator<void> | void;
 interface Group {
@@ -54,6 +57,8 @@ interface Group {
   /** What it stops the car with has been said. */
   told: boolean;
   gap: number;
+  /** Each of its works in the finished shape. */
+  runs: Run[];
   undo?: Array<() => void>;
 }
 
@@ -100,7 +105,7 @@ export async function makeLandmarks({ land, light, obstacles, pace }: ValleyAsks
       continue;
     }
     const plain = kind.far ? await paced(pace, whole(at((k) => kind.make(k, true, site, land)))) : null;
-    groups.push({ name: site.name, works: [near], x: site.x, y: site.y, z: site.z, r, sees: kind.sees * more, mesh: null, far: plain && mesh(plain, `${site.name} far`, false), hidden: false, told: false, gap: 0 });
+    groups.push({ name: site.name, works: [near], x: site.x, y: site.y, z: site.z, r, sees: kind.sees * more, mesh: null, far: plain && mesh(plain, `${site.name} far`, false), hidden: false, told: false, gap: 0, runs: [] });
     if (!plain) continue;
     const group = groups[groups.length - 1];
     plain.computeBoundingBox();
@@ -123,7 +128,7 @@ export async function makeLandmarks({ land, light, obstacles, pace }: ValleyAsks
   for (const [key, things] of squares) {
     const [x, y, z] = (['x', 'y', 'z'] as const).map((axis) => (Math.min(...things.map((t) => t[axis])) + Math.max(...things.map((t) => t[axis]))) / 2);
     const r = Math.max(...things.map((t) => Math.hypot(t.x - x, t.z - z) + t.r));
-    groups.push({ name: `square ${key}`, works: things.map((t) => t.work), x, y, z, r, sees: SEES * more, mesh: null, far: null, hidden: false, told: false, gap: 0 });
+    groups.push({ name: `square ${key}`, works: things.map((t) => t.work), x, y, z, r, sees: SEES * more, mesh: null, far: null, hidden: false, told: false, gap: 0, runs: [] });
   }
   if (pace.due) await pace.rest();
   const over = await paced(pace, whole(function* (k) {
@@ -140,8 +145,11 @@ export async function makeLandmarks({ land, light, obstacles, pace }: ValleyAsks
   // ---- As the eye goes about.
   let bytes = 0;
   object.traverse((o) => (o instanceof THREE.Mesh ? (bytes += bytesOf(o.geometry)) : 0));
-  let job: { group: Group; k: Kit; at: number; going: Generator<void> | null; finishing: Slow<THREE.BufferGeometry | null> | null } | null = null;
+  let job: { group: Group; k: Kit; at: number; from: { mark: number; corner: number }; runs: Run[]; going: Generator<void> | null; finishing: Slow<THREE.BufferGeometry | null> | null } | null = null;
   const seen = new THREE.Vector3(NaN, 0, 0);
+  /** Whether houses stand before all of a thing (the eye can say: part.ts), and where the eye was when it was last asked. */
+  let hides: ValleyEye['hides'];
+  const asked = new THREE.Vector3(NaN, 0, 0);
   const wanted: Group[] = [];
   const nearest = (a: Group, b: Group) => a.gap - b.gap;
   const letGo = (group: Group) => {
@@ -159,6 +167,8 @@ export async function makeLandmarks({ land, light, obstacles, pace }: ValleyAsks
   };
   const lookRound = (eye: ValleyEye) => {
     seen.set(eye.x, eye.y, eye.z);
+    // (What is shown again was last asked about somewhere else.)
+    asked.x = NaN;
     wanted.length = 0;
     for (const group of groups) {
       // (From high up everything is further off.)
@@ -179,12 +189,17 @@ export async function makeLandmarks({ land, light, obstacles, pace }: ValleyAsks
     while (wanted.length) {
       if (!job) {
         const group = wanted[0];
-        job = { group, k: new Kit(group.told ? null : obstacles, ground), at: 0, going: null, finishing: null };
+        job = { group, k: new Kit(group.told ? null : obstacles, ground), at: 0, from: { mark: 0, corner: 0 }, runs: [], going: null, finishing: null };
       }
       const { group, k } = job;
       if (job.going) {
         if (job.going.next().done) job.going = null;
+      } else if (job.runs.length < job.at) {
+        // (The last one is done: where it lies in the list, and the room it takes up.)
+        const { mark, corner } = job.from;
+        job.runs.push({ from: mark, count: k.laid - mark, box: k.roomFrom(corner), hidden: false });
       } else if (job.at < group.works.length) {
+        job.from = { mark: k.laid, corner: k.corners };
         // (One that is made in one go may have moved to a place of its own.)
         job.going = group.works[job.at++](k) || null;
       } else {
@@ -198,12 +213,21 @@ export async function makeLandmarks({ land, light, obstacles, pace }: ValleyAsks
         group.undo = k.undo;
         if (geometry) bytes += bytesOf(geometry);
         group.mesh = mesh(geometry ?? new THREE.BufferGeometry(), group.name, true);
+        group.runs = job.runs;
+        drawRuns(group.mesh, job.runs);
+        if (hides) for (const run of job.runs) run.hidden = hides(run.box);
         wanted.splice(wanted.indexOf(group), 1);
         job = null;
         show(group);
       }
       if (performance.now() - from >= spare) return;
     }
+  };
+  const behindRows = (eye: ValleyEye) => {
+    hides = eye.hides;
+    if (!hides || Math.abs(eye.x - asked.x) + Math.abs(eye.y - asked.y) + Math.abs(eye.z - asked.z) < ASKS) return;
+    asked.set(eye.x, eye.y, eye.z);
+    for (const group of groups) if (group.mesh?.visible) for (const run of group.runs) run.hidden = hides(run.box);
   };
   /** Railings are for a car on the deck, and piers for one under it. */
   const heedDecks = (eye: ValleyEye) => {
@@ -226,6 +250,7 @@ export async function makeLandmarks({ land, light, obstacles, pace }: ValleyAsks
       flow.value = (flow.value + dt) % 600;
       if (!(Math.hypot(eye.x - seen.x, eye.y - seen.y, eye.z - seen.z) < STEP)) lookRound(eye);
       behind.update(eye);
+      behindRows(eye);
       if (wanted.length) build(spare);
       heedDecks(eye);
       return wanted.length > 0;
