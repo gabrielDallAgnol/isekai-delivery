@@ -1,0 +1,37 @@
+# The look: from flat to finished
+
+The owner, after playing: it runs smoothly, but "everything's very flat", it should have "more of a finished looking"; and at speed "some shadows and trees" are seen changing. The aim is that the road looks as if whoever painted the garage (`public/art/garage/room.jpg`) had painted it too: ink line and soft paint, warm light, deep coloured shade, air between near and far. It stays a drawing. It does not become a photograph, and nothing is made shiny that is not wet, lacquered or metal.
+
+## Why it is flat by day
+
+| What is seen | Why | What it should be |
+|---|---|---|
+| Streets without form | The sun stands high behind the eye, and walls take no shadow by day | A sun lower and to the side: one side of the street in light, one in shade, eaves throwing a shadow on the wall under them, long shapes lying across the road |
+| Shade is only a darker brown | Light and shade have the same hue | Light warm, shade cool and blue to violet, and never black: three clear steps of tone, light, half and shade |
+| Houses, fences and trees stand on the ground like cards | Nothing darkens where two things meet | A soft dark at the foot of every wall, under eaves, in doorways, round trunks and under bushes, made ahead and laid into colours, not worked out in each frame |
+| Far is as strong as near | Haze only begins far out | Air in steps: near full of colour and contrast, the middle paler, far hills blue and soft, so that a street has depth and the castle stands out |
+| The road is one busy brown from edge to edge | The same small scratches everywhere, at the same strength | Calm large shapes first (worn middle, darker damp edges, ruts), small things only here and there and near the car; each kind of road at once told from the other |
+| Woods are a dark mass of triangles | Every facet is plainly seen, the same green in light and shade | Crowns with a lit top, a cool under side and light coming through, in groups of different greens |
+| The car does not belong to the light | Its colours are lit the same anywhere | Sky on its roof and glass, a warm edge from the sun, the ground's colour from below |
+| Colours muddy, whites grey-yellow | Everything is multiplied by brown | Cleaner colours, whites that are white in the sun; the red car still the strongest thing in the picture |
+
+## Who has which file
+
+Six work at the same time. What one changes in another's file is told, not done.
+
+| Part | Files |
+|---|---|
+| Light, air, sky and how the picture is developed | `src/look/{daylight,hour,air,sky,horizon,grade,toon,falling}.ts` |
+| Nothing changes before the eye | what decides when a thing is shown, which shape of it, and where shadows are drawn: `src/valley/{valley,woods,woodsFar,dressing,breakables,houses,terrain}.ts`, the shadow's following in `daylight.ts` |
+| Ground, roads, water | `src/look/{ground,water}.ts`, `src/valley/{terrainSkin,terrainMaps,water*}.ts` |
+| Trees, bushes, grass | `src/valley/{woodsLook,woodsCards,woodsKinds}.ts`, `src/look/trees.ts` |
+| Houses and things in the streets | `src/valley/{housesShape,housesAtlas,dressHouses*,landmarks*}.ts` |
+| The car | `src/car/{looks,roadCar}.ts`, dust, light under and behind it |
+
+## Rules
+
+- One light for all: by day the sun comes from the side of the valley the evening's comes from, about 38 degrees high; the light's part of the six holds the numbers.
+- What can be laid into a colour, a corner of a mesh or a picture ahead is laid there. A dot of the picture may cost at most a fifth more than before on the phone's setting, and calls and triangles stay under 420,000 and 190.
+- The way out of the garage gets no slower, and what is made for it is made in small steps (`src/valley/pace.ts`).
+- Day, evening, night and the four seasons must all still look right. Evening is what the owner has liked best so far: it may gain and must not lose.
+- Judge by the pictures of `scripts/runs/valley_look.js`, set beside those from before, small as on a phone first and large afterwards.

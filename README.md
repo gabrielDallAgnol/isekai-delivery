@@ -38,6 +38,8 @@ npm run dev          # then open http://127.0.0.1:5174/ (the game), /?town (the 
 | Image to 3D | `tools/image_to_3d.sh art/reference/car scratch/car/shape_white.glb` | A 3D shape from drawn views, by an outside service. Needs a Hugging Face key | [docs/car.md](docs/car.md) |
 
 - [docs/concept.md](docs/concept.md): the proposed concept, what to build first, and the decisions still open
+- [docs/next.md](docs/next.md): what comes next, in which order, and what waits for the owner
+- [docs/look.md](docs/look.md): why the road looked flat, what it should look like, and how it is judged
 - [docs/valley-plan.md](docs/valley-plan.md): how the painted map of the whole valley becomes the real one, step by step, and the pictures it needs
 - [docs/design-review.md](docs/design-review.md): how the concept was argued, and what was checked
 - [docs/house-look-test.md](docs/house-look-test.md): the lab, the pictures it needs and their prompts, and what the first drawings showed

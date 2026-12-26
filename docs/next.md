@@ -13,13 +13,14 @@ Written 26 December 2026, when the valley was whole and on the public page. What
 
 | | What | Why now | Needs from the owner |
 |---|---|---|---|
-| 1 | **Sound**, made by the page itself: engine by gear and load, tyres by how far she slides, ground, wind, things breaking, the garage, each district's own air. A switch and a volume | the largest gain in feel for no download at all | his ears: nobody who builds it can hear it |
+| 1 | **The look**: light, shade, air and paint, so that the valley looks finished and not flat, and nothing is seen changing at speed ([look.md](look.md)) | the owner asked for it after playing: it runs smoothly, but "everything's very flat" | their eyes |
 | 2 | **The day's board**: after the eleven, new deliveries dealt every day from the doors, loads, hours and ways there are | the valley becomes a place to come back to; it uses everything already built | nothing |
 | 3 | **Roads with a name to make**: the best roads are driven against one's own last run, seen as a ghost, and for how well one slides | gives the mountain roads their reason, and needs no other driver | whether sliding should also pay money |
 | 4 | **On the home screen**: a picture, the full screen, playing without the net, and a save that is kept twice and can be carried to another phone | the step before any shop's app | a proper picture for the icon |
 | 5 | **The car with every part slides as she did when found** | whoever buys everything finds two deliveries harder | his thumbs |
 | 6 | **Rain**, now and then: wet roads, other grip, lamps on the ground | one valley becomes two, and the day's board gets a new kind of day | nothing |
 | 7 | **People, properly**: a plan and the prompts first, nothing in the game before the owner has seen it | everything that waits for them (the watch, faces at the doors, crowds) waits for this | drawings |
+| 8 | **Sound**, made by the page itself: engine by gear and load, tyres by how far she slides, ground, wind, things breaking, the garage, each district's own air. A switch and a volume | for now the owner does not care much about sound: it waits until the rest is done | his ears: nobody who builds it can hear it |
 
 ## Later, and why not now
 
