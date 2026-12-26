@@ -21,7 +21,7 @@ import { woodsUniforms } from './woodsLook';
  */
 
 /** The crossing begins at this share of the way to where the shape ends, and is over so many metres before that. */
-const FROM = 0.44;
+const FROM = 0.5;
 const DONE = 6.5;
 const smooth = (ends: string, at: string) => `clamp((distance(uWoodsEye, ${at}) - ${ends} * ${FROM.toFixed(3)}) / (${ends} * ${(1 - FROM).toFixed(3)} - ${DONE.toFixed(1)}), 0.0, 1.0)`;
 
