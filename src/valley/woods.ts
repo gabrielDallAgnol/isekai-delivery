@@ -40,7 +40,7 @@ interface Settings {
   /** How far the sun's fine shadows reach round the eye. */
   shade: number;
 }
-const PHONE: Settings = { shape: 78, cards: 300, thick: 1, reach: 1, shade: 62 };
+const PHONE: Settings = { shape: 74, cards: 300, thick: 1, reach: 1, shade: 62 };
 /** A computer's, but for what changes with how fast it draws (more.ts). */
 const DESK = { thick: 1.7, most: 2.4, trees: 4 };
 /** How much further than half the width of the ground with shadows something can stand and still throw one on it. */

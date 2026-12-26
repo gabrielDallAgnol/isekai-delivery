@@ -272,7 +272,7 @@ function* cedar(): Steps<THREE.BufferGeometry> {
   const s = new Shape();
   s.ribbon([[0, -0.6, 0], [0, 0.35, 0], [0, 1.5, 0], [0, 8, 0]], [0.72, 0.53, 0.42, 0.3], [dim(CEDAR_BARK, 0.6), dim(CEDAR_BARK, 0.95), dim(CEDAR_BARK, 1.15), dim(CEDAR_BARK, 0.5)]);
   s.roots(0.44, CEDAR_BARK, 3, 0.75);
-  s.heart([0, 5.3, 0], 2.0, 11.9, 0.46, 6, 0.35);
+  s.heart([0, 5.3, 0], 2.25, 12.2, 0.46, 6, 0.35);
   // [how high, how far out, how many, how wide, how high each is]
   const storeys: Array<[number, number, number, number, number]> = [[4.7, 2.3, 6, 3.4, 3.0], [6.4, 2.15, 5, 3.5, 3.2], [8.2, 1.9, 5, 3.25, 3.2], [9.9, 1.6, 5, 2.85, 3.1], [11.5, 1.28, 4, 2.65, 3.0], [13.0, 0.95, 4, 2.15, 2.8], [14.5, 0.62, 3, 1.75, 2.7], [16.0, 0.28, 3, 1.35, 2.7], [17.5, 0, 1, 0.95, 2.9]];
   yield;
