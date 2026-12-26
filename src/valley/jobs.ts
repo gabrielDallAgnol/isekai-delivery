@@ -7,6 +7,7 @@ import { SQUARES } from '../map/valley';
 import type { Broke } from './dressing';
 import type { Lot } from './housesPlan';
 import { heardOf } from '../kept';
+import type { Steps } from '../steps';
 import { better, BESTS, doneIn, figureOf, keepBests, readBests, time, topOf, WAYS, type Best, type Way } from './jobsBest';
 import { clock, makeCards, type Finished } from './jobsCards';
 import { desk } from './jobsDesk';
@@ -15,6 +16,7 @@ import { byTheRoad, doorAt, HAND_OVER, type DoorPlace } from './jobsPlace';
 import { JobThings } from './jobsThings';
 import { ON_BRIDGE, type ValleyLand } from './valleyLand';
 import type { Marked } from './valleyMap';
+import { waySteps, type WayThere } from './wayTo';
 
 /**
  * The deliveries of the valley, while nobody lives in it. A load is taken in a ring on the ground and handed in at the
@@ -132,10 +134,17 @@ const SANDY = 0.35;
 const OFF = 9;
 /** And so far while his way still lies behind him, or he is on the other side of the ring from it: he has driven on to turn where it is wider. */
 const OFF_BEHIND = 25;
-/** Trouble: so many times straight across is the way out of it, and so fast it is driven, m/s; with that and so many seconds more left before the bell he is told to go. */
-const ROUND = 1.3;
-const LEAVES = 20;
-const IN_HAND = 4;
+/**
+ * Trouble: how fast the way out of it is driven, m/s, all its corners taken together; and how many seconds more he needs to
+ * turn round, and to stop. With so much left before the bell he is told to go. The way is by road: in the harbour's outer
+ * streets that is up to 2.8 times as far as straight across, and by the straight line he was told when it was too late.
+ */
+const LEAVES = 17;
+const TURNS_ROUND = 5;
+/** It is looked for from so many seconds before the bell on, this often, seconds, and for this many milliseconds of a frame. */
+const LAST = 60;
+const LOOKS_HOME = 1;
+const A_WHILE = 1;
 
 type Phase = 'idle' | 'ready' | 'on' | 'done';
 
@@ -172,6 +181,10 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
   let lost = false;
   /** Trouble: he has been told that it is time to go. */
   let hurried = false;
+  /** The way out of it by road, metres, once it is known; the search for it, and how long ago that was begun. */
+  let homeward = Infinity;
+  let search: Steps<WayThere | null> | null = null;
+  let sinceSearch = 0;
   /** Trouble: the way over is shown. */
   let over = false;
   /** Somebody who has never taken a load: he is shown where one waits. */
@@ -284,6 +297,8 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
     down = off = 0;
     short = bridge = touched = lost = hurried = over = fresh = false;
     refused = looked = way = null;
+    homeward = sinceSearch = Infinity;
+    search = null;
     toldSlide = 0;
     here();
     things.carry(name);
@@ -356,7 +371,7 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
     cards.say('count', count);
     cards.say('left', says || (left < Infinity ? clock(Math.ceil(left)) : ''));
     cards.got(3 - now, left < 6, whole < (job.kind === 'clock' ? 0.9 : 0.6));
-    if (job.kind === 'trouble' && !hurried && now < 3 && left < (metres * ROUND) / LEAVES + IN_HAND) (hurried = true), cards.news(`Time to go: ${job.counts!.out.toLowerCase()} before the bell`, false, 3.5);
+    if (job.kind === 'trouble' && !hurried && now < 3 && left < homeward / LEAVES + TURNS_ROUND && homeward < Infinity) (hurried = true), cards.news(`Time to go: ${job.counts!.out.toLowerCase()} before the bell`, false, 3.5);
     if (job.kind === 'trouble' && !over && (now < 3 || hurried)) (over = true), onMap();
     // Nothing more to be had from this go: it is said once, and there is a quick way to begin again.
     if (job.name === 'bowls') things.carry(whole < job.marks![2] ? 'pieces' : 'bowls');
@@ -366,6 +381,17 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
       cards.again();
     }
     lost ||= nothing;
+  };
+  /** How far it is home by road, looked for a little in each frame of the last minute before the bell. */
+  const mindHome = (dt: number) => {
+    if (hurried || job.bell! - delivery.seconds > LAST) return;
+    if (!search && (sinceSearch += dt) >= LOOKS_HOME) (sinceSearch = 0), (search = waySteps(land, drive, places.get(job.name)!.to));
+    const until = performance.now() + A_WHILE;
+    while (search) {
+      const { done, value } = search.next();
+      if (done) (search = null), (homeward = value ? value.metres : homeward);
+      else if (performance.now() > until) return;
+    }
   };
   const far = (metres: number) => (metres >= 1000 ? `${(metres / 1000).toFixed(1)} km` : `${metres > 100 ? Math.round(metres / 10) * 10 : Math.round(metres)} m`);
 
@@ -708,6 +734,7 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
       }
       if (phase === 'on' || phase === 'ready') {
         if ((sinceLine += dt) >= LOOKS) (sinceLine = 0), line();
+        if (job.kind === 'trouble' && phase === 'on' && !cards.open) mindHome(dt);
         if (job.kind === 'sideways') cards.held(touched ? 0 : Math.min(1, delivery.sliding / HELD_FOR));
         things.slip(1 - delivery.whole);
       } else if (phase === 'done') {
