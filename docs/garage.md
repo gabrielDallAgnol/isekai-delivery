@@ -129,6 +129,33 @@ The seconds are longer than in the tables above because the machine was busier, 
 
 **On the road**: the car driven over every road for 15 minutes of game time, 38 km, leaves nothing behind (memory, shapes, pictures and shaders stay where they were after the first minute). A dot of the picture is shaded 1.2 to 1.7 times, since what is near is drawn first. More than half of all shading is the ground's (`src/valley/terrainSkin.ts`): whoever wants a phone to work less begins there.
 
+### The day's board (26 December 2026)
+
+After the eleven there was no reason to drive. Now there are five deliveries more every day, the same five for everybody, and others tomorrow. They open one after another, after the fourth, fifth, seventh, ninth and eleventh delivery of any kind, and stand above the written ones on the computer and in the list on the road. Whoever has done all five is asked once more, if he likes: one more lies under the flat stone at the gate, and when that is done another, for as long as he cares to.
+
+**What one is made of.** A load with its words (`src/valley/boardLoads.ts`), one of the ways it goes, and the doors on that way with a line of their own (`src/valley/boardPlaces.ts`). A load is judged as the written ones are: whole, level, against the clock, sideways, or by what is brought down; and there is one new sort with **two doors**, where half of it is left at the first (stop in the ring, as anywhere), and it goes on to the second. A few have to go **past a place** first, under the thousand gates or round the headland. Some are for the evening. Four are **rare**, about one a week: they pay a third more, and three of them bring a season along for as long as they are on the roof, with everything that season does to the road.
+
+**The five for all five.** Doing the whole board brings one thing for the garage that is not his yet, up to ¥20,000 in the shop, named on the board beforehand; when he has all of those it is ¥15,000 (`src/garage/dayGift.ts`). Nothing counts days, nothing has to be done on two of them running, and a day that was left out has taken nothing away.
+
+**Nothing about a day is kept but what was done.** A delivery's name says all there is to know: `day:20813:plates:potter>steaminn`. So one that was on the roof at midnight is still there, counts for its own day, and is paid. A clock that is set back shows the earlier day as it was left. The results are kept with the others (`isekai-valley-jobs`); of more than sixty the oldest go, and only their number stays. One of the day's is paid in full once; done again it pays 15%, and what was done better.
+
+**The marks and the pay are measured.** `scripts/runs/valley_board.js` with `&measure` sends the bench's drivers down every way there is, on the page's own car, along the roads as the map shows them and round whatever stands in them. Against the clock the three marks are the quick, the ordinary and the careful one's, with the same few percent more as the written ones have. Whole and level have the usual shares, and a bell an eighth later than one who never goes over 60 and slows down for every crest. Sideways it is what the better of two sliders comes to, one who takes only the corners and one who swings her on the straights as well: never more than five, nor closer together than one in 230 m. What is to be brought down is two thirds of what the greediest of three did, since it is luck, too, what a cart takes with it. The pay is by the minute of the whole trip, out of the gate, to the load, to its door and home, by the ordinary driver.
+
+| The board in figures | |
+|---|---|
+| Loads, places, ways | 64, 58, 169; every way was driven by every driver of its sort |
+| Loads by how they are judged | 11 whole, 9 level, 12 against the clock, 11 sideways, 8 with two doors, 13 by what is brought down |
+| How long a way is | 0.5 to 3.2 km, half of them under 1.35 km; the rare one from the sea 5 km |
+| Pay for a minute of the whole trip | ¥8,900 to ¥9,800, a rare one a third more; the written ones by the table above ¥8,400 to ¥10,400 |
+| 365 days from 26 December 2026 | no place twice in a day or on two days running, no load twice in a week; 61 rare ones, 151 for the evening |
+| Where the 1,825 begin | post town and city 360, springs 305, samurai and moat 274, coast 263, harbour 260, hills 215, temples 148 |
+
+A way whose slides could not be had, or with too little in it to break, is not on the board: about twenty were tried and thrown out.
+
+**The days are dealt beforehand**, for two years, after which they come round again (`src/valley/boardDays.ts`, written by `scripts/deal_board.mjs`): five different sorts out of six, from five of the seven districts, no place twice; no load again within a week, and none of yesterday's places; at most two evenings and one rare one.
+
+**To add to it**: a load, or a way of one, is some lines in `boardLoads.ts`; a door is one in `boardPlaces.ts`, with about where it is. Then `&measure&new`, `node scripts/deal_board.mjs what_it_said.txt`, and the run without switches, which says "All checks hold." or what is wrong: that every way can be driven and is as long as it was when it was measured, that the pay is in the band of the written ones, 365 days of dealing, the opening of the five, midnight, a clock set back, rubbish in what is kept. `&sample=5` drives some of the coming days for real. `scripts/runs/day_board.js` goes from the garage's list to the gift at home. After a road or a door has moved, or the car drives otherwise, it is measured again.
+
 ## Running it
 
 - `npm run dev`, then `http://127.0.0.1:5174/`. Since 25 December 2026 the page with no switch in its address is the game, and the garage's page is the game: `?garage` opens the same thing. (`#garage` works too, for a host that drops the `?`.) The town on its own, with a lab's buttons, is `?town`.
