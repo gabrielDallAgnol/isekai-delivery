@@ -164,13 +164,11 @@ vec3 landWay;
   // ---- Unevenness: the country's, the meadow's, and what is underfoot.
   vec4 wide = texture2D(uNoise, mat2(0.8, 0.6, -0.6, 0.8) * p / 1370.0);
   vec4 mid = texture2D(uNoise, p / 211.0);
+  vec4 low = texture2D(uNoise, mat2(0.92, -0.39, 0.39, 0.92) * p / 37.0);
+  vec4 fine = texture2D(uNoise, p / 7.3);
   float close = 1.0 - smoothstep(30.0, 120.0, far);
-  // (From far off the smaller patches would be seen to repeat, and are let go. What is let go is not looked up either: a
-  // picture costs a phone most of what it does for a dot of the ground, and half the hills are this far off.)
+  // (From far off the smaller patches would be seen to repeat, and are let go.)
   float near_ = 1.0 - smoothstep(0.7, 2.6, grain);
-  const mat2 turned = mat2(0.92, -0.39, 0.39, 0.92);
-  vec4 low = near_ > 0.0 ? textureGrad(uNoise, turned * p / 37.0, turned * px / 37.0, turned * py / 37.0) : vec4(0.5);
-  vec4 fine = grain < 5.0 ? textureGrad(uNoise, p / 7.3, px / 7.3, py / 7.3) : vec4(0.5);
   low = mix(mix(mid.gbra, vec4(0.5), 0.3), low, near_);
   low.a *= near_;
   float broad = 0.55 * wide.r + 0.45 * mid.r;
