@@ -4,7 +4,7 @@ import { INDIGO, MADDER, MOSS, PERSIMMON, within } from '../../town/props';
 import type { Stood } from '../dressStreetGround';
 import { mark, put, type Reach } from '../dressStreetGroups';
 import type { Over } from '../dressStreetRows';
-import { bar, block, DARK, dyed, heap, LINE, lit, PALE, ROPE, round, sheet, slight, TIMBER, turned, WOOD } from '../dressStreetShapes';
+import { bar, block, DARK, dyed, heap, LINE, lit, PALE, ROPE, round, sheet, slight, STRAW, TIMBER, turned, WOOD } from '../dressStreetShapes';
 import { lampion, onCanes, UNDYED } from '../dressStreetThings';
 
 /**
@@ -135,19 +135,20 @@ export const VATS: Reach = [
 
 // ---- The shipyard, along the ring.
 
-/** One of the ropewalk's rests: a post with a cross piece, and from it three ropes as thick as an arm that sag over to the next one, `span` metres along x; the last has none (about 130). */
+/** One of the ropewalk's rests: a post on two feet with a cross piece, higher than a car, and from it three ropes as thick as an arm that sag over to the next one, `span` metres along x; the last has none (about 130). */
 export const ropeRest = (span: number): Stood[] => [
   {
     make: (b, at) => {
-      b.things.part('post', at, 2.4);
-      for (const s of [-1, 1]) b.add(bar([0, 0, s * 0.62], [0, 2.4, s * 0.16], 0.14, 4), TIMBER(b), at, LINE);
-      b.add(block(0.14, 0.14, 1.7, 0, 2.3, 0), WOOD(b), at, LINE);
+      const high = 3.1;
+      b.things.part('post', at, high);
+      for (const s of [-1, 1]) b.add(bar([0, 0, s * 0.8], [0, high, s * 0.14], 0.17, 4), WOOD(b), at, LINE);
+      b.add(block(0.18, 0.18, 2.1, 0, high - 0.15, 0), WOOD(b), at, LINE);
       if (!span) return;
-      const on = (t: number, z: number) => [span * t, 2.52 - 1.7 * t * (1 - t), z];
-      for (const z of [-0.62, 0, 0.62]) for (const [t, u] of [[0, 0.33], [0.33, 0.67], [0.67, 1]]) b.add(bar(on(t, z), on(u, z), 0.17, 4), ROPE(b), at);
+      const on = (t: number, z: number) => [span * t, high + 0.14 - 2.6 * t * (1 - t), z];
+      for (const z of [-0.8, 0, 0.8]) for (const [t, u] of [[0, 0.33], [0.33, 0.67], [0.67, 1]]) b.add(bar(on(t, z), on(u, z), 0.22, 4), STRAW(b), at, LINE);
     },
-    weighs: 130,
-    feet: [[0, -0.4, 0.3], [0, 0.4, 0.3]],
+    weighs: 170,
+    feet: [[0, -0.5, 0.35], [0, 0.5, 0.35]],
   },
 ];
 /** A mast on trestles, being shaved round: `long` metres of new wood along x (about 110). */
