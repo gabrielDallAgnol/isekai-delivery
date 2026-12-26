@@ -98,9 +98,8 @@ export interface ValleyJob extends Paid {
  *
  * `careful` to `quick` are the bench's drivers: slow, ordinary, and fast but clean. Against the clock the best mark is by
  * `quick`, the second by `steady`, and the third by `careful` on the slower of the ways there are: whoever brings it in
- * one piece, never over 60, has one whichever way was taken. (The candle's two better ones have three seconds more, for
- * turning the car round in its lane: the shorter of its ways begins behind it.) Sideways, the best mark is what the bench's own slider
- * comes to, who is no artist. Trouble is by one who drives at things: in the harbour a greedy one brings down 84 to 195 on
+ * one piece, never over 60, has one whichever way was taken. (Turning the car round before setting out costs nothing, so no
+ * mark allows for it.) Sideways, the best mark is what the bench's own slider comes to, who is no artist. Trouble is by one who drives at things: in the harbour a greedy one brings down 84 to 195 on
  * his way round, most often about 110, one who aims at things half the time about 60, and one who only takes what stands in
  * his way 34. (The carp's marks are for the hairpins. Its bell is late enough for the thousand gates as well: by them it
  * is 1,600 m, and the bench's `level`, who slows down for each bend, is at the door after 80 seconds with nine tenths of the
@@ -108,16 +107,16 @@ export interface ValleyJob extends Paid {
  */
 export const MARKS: Record<ValleyJobName, [number, number, number]> = {
   bowls: [0.94, 0.8, 0.5],
-  eel: [26, 31, 57],
+  eel: [25, 30, 55],
   umbrellas: [4, 2, 1],
   market: [130, 65, 25],
-  ice: [54, 64, 121],
+  ice: [53, 62, 119],
   letter: [4, 2, 1],
-  candle: [46, 51, 119],
+  candle: [42, 46, 118],
   storm: [120, 60, 30],
   rake: [7, 4, 2],
   carp: [0.9, 0.75, 0.5],
-  eggs: [53, 60, 110],
+  eggs: [51, 58, 108],
 };
 
 /** What each mark pays, as a share of the price, and what is paid when none is reached. */
@@ -140,7 +139,7 @@ export const VALLEY_JOBS: ValleyJob[] = [
     name: 'eel', kind: 'clock', tag: 'HOT', title: 'Grilled eel, still annoyed', load: 'A box of grilled eel',
     says: 'Straight off the coals on Cloth Street, and wanted in the post town while the skin still crackles.',
     from: { called: 'the eel grill', x: 135, z: -706 }, to: { called: 'the bathhouse', x: -7, z: -118 }, goal: 'the bathhouse', faces: { x: -1, z: 0 }, part: 'Over the river', after: 0,
-    pays: 16000, slide: 0, tender: 0.4, hour: 'dusk', marks: MARKS.eel,
+    pays: 15000, slide: 0, tender: 0.4, hour: 'dusk', marks: MARKS.eel,
     words: ['Burns the tongue', 'Steaming', 'Warm', 'Gone cold'],
     notes: ['Burnt my mouth. Same again tomorrow, please.', 'The cat has asked me to thank you.'],
   },
@@ -174,7 +173,7 @@ export const VALLEY_JOBS: ValleyJob[] = [
     says: 'His letter to the lord says that a storm took the whole stock. There has been no storm. Be the storm.',
     from: { called: 'the store on Quay Street', x: 939, z: -1146 }, to: { called: 'his house on Fan Island', x: 1184, z: -1060 }, goal: 'Fan Island', faces: { x: 0, z: -1 }, part: 'Harbour', after: 2, bell: 90, counts: { x: [430, 1010], z: [-1420, -560], out: 'On the island' },
     rule: 'Harbour only: a barrel is two pots, a cart five, a stall’s roof twelve. The bell is at 1:30.', short: 'Hardly a breeze yet. The harbour is back over the bridge.',
-    pays: 36000, slide: 0, tender: 1, hour: 'day', marks: MARKS.storm,
+    pays: 37000, slide: 0, tender: 1, hour: 'day', marks: MARKS.storm,
     words: ['A famous storm', 'A proper gale', 'A stiff breeze', 'Some drizzle'],
     notes: ['Terrible weather. I had to change the date on the letter.', 'I have written “light wind”. He will not like it.'],
   },
@@ -190,7 +189,7 @@ export const VALLEY_JOBS: ValleyJob[] = [
     name: 'letter', kind: 'sideways', tag: 'LOUDLY', title: 'A very important letter', load: 'An empty box',
     says: 'Nobody has written to him for two years. Kindly arrive loudly, past all the neighbours.',
     from: { called: 'the barracks on Spear Street', short: 'the barracks', x: -554, z: -825 }, to: { called: 'his gate on Saddle Street', x: -545, z: -1325 }, goal: 'Saddle Street', faces: { x: 1, z: 0 }, part: 'Samurai quarter', after: 4,
-    pays: 4000, slide: 5000, most: 6, tender: 0.15, hour: 'day', marks: MARKS.letter,
+    pays: 4000, slide: 4500, most: 6, tender: 0.15, hour: 'day', marks: MARKS.letter,
     words: ['All of them looked', 'Shutters opened', 'One dog barked', 'Slipped under the gate'],
     notes: ['Everybody asked who it was from. I said I could not possibly say.', 'I heard you. I am told that the neighbours were out.'],
   },
@@ -198,7 +197,7 @@ export const VALLEY_JOBS: ValleyJob[] = [
     name: 'eggs', kind: 'clock', tag: 'BOILING', title: 'Twelve eggs, still cooking', load: 'A basket of eggs, steaming',
     says: 'They went into the spring raw. The guest at the lake wants them soft, and did not say how far it was.',
     from: { called: 'the steaming field', x: -935, z: -1148 }, to: { called: 'the hut on Mirror Lake', x: -2100, z: -890, alone: true }, goal: 'the lake', faces: { x: -1, z: 0 }, part: 'Hot springs', after: 5,
-    pays: 38000, slide: 0, tender: 0.4, hour: 'day', marks: MARKS.eggs,
+    pays: 42000, slide: 0, tender: 0.4, hour: 'day', marks: MARKS.eggs,
     words: ['Soft as asked', 'Soft in the middle', 'Good for a journey', 'Twelve small stones'],
     notes: ['Perfect. How did you know when to stop?', 'I have put one under the short leg of the table.'],
   },
@@ -207,7 +206,7 @@ export const VALLEY_JOBS: ValleyJob[] = [
     says: 'Forty years old, for the temple pond. It has been told that it is straight on all the way.',
     from: { called: 'the tea house on the shrine road', short: 'the shrine road tea house', x: -1313, z: 512, alone: true }, to: { called: 'the tea house below the temple', x: -1780, z: 852, alone: true }, goal: 'the tea house', faces: { x: -1, z: 0 }, part: 'Shrine mountain', after: 6, bell: 85, rings: 'the tea',
     rule: 'Paid by how much water is left. Hard corners and hard stops spill it, and so do knocks. The tea is poured at 1:25.', gone: 'There is no water left. It is looking at you.', poor: 'It says that this was not straight on.', unit: 'of the water', spills: 9,
-    pays: 36000, slide: 0, tender: 0.8, hour: 'day', marks: MARKS.carp,
+    pays: 39000, slide: 0, tender: 0.8, hour: 'day', marks: MARKS.carp,
     words: ['Not a ripple', 'It has remarks', 'It wants your name', 'Mostly tub'],
     notes: ['It has gone straight to the best corner of the pond. It says you may come again.', 'It is telling the others about you now.'],
   },
@@ -216,7 +215,7 @@ export const VALLEY_JOBS: ValleyJob[] = [
     says: 'His rake is broken and the sand wants turning. He has seen you corner, and thinks you will do.',
     from: { called: 'the salt maker', x: 982, z: 826 }, to: { called: 'the rake mender', x: 1076, z: 841 }, first: { called: 'Slide here', goal: 'the dunes', x: 1186, z: 1190 }, goal: 'the mender', faces: { x: 1, z: 0 }, part: 'The coast', after: 7, sand: true,
     rule: 'On the dunes, south of the village: hold each slide for a moment, and never twice in one place.',
-    pays: 5000, slide: 5000, most: 8, tender: 0.2, hour: 'day', marks: MARKS.rake,
+    pays: 5000, slide: 5500, most: 8, tender: 0.2, hour: 'day', marks: MARKS.rake,
     words: ['Raked to the sea', 'Good straight furrows', 'A scratch', 'Just driven on'],
     notes: ['Best I have seen it. I shall not mend the rake.', 'It will do for half the salt.'],
   },

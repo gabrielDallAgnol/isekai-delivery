@@ -228,7 +228,7 @@ function deliver(job, way, by) {
   jobs.begin(job);
   drive.nitro = 0.6;
   frames(20);
-  if (jobs.state().phase !== 'ready' || jobs.state().seconds) throw new Error(`${job}: the clock did not wait for the wheels`);
+  if (jobs.state().phase !== 'ready' || jobs.state().seconds) throw new Error(`${job}: the clock did not wait until the car was off`);
   const route = routeOf(job, WAYS[job][way]);
   // (Whoever means to go the other way than the car was put has turned it round before he sets off.)
   const [here, ahead] = [route.line[0], route.line[8]];
@@ -311,6 +311,11 @@ if (!asks.get('job') && !asks.get('by')) {
     now = jobs.state();
     check(now.phase === 'ready' && now.seconds === 0 && now.whole === 1 && now.down === 0 && now.slides === 0, `${name} begins again from nothing`);
   }
+  // Turning round where the load was put on, back and forth, is not on the clock.
+  jobs.begin('eel');
+  for (let t = 0; t < 6; t += DT) (hands = { ...REST, throttle: t % 2 < 1 ? 0.5 : 0, brake: t % 2 < 1 ? 0 : 0.6, steer: t % 2 < 1 ? 1 : -1 }), g.step(DT, false);
+  hands = REST;
+  check(jobs.state().phase === 'ready' && jobs.state().seconds === 0, `the clock waits while the car is turned round: ${jobs.state().phase}, ${jobs.state().seconds} s`);
   // A card in the middle of a job stops the clock and the car; and by its buttons: drive on, begin again, give up.
   const key = (code) => dispatchEvent(new KeyboardEvent('keydown', { code, key: code }));
   const { map } = g;
@@ -378,14 +383,14 @@ if (!asks.get('job') && !asks.get('by')) {
   drivenFor('bowls', 3);
   const leapt = { x: drive.x, z: drive.z };
   map.show(true);
-  await press('#v-map .list button:not([hidden])', 'A place on the map');
+  await press('#v-map .list div:not(.tally) button:not([hidden])', 'A place on the map');
   check(large() && !document.querySelector('#v-map .ask').hidden && drive.x === leapt.x && drive.z === leapt.z, 'the map asks before it leaves a load behind');
   await press('#v-map [data-do=keep]', 'Keep the load');
   key('Escape');
   frames(2);
   check(jobs.state().phase === 'on' && drive.z !== leapt.z, 'the load is kept, and the car drives on');
   map.show(true);
-  await press('#v-map .list button:not([hidden])', 'A place on the map');
+  await press('#v-map .list div:not(.tally) button:not([hidden])', 'A place on the map');
   await press('#v-map [data-do=leave]', 'Leave it');
   now = jobs.state();
   check(now.phase === 'idle' && !jobs.open && !large() && Math.hypot(drive.x - leapt.x, drive.z - leapt.z) > 100, `a jump by the map leaves the load: ${now.phase}`);
@@ -406,7 +411,7 @@ if (!asks.get('job') && !asks.get('by')) {
   jobs.broke({ what: 'a run file', worth: 70, x: 0, z: -580 });
   hands = REST;
   until(() => jobs.open, valleyJob('market').bell + 3);
-  check(document.querySelector('#vj-cards .word')?.textContent.startsWith('Too late') && document.querySelector('#vj-cards').textContent.includes('¥4,000'), `late for the bell is a fifth: ${document.querySelector('#vj-cards').textContent}`);
+  check(document.querySelector('#vj-cards .word')?.textContent.startsWith('Too late') && document.querySelector('#vj-cards').textContent.includes('¥3,600'), `late for the bell is a fifth: ${document.querySelector('#vj-cards').textContent}`);
   jobs.show(false);
   // A slide that is not paid for is told why.
   const slide = (held) => {
@@ -417,6 +422,8 @@ if (!asks.get('job') && !asks.get('by')) {
   jobs.begin('umbrellas');
   g.place(0, -200, 0);
   frames(2);
+  // (Under way first: from rest to 12 m/s in one step is a knock.)
+  slide(0);
   const slides = [slide(0.6), slide(1), slide(1)];
   check(/Too short/.test(slides[0]) && /Clean/.test(slides[1]) && /here already/.test(slides[2]), `each slide is told of: ${slides.join(' / ')}`);
   jobs.giveUp();

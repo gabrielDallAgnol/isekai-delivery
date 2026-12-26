@@ -40,14 +40,18 @@ figures.driveToRoad = await out();
 await shot('loop_1_out');
 const v = g.valley;
 const place = () => v.jobs.state().places[NAME];
+// (With its nose along the way: the clock starts when the car has driven off, and it cannot through a house.)
+const { wayTo } = await import('/src/valley/wayTo.ts');
+const way = wayTo(v.land, place().from, place().to);
+const along = Math.atan2(way.x[1] - way.x[4], way.z[1] - way.z[4]);
 is(v.jobs.state().waits === NAME, 'its load does not wait for him');
 // To the load, and stopped in its ring: it is roped on by itself.
-v.go(place().from.x, place().from.z, 0);
+v.go(place().from.x, place().from.z, along);
 run(1);
 is(v.jobs.state().phase === 'ready', `the load was not put on: ${v.jobs.state().phase}`);
 await shot('loop_2_loaded');
 asks(1);
-run(1.2, false);
+run(2.2, false);
 is(v.jobs.state().phase === 'on', 'the clock did not start');
 // Home with it on the roof: it is dropped, and the job is still taken.
 asks(0);
@@ -59,11 +63,11 @@ is(g.state().save.job === NAME, 'the job was lost on the way home');
 is(!g.state().save.owed && g.state().save.money === money, 'he was paid for nothing');
 await ready();
 figures.secondTime = await out();
-v.go(place().from.x, place().from.z, 0);
+v.go(place().from.x, place().from.z, along);
 run(1, false);
 is(v.jobs.state().phase === 'ready', 'the load was not put on the second time');
 asks(1);
-run(1.2, false);
+run(2.2, false);
 // To where it goes, and stopped there.
 asks(0, 1);
 // (What is broken counts in the city only.)

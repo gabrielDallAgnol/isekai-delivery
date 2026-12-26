@@ -16,6 +16,7 @@ const be = (x, z) => ((drive.x = x), (drive.z = z), (drive.y = land.height(x, z)
 let coins = 0;
 for (const find of found.all) {
   const before = told.length;
+  check(found.whisper(find.district), `nothing is said of what is left where ${find.title} is`);
   if (find.kind === 'cut') {
     const road = land.roads.find((r) => r.name === find.title);
     be(road.x[0] + 200, road.z[0]);
@@ -37,6 +38,7 @@ lines.push(`${found.all.length} places, ${coins} yen in all`);
 for (const { name, title } of DISTRICTS) {
   const [have, all] = found.of(name);
   check(have === all && all > 0, `${title}: ${have} of ${all}`);
+  check(!found.whisper(name), `${title}: all is found, and there is still something to be said`);
   lines.push(`${title}: ${found.all.filter((f) => f.district === name).map((f) => f.title).join(', ')}`);
 }
 check(makeFound(land, drive, () => {}).all.every((f) => makeFound(land, drive, () => {}).has(f.title)), 'what was found is kept');
