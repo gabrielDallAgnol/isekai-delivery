@@ -8,7 +8,7 @@ import type { Broke } from './dressing';
 import type { Lot } from './housesPlan';
 import { heardOf } from '../kept';
 import type { Steps } from '../steps';
-import { better, BESTS, doneIn, figureOf, keepBests, readBests, time, topOf, WAYS, type Best, type Way } from './jobsBest';
+import { better, BESTS, doneIn, figureOf, keepBests, percentOf, readBests, time, topOf, WAYS, type Best, type Way } from './jobsBest';
 import { clock, makeCards, type Finished } from './jobsCards';
 import { desk } from './jobsDesk';
 import { asksFor, openedBy, paysAgain, SHARES, TOO_LATE, VALLEY_JOBS, valleyJob, type ValleyJob, type ValleyJobName } from './jobsList';
@@ -61,6 +61,9 @@ export interface JobsAsks {
   showSlide?(on: boolean): void;
   /** What is paid is only his once he is home. */
   home?: boolean;
+  /** How many hidden places nobody has found yet; and what is said, once, when the last of all the deliveries has been made for the first time. */
+  hidden?(): number;
+  round?(text: string): void;
 }
 export interface Jobs {
   /** Whether a card is open that the world should wait behind. */
@@ -118,6 +121,10 @@ const DROP_HURTS = 0.037;
 /** How long a slide has to be held to be paid for, seconds: as garage/delivery.ts has it. One shorter than the second was no try at all, and nothing is said of it. */
 const HELD_FOR = 0.8;
 const A_TRY = 0.3;
+/** Less whole than this, a load that came in time is not called perfect. */
+const AS_IT_WAS = 0.95;
+/** How much of a load is broken, in words. */
+const partGone = (whole: number): string => (whole > 0.85 ? 'some' : whole > 0.71 ? 'a quarter' : whole > 0.58 ? 'a third' : whole > 0.4 ? 'half' : 'most');
 /** East of here whoever carries the ice has gone by the sea. */
 const BY_THE_SEA = 780;
 /** Water on the roof (`spills`): over how long a push has to go on to move it, seconds, and how much of it is lost in a second for each m/s² too many. */
@@ -148,7 +155,7 @@ const A_WHILE = 1;
 
 type Phase = 'idle' | 'ready' | 'on' | 'done';
 
-export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening, go, mend, page, cargo, hand, paid, slides, showSlide, home }: JobsAsks): Jobs {
+export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening, go, mend, page, cargo, hand, paid, slides, showSlide, home, hidden, round }: JobsAsks): Jobs {
   const things = new JobThings(land, car);
   const kite = new Kite();
   scene.add(things.group, kite.group);
@@ -208,6 +215,8 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
   /** The one that was taken at home and is still to be fetched: no other is shown until it is on the roof. */
   let wanted: ValleyJob | null = null;
   let short = false;
+  /** What is still to be said at home of the round that has just been ended. */
+  let ended = '';
   /** Where the car was last put, by a job or by the map, since it left home or handed something in; and what it handed in last. */
   let landed: { x: number; z: number } | null = null;
   let handed: ValleyJobName | null = null;
@@ -344,7 +353,7 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
     const at = marks.findIndex((least) => got >= least);
     return at < 0 ? 3 : at;
   };
-  const percent = () => `${Math.round(delivery.whole * 100)}%`;
+  const percent = () => percentOf(delivery.whole);
 
   /** The line while driving. */
   const line = () => {
@@ -418,6 +427,8 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
         if (job.kind === 'careful' || delivery.whole < 0.995) rows.push(['The load', `${percent()} ${job.unit ?? 'whole'}${without > 0 ? `, minus ${yen(without)}` : ''}`]);
       }
     }
+    const knocked = job.kind === 'clock' && mark < 3 && delivery.whole < AS_IT_WAS;
+    if (knocked && mark === 0) rows.push([`For the whole ${yen(job.pays)}`, 'steer round what stands there']);
     if (mark > 0) rows.push(inTime ? ['For one mark more', asksFor(job, (mark - 1) as 0 | 1 | 2)] : ['For the marks', 'be in the ring before the bell']);
     // (A figure counts for what was brought in time, and the ice's for the way it went by as well: that quarrel is years old.)
     const worth = paid;
@@ -452,10 +463,18 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
     const more = opened().filter((j) => !had.includes(j));
     if (more.length) rows.push(['New work', more.map((j) => `${j.title} (${j.part.replace(/^The /, '').toLowerCase()})`).join('; ')]);
     const tells: string[] = [];
+    // (The end of the long round. It is said once, here and at home.)
+    if (!old && VALLEY_JOBS.every(({ name }) => bests[name])) {
+      const got = VALLEY_JOBS.reduce((sum, { name }) => sum + 3 - bests[name]!.mark, 0);
+      const left = hidden?.() ?? 0;
+      const all = `Every door in the valley knows you now. ${got} of ${VALLEY_JOBS.length * 3} marks${left ? `, and ${left} hidden ${left === 1 ? 'thing' : 'things'} still to find` : ''}.`;
+      tells.push(all);
+      ended = all;
+    }
     if (job.kind === 'sideways' && !delivery.slides && slides) tells.push(slides());
     if (home && paid > 0 && doneIn(bests) <= NEW_TO_IT) tells.push('Yours once you are home: the red gate, or Garage.');
     const word = inTime ? job.words[mark] : TOO_LATE.word;
-    const note = inTime ? job.notes[mark < 2 ? 0 : 1] : TOO_LATE.notes[reached < 3 ? 0 : 1];
+    const note = knocked && inTime && job.hurt ? job.hurt.replace('{}', partGone(delivery.whole)) : inTime ? job.notes[mark < 2 ? 0 : 1] : TOO_LATE.notes[reached < 3 ? 0 : 1];
     if (paid > 0) (handed = job.name), (landed = null);
     return { job, mark, word, note, rows, paid, worth, best, was: old?.paid ?? null, less, tells };
   };
@@ -465,6 +484,7 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
     result = counted(inTime);
     hand?.(null);
     paid?.(result.paid, job, result.mark, result.worth);
+    if (ended) round?.(ended), (ended = '');
     last = job.name;
     until = inTime ? PAPER_AFTER : 0.5;
     things.carry(null);

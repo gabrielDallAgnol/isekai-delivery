@@ -86,8 +86,9 @@ export interface ValleyJob extends Paid {
   hour: Job['hour'];
   /** What each mark is called, the best first, and what it is called when none is reached. */
   words: [string, string, string, string];
-  /** The note on the door: for the two better marks, and for less. */
+  /** The note on the door: for the two better marks, and for less; and for one that came in time and in pieces, with how much of it (`{}`). */
   notes: [string, string];
+  hurt?: string;
 }
 
 /**
@@ -166,7 +167,7 @@ export const VALLEY_JOBS: ValleyJob[] = [
     from: { called: 'the eel grill', x: 135, z: -706 }, to: { called: 'the bathhouse', x: -7, z: -118 }, goal: 'the bathhouse', faces: { x: -1, z: 0 }, part: 'Over the river', after: 0,
     pays: 15000, slide: 0, tender: 0.4, hour: 'dusk', marks: MARKS.eel,
     words: ['Burns the tongue', 'Steaming', 'Warm', 'Gone cold'],
-    notes: ['Burnt my mouth. Same again tomorrow, please.', 'The cat has asked me to thank you.'],
+    notes: ['Burnt my mouth. Same again tomorrow, please.', 'The cat has asked me to thank you.'], hurt: 'Hot, yes. But {} of it is on the road somewhere.',
   },
   {
     name: 'umbrellas', kind: 'sideways', tag: 'SIDEWAYS', title: 'Forty wet umbrellas', load: 'Forty umbrellas',
@@ -191,7 +192,7 @@ export const VALLEY_JOBS: ValleyJob[] = [
     from: { called: 'the ice house', x: 434, z: -120 }, to: { called: 'the fish hall', x: 554, z: -616 }, goal: 'the fish hall', faces: { x: 0, z: -1 }, part: 'Over the river', after: 0,
     pays: 24000, slide: 0, tender: 0.35, hour: 'day', marks: MARKS.ice,
     words: ['Frost still on it', 'Cold and square', 'More or less a block', 'Water, mostly'],
-    notes: ['Still square! The fish would thank you, if they were up to it.', 'I ordered ice. I shall write down “soup”.'],
+    notes: ['Still square! The fish would thank you, if they were up to it.', 'I ordered ice. I shall write down “soup”.'], hurt: 'Cold, yes. But {} of it is chips.',
   },
   {
     name: 'storm', kind: 'trouble', tag: 'WEATHER', title: 'The storm that never came', load: '',
@@ -208,7 +209,7 @@ export const VALLEY_JOBS: ValleyJob[] = [
     from: { called: 'the gate on Moss Lane', x: 421, z: -1508 }, to: { called: 'the old lord’s door', x: -540, z: -1542 }, goal: 'the old lord', faces: { x: -0.69, z: 0.72 }, part: 'Temple quarter', after: 3,
     pays: 32000, slide: 0, tender: 0.4, hour: 'dusk', marks: MARKS.candle,
     words: ['A whole chapter', 'Four pages', 'One long sentence', 'Dark'],
-    notes: ['I have found out who did it. I shall read on, to see whether he is sorry.', 'It went out at the best part. It always does.'],
+    notes: ['I have found out who did it. I shall read on, to see whether he is sorry.', 'It went out at the best part. It always does.'], hurt: 'Still lit. But {} of the paper is torn, and it is windy tonight.',
   },
   {
     name: 'letter', kind: 'sideways', tag: 'LOUDLY', title: 'A very important letter', load: 'An empty box',
@@ -224,7 +225,7 @@ export const VALLEY_JOBS: ValleyJob[] = [
     from: { called: 'the steaming field', x: -935, z: -1148 }, to: { called: 'the hut on Mirror Lake', x: -2100, z: -890, alone: true }, goal: 'the lake', faces: { x: -1, z: 0 }, part: 'Hot springs', after: 5,
     pays: 42000, slide: 0, tender: 0.4, hour: 'day', marks: MARKS.eggs,
     words: ['Soft as asked', 'Soft in the middle', 'Good for a journey', 'Twelve small stones'],
-    notes: ['Perfect. How did you know when to stop?', 'I have put one under the short leg of the table.'],
+    notes: ['Perfect. How did you know when to stop?', 'I have put one under the short leg of the table.'], hurt: 'In time. But {} of them are scrambled.',
   },
   {
     name: 'carp', kind: 'careful', tag: 'LEVEL', title: 'A carp with opinions', load: 'A tub of water, with a carp',

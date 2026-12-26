@@ -65,6 +65,8 @@ export const time = (seconds: number): string => {
   const tenths = Math.round(seconds * 10);
   return `${Math.floor(tenths / 600)}:${((tenths % 600) / 10).toFixed(1).padStart(4, '0')}`;
 };
+/** How whole, in percent: always rounded down, or a load of 89.5% would read as the 90% that a mark asks for. */
+export const percentOf = (whole: number): string => `${Math.floor(whole * 100 + 1e-6)}%`;
 /** A job's figure in words: what there is to beat when all its marks have been had. */
 export const figureOf = ({ kind, unit }: Pick<ValleyJob, 'kind' | 'unit'>, figure: number): string =>
-  kind === 'clock' ? time(figure) : kind === 'careful' ? `${Math.round(figure * 100)}% ${unit ?? 'whole'}` : kind === 'sideways' ? `${figure} clean ${figure === 1 ? 'slide' : 'slides'}` : `${figure} pots’ worth`;
+  kind === 'clock' ? time(figure) : kind === 'careful' ? `${percentOf(figure)} ${unit ?? 'whole'}` : kind === 'sideways' ? `${figure} clean ${figure === 1 ? 'slide' : 'slides'}` : `${figure} pots’ worth`;

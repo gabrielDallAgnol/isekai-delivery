@@ -198,8 +198,8 @@ export class Computer {
     if (app === 'work') {
       const { jobs, more, bests } = board(save.job);
       const marks = (name: string) => bests[name as keyof typeof bests]?.mark;
-      // (Whoever has not chosen is shown the first he has never done.)
-      const read = jobs.find((j) => j.name === (peek ?? save.job)) ?? jobs.find((j) => marks(j.name) === undefined && !save.best[j.name]) ?? jobs[0];
+      // (Whoever has not chosen is shown the first he has never done; when there is none, the first with a mark left to be had.)
+      const read = jobs.find((j) => j.name === (peek ?? save.job)) ?? jobs.find((j) => marks(j.name) === undefined && !save.best[j.name]) ?? jobs.find((j) => (marks(j.name) ?? 3) > 0) ?? jobs[0];
       /** Taken; or the marks it has been done with; or, of the further ones, that it has never been done. */
       const says = (j: Job) => {
         const mark = marks(j.name);

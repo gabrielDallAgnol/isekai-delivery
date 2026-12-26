@@ -58,7 +58,7 @@ const pips = (got: number) => `<span class="pips" role="img" aria-label="${got} 
 
 /** The most a job pays. */
 const most = (job: ValleyJob) => job.pays + job.slide * (job.most ?? 0);
-const paysFor = (job: ValleyJob, mark: 0 | 1 | 2) => (job.kind === 'clock' || job.kind === 'trouble' ? yen(job.pays * SHARES[mark]) : job.kind === 'sideways' ? yen(job.pays + job.slide * job.marks![mark]) : '');
+const paysFor = (job: ValleyJob, mark: 0 | 1 | 2) => (job.kind === 'clock' || job.kind === 'trouble' ? yen(Math.round((job.pays * SHARES[mark]) / 100) * 100) : job.kind === 'sideways' ? yen(job.pays + job.slide * job.marks![mark]) : '');
 /** How each kind is paid, where the job does not say so itself (`rule`). */
 const RULE: Partial<Record<ValleyJob['kind'], string>> = {
   sideways: 'Each clean slide pays: held for a moment, and gathered up without touching anything. Never twice in one place.',
@@ -257,7 +257,7 @@ export function makeCards(asks: CardsAsks): Cards {
       return `<button class="row ${j === job ? 'on' : ''}" data-look="${j.name}">${sigil(j.kind)}<span><b>${j.title}</b><em>${j.part}</em></span><span class="r"><b>${yen(most(j))}</b>${on === j.name ? (taken ? 'taken' : 'on the way') : best ? `${pips(3 - best.mark)}<br>${yen(best.paid)}` : 'not done yet'}</span></button>`;
     }).join('');
     const more = nextOpens(jobs, doneIn(bests));
-    const marks = ([0, 1, 2] as const).map((k) => `${pips(3 - k)}<span><b>${job.words[k]}</b>${asksFor(job, k)}</span><span class="v">${paysFor(job, k)}</span>`).join('');
+    const marks = ([0, 1, 2] as const).map((k) => `${pips(3 - k)}<span><b>${job.words[k]}</b>${asksFor(job, k)}</span><span class="v">${paysFor(job, k)}</span>`).join('') + (job.slide && job.most! > job.marks![0] ? `<span></span><span>and each one more, up to ${job.most}</span><span class="v">${yen(job.slide)}</span>` : '');
     const best = bests[job.name];
     const ways = WAYS.filter(([way]) => best?.ways?.[way] !== undefined).map(([way, called]) => `${called.toLowerCase()} ${time(best!.ways![way]!)}`);
     const yours = best?.figure === undefined ? '' : `<p class="yours">Your best: ${ways.length ? ways.join(', ') : figureOf(job, best.figure)}</p>`;
