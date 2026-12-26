@@ -115,10 +115,32 @@ export function* mill(k: Kit, far: boolean): Generator<void> {
   const [front, from] = [6.6, 47];
   const side = w + 1.35;
   trough(k, [0, top + 0.3, front + 0.4], [0, top + 0.3, from]);
+  // Where it comes from: a cistern of planks on a tower of boards, for a trough that begins in the air has its water from nowhere.
+  k.within(0, 0, from + 1.5, 0, () => {
+    k.stones(2.3, 2.3, 2.1, 2.1, -1, 1.7, far ? 1 : 4, 1);
+    k.taper(C.plankOld, 3.7, 3.7, 3.3, 3.3, top - 1.1, 0, 0.7, 0);
+    k.box(C.timberPale, 4.1, 2, 4.1, 0, top - 0.5, 0);
+    k.box(C.water, 3.6, 0.1, 3.6, 0, top + 1.42, 0);
+    if (far) return;
+    for (const y of [top - 0.4, top + 1.1]) k.box(C.timberDark, 4.3, 0.22, 4.3, 0, y, 0, 0, true);
+    for (const x of [1, -1]) for (const z of [1, -1]) k.beam(C.timberDark, [x * 1.95, 0.6, z * 1.95], [x * 1.8, top - 0.5, z * 1.8], 0.3, 0.3, false);
+    k.stopBox(0, 0, 2.3, 2.3);
+  });
   for (const s of [1, -1]) {
     trough(k, [s * 0.3, top, front], [s * (side + 0.5), top, front]);
     trough(k, [s * side, top - 0.06, front + 0.4], [s * side, top - 0.06, 0.9]);
     for (const x of [s * (side + 0.75)]) k.box(C.timberDark, 0.28, top + 0.8, 0.28, x, -0.8, front), k.stopPost(x, front, 0.25);
+    // Where it goes: under the wheel it runs in a gutter of stone, over the grass to the river and down its bank.
+    k.plain(() => {
+      const [lawn, bank] = [-20, [-24, -28, -32, -36, -41]];
+      const ends = [d + 1.6, -4, -12, lawn, ...bank];
+      for (let i = 0; i + 1 < ends.length; i++) {
+        const [z0, z1] = [ends[i], ends[i + 1]];
+        const [y0, y1] = [z0, z1].map((z) => k.floor(s * side, z) + 0.1);
+        k.sheet([s * side - 0.75, y0, z0], [s * side + 0.75, y0, z0], [s * side + 0.75, y1, z1], [s * side - 0.75, y1, z1], z0 > lawn ? C.water : C.fall, z0 > lawn ? 0.74 : 1);
+        if (!far) for (const e of [-0.95, 0.95]) k.beam(i % 2 ? C.stone : C.stonePale, [s * side + e, y0 - 0.12, z0], [s * side + e, y1 - 0.12, z1], 0.44, 0.5, false);
+      }
+    });
     if (far) continue;
     // What falls on the wheel, and what runs down from it.
     k.sheet([s * side - 0.42, top + 0.3, 0.85], [s * side + 0.42, top + 0.3, 0.85], [s * side + 0.42, AXLE + 2, -2.9 + 6.6], [s * side - 0.42, AXLE + 2, -2.9 + 6.6], C.fall);
@@ -208,8 +230,8 @@ export function* wisteria(k: Kit, far: boolean): Generator<void> {
       k.box(C.timberDark, 0.34, top - y + 0.4, 0.34, s * half, y - 0.4, z);
       if (far) continue;
       k.stopPost(s * half, z, 0.32);
-      // A stem climbs every second post, as thick as an arm and wound once about it.
-      if ((f + s) & 1) for (let i = 0; i < 4; i++) k.beam(C.vine, [s * half + 0.3 * Math.cos(i * 1.9), y + ((top - y) * i) / 4, z + 0.3 * Math.sin(i * 1.9)], [s * half + 0.3 * Math.cos(i * 1.9 + 1.9), y + ((top - y) * (i + 1)) / 4, z + 0.3 * Math.sin(i * 1.9 + 1.9)], 0.17, 0.17, false);
+      // A stem climbs every second post, as thick as an arm and wound once about it. (It is as green as the leaves above it, and as dry in winter.)
+      if ((f + s) & 1) for (let i = 0; i < 4; i++) k.beam(C.arbour, [s * half + 0.3 * Math.cos(i * 1.9), y + ((top - y) * i) / 4, z + 0.3 * Math.sin(i * 1.9)], [s * half + 0.3 * Math.cos(i * 1.9 + 1.9), y + ((top - y) * (i + 1)) / 4, z + 0.3 * Math.sin(i * 1.9 + 1.9)], 0.17, 0.17, false);
       k.beam(C.timber, [s * half, top - 1.7, z], [s * (half - 1.7), top, z], 0.18, 0.2, false);
     }
     k.beam(C.timber, [-half - 0.8, top + 0.12, z], [half + 0.8, top + 0.12, z], 0.24, 0.3);

@@ -32,7 +32,8 @@ const STANDING: Array<[string, number, number, number, number, number, string?]>
   ['stage_temple', -1775, 1030, 110, 16, 18],
   ['gold_pavilion', -634, -1508, 75, 32, 25, 'its pond would lie under the great ring and Bowyers\' Street: it is on the outer side of the ring now'],
   ['waterfall', -1568, -748, 7, 46, 14, 'to where the cliff meets the head of the river'],
-  ['fall_pagoda', -1528, -664, 0, 6, 6],
+  // (Left of the water for whoever comes up the falls road, with sky between them. It stood right before the water once.)
+  ['fall_pagoda', -1553, -647, 0, 6, 6],
   ['red_bridge', -1148, 257, 0, 3, 14, 'the spot is on the valley ring, whose own bridge is red too'],
   ['hairpins', -228, 1367, 0, 7, 5, 'the spot is on the road'],
   ['rice_steps', -1545, -130, 0, 6, 5],
@@ -106,6 +107,8 @@ const STANDING: Array<[string, number, number, number, number, number, string?]>
   ['river_boats', -335, -410, 0, 34, 5],
   ['river_boats', 520, -404, 0, 30, 5],
   ['shore_lantern', 938, -213, -70, 4, 4],
+  // Its other end answers it: the same lantern across the valley ring, in the line of the road's last straight.
+  ['shore_lantern', -1085, -211.5, 112, 4, 4],
   ['fish_watch', 949, 50, 0, 4, 4],
   // The light on the headland: at the end of the straight for whoever comes from the south, and over the bend for whoever goes there.
   ['shore_lantern', 1343, 1062, -60, 8, 8],

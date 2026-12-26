@@ -97,11 +97,11 @@ const SNOW_BACK = 18;
 /** Every winter lies on the one before, with the dust of its summer between them. From below: blue ice, and at the top what fell last. */
 const LAYERS: Array<[up: number, tone: Paint]> = [
   [0.2, paint(0x7f9eb2)],
-  [0.235, paint(0x6c7579)],
+  [0.23, paint(0x6b8ba1)],
   [0.45, paint(0x96b0c0)],
-  [0.475, paint(0x7c8488)],
+  [0.47, paint(0x839fb1)],
   [0.72, paint(0xadc0cb)],
-  [0.74, paint(0x929a9d)],
+  [0.74, paint(0x9bb0bd)],
   [1, paint(0xc6d3da)],
 ];
 const SNOW_TOP = paint(0xd3dde3);
@@ -133,7 +133,16 @@ export function* snowCutting(k: Kit, _far: boolean, _site: Site, land: ValleyLan
         return [px, Math.max(up < 0.02 ? k.ground(px, pz) : -Infinity, y + up), pz];
       };
       // (Dug with spades: nearly upright, each layer standing out a little or back a little from the one below it.)
-      const face = [0, ...LAYERS.map(([up]) => up)].map((up, j) => at(foot + 0.5 * up * g + (j ? 0.16 * (chance(s, j * 3, side + 8) - 0.5) : 0), tall * up));
+      // (Every second one is only a line in it, where the snow of one year ends: now thicker and now thinner, and in places not
+      // there at all. Both its edges stand out alike: one that lay back would have the winter's snow on it, and be all dashes.)
+      const face = [0, ...LAYERS.map(([up]) => up)].map((up, j) => {
+        const line = j > 0 && j % 2 === 0;
+        const own = line ? j - 1 : j;
+        const from = line ? LAYERS[j - 2][0] : up;
+        const thick = line ? (up - from) * (chance(Math.floor(s / 11), side + 2, j) < 0.24 ? 0 : 0.35 + 1.1 * chance(s, side + 4, j)) : 0;
+        const wave = j && own < LAYERS.length ? 0.035 * (chance(s, side + 6, own) - 0.5) : 0;
+        return at(foot + 0.5 * from * g + (j ? 0.16 * (chance(s, own * 3, side + 8) - 0.5) : 0), tall * (from + thick + wave));
+      });
       const slush = at(foot - 0.6 - (0.5 + 1.1 * chance(s, side, 9)) * g, 0);
       const back = foot + 1.7;
       const drop = (off: number, share: number): Point => {
@@ -155,6 +164,16 @@ export function* snowCutting(k: Kit, _far: boolean, _site: Site, land: ValleyLan
         }
       });
       was = is;
+      // What has broken off lies before it, on the grass: a wall that ends in a line on green ground looks set down there.
+      const { x, z, dx, dz, s } = line[i];
+      if (grown(s) > 0.08)
+        for (let n = 0; n < 2; n++) {
+          const off = side * (SNOW_FOOT - 0.5 - 1.1 * chance(s, side + n, 12) + 3.4 * (1 - grown(s)) ** 2);
+          const on = 4 * (chance(s, side + n, 13) - 0.5);
+          const [px, pz] = [x - dz * off + dx * on, z + dx * off + dz * on];
+          const big = 0.28 + 0.5 * chance(s, side + n, 14) ** 2;
+          k.rock(n ? SNOW_THIN : SNOW_TOP, px, k.ground(px, pz) - 0.1, pz, big * 1.2, big, big, s + n, 5, 2, 0.4);
+        }
       if (i % 6 === 5) yield;
     }
     // What the car slides along: the foot of the wall, in lengths, from where it is as high as a wheel.

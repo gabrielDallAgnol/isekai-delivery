@@ -56,7 +56,8 @@ const SPRINGS: Clearing[] = [
   // Where the straight under the cliffs ends the wood steps back for the width of a meadow: one comes round the fire's foot into the light.
   [866, -2258, 22, LOW], [893, -2232, 22, LOW], [838, -2198, 18, LOW], [860, -2178, 22, LOW], [885, -2158, 20, LOW],
   // The long fall, its pagoda and the mountain over both, one behind the other from the road that comes up to them.
-  [-1512, -606, 26, LOW], [-1502, -644, 24, LOW], [-1546, -640, 24, LOW], [-1504, -686, 28, LOW], [-1548, -700, 34, LOW], [-1502, -728, 26, LOW], [-1534, -760, 22, LOW], [-1472, -742, 16, LOW], [-1482, -778, 20, LOW],
+  // (The two before the last keep one cedar out of the water from the first hundred metres of the road.)
+  [-1512, -606, 26, LOW], [-1502, -644, 24, LOW], [-1546, -640, 24, LOW], [-1504, -686, 28, LOW], [-1548, -700, 34, LOW], [-1502, -728, 26, LOW], [-1534, -760, 22, LOW], [-1472, -742, 16, LOW], [-1524, -664, 12, LOW], [-1482, -778, 20, LOW],
 ];
 
 /** The way one looks from the headland road, coming from the valley, to the two rocks in the sea over the brow of the headland: from Cape Lantern's grass back to the road. */
