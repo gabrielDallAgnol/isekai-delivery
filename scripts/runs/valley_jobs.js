@@ -273,7 +273,7 @@ if (!asks.has('check')) {
         // (The third mark is for whoever takes care, whichever way he goes: his is the slower of them.)
         if (run.done) times[by] = by === 'careful' ? Math.max(times[by] ?? 0, run.seconds) : Math.min(times[by] ?? Infinity, run.seconds);
       }
-    lines.push(`  its marks now: ${job.marks.join(' / ')}${job.kind === 'careful' ? `, kettle ${job.bell} s` : job.kind === 'trouble' ? `, bell ${job.bell} s` : ''}${job.kind === 'clock' && times.quick ? `. By these drives: ${Math.ceil(times.quick * 1.06)} / ${Math.ceil(times.steady * 1.06)} / ${Math.ceil((times.careful ?? NaN) * 1.05)}` : ''}`);
+    lines.push(`  its marks now: ${job.marks.join(' / ')}${job.kind === 'careful' ? `, kettle ${job.bell} s` : job.kind === 'trouble' ? `, bell ${job.bell} s` : ''}${job.kind === 'clock' && times.quick ? `. By these drives: ${Math.ceil(times.quick * 1.06)} / ${Math.ceil(times.steady * 1.06)} / ${Math.ceil((times.careful ?? NaN) * 1.1)}` : ''}`);
   }
 }
 

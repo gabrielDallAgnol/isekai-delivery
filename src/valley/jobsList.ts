@@ -108,16 +108,16 @@ export interface ValleyJob extends Paid {
  */
 export const MARKS: Record<ValleyJobName, [number, number, number]> = {
   bowls: [0.94, 0.8, 0.5],
-  eel: [27, 32, 55],
+  eel: [27, 32, 58],
   umbrellas: [4, 2, 1],
   market: [130, 65, 25],
-  ice: [53, 62, 119],
+  ice: [53, 62, 125],
   letter: [4, 2, 1],
-  candle: [42, 46, 118],
+  candle: [42, 46, 123],
   storm: [120, 60, 30],
   rake: [7, 4, 2],
   carp: [0.9, 0.75, 0.5],
-  eggs: [51, 58, 108],
+  eggs: [51, 58, 113],
 };
 
 /** What each mark pays, as a share of the price, and what is paid when none is reached. */

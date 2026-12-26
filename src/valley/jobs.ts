@@ -539,7 +539,7 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
         const { from } = places.get(near.name)!;
         things.mark(from, 0xf0b04a);
         fly(near.kind, from);
-        mark({ x: from.x, z: from.z, title: wanted ? near.load || near.title : near.title, waits: true, way: !!wanted });
+        mark({ x: from.x, z: from.z, title: wanted ? near.load || near.title : near.title, waits: true, way: !!wanted || fresh });
       } else {
         things.mark(null);
         kite.land();

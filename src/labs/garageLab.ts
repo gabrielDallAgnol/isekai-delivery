@@ -245,12 +245,15 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     write();
     paint();
   };
-  /** A browser that keeps nothing (a private window, or one that is full) lets one play as well, but he is told so: once. */
-  let toldLost = false;
+  /** A browser that keeps nothing (a private window, or one that is full) lets one play as well, but he is told so: once, at home, when nothing else is being said. */
+  let lost: 'no' | 'to be told' | 'told' = 'no';
   const write = () => {
-    if (writeSave(save) || toldLost) return;
-    toldLost = true;
-    ui.say('This browser keeps nothing. All of it lasts until this page is shut', false, 6);
+    if (!writeSave(save) && lost === 'no') lost = 'to be told';
+  };
+  const tellLost = () => {
+    if (lost !== 'to be told' || mode !== 'home' || !ui.quiet) return;
+    lost = 'told';
+    ui.say('This browser keeps nothing: all of it lasts until this page is shut', false, 6);
   };
   // (The game is open a second time, and something was earned or bought there.)
   heardOf(SAVED, () => {
@@ -876,6 +879,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
       paint(true);
     }
     ui.step(dt);
+    tellLost();
     // (Out in the valley, and not over a paper that is being read.)
     if (mode === 'road' && road && !s.panel) dial.show(road.drive);
     else if (!out) dial.hide();
