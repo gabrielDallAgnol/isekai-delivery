@@ -41,6 +41,10 @@ A whole trip is out of the garage, to the load, to its door and home by road, by
 
 **What there is still to find** is said on the large map: how much is left in each part of the valley, and one sentence about the next of it, as somebody who lives there might put it. There is no mark for it.
 
+**Somebody new is told one thing at a time**, in one box under the amber line (`lead` in `src/valley/jobs.ts`): how the car is driven until the pedal has been found, then to follow the orange line on the small map, then to stop in the ring. At the first job for slides it is how a slide is done, and that side of the stick shines until there was a clean one. News comes before all of it. The first papers say that the money is his at home; there the first money points at Car, which opens on the parts until one has been bought, with a price on each that can be paid for.
+
+**Put me back** is among the buttons on the road only when the car is off the road, or stands and pushes. The panel of numbers (pictures a second, things drawn) is under More with `&frames` in the address, and always in `?valley`.
+
 **Kept, or not.** With the game open twice, each page hears of what was earned and bought in the other (`src/kept.ts`). A browser that keeps nothing is played in just as well, and it is said once, at home.
 
 The car is the one that stands in the garage: its parts, its turbo, its springs under the load, its paint, and the ECU, which can be opened on the road under More.

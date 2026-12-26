@@ -635,7 +635,7 @@ export async function openValley(asks: ValleyWants) {
     // (Only while the car stands: whoever drives looks where he drives.)
     chase.glance = Math.abs(drive.speed) < 1.5 ? (jobs.look ?? worthALook()) : null;
     // (The paper at the door stands at the left of the page, or at its foot: the door is seen beside it.)
-    if (jobs.look) chase.beside = size.x > size.y ? { right: END.wide / size.x, up: 0 } : { right: 0, up: END.high / size.y };
+    if (jobs.look) chase.beside = size.x > size.y ? { right: END.wide / size.x, up: 0 } : { right: 0, up: Math.min(0.4, END.high / size.y) };
     else if (chase.glance) chase.beside = { right: 0, up: 0 };
     chase.update(dt);
     fog.near = AIR_FROM;
