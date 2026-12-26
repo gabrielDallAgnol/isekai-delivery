@@ -93,7 +93,7 @@ const TIME: Record<'day' | 'evening' | 'night', Time> = {
   evening: {
     bands: { light: [0.17, 0.33, 0.885, 1], full: 0.75 },
     soft: 0.55,
-    air: { from: 60, over: 600, most: 0.32, high: 90 },
+    air: { from: 60, over: 600, most: 0.22, high: 90 },
     mist: 0.55,
     warm: 1,
     rim: 1,
