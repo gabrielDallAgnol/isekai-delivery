@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { pictureTexture } from '../labs/house/pictures';
 import { inkMaterial, toonMaterial } from '../look/toon';
 import { boards, type WallKit } from './bays';
+import { inCloth } from '../look/dyes';
 import { DYES } from './props';
 
 /**
@@ -328,7 +329,7 @@ function paintSkins(kit: WallKit, thatch: HTMLCanvasElement | null, plaster: num
   const tones: Array<[number, number]> = [[STRAW, 0xf0e2b4], [THATCH_DARK, 0x8f8a86], [ROOF, 0xffffff], [ROOF + 1, 0xd9d2c6], [ROOF + 2, 0xcfd8b4]];
   tones.forEach(([which, tint], i) => square(which, i === 0 ? 776 : 8 + (i - 1) * 254, i === 0 ? 8 : 268, 240, 240, 3.2, 3.2, false, toned(tint)));
   // The flat colours of the small things (props.ts).
-  const cloth = (dye: number) => `#${new THREE.Color(dye).lerp(new THREE.Color(0xb7a48c), 0.28).getHexString()}`;
+  const cloth = (dye: number) => `#${inCloth(dye).getHexString()}`;
   const rope = `#${new THREE.Color(0xb9ad9c).multiply(new THREE.Color(0x9a8a78)).getHexString()}`;
   const flats: Array<[number, string]> = [[TIMBER, hex(0x3d2c22)], [WOOD, hex(0x92795e)], [PALE, hex(0xe4d6b6)], [DARK, hex(0x2a2321)], [PAPER, hex(0xf3dfae)], [ROPE, rope], [PLASTER, hex(plaster)]];
   DYES.forEach((dye, i) => flats.push([CLOTH + i, cloth(dye)]));

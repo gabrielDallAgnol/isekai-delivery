@@ -63,8 +63,10 @@ vec3 skyAt(vec3 d) {
   vec4 heap = texture2D(uClouds, vec2(at.x, clamp(at.y, 0.004, 0.996)));
   float fray = texture2D(uClouds, vec2(at.x * 5.0 + 0.3, fract(at.y * 3.1) * 0.98 + 0.01)).a - 0.5;
   float above = 1.0 - smoothstep(0.86, 1.0, at.y);
-  float inside = heap.r + 0.05 * fray + 0.24 * uOvercast - 0.02;
-  float cover = smoothstep(0.485, 0.525, inside) * above;
+  float inside = heap.r + 0.012 * fray + 0.24 * uOvercast - 0.02;
+  // (Crisp along the lit top, and running out into the air at the foot.)
+  float soft = mix(0.075, 0.016, smoothstep(0.34, 0.62, heap.g));
+  float cover = smoothstep(0.505 - soft, 0.505 + soft, inside) * above;
   float high = 0.75 * smoothstep(0.52, 0.86, heap.a) * smoothstep(0.24, 0.5, at.y) * above * (1.0 - cover);
   float dressed = uNight * uStars;
   float moon = max(dot(d, uMoonWay), 0.0);
@@ -82,11 +84,11 @@ vec3 skyAt(vec3 d) {
     float star = step(0.5, has) * (1.0 - smoothstep(size * 0.55, size, far)) * (0.72 + 0.28 * sin(uSkyTime * (1.2 + 2.6 * has) + has * 40.0));
     c += dressed * star * (0.55 + 0.6 * big) * smoothstep(0.03, 0.3, d.y) * mix(vec3(0.78, 0.86, 1.0), vec3(1.0, 0.9, 0.74), step(0.86, has));
   }
-  // Two tones, as a painter lays them: the side that has the sun, and the side that has none, with one soft edge between.
+  // Three tones, as a painter lays them: what has the sun, a half tone, and the foot that has none, with one soft edge between each two.
   // (1 where the sun stands far to the right of it, -1 far to the left.)
   float sunward = clamp(2.5 * dot(normalize(uSunWay.xz + vec2(1e-5)), normalize(vec2(-d.z, d.x) + vec2(1e-5))), -1.0, 1.0);
-  float turned = (heap.g - 0.5) * 1.6 + (heap.b - 0.5) * 1.3 * sunward * (1.0 - 0.6 * pow(toward, 3.0)) + 0.16 * fray;
-  float bright = smoothstep(-0.30, 0.02, turned);
+  float turned = (heap.g - 0.5) * 1.9 + (heap.b - 0.5) * 0.9 * sunward * (1.0 - 0.6 * pow(toward, 3.0)) + 0.07 * fray;
+  float bright = 0.35 * smoothstep(-0.55, -0.35, turned) + 0.65 * smoothstep(-0.12, 0.04, turned);
   vec3 cloud = mix(uCloudShade, uCloud, bright);
   // An evening sun gilds that same side, the more the nearer they stand to it, and is rose further off. At night it is
   // the moon that does it, in silver, and only near itself.
@@ -130,39 +132,60 @@ float ringNoise(vec2 p, float every) {
 void main() {
   // Degrees: 180 round, 48 up.
   vec2 p = vUv * vec2(180.0, 48.0);
-  vec2 bent = p + (vec2(ringNoise(p / 3.0, 60.0), ringNoise(p / 3.0 + vec2(0.0, 40.0), 60.0)) - 0.5) * 2.4 + (vec2(ringNoise(p / 1.2, 150.0), ringNoise(p / 1.2 + vec2(0.0, 90.0), 150.0)) - 0.5) * 1.1;
+  vec2 bent = p + (vec2(ringNoise(p / 4.5, 40.0), ringNoise(p / 4.5 + vec2(0.0, 40.0), 40.0)) - 0.5) * 2.6 + (vec2(ringNoise(p / 1.5, 120.0), ringNoise(p / 1.5 + vec2(0.0, 90.0), 120.0)) - 0.5) * 0.7;
   float inside = 0.0;
   // (How a place is turned: each round top's own way, the nearest counting by far the most, so that one runs into the next.)
   vec3 facing = vec3(0.0);
-  for (int k = 0; k < 19; k++) {
+  for (int k = 0; k < 15; k++) {
     float one = float(k);
-    // Heaps in three rows: great ones, smaller ones higher up, and a low bank far off.
-    bool far = k >= 9;
-    bool small = k >= 4 && !far;
+    // Three great masses with much sky between them, three groups of long flat ones a little higher, and a long low bank far off. Fewer and
+    // larger than there were: nine heaps of one size, each of nine round tops of one size, were popcorn.
+    bool far = k >= 6;
+    bool flat_ = k >= 3 && !far;
     float a = skyHash(vec2(one, 1.7));
     float b = skyHash(vec2(one, 8.3));
-    float x = far ? (one - 9.0 + 0.7 * a) * 18.0 : small ? (one - 4.0 + 0.8 * a) * 36.0 : (one + 0.6 * a) * 45.0;
-    float foot = far ? 1.2 + 1.6 * b : small ? 19.0 + 15.0 * b : 5.5 + 6.0 * b;
-    float size = far ? 2.2 + 1.8 * a : small ? 2.0 + 2.6 * b : 3.4 + 2.4 * skyHash(vec2(one, 4.1));
+    float x = far ? (one - 6.0 + 0.8 * a) * 20.0 : flat_ ? (one - 3.0 + 0.55 + 0.35 * a) * 60.0 : (one + 0.45 * a) * 60.0;
+    float foot = far ? 0.8 + 1.0 * b : flat_ ? 12.5 + 5.5 * b : 4.6 + 2.6 * b;
+    float size = far ? 2.0 + 1.5 * a : flat_ ? 1.8 + 0.8 * b : 5.0 + 2.2 * skyHash(vec2(one, 4.1));
     float dx = mod(bent.x - x + 90.0, 180.0) - 90.0;
-    if (abs(dx) > size * 4.2 || abs(bent.y - foot) > size * 4.0) continue;
-    // Each heap is a row of round tops on one flat foot, the highest near its middle.
-    for (int j = 0; j < 9; j++) {
-      float t = (float(j) - 4.0) / 4.0;
+    if (abs(dx) > size * (flat_ ? 11.0 : 4.6) || abs(bent.y - foot) > size * 4.0) continue;
+    if (flat_) {
+      // Three long slivers one over another, each thickest somewhere and running out to a point: their backs are a little uneven,
+      // and they are not made of round tops, which this thin are a worm.
+      for (int j = 0; j < 3; j++) {
+        float c = skyHash(vec2(one * 5.3, float(j) + 0.5));
+        float reach = size * (j == 0 ? 7.5 : 3.0 + 3.0 * c);
+        float along = (dx - size * (j == 0 ? 0.0 : (c - 0.5) * 8.0)) / reach;
+        float thick = size * (j == 0 ? 0.40 : 0.26) * max(0.0, 1.0 - along * along) * (0.55 + 0.9 * ringNoise(vec2(p.x / 3.6 + float(j) * 9.0, one), 50.0));
+        float over = p.y - foot - float(j) * size * 0.42 - 0.02 * dx;
+        float here = 0.5 + 0.30 * min(thick - over, 0.35 * thick + over);
+        if (abs(along) > 1.0) here = 0.0;
+        inside = max(inside, here);
+        if (here > 0.0) facing += vec3(0.0, 0.9 * clamp(over / max(thick, 0.05), 0.0, 1.0) - 0.25, 1.0) * exp2(26.0 * here - 13.0);
+      }
+      continue;
+    }
+    // One round top is the highest, somewhere left or right of the middle, and the others fall away from it to both sides.
+    float peak = (skyHash(vec2(one, 6.9)) - 0.5) * 1.1;
+    for (int j = 0; j < 7; j++) {
+      float t = (float(j) - 3.0) / 3.0;
       float c = skyHash(vec2(one * 3.1, float(j) + 0.5));
-      float round_ = size * (0.55 + 0.6 * c) * (1.0 - 0.55 * t * t);
-      vec2 middle = vec2(t * size * 2.5 + (c - 0.5) * size * 0.8, foot + round_ * 0.35 + size * (1.0 - t * t) * (small ? 0.25 : 1.15) * skyHash(vec2(float(j) + 3.3, one)));
+      float falls = max(0.0, 1.0 - (t - peak) * (t - peak) * 0.72);
+      float round_ = size * (0.42 + 0.34 * c + 0.42 * falls * falls);
+      vec2 middle = vec2(t * size * (far ? 3.1 : 2.5) + (c - 0.5) * size * 0.5, foot + round_ * 0.2 + size * falls * falls * (far ? 0.35 : 1.15) * (0.55 + 0.45 * skyHash(vec2(float(j) + 3.3, one))));
       vec2 to = vec2(dx, bent.y) - middle;
-      to.y *= small ? 1.5 : 1.0;
+      if (far) to.y *= 1.3;
       float here = 1.0 - 0.5 * length(to) / round_;
       // (Cut off level at its foot.)
-      here = min(here, 0.5 + 0.16 * (p.y + 0.35 * (bent.y - p.y) - foot + (small ? 0.9 : 0.25) * size));
+      here = min(here, 0.5 + 0.13 * (p.y + 0.22 * (bent.y - p.y) - foot + 0.2 * size));
       inside = max(inside, here);
-      if (here > 0.0) facing += vec3(to / round_, 1.0) * exp2(48.0 * here - 24.0);
+      // (Half of how it is turned is the round top's own, and half is how high in the whole mass it lies: lit above, and one calm shade along the foot.)
+      if (here > 0.0) facing += vec3(to.x / round_, 0.45 * to.y / round_ + 0.95 * clamp((bent.y - foot) / (size * (far ? 1.1 : 1.9)), 0.0, 1.0) - 0.5, 1.0) * exp2(26.0 * here - 13.0);
     }
   }
   facing.xy /= max(facing.z, 1e-9);
-  float thin = 0.55 * ringNoise(vec2(p.x / 9.0, p.y / 1.6 + p.x * 0.03), 20.0) + 0.3 * ringNoise(vec2(p.x / 3.0, p.y / 0.7), 60.0) + 0.15 * ringNoise(p / 0.75, 240.0);
+  // Long thin ones, combed out by a wind high up.
+  float thin = 0.62 * ringNoise(vec2(p.x / 18.0, p.y / 1.5 + p.x * 0.0333 + 1.4 * ringNoise(p / 15.0, 12.0)), 10.0) + 0.38 * ringNoise(vec2(p.x / 6.0, p.y / 0.55 + p.x * 0.0333), 30.0);
   gl_FragColor = vec4(inside, clamp(0.5 + 0.5 * facing.y, 0.0, 1.0), clamp(0.5 + 0.5 * facing.x, 0.0, 1.0), thin);
 }`;
 let clouds: THREE.WebGLRenderTarget | null = null;

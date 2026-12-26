@@ -23,7 +23,7 @@ import type { ValleyLand } from './valleyLand';
 /** Triangles of each kind, their ink counted: measured. */
 export const WEIGHS = {
   barrel: 135, bucket: 98, tub: 100, cask: 146, casks: 440, bale: 44, crates: 158, bench: 112, plainBench: 52, firewood: 130, ladder: 66, broom: 48, pine: 228, rain: 276,
-  parasol: 228, cart: 506, crateCart: 482, trough: 44, lamp: 132, sign: 80, ball: 46, jar: 104, tubs: 63, pole: 13, bamboo: 21, horse: 73, cloths: 30, sandals: 78, reeds: 104, awning: 104,
+  parasol: 228, cart: 506, crateCart: 482, trough: 44, lamp: 132, sign: 80, ball: 46, jar: 104, tubs: 63, pole: 13, bamboo: 21, horse: 73, cloths: 30, sandals: 78, reeds: 36, awning: 104,
   lean: 150, rail: 44, floor: 148, basket: 49, umbrella: 68, crest: 12,
 };
 export const GOODS: Record<Goods, number> = { cloth: 252, pots: 210, fruit: 126, boxes: 130, fans: 114 };

@@ -98,15 +98,15 @@ interface Look {
   legs: Paint;
 }
 const LOOKS: Record<BridgeStyle, Look> = {
-  arches: { planks: C.plank, side: C.timber, post: C.timber, rail: C.timberPale, cap: C.bronze, high: 1.08, thick: 0.3, spans: 1e9, legs: C.stone },
-  red: { planks: C.plankOld, side: C.red, post: C.red, rail: C.red, cap: C.bronze, high: 1.15, thick: 0.3, spans: 9, legs: C.redDeep },
+  arches: { planks: C.deck, side: C.timber, post: C.timber, rail: C.timberPale, cap: C.bronze, high: 1.08, thick: 0.3, spans: 1e9, legs: C.stone },
+  red: { planks: C.deckOld, side: C.red, post: C.red, rail: C.red, cap: C.bronze, high: 1.15, thick: 0.3, spans: 9, legs: C.redDeep },
   causeway: { planks: C.earth, side: C.stonePale, post: C.stone, rail: C.timberPale, cap: null, high: 0.86, thick: 0.34, spans: 12, legs: C.stoneDark },
-  vine: { planks: C.plankOld, side: C.bark, post: C.bark, rail: C.vine, cap: null, high: 1.25, thick: 0.2, spans: 1e9, legs: C.bark },
-  walk: { planks: C.plankOld, side: C.timber, post: C.timber, rail: C.rope, cap: null, high: 0.82, thick: 0.18, spans: 12, legs: C.timberDark },
-  moat: { planks: C.plank, side: C.timberDark, post: C.timberDark, rail: C.timberDark, cap: C.bronze, high: 1.0, thick: 0.26, spans: 9, legs: C.timberDark },
-  harbour: { planks: C.plankOld, side: C.timberDark, post: C.timberDark, rail: C.timber, cap: null, high: 1.0, thick: 0.28, spans: 12, legs: C.timberDark },
-  trestle: { planks: C.plank, side: C.timber, post: C.timber, rail: C.timberPale, cap: null, high: 1.0, thick: 0.28, spans: 12, legs: C.timber },
-  plank: { planks: C.plank, side: C.timber, post: C.timber, rail: C.timberPale, cap: null, high: 0.86, thick: 0.24, spans: 9, legs: C.timber },
+  vine: { planks: C.deckOld, side: C.bark, post: C.bark, rail: C.vine, cap: null, high: 1.25, thick: 0.2, spans: 1e9, legs: C.bark },
+  walk: { planks: C.deckOld, side: C.timber, post: C.timber, rail: C.rope, cap: null, high: 0.82, thick: 0.18, spans: 12, legs: C.timberDark },
+  moat: { planks: C.deck, side: C.timberDark, post: C.timberDark, rail: C.timberDark, cap: C.bronze, high: 1.0, thick: 0.26, spans: 9, legs: C.timberDark },
+  harbour: { planks: C.deckOld, side: C.timberDark, post: C.timberDark, rail: C.timber, cap: null, high: 1.0, thick: 0.28, spans: 12, legs: C.timberDark },
+  trestle: { planks: C.deck, side: C.timber, post: C.timber, rail: C.timberPale, cap: null, high: 1.0, thick: 0.28, spans: 12, legs: C.timber },
+  plank: { planks: C.deck, side: C.timber, post: C.timber, rail: C.timberPale, cap: null, high: 0.86, thick: 0.24, spans: 9, legs: C.timber },
 };
 /** Where two decks lie over each other the wider road's is on top, by this much for each kind. */
 const LIFT = { highway: 0.05, road: 0.042, street: 0.034, cut: 0.024 };
@@ -209,7 +209,7 @@ export function* buildBridge(k: Kit, land: ValleyLand, b: Bridge, decks: Deck[] 
         // (Between the vine bridge's boards one sees down, and under the others a little light falls through: when snow lies on
         // them, that is what still says that they are planks. Close over the ground they lie tight, or bright earth would shine up.)
         const gap = b.style === 'vine' ? 0.16 : b.style === 'arches' || (b.style !== 'walk' && points[i].y - land.height(points[i].x, points[i].z) > 1.2) ? 0.09 : 0;
-        k.quad(at(i, t0, half, lift), at(i, t1 - gap * (t1 - t0), half, lift), at(i, t1 - gap * (t1 - t0), -half, lift), at(i, t0, -half, lift), look.planks, 0.9 + 0.17 * (((i * 5 + j * 3) % 7) / 6));
+        k.quad(at(i, t0, half, lift), at(i, t1 - gap * (t1 - t0), half, lift), at(i, t1 - gap * (t1 - t0), -half, lift), at(i, t0, -half, lift), look.planks, 0.84 + 0.2 * chance(points[i].x, points[i].z, j));
       }
     }
     const deep = b.style === 'causeway' ? 0.95 : b.style === 'vine' ? 0.35 : 0.62;

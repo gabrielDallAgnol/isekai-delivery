@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import { SKY_PARS, skyUniforms } from '../look/sky';
+import { inCloth, REEDS } from '../look/dyes';
 import { inkMaterial, toonMaterial } from '../look/toon';
 import type { Steps } from '../steps';
 import { boards } from '../town/bays';
 import { drumOf } from '../town/lent';
 import { LIT_PAPER, type Lamp } from '../town/lights';
 import { Things, type Thing } from '../town/things';
+import { layFeet, SOFT_FRAGMENT, SOFT_VERTEX, type Poured } from './dressFoot';
 import type { Maker } from './dressing';
 import type { ValleyKit } from './wallKit';
 
@@ -158,6 +160,8 @@ export class DressKit implements Maker {
   private thinnest = 0;
   /** Whose the corners are, in the order they lie in: [thing, first corner, how many]. */
   private spans: Array<[Thing, number, number]> = [];
+  /** The shapes laid down since the last feet were. */
+  private poured: Poured[] = [];
 
   /** For each corner of the shape being added: where it went, or -1. */
   private went = new Int32Array(1024);
@@ -216,7 +220,7 @@ export class DressKit implements Maker {
     return this.token(`straw${tint}_${rim}_${lift}`, () => new THREE.Color(tint), () => ({ rim, lift, sheet: STRAW }));
   }
   cloth(colour: number): THREE.Material {
-    return this.token(`cloth${colour}`, () => new THREE.Color(colour).lerp(new THREE.Color(0xb7a48c), 0.28), () => ({ through: 1 }));
+    return this.token(`cloth${colour}`, () => (colour === REEDS ? new THREE.Color(colour) : inCloth(colour)), () => ({ through: colour === REEDS ? 0.4 : 1 }));
   }
   planks(): THREE.Material {
     return this.token('planks', () => new THREE.Color(0xffffff), () => ({ rim: 0.05, lift: 0.2, sheet: PLANKS }));
@@ -374,9 +378,10 @@ export class DressKit implements Maker {
       }
     }
     const thing = this.things.open;
+    const count = this.place.length / 3 - first;
+    if (count) this.poured.push({ thing, first, count, ux: m[0], uz: m[2] });
     if (!thing) return;
     const last = this.spans[this.spans.length - 1];
-    const count = this.place.length / 3 - first;
     if (last && last[0] === thing && last[1] + last[2] === first) last[2] += count;
     else if (count) this.spans.push([thing, first, count]);
   }
@@ -415,6 +420,29 @@ export class DressKit implements Maker {
     return weld;
   }
 
+  /** Lay the soft dark round the feet of all that was made since the last time (dressFoot.ts), among the ink. */
+  feet(height: (x: number, z: number) => number): void {
+    const { place, normal, painted, uv, welded, boldInk } = this;
+    layFeet(this.poured, place.data, this.foot, height, (thing, corners, faces) => {
+      const first = place.length / 3;
+      const count = corners.length / 4;
+      for (const run of [place, normal, painted, uv, welded]) run.room(count * 4);
+      for (let k = 0; k < corners.length; k += 4) {
+        place.data.set([corners[k], corners[k + 1], corners[k + 2]], place.length);
+        normal.data.set([0, 127, 0, 0], normal.length);
+        painted.data.fill(0, painted.length, painted.length + 4);
+        uv.data.fill(0, uv.length, uv.length + 2);
+        welded.data.set([0, 127, 0, -Math.round(127 * corners[k + 3])], welded.length);
+        (place.length += 3), (normal.length += 4), (painted.length += 4), (uv.length += 2), (welded.length += 4);
+      }
+      boldInk.room(faces.length);
+      for (const at of faces) boldInk.data[boldInk.length++] = first + at;
+      this.thickest = Math.max(this.thickest, BOLD);
+      if (thing) this.spans.push([thing, first, count]);
+    });
+    this.poured = [];
+  }
+
   /** How many corners have been laid down, and the room that is taken up by those from one of them on. */
   get laid(): number {
     return this.place.length / 3;
@@ -435,6 +463,7 @@ export class DressKit implements Maker {
   clear(): void {
     for (const run of [this.place, this.normal, this.painted, this.uv, this.welded, this.casting, this.resting, this.boldInk, this.thinInk]) run.length = 0;
     this.spans = [];
+    this.poured = [];
     this.thickest = this.thinnest = 0;
     this.things = new Things();
     this.lamps = [];
@@ -525,12 +554,23 @@ export class DressKit implements Maker {
         ...(come ? [['#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) >= vCome) discard;'] as [string, string]] : []),
         // (The picture is asked for even where it is not used: asked for only sometimes, it would come out coarse along the edges between.)
         ['#include <color_fragment>', `vec3 own = vPaint.rgb * mix(vec3(1.0), texture(uSheets, vec3(vSheet.xy, max(vSheet.z, 0.0))).rgb, step(-0.5, vSheet.z));
+          if (vHow.w > 0.2 && vHow.w < 0.5) {
+            // A blind: stalk beside stalk, each with its own tone, its dark side and here and there a knot, and wider bundles of lighter
+            // and darker ones where they can no longer be told apart.
+            float stalk = vSheet.x * 24.0;
+            float told = 1.0 - smoothstep(0.35, 0.9, fwidth(stalk));
+            float which = skyHash(vec2(floor(stalk), 3.0));
+            float round_ = fract(stalk);
+            own *= mix(vec3(0.80, 0.77, 0.72), vec3(1.10, 1.08, 1.02), skyNoise(vec2(vSheet.x * 5.0, 1.5)));
+            own *= 1.0 + told * (0.30 * (which - 0.5) - 0.42 * smoothstep(0.62, 0.95, round_) + 0.12 * smoothstep(0.5, 0.2, round_));
+            own *= 1.0 - 0.30 * told * step(0.93, fract(vSheet.y * 1.3 + which * 7.0));
+          }
           if (vHow.w > 0.5 && vSheet.z < -0.5) {
             // Cloth hangs in folds, slack ones that wander: only for as long as they can be told apart.
             float fold = vSheet.x * 13.0 + 0.9 * sin(vSheet.y * 1.7 + vSheet.x * 2.0);
             float seen = 1.0 - smoothstep(0.7, 1.8, fwidth(fold));
             float lies = 0.62 * sin(fold) + 0.38 * sin(fold * 2.3 + 1.0);
-            own *= mix(vec3(1.0), mix(vec3(0.52, 0.50, 0.62), vec3(1.14, 1.12, 1.08), 0.5 + 0.5 * lies), 0.85 * seen);
+            own *= mix(vec3(1.0), mix(vec3(0.56, 0.56, 0.60), vec3(1.12, 1.11, 1.08), 0.5 + 0.5 * lies), 0.85 * seen);
           }
           diffuseColor.rgb = own;`],
         ['#include <emissivemap_fragment>', 'totalEmissiveRadiance = own * vPaint.a;'],
@@ -584,15 +624,21 @@ function swapped(text: string, changes: Array<[string, string]>): string {
 }
 
 /** The line round things (look/toon.ts, inkMaterial), whose thickness is each corner's own, and which thins away where it would be finer than a dot. */
-function inkOf(): THREE.Material {
+export function inkOf(): THREE.Material {
   const ink = inkMaterial(1);
+  // (The soft dark at the feet of things is among its triangles, and lets the ground through. It is laid on the ground, and must not
+  // keep the light of lanterns or the marks of tyres from being laid there too.)
+  ink.transparent = true;
+  ink.depthWrite = false;
   const first = ink.onBeforeCompile;
   ink.onBeforeCompile = (shader, renderer) => {
     first.call(ink, shader, renderer);
     shader.vertexShader = swapped(shader.vertexShader, [
       ['uniform float uInk;', 'attribute vec4 welded;'],
-      ['normalize(normal) * (uInk *', `welded.xyz / max(length(welded.xyz), 0.001) * (welded.w * ${THICKEST} * (1.0 - smoothstep(0.65, 1.0, inkDist / (welded.w * ${(THICKEST * INK_REACH).toFixed(1)}))) *`],
+      ['normalize(normal) * (uInk *', `welded.xyz / max(length(welded.xyz), 0.001) * (max(welded.w, 0.0) * ${THICKEST} * (1.0 - smoothstep(0.65, 1.0, inkDist / (max(welded.w, 0.001) * ${(THICKEST * INK_REACH).toFixed(1)}))) *`],
+      ...SOFT_VERTEX,
     ]);
+    shader.fragmentShader = swapped(shader.fragmentShader, SOFT_FRAGMENT);
   };
   ink.customProgramCacheKey = () => 'valley-dress-ink';
   ink.name = 'Dress_ink';
