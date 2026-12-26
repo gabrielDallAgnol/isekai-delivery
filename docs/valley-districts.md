@@ -96,7 +96,7 @@ Then `npx tsc --noEmit`, and if a street of a delivery has changed, `scripts/run
 
 ## Something ahead at the end of a road
 
-A straight at 140 km/h is as good as what stands at the end of it. These are landmarks (seen from 420 m, with a plain version for beyond that), in `src/valley/landmarksPost.ts`; their places are in `landmarksSites.ts`.
+A straight at 140 km/h is as good as what stands at the end of it. These are landmarks (seen from 420 m, with a plain version for beyond that), in `src/valley/landmarksPost.ts` and `landmarksReached.ts`; their places are in `landmarksSites.ts`.
 
 | Road | What it runs at |
 |---|---|
@@ -106,8 +106,13 @@ A straight at 140 km/h is as good as what stands at the end of it. These are lan
 | The river road | `river_mill`, whose water comes from a cistern on a tower, crosses the road on a trestle and leaves by a gutter under each wheel; `river_boats`, whose sails stand over the bank; a willow and a cherry in turn; `shore_lantern` where it meets the sea, and another in the west across the valley ring |
 | The east highway | A pair of mile mounds, and `fish_watch` on its stilts |
 | The headland road | A larger `shore_lantern` over the bend; a worn track between stone lanterns to Cape Lantern (`capeTrack` in `landmarksSmall.ts`), from where the roped rocks are seen whole |
-| The white mountain road | Heaps of snow that grow from m 1340 to the `snow_cutting`; `rock_wall` along the right bank from m 4322 to 4436 |
-| The south of the valley ring | `ring_cedar`, one old tree in the middle of the road with 6 m on either side; `wisteria`, 60 m of it over the road; the brow at x 40 to 200 with nothing grown before the valley; `lantern_row` |
+| The white mountain road | `snow_gate` at m 1120, where the moor ends: a wider `mountainGate`; heaps of snow that grow from m 1340 to the `snow_cutting`; `rock_wall` along the right bank from m 4322 to 4436; `water_bridge` at m 4640, hot water led over the deep cut, that leaks on both sides |
+| The south of the valley ring | `ring_cedar`, one old tree in the middle of the road with 6 m on either side; `wisteria`, 60 m of it over the road; the brow at x 40 to 200 with nothing grown before the valley; `lantern_row`; the harvest in the road from both sides at x 318 to 435 (`layHarvest`) |
+| Needle Street | `needle_eye`, driven through; its thread goes over the street and is tied to the pine at Ink Lane |
+| Ink Lane, the diagonal's west end | `ink_pine`, in the middle of the square where the two and Needle Street cross |
+| The diagonal's east end | The shears, the ship on the stocks and the sea, through a gap in the row (`yard_view`); one can drive straight on to the ring |
+| The side streets of Long Street | To the south, across the ring, one large tree in the line of each (`AT_THE_ENDS` in `districts/shoreTrees.ts`); to the north Rice and Comb Street end on the water and a tower of the castle |
+| Fan Island | Each of its four corners without its outer houses (`sea_view`): the quay, the pine islands, the red gate in the sea, the white mountain; as many lanterns on the wall as corners since the bridge |
 
 - **A tower on a house's roof takes no ground**: put its name in `ROUND_A_HOUSE`, or the houses move out of its way, and a delivery's door with them.
 - **A tree in a place of its own**: x, z and size in `SHORE_TREES` (or `YARD_TREES` for the temples). Among houses nothing else grows.
