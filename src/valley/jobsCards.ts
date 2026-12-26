@@ -382,7 +382,8 @@ export function makeCards(asks: CardsAsks): Cards {
       open = true;
       going = false;
       look = job.name;
-      const again = paid > 0 && !less ? ` Again pays ${yen(Math.round((worth * AGAIN) / 100) * 100)}, and what you do better.` : '';
+      // (Not when there is something better to say: a phone held flat has no room for both.)
+      const again = paid > 0 && !less && !tells.length ? ` Again pays ${yen(Math.round((worth * AGAIN) / 100) * 100)}, and what you do better.` : '';
       const more = less ? `<i class="new" style="font-style:normal">${less}</i>` : best ? `<i class="new" style="font-style:normal">${was === null ? 'your first' : `your best, was ${yen(was)}`}</i>` : '';
       // (The red one is what there is to do now: the next job, or this one once more if there is much left to be had from it.)
       const red = mark < 2 ? 'next' : 'again';

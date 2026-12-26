@@ -7,7 +7,7 @@ import type { ValleyJob } from './jobsList';
  */
 /** The day, and what there is for doing all five; or, when they are done, where the one more comes from. */
 export function boardHead({ day, done, five, gift }: Board & { gift: string }, tag: string): string {
-  const says = done === FIVE && five.length ? 'All five done. One more lies under the stone.' : gift ? `All five: ${gift}` : '';
+  const says = done === FIVE && five.length ? 'One more under the stone' : gift ? `All five: ${gift}` : '';
   return `<${tag}>${dateOf(day)}<span>${says}</span></${tag}>`;
 }
 /** Where a delivery goes besides its door: ' by way of the thousand gates', ', first to the incense maker, then'. */

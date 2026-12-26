@@ -498,7 +498,7 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
     if (paid > 0 || old) keepBests(Object.assign(bests, { [job.name]: now }));
     // (What this one has opened is said on its paper, where there is time to read it.)
     const more = opened().filter((j) => !had.includes(j));
-    if (more.length) rows.push(['New work', more.map((j) => `${j.title} (${j.part.replace(/^The /, '').toLowerCase()})`).join('; ')]);
+    if (more.length) rows.push([more.every((j) => j.board && !before.five.includes(j.name as BoardName)) ? 'Under the stone' : 'New work', more.map((j) => `${j.title} (${j.part.replace(/^The /, '').toLowerCase()})`).join('; ')]);
     const tells: string[] = [];
     if (job.board && !isDone({ [job.name]: old }, job.name) && now.times) {
       // (By its own day, which is over if he was still on the road at midnight.)
@@ -595,7 +595,9 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
     if (phase === 'done') return paper();
     const busy = phase === 'ready' || phase === 'on';
     const on = busy ? job.name : (wanted?.name ?? null);
-    cards.list(bests, opened(), on ?? waits?.name ?? nextOf(last), on, !busy, forLess, { ...today(), gift: gift?.() ?? '' });
+    // (What lies beside the road is looked at first if it is new or he has stopped for it; one he has only passed and done before is not in the way of the day's.)
+    const near = waits && (!bests[waits.name] || from(waits.name) < HAND_OVER) ? waits.name : null;
+    cards.list(bests, opened(), on ?? near ?? nextOf(last), on, !busy, forLess, { ...today(), gift: gift?.() ?? '' });
   };
   addEventListener('keydown', (e) => {
     if (e.code === 'KeyJ' && !e.repeat && !desk.away && !(e.target instanceof HTMLTextAreaElement)) show(!cards.open);
