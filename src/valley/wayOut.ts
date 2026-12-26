@@ -91,3 +91,33 @@ export function makeWayOut(drive: LabDrive): (asked: DriveInput, before: number,
     return false;
   };
 }
+
+/** Pedals held this far down, for this many seconds, and the car no further than this from one spot, metres: it does not get away by itself. */
+const PRESSED = 0.5;
+const HELD_FOR = 6;
+const ONE_SPOT = 3;
+
+/**
+ * The last resort, whatever it is that holds the car: one tree on a slope too steep to climb, the back of a rock, a place
+ * nobody has thought of. It does not ask what is touched, only whether somebody has tried for some seconds, forward or back,
+ * and has got nowhere. True: put it back on the road. Changing from one pedal to the other does not begin it anew, and a
+ * while with neither down is taken off again. (The handbrake is not counted: with it the car may well turn on one spot.)
+ */
+export function makeLastResort(drive: LabDrive): (read: DriveInput, dt: number) => boolean {
+  const spot = { x: NaN, z: NaN };
+  let held = 0;
+  return (read, dt) => {
+    // (Written so that the first time, when there is no spot yet, is a new spot, too.)
+    if (!(Math.hypot(drive.x - spot.x, drive.z - spot.z) < ONE_SPOT)) {
+      held = 0;
+      spot.x = drive.x;
+      spot.z = drive.z;
+      return false;
+    }
+    if (read.handbrake > 0.2) return false;
+    held = Math.max(0, held + (read.throttle > PRESSED || read.brake > PRESSED ? dt : -dt));
+    if (held < HELD_FOR) return false;
+    held = 0;
+    return true;
+  };
+}

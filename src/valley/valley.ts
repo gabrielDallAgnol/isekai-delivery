@@ -26,6 +26,7 @@ import { helperTook, isComing } from './helper';
 import { lotsOf } from './housesPlan';
 import { makeJobs } from './jobs';
 import { desk } from './jobsDesk';
+import { HAND_OVER } from './jobsPlace';
 import type { ValleyJob } from './jobsList';
 import { PIECE, type Pace } from './pace';
 import { Obstacles, type MakePart, type ValleyEye, type ValleyPart } from './part';
@@ -36,7 +37,7 @@ import { loadValleyLand } from './valleyLand';
 import { paintValleyMap, makeValleyMap } from './valleyMap';
 import { nearestRoad } from './valleyMapPaint';
 import { makeWading, makeWater } from './water';
-import { makeWayOut } from './wayOut';
+import { makeLastResort, makeWayOut } from './wayOut';
 
 /**
  * The whole valley, with a car in it, its deliveries, its map and the page's few buttons: everything but the page. The
@@ -239,11 +240,12 @@ export async function openValley(asks: ValleyWants) {
     const long = Math.hypot(way.x, way.z) || 1;
     Object.assign(eye, { x: camera.position.x, y: camera.position.y, z: camera.position.z, dx: way.x / long, dz: way.z / long, speed: Math.abs(drive.speed) });
   };
-  /** What a lookout shows, if the car is at one and faces it: whoever stops there is shown it. (Not all the way up to a summit, or the lake at its foot would be lost.) */
+  /** What a lookout shows, if the car is at one and faces it: whoever stops there is shown it. (Not all the way up to a summit, or the lake at its foot would be lost. And hardly down: the ground under a rock that stands in the sea is the sea's bed, and whoever looks there does not see the rock.) */
   const sights = VIEWS.map((view) => {
     const y = land.height(view.x, view.z) + 2;
     const up = land.height(view.to.x, view.to.z) - y;
-    return { at: view, to: { x: view.to.x, y: y + (up > 0 ? 0.35 * up : up), z: view.to.z } };
+    const far = Math.hypot(view.to.x - view.x, view.to.z - view.z);
+    return { at: view, to: { x: view.to.x, y: y + (up > 0 ? 0.35 * up : Math.max(up, -0.05 * far)), z: view.to.z } };
   });
   const worthALook = () => {
     for (const { at, to } of sights) {
@@ -479,6 +481,13 @@ export async function openValley(asks: ValleyWants) {
   };
 
   const comesFree = makeWayOut(drive);
+  /** Whether the car stands in the ring of the job it has, or of the load that waits: whoever stands there is where he is to be. */
+  const inRing = (): boolean => {
+    const { job, waits, places } = jobs.state() as { job: string | null; waits: string | null; places: Record<string, Record<'from' | 'to', { x: number; z: number }>> };
+    const place = places[job ?? waits ?? ''];
+    return !!place && [place.from, place.to].some((ring) => Math.hypot(drive.x - ring.x, drive.z - ring.z) < HAND_OVER);
+  };
+  const holdsFast = makeLastResort(drive);
 
   // ---- Home: standing in the gate, once it has been left.
   let left = false;
@@ -524,7 +533,9 @@ export async function openValley(asks: ValleyWants) {
       const asked = climb(jobs.open ? AT_REST : read, step);
       const before = drive.heading;
       drive.step(asked, step);
-      if (comesFree(asked, before, step)) {
+      // (The last resort is told what the hands ask for, not what a steep slope leaves of it: a slope can hold the car, too.)
+      const fast = holdsFast(jobs.open ? AT_REST : read, step) && !inRing();
+      if (comesFree(asked, before, step) || fast) {
         rescues++;
         back();
         break;
@@ -575,13 +586,14 @@ export async function openValley(asks: ValleyWants) {
     if (draws) grade.draw(renderer, scene, chase.camera, airUniforms.uSunWay.value);
   };
 
-  /** One frame of the page's own clock: drawn, measured, and drawn less finely if it was slow. */
+  /** One frame of the page's own clock: drawn, less finely if those before it were slow, and measured. */
   const tick = (between: number, read?: DriveInput) => {
+    // (Before it is drawn, not after: a picture whose size changes is empty until the next one, and one black frame is seen.)
+    if (!map.open && steady.frame(between)) renderer.setSize(innerWidth, innerHeight, false);
     const from = performance.now();
     frame(Math.min(0.05, Math.max(0, between / 1000)), true, read);
     if (map.open) return;
     readout.frame(between, performance.now() - from);
-    if (steady.frame(between)) renderer.setSize(innerWidth, innerHeight, false);
   };
 
   /** The page's buttons, maps and papers, there or not: another paper lies over the valley, or the garage has the page. */
