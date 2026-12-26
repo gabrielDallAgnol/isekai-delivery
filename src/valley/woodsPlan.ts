@@ -61,6 +61,8 @@ const AVENUES: Record<string, { kinds: number[]; every: number; one?: 1 | -1 }> 
   'The pilgrims\' way': { kinds: [CEDAR], every: 11 },
   'The river road': { kinds: [CHERRY, WILLOW, CHERRY], every: 17 },
   'The great ring': { kinds: [PINE, CHERRY, PINE], every: 17 },
+  // (On the side away from the keep: by them one feels how fast one goes round it, and between them the castle's lawn comes and goes.)
+  'Inner moat street': { kinds: [CHERRY], every: 12, one: -1 },
   'The grass road': { kinds: [BROAD], every: 58, one: 1 },
   'The west fields road': { kinds: [BROAD, CHERRY], every: 44, one: 1 },
   'The falls road': { kinds: [CEDAR], every: 16, one: 1 },
