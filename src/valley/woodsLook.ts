@@ -3,6 +3,7 @@ import { seasonNow, SNOW } from '../look/season';
 import { toonMaterial } from '../look/toon';
 import { RED_GARDENS } from './districts/shoreTrees';
 import { GRASSES, LIGHTEST, STAND, STANDS } from './woodsCards';
+import { SWAP_CARD, SWAP_DOTS, SWAP_PULL, SWAP_SHAPE, SWAP_VARYING } from './woodsSwap';
 import { BARE, BROAD, KINDS, MAPLE, CHERRY, WILLOW, THIN, TREES, TREE_SIZE, type KindName } from './woodsKinds';
 
 /**
@@ -142,7 +143,7 @@ export function nearMaterial({ kind, marks, sheet, sway, reach }: NearLook): THR
   mat.vertexColors = true;
   const high = tree ? TREE_SIZE[kind].high * 0.55 : 0;
   dress(mat, `woods-near:${thin}:${tree}:${drawn}`, { uSilver: { value: SILVER }, uKind: { value: kind }, uSway: { value: sway }, uReach: reach, uCrown: { value: high } }, (shader) => {
-    shader.vertexShader = swap(shader.vertexShader, '#include <common>', `#include <common>\nattribute float leaf;\nuniform int uKind;\nuniform float uSway, uReach, uCrown;\nuniform float uLeafSize[${TREES.length + 1}];\nvarying vec3 vTint;\n${TELLING}`);
+    shader.vertexShader = swap(shader.vertexShader, '#include <common>', `#include <common>\nattribute float leaf;\n${tree ? 'attribute float swapFar;' : ''}\nuniform int uKind;\nuniform float uSway, uReach, uCrown;\nuniform float uLeafSize[${TREES.length + 1}];\nvarying vec3 vTint;\n${TELLING}`);
     shader.vertexShader = swap(
       shader.vertexShader,
       '#include <begin_vertex>',
@@ -151,6 +152,7 @@ export function nearMaterial({ kind, marks, sheet, sway, reach }: NearLook): THR
       vTint = mix(vec3(1.0), woodsLeaf(uKind, woodsAt), leaf);
       ${tree ? 'transformed = mix(transformed, mix(vec3(0.0, uCrown, 0.0), transformed, uLeafSize[uKind]), leaf);' : ''}
       transformed.xz += woodsWind(woodsAt) * uSway * position.y * position.y;
+      ${tree ? SWAP_SHAPE : ''}
       if (uReach > 0.0) transformed *= 1.0 - smoothstep(uReach * 0.72, uReach, distance(uWoodsEye.xz, woodsAt));`
     );
     shader.fragmentShader = swap(shader.fragmentShader, '#include <common>', '#include <common>\nvarying vec3 vTint;\nuniform vec3 uSilver;');
@@ -167,6 +169,8 @@ export function nearMaterial({ kind, marks, sheet, sway, reach }: NearLook): THR
  */
 export function cardMaterial(sheet: THREE.Texture, one: boolean): THREE.MeshToonMaterial {
   const mat = toonMaterial({ map: sheet, alphaTest: 0.5, side: THREE.FrontSide, rimStrength: 0, through: 0.12, bare: true });
+  // (Their shadow is thrown by the one card, from whichever side the sun is.)
+  mat.shadowSide = THREE.DoubleSide;
   const sizes = [...TREE_SIZE.map((s) => new THREE.Vector2(s.wide, s.high)), ...STANDS.map(() => new THREE.Vector2(STAND.wide, STAND.high))];
   const kinds = [...TREE_SIZE.map((_, k) => (k === BARE ? BROAD : k)), ...STANDS.map((k) => (k === BARE ? BROAD : k))];
   const more = { uSizes: { value: sizes }, uKinds: { value: kinds }, uBarks: { value: BARKS.map((c) => new THREE.Vector3(...c)) } };
@@ -184,6 +188,7 @@ export function cardMaterial(sheet: THREE.Texture, one: boolean): THREE.MeshToon
       uniform vec3 uWoodsSwap;
       varying vec3 vTint;
       varying vec3 vBark;
+      ${SWAP_VARYING}
       ${TELLING}`
     );
     shader.vertexShader = swap(
@@ -215,20 +220,18 @@ export function cardMaterial(sheet: THREE.Texture, one: boolean): THREE.MeshToon
       shader.vertexShader,
       '#include <begin_vertex>',
       `float cardEye = distance(uWoodsEye.xz, at.xz);
-      ${
-        one
-          ? `float cardSize = distance(uWoodsSwap, at.xyz) < how.y * uWoodsNear ? 0.0 : 1.0 - smoothstep(uWoodsFar - 45.0, uWoodsFar, cardEye);`
-          : `float cardSize = how.y > 0.5 ? smoothstep(uWoodsFar - 120.0, uWoodsFar - 45.0, cardEye) : 1.0;`
-      }
+      ${SWAP_CARD(one)}
+      float cardSize = vThere > 0.0 ? 1.0 : 0.0;
       vec2 cardBox = uSizes[int(cell)] * at.w * cardSize;
       vec3 transformed = at.xyz + cardRight * position.x * cardBox.x * how.z + cardUp * position.y * cardBox.y;
       ${one ? 'transformed.xz += woodsWind(at.xz) * 0.0012 * cardBox.y * cardBox.y * position.y;' : ''}`
     );
-    shader.fragmentShader = swap(shader.fragmentShader, '#include <common>', '#include <common>\nvarying vec3 vTint;\nvarying vec3 vBark;');
+    if (one) shader.vertexShader = swap(shader.vertexShader, '#include <project_vertex>', `#include <project_vertex>${SWAP_PULL}`);
+    shader.fragmentShader = swap(shader.fragmentShader, '#include <common>', `#include <common>\n${SWAP_VARYING}\nvarying vec3 vTint;\nvarying vec3 vBark;`);
     shader.fragmentShader = swap(
       shader.fragmentShader,
       '#include <map_fragment>',
-      PAINTED
+      SWAP_DOTS + PAINTED
     );
   });
   return mat;

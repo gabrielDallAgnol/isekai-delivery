@@ -4,13 +4,14 @@ import { Hidden } from './housesHidden';
 import type { ValleyEye } from './part';
 import type { ValleyLand } from './valleyLand';
 import { BAMBOO, BROAD, CEDAR, chance, CHERRY, MAPLE, PINE } from './woodsKinds';
+import { throwsShade } from './woodsSwap';
 import { BELT, type WoodsPlan } from './woodsPlan';
 import type { Steps } from './woodsSteps';
 
 /**
  * The woods from afar: stands of trees, one picture each, about one for every 25 m of wood. They are there for the
  * whole valley from the start and are never built again. Where single trees stand along a road (woodsPlan.ts), a stand
- * sinks out of the way as the eye comes near, and the single trees take its place.
+ * goes dot by dot as the eye comes near, and the single trees take its place (woodsSwap.ts).
  *
  * (A roof of leaves laid over the land under them was tried, and taken out again: the ground under a wood is painted
  * dark by whoever draws the ground, and the stands alone look more like a wood than anything smooth does.)
@@ -105,7 +106,7 @@ export function* standsOf(plan: WoodsPlan): Steps<StandsSent[]> {
   return all;
 }
 
-export function* makeFar(land: ValleyLand, all: StandsSent[], card: THREE.BufferGeometry, look: THREE.Material): Steps<{ group: THREE.Group; stands: number; bytes: number; update(eye: ValleyEye): void }> {
+export function* makeFar(land: ValleyLand, all: StandsSent[], card: THREE.BufferGeometry, look: THREE.Material, shade: THREE.Material): Steps<{ group: THREE.Group; stands: number; bytes: number; update(eye: ValleyEye): void }> {
   const group = new THREE.Group();
   group.name = 'Far woods';
   // (A square behind a hill is not drawn.)
@@ -117,6 +118,7 @@ export function* makeFar(land: ValleyLand, all: StandsSent[], card: THREE.Buffer
     const mesh = new THREE.Mesh(geo, look);
     mesh.renderOrder = 2;
     mesh.matrixAutoUpdate = false;
+    throwsShade(mesh, shade);
     group.add(mesh);
     hidden.watch(tops, (is) => (mesh.visible = !is));
     counts.stands += at.length / 4;

@@ -10,6 +10,7 @@ import type { Thing } from '../town/things';
 import { BAMBOO, bareTree, buildKinds, BUSH, FENCE, FENCE_LONG, KINDS, MILE, PLUME, POST, RICE, ROCK, STONE, SWATHE, TEA, TREES, TUFT } from './woodsKinds';
 import { BARKS, cardMaterial, LOSES_LEAVES, nearMaterial, turnLeaves, woodsUniforms } from './woodsLook';
 import { PATCHES, SQUARE, STRIDE, WoodsPlan, type Stood } from './woodsPlan';
+import { cardShade, throwsShade } from './woodsSwap';
 import { atPace, type Steps } from './woodsSteps';
 
 /**
@@ -19,7 +20,7 @@ import { atPace, type Steps } from './woodsSteps';
  *   1. shapes: every tree near the eye, the grass, bushes, stones, stakes, fences, rice and tea. One mesh for each kind,
  *      drawn many times over; which ones are in it is chosen again every few metres, from in front of the eye only.
  *   2. cards: the same trees further off, one mesh for each square of ground. A tree is a shape up to a distance that is
- *      its own, and its card is only drawn from there on, so there is always one of the two and never both.
+ *      its own, and on the last part of the way there its card comes before it, dot by dot (woodsSwap.ts).
  *   3. stands of trees as one card, for the whole valley (woodsFar.ts).
  *
  * WHAT STANDS WHERE is worked out for a square of ground when the eye comes near (woodsPlan.ts), a little in each frame,
@@ -35,10 +36,10 @@ interface Settings {
   thick: number;
   /** Everything small is seen this much further than on a phone. */
   reach: number;
-  /** How far the sun's shadows reach round the car. */
+  /** Up to how far off what stands anywhere round the eye is asked whether it throws a shadow on ground that is seen: under a low sun a tree's is six times as long as the tree is high. */
   shade: number;
 }
-const PHONE: Settings = { shape: 78, cards: 300, thick: 1, reach: 1, shade: 48 };
+const PHONE: Settings = { shape: 78, cards: 300, thick: 1, reach: 1, shade: 78 * 1.13 };
 /** A computer's, but for what changes with how fast it draws (more.ts). */
 const DESK = { thick: 1.7, most: 2.4, trees: 4 };
 /** How much further than half the width of the ground with shadows something can stand and still throw one on it. */
@@ -90,6 +91,9 @@ interface Near {
   /** Those at the front of the list that can throw a shadow into the picture. */
   shaded: number;
   leafy: THREE.BufferGeometry;
+  bare: THREE.BufferGeometry | null;
+  /** Of a tree: how far off it ends as a shape, one number for each that is drawn (woodsSwap.ts). */
+  ends: THREE.InstancedBufferAttribute | null;
 }
 
 /** What goes from one place to another, and is only ever drawn out in length. */
@@ -100,7 +104,7 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
   /** What a computer shows more of, as things stand now. */
   const furtherNow = (): void => {
     const { trees, shade } = more();
-    Object.assign(set, trees, { thick: DESK.thick, shade: shade.ahead + shade.reach + THROWS });
+    Object.assign(set, trees, { thick: DESK.thick, shade: Math.max(shade.ahead + shade.reach + THROWS, trees.shape * 1.13) });
   };
   if (!light) furtherNow();
   const object = new THREE.Group();
@@ -126,7 +130,8 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
   const card = cardShape();
   const cardLook = cardMaterial(sheet, true);
   const stands = (await helped('stands', pace)) ?? (await atPace(pace, standsOf(plan)));
-  const far = await atPace(pace, makeFar(land, stands, card, cardMaterial(sheet, false)));
+  const cardShades = cardShade(sheet, true);
+  const far = await atPace(pace, makeFar(land, stands, card, cardMaterial(sheet, false), cardShade(sheet, false)));
   for (const kind of GRASSES) placeGrass(shapes[kind], kind);
   object.add(far.group);
 
@@ -137,6 +142,12 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
     const most = Math.round((tree ? TREES_MOST : REACH[kind][1]) * (light ? 1 : tree ? DESK.trees : DESK.most));
     const reach = reachOf(kind);
     const look = { value: tree ? 0 : reach };
+    const ends = tree ? new THREE.InstancedBufferAttribute(new Float32Array(most), 1).setUsage(THREE.DynamicDrawUsage) : null;
+    // (The bare one is four kinds', and each of them says for itself how far off its own end: so each has it by itself, with the same corners.)
+    const without = LOSES_LEAVES.has(kind) ? new THREE.BufferGeometry().copy(bare) : null;
+    if (without) for (const name of Object.keys(bare.attributes)) without.setAttribute(name, bare.attributes[name]);
+    if (without) without.setIndex(bare.index);
+    if (ends) for (const shape of [shapes[kind], without]) shape?.setAttribute('swapFar', ends);
     const mesh = new THREE.InstancedMesh(shapes[kind], nearMaterial({ kind, marks: picture, sheet, sway: tree ? 0.0012 : (SWAY[kind] ?? 0), reach: look }), most);
     mesh.name = name;
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -144,7 +155,7 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
     mesh.visible = false;
     mesh.boundingSphere = new THREE.Sphere();
     mesh.receiveShadow = kind === ROCK || kind === TEA;
-    const one: Near = { kind, mesh, reach, look, shaded: 0, leafy: shapes[kind] };
+    const one: Near = { kind, mesh, reach, look, shaded: 0, leafy: shapes[kind], bare: without, ends };
     // (Only what is near enough to the car to throw a shadow is drawn for the shadows: they are the first in the list.)
     mesh.castShadow = tree || kind === BUSH || kind === ROCK || kind === FENCE || kind === POST;
     if (mesh.castShadow) {
@@ -237,6 +248,7 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
       cards = new THREE.Mesh(geo, cardLook);
       cards.renderOrder = 1;
       cards.matrixAutoUpdate = false;
+      throwsShade(cards, cardShades);
       object.add(cards);
     }
     for (const post of stood.posts) obstacles.post(post);
@@ -424,17 +436,18 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
       if (!list || !from) continue;
       const c = word % 16;
       const whole = !tree && d + round < one.reach * 0.98;
+      let least = one.reach;
       for (let i = from[c] * STRIDE; i < from[c + 1] * STRIDE && n < most; i += STRIDE) {
         const x = list[i];
         const y = list[i + 1];
         const z = list[i + 2];
         const tall = list[i + 6];
         if (!tall) continue;
+        if (tree) least = shapeOf(kind, list[i + 4]);
         if (!whole) {
           const dx = x - eye.x;
           const dy = y - eye.y;
           const dz = z - eye.z;
-          const least = tree ? shapeOf(kind, list[i + 4]) : one.reach;
           if (dx * dx + dz * dz + (tree ? dy * dy : 0) >= least * least) continue;
         }
         const ax = list[i + 3];
@@ -444,6 +457,7 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
         // Its depth is square to its length: as much as its width, but for the long things, which are always as deep.
         const deep = long ? 1 / (Math.sqrt(ax * ax + az * az) || 1) : 1;
         const o = n * 16;
+        if (one.ends) one.ends.array[n] = least;
         (out[o] = ax), (out[o + 1] = ay), (out[o + 2] = az), (out[o + 3] = 0);
         (out[o + 4] = 0), (out[o + 5] = tall), (out[o + 6] = 0), (out[o + 7] = 0);
         (out[o + 8] = -az * deep), (out[o + 9] = 0), (out[o + 10] = ax * deep), (out[o + 11] = 0);
@@ -460,6 +474,11 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
     mesh.instanceMatrix.clearUpdateRanges();
     mesh.instanceMatrix.addUpdateRange(0, n * 16);
     mesh.instanceMatrix.needsUpdate = true;
+    if (one.ends) {
+      one.ends.clearUpdateRanges();
+      one.ends.addUpdateRange(0, n);
+      one.ends.needsUpdate = true;
+    }
     mesh.boundingSphere!.center.set(eye.x, (low + high) / 2, eye.z);
     mesh.boundingSphere!.radius = one.reach + (high - low) / 2 + 24;
   };
@@ -500,7 +519,7 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
 
   const undress = (): void => {
     const without = woodsUniforms.uBare.value > 0.5;
-    for (const one of near) if (LOSES_LEAVES.has(one.kind)) one.mesh.geometry = without ? bare : one.leafy;
+    for (const one of near) if (LOSES_LEAVES.has(one.kind)) one.mesh.geometry = without ? one.bare! : one.leafy;
   };
   undress();
 
