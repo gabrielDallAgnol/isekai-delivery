@@ -64,6 +64,8 @@ export interface Job {
   thanks?: string;
   /** What it pays and for what, line by line, if that is not worked out from the rest. */
   lines?: string[];
+  /** What each of the three marks asks for and pays, the best first, if they are paid one by one. */
+  rates?: Array<[asks: string, pays: string]>;
 }
 export const MOST_SLIDES = 4;
 /** The load must be at least this whole for the keepsake to be given. */

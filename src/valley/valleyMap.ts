@@ -292,7 +292,8 @@ export function makeValleyMap({ land, drive, go, painted = atOnce(paintingMap(la
     if (!line.trace(pen, reach * 1.45)) return;
     drawnOver = true;
     pen.lineJoin = pen.lineCap = 'round';
-    for (const [wide, colour] of [[6, '#fffaf0'], [3.4, marked?.way ? (marked.waits ? WAITS_PAINT : GOAL_PAINT) : AIM_PAINT]] as const) {
+    // (The highway is painted much like a load that waits: so the way to one has a dark edge, as its mark has.)
+    for (const [wide, colour] of [[6, marked?.way && marked.waits ? INK : '#fffaf0'], [3.4, marked?.way ? (marked.waits ? WAITS_PAINT : GOAL_PAINT) : AIM_PAINT]] as const) {
       pen.lineWidth = wide / metre;
       pen.strokeStyle = colour;
       pen.stroke();
