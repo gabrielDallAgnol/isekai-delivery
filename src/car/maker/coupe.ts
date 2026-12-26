@@ -759,6 +759,8 @@ export function resample(path: Path, many: number): Path {
     return [0, 1, 2].map((n) => path[i - 1][n] + (path[i][n] - path[i - 1][n]) * t) as V3;
   });
 }
+const [PLATE_SHADE, PLATE_LIT] = [new THREE.Color(0.44, 0.42, 0.50), new THREE.Color(1, 1, 1)];
+const PLATE_EDGE: Stuff = { ...STUFF.plate, colour: new THREE.Color(0x8f918f) };
 /** A number plate, flat, leaning by `lean`. */
 export function plate(sheet: Sheet, y: number, z: number, end: 1 | -1, lean: number): void {
   const flat = new THREE.Shape();
@@ -766,7 +768,13 @@ export function plate(sheet: Sheet, y: number, z: number, end: 1 | -1, lean: num
   flat.moveTo(-w + r, -h).lineTo(w - r, -h).quadraticCurveTo(w, -h, w, -h + r).lineTo(w, h - r).quadraticCurveTo(w, h, w - r, h).lineTo(-w + r, h).quadraticCurveTo(-w, h, -w, h - r).lineTo(-w, -h + r).quadraticCurveTo(-w, -h, -w + r, -h);
   const place = (g: THREE.BufferGeometry, deep: number) => g.translate(0, 0, deep).rotateX(-lean * end).rotateY(end > 0 ? 0 : Math.PI).translate(0, y, z);
   sheet.solid(place(new THREE.ExtrudeGeometry(flat, { depth: 0.012, bevelEnabled: false, curveSegments: 4 }).scale(1.03, 1.05, 1), 0), STUFF.dark);
-  sheet.solid(place(new THREE.ShapeGeometry(flat, 4), 0.0135), STUFF.plate);
+  // (It hangs in a hollow: its upper edge is in the shade of what is over it. A pressed edge and two bolts, and nothing written.)
+  const shaded = (p: V3): Stuff => ({ ...STUFF.plate, colour: STUFF.plate.colour.clone().multiply(PLATE_SHADE.clone().lerp(PLATE_LIT, Math.min(1, Math.max(0, (y + h - p[1]) / (1.5 * h))))) });
+  sheet.solid(place(new THREE.ShapeGeometry(flat, 4), 0.0135), shaded);
+  const rim = new THREE.Shape([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => new THREE.Vector2(a * (w - 0.013), b * (h - 0.013))));
+  rim.holes.push(new THREE.Path([[-1, -1], [-1, 1], [1, 1], [1, -1]].map(([a, b]) => new THREE.Vector2(a * (w - 0.0175), b * (h - 0.0175)))));
+  sheet.solid(place(new THREE.ShapeGeometry(rim), 0.0143), PLATE_EDGE, false, false);
+  for (const s of [-1, 1]) sheet.solid(place(new THREE.CircleGeometry(0.009, 6).translate(s * 0.088, h - 0.032, 0), 0.0146), STUFF.frame, false, false);
 }
 /** A door mirror: a rounded box on a short foot, with its glass behind. */
 function mirror({ left, right }: Pieces): void {

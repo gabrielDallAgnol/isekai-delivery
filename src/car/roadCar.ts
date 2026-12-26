@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { breathe } from '../look/air';
-import { toonMaterial } from '../look/toon';
+import { carLights } from './car';
+import { carFlat, carStands, carWorld, inked } from './carLight';
 import { atOnce, type Steps } from '../steps';
 import type { Made } from './maker/made';
 import { thinning, type Thinned } from './thin';
@@ -52,24 +52,25 @@ type Toon = THREE.MeshToonMaterial & { userData: { uniforms?: Record<string, THR
 const isFlat = (paint: THREE.Material): paint is Toon => {
   const { isMeshToonMaterial, map, userData, emissive } = paint as Toon;
   const u = userData.uniforms;
-  return isMeshToonMaterial && !map && !!u && !Object.keys(paint.defines ?? {}).some((d) => d !== 'TOON') && paint.customProgramCacheKey() === 'toon-round' && emissive.getHex() === 0 && !u.uGlint.value && !u.uSnows.value && !u.uTurns.value && !u.uThrough.value;
+  return isMeshToonMaterial && !map && !!u && !Object.keys(paint.defines ?? {}).some((d) => d !== 'TOON') && ['toon-round', 'car-flat'].includes(paint.customProgramCacheKey()) && emissive.getHex() === 0 && !u.uGlint.value && !u.uSnows.value && !u.uTurns.value && !u.uThrough.value;
 };
 const isInk = (paint: THREE.Material): boolean => paint.userData.thick !== undefined && !(paint as THREE.MeshBasicMaterial).map;
 const isLit = (paint: THREE.Material): paint is THREE.MeshBasicMaterial => (paint as THREE.MeshBasicMaterial).isMeshBasicMaterial && !isInk(paint) && !(paint as THREE.MeshBasicMaterial).map && !paint.polygonOffset && !paint.transparent;
 
-/** Each corner says its own colour, how strong the light along its edge is, whether it is seen from behind as well, and whether it wears the picture (a rim's drawing). */
+/** Each corner says its own colour, how strong the light along its edge is, whether it is seen from behind as well, whether it wears the picture (a rim's drawing), and how much it is metal. */
 function flatPaint(): THREE.MeshToonMaterial {
   const white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
   white.needsUpdate = true;
-  const paint = toonMaterial({ bare: true, map: white, alphaTest: 0.5, side: THREE.DoubleSide });
+  const paint = carFlat({ map: white, alphaTest: 0.5, side: THREE.DoubleSide });
   paint.vertexColors = true;
   const inner = paint.onBeforeCompile;
   paint.onBeforeCompile = (shader, renderer) => {
     inner.call(paint, shader, renderer);
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aSays;\nvarying vec3 vSays;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSays = aSays;');
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aSays;\nvarying vec4 vSays;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSays = aSays;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('uniform float uRimStrength;', 'varying vec3 vSays;\n#define uRimStrength vSays.x')
+      .replace('uniform float uRimStrength;', 'varying vec4 vSays;\n#define uRimStrength vSays.x')
       .replace('uniform float uEdge;', '#define uEdge step(0.0001, vSays.x)')
+      .replace('uniform float uMetal;', '#define uMetal vSays.w')
       .replace('void main() {', 'void main() {\n  if (!gl_FrontFacing && vSays.y < 0.5) discard;')
       .replace('#include <map_fragment>', 'diffuseColor *= mix(vec4(1.0), texture2D(map, vMapUv), vSays.z);');
   };
@@ -79,19 +80,7 @@ function flatPaint(): THREE.MeshToonMaterial {
 /** The ink of all of it: the way a corner is moved out for its line is as long as that line is thick. */
 function inkPaint(): THREE.MeshBasicMaterial {
   const paint = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, shadowSide: THREE.BackSide });
-  paint.onBeforeCompile = (shader) => {
-    breathe(shader);
-    shader.vertexShader = shader.vertexShader.replace(
-      '#include <begin_vertex>',
-      `#include <begin_vertex>
-      #ifdef USE_INSTANCING
-        float inkDist = length((modelViewMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz);
-      #else
-        float inkDist = length((modelViewMatrix * vec4(transformed, 1.0)).xyz);
-      #endif
-      transformed += normal * clamp(inkDist / 3.8, 0.22, 1.0);`
-    );
-  };
+  inked(paint, 'normal');
   paint.customProgramCacheKey = () => 'road-ink';
   return paint;
 }
@@ -166,8 +155,49 @@ function seenIn(top: THREE.Object3D, but: (o: THREE.Object3D) => boolean): Seen[
  */
 function nothing(): THREE.BufferGeometry {
   const shape = new THREE.BufferGeometry();
-  for (const [name, size] of Object.entries({ position: 3, normal: 3, uv: 2, color: 3, aSays: 3 })) shape.setAttribute(name, new THREE.Float32BufferAttribute(new Array<number>(size * 3).fill(0), size));
+  for (const [name, size] of Object.entries({ position: 3, normal: 3, uv: 2, color: 3, aSays: 4 })) shape.setAttribute(name, new THREE.Float32BufferAttribute(new Array<number>(size * 3).fill(0), size));
   return shape;
+}
+
+/**
+ * The dark under her: soft, always there, and blackest where a tyre stands. The sun throws her shadow to one side, and in
+ * a street's shade it throws none, but no light ever comes under a car: without this she hung a hand over the road.
+ */
+export const SHADE_NAME = 'road_shade';
+function underHer(): THREE.Mesh {
+  const lies = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.1, 6).rotateX(-Math.PI / 2),
+    new THREE.ShaderMaterial({
+      name: 'Car_Shade',
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -5,
+      polygonOffsetUnits: -5,
+      // (What is there already, times this: so it is right on every ground and at every hour.)
+      blending: THREE.CustomBlending,
+      blendSrc: THREE.DstColorFactor,
+      blendDst: THREE.ZeroFactor,
+      toneMapped: false,
+      vertexShader: 'varying vec2 vAt; void main() { vAt = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: /* glsl */ `
+        varying vec2 vAt;
+        void main() {
+          vec2 q = abs(vAt) - vec2(0.62, 1.86);
+          float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
+          float dark = 0.80 * (1.0 - smoothstep(-0.12, 0.70, d));
+          // (A tyre presses its own small dark into the road.)
+          float tyre = length((abs(vAt) - vec2(0.77, 1.277)) / vec2(0.20, 0.34));
+          dark = max(dark, 0.92 * (1.0 - smoothstep(0.45, 1.0, tyre)));
+          gl_FragColor = vec4(mix(vec3(1.0), vec3(0.12, 0.09, 0.15), dark), 1.0);
+        }`,
+    })
+  );
+  lies.name = SHADE_NAME;
+  lies.position.y = 0.03;
+  lies.renderOrder = 1.1;
+  lies.visible = false;
+  return lies;
 }
 
 export function makeRoadCar(root: THREE.Object3D, body: THREE.Object3D, wheels: THREE.Object3D[], made: Made): RoadCar {
@@ -181,12 +211,14 @@ export function makeRoadCar(root: THREE.Object3D, body: THREE.Object3D, wheels: 
     one.name = name;
     one.visible = false;
     one.matrixAutoUpdate = false;
+    one.receiveShadow = true;
     return one;
   };
   const four = (name: string, paint: THREE.Material): THREE.InstancedMesh => {
     const all = new THREE.InstancedMesh(nothing(), paint, 4);
     all.name = name;
     all.matrixAutoUpdate = false;
+    all.receiveShadow = true;
     // (They are always in sight, and three would ask each time.)
     all.frustumCulled = false;
     return all;
@@ -211,10 +243,12 @@ export function makeRoadCar(root: THREE.Object3D, body: THREE.Object3D, wheels: 
   const inFrame = new THREE.Group();
   inFrame.name = 'driven_wheels';
   inFrame.add(wheel, wheelInk, brakes);
+  const shade = underHer();
+  root.add(shade);
 
   const v = new THREE.Vector3();
   const colour = new THREE.Color();
-  const FLAT = { position: 3, normal: 3, uv: 2, color: 3, aSays: 3 };
+  const FLAT = { position: 3, normal: 3, uv: 2, color: 3, aSays: 4 };
   const INKED = { position: 3, normal: 3, color: 3 };
   const bare = { position: 3, color: 3 };
   const facesOf = (shape: THREE.BufferGeometry): ArrayLike<number> => shape.index?.array ?? Array.from({ length: shape.getAttribute('position').count }, (_, i) => i);
@@ -231,7 +265,7 @@ export function makeRoadCar(root: THREE.Object3D, body: THREE.Object3D, wheels: 
       put('normal', ...v.fromBufferAttribute(n, i).applyMatrix3(turned).normalize().multiplyScalar(back).toArray());
       put('uv', uv ? uv.getX(i) : 0, uv ? uv.getY(i) : 0);
       put('color', paint.color.r, paint.color.g, paint.color.b);
-      put('aSays', paint.userData.uniforms!.uRimStrength.value as number, paint.side === THREE.DoubleSide ? 1 : 0, wears);
+      put('aSays', paint.userData.uniforms!.uRimStrength.value as number, paint.side === THREE.DoubleSide ? 1 : 0, wears, (paint.userData.uniforms!.uMetal?.value as number) ?? 0);
     });
     const index = made.lighter(geometry)?.skin ?? facesOf(geometry);
     const [a, b, c, face] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Triangle()];
@@ -462,6 +496,7 @@ export function makeRoadCar(root: THREE.Object3D, body: THREE.Object3D, wheels: 
   };
   const m = new THREE.Matrix4();
   const update = (): void => {
+    carStands(root);
     if (!out) return;
     wheels.forEach((w, i) => {
       m.identity();
@@ -488,12 +523,15 @@ export function makeRoadCar(root: THREE.Object3D, body: THREE.Object3D, wheels: 
       }
       body.add(onBody);
       root.add(inFrame);
-      out = true;
+      out = shade.visible = true;
       update();
     },
     off() {
       if (!out) return;
-      out = false;
+      out = shade.visible = false;
+      // (Indoors no street's lantern reaches her, nobody brakes, and the floor under her is concrete.)
+      carWorld.uCarLantern.value.w = carLights.uBrake.value = 0;
+      carWorld.uCarGround.value.set(0xa39c8c);
       onBody.removeFromParent();
       inFrame.removeFromParent();
       // (In the order they stood in, and with whatever has been put there meanwhile.)

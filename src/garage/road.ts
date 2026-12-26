@@ -196,9 +196,7 @@ export class Road {
     this.stream.frustumCulled = false;
     this.stream.visible = false;
     scene.add(this.stream);
-    const wet = (this.spray.mesh.material as THREE.ShaderMaterial).uniforms;
-    (wet.pale.value as THREE.Color).set(0xf0f6f8);
-    (wet.shade.value as THREE.Color).set(0xa9c3cf);
+    this.spray.colour.set(0xe4eef2);
 
     // Where to stop: a ring chalked on the street before the door.
     this.ring = new THREE.Mesh(new THREE.RingGeometry(RING - 0.3, RING, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xe9573c, transparent: true, opacity: 0.9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));

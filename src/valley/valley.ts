@@ -5,7 +5,7 @@ import { makeDust } from '../car/dust';
 import { makeFlames } from '../car/flames';
 import { LabDrive, type Block } from '../car/labDrive';
 import { poseCar } from '../car/pose';
-import { makeTracks } from '../car/tracks';
+import { makeUnderfoot } from '../car/underfoot';
 import { wantsTouch, type DriveInput, type Input } from '../input';
 import { airUniforms } from '../look/air';
 import { addDaylight } from '../look/daylight';
@@ -245,10 +245,10 @@ export async function openValley(asks: ValleyWants) {
   drive.blocks = obstacles.nearBlocks;
   const ground = (x: number, z: number) => land.ground(x, z, drive.y);
   drive.ground = ground;
-  const tracks = makeTracks(light ? 500 : 900, ground);
-  scene.add(tracks.mesh);
   const dust = makeDust();
   scene.add(dust.mesh);
+  const underfoot = makeUnderfoot(land, dust, light, ground);
+  scene.add(underfoot.group);
   const dress = parts.find((part) => part.name === 'dress') as DressPart | undefined;
   if (pace.due) await pace.rest();
   dress?.meet(drive, dust);
@@ -662,8 +662,7 @@ export async function openValley(asks: ValleyWants) {
     swayTrees(dt);
     drive.hold = 1 - 0.22 * seasonNow.w;
     flames.update(dt, drive, car.group);
-    tracks.update(drive);
-    dust.update(drive, dt, seasonNow.w);
+    underfoot.update(drive, dt, car.group);
     if (hour !== Number(evening)) {
       hour = THREE.MathUtils.clamp(hour + (evening ? dt : -dt) / 4, 0, 1);
       hours.set(hour * hour * (3 - 2 * hour));
