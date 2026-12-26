@@ -58,6 +58,9 @@ export function thingOf(decor: Decor, drawn: HTMLCanvasElement, spot: Spot): Thi
   return { drawn, tall: decor.tall, wide: decor.wide ?? 0.95, deep: decor.deep, solid, lit: decor.lit, over: !!drawnSide && drawnSide !== shows };
 }
 
+/** The room's stand-in while nobody is at home, dots across. */
+const SMALL_ROOM = 640;
+
 export class Home {
   readonly drive: LabDrive;
   /** The way the car faces on the turntable, and the way it is being turned to. */
@@ -122,13 +125,15 @@ export class Home {
     this.shape = room.width / room.height;
     const { backdrop } = this.painted;
     if (room.chip && backdrop) {
+      this.room = room;
       const hand = (chip: ImageBitmap) => {
         // (Handed over once, and then the page lets go of it.)
         Object.assign(backdrop, { image: chip, flipY: false, needsUpdate: true, onUpdate: () => ((backdrop.onUpdate = null), chip.close()) });
       };
       hand(room.chip);
+      this.hand = hand;
       // (A phone may take the chip away from a page that lies behind another. Then it has to be handed over anew.)
-      renderer.domElement.addEventListener('webglcontextrestored', () => void room.again().then(hand));
+      renderer.domElement.addEventListener('webglcontextrestored', () => void room.again(this.away ? SMALL_ROOM : undefined).then(hand));
     }
     this.eye.aspect = this.shape;
     this.eye.updateProjectionMatrix();
@@ -194,6 +199,40 @@ export class Home {
     });
     for (const light of scene.children) if (light instanceof THREE.Light) this.lamps.push({ light, full: light.intensity });
     this.bringMoving();
+  }
+
+  /** The room, if it can be had again; how it is handed to the chip; and whether the car is out. */
+  private room: RoomPicture | null = null;
+  private hand: ((chip: ImageBitmap) => void) | null = null;
+  private away = false;
+  /**
+   * The car is out on the road. The room is a third of all that the graphics chip holds then, and nobody sees it: a small
+   * one takes its place, which is there at once should it be needed.
+   */
+  async rest(): Promise<void> {
+    this.away = true;
+    const small = await this.room?.again(SMALL_ROOM);
+    if (!small) return;
+    if (!this.away) return small.close();
+    this.painted.backdrop!.dispose();
+    this.hand!(small);
+    this.rested = true;
+  }
+  private rested = false;
+  /** It is on its way home: the room is wanted as it was. */
+  async wake(): Promise<void> {
+    this.away = false;
+    if (!this.rested) return;
+    const whole = await this.room!.again();
+    if (this.away) return whole.close();
+    this.rested = false;
+    this.painted.backdrop!.dispose();
+    this.hand!(whole);
+  }
+
+  /** What has its picture in use as long as the page is open: the door's and the turntable's. */
+  get inUse(): Iterable<string> {
+    return this.moving.keys();
   }
 
   /** What moves (dressing.ts has the rest): those whose pictures are there. Asked again once the last of them have come. */

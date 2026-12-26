@@ -261,11 +261,14 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
   };
 
   // ---- Changing places in the dark.
-  let fade: { t: number; way: 1 | -1; then: () => void } | null = null;
+  let fade: { t: number; way: 1 | -1; then: () => void; waits: boolean } | null = null;
   const FADE = OLD_TOWN ? 0.22 : 0.13;
-  const through = (then: () => void) => {
+  const through = (then: () => void, until?: Promise<unknown>) => {
     // (Asked for while the last one is still getting light again, it gets dark again from there.)
-    if (!fade || fade.way < 0) fade = { t: fade?.t ?? 0, way: 1, then };
+    if (fade && fade.way > 0) return;
+    const dark = (fade = { t: fade?.t ?? 0, way: 1, then, waits: !!until });
+    // (It stays dark until what is seen next is there, but never for long.)
+    if (until) void Promise.race([until.catch(() => {}), new Promise((done) => setTimeout(done, 2000))]).then(() => (dark.waits = false));
   };
 
   const openRoad = async (): Promise<Road | null> => {
@@ -408,7 +411,8 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
       home.arrive();
       paint(true);
       home.look('leave', ui.free(), true);
-    });
+      void art.bringBack().then(() => mode !== 'road' && shopIsThere());
+    }, home.wake());
   /** It has come home and stands still: what it earned is counted out. */
   /** One, two and three. */
   const listed = (words: string[]) => (words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words.at(-1)}` : words[0]);
@@ -745,7 +749,8 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
   const lantern = () => art.decor.has('lantern') && ui.setIcon('room', art.decor.get('lantern')!);
   lantern();
   // The shop's own pictures are here now: whatever is open is shown again, with them.
-  void art.rest?.then(() => ((shopThere = true), home.bringMoving(), lantern(), wear(), mode !== 'road' && paint()));
+  const shopIsThere = () => ((shopThere = true), home.bringMoving(), lantern(), wear(), mode !== 'road' && paint());
+  void art.rest?.then(shopIsThere);
 
   // ---- Thumbs on the picture: turn the car, slide the page along the wall, tap a thing to go to it.
   let thumb: { id: number; x: number; y: number; from: number; far: number; car: boolean } | null = null;
@@ -961,6 +966,9 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
           way.enter(driven(), save.job, late(), x - (DOOR.left + DOOR.right) / 2, speed, steer);
           paint();
           ui.hush();
+          // (What only the garage shows, a hundred megabytes and more, is let go meanwhile. What hangs there and is worn stays.)
+          if (shopThere) art.letGo(new Set<string>([...Object.values(save.hung), mine().wears.wheel, ...home.inUse])), (shopThere = false);
+          void home.rest();
         });
       } else if (home.gone && !fade && road) {
         const { x, speed, steer } = home.drive;
@@ -988,7 +996,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     }
     if (fade) {
       fade.t += (dt / FADE) * fade.way;
-      if (fade.way === 1 && fade.t >= 1) {
+      if (fade.way === 1 && fade.t >= 1 && (!fade.waits || manual)) {
         fade.then();
         fade.way = -1;
         fade.t = 1;

@@ -1,7 +1,8 @@
 import { bottle } from './drawn';
 import { DECOR_SHEETS, type DecorName, type KindName } from './goods';
 import { PICTURE } from './place';
-import { READY, readyFile, readyPicture, type CutBefore } from '../look/readyArt';
+import { aMoment } from '../steps';
+import { READY, readyFile, type CutBefore } from '../look/readyArt';
 import { helped } from '../valley/helper';
 import { blank, piecesOf, small, WAYS, type Cut, type ICONS, type SheetName } from './sheets';
 
@@ -28,8 +29,8 @@ export interface RoomPicture {
   readonly chip: ImageBitmap | null;
   /** All of it, drawn so large at that place. Not after `chip` has been closed. */
   onto(g: CanvasRenderingContext2D, x: number, y: number, wide: number, high: number): void;
-  /** The same as `chip` once more: for a graphics chip that has lost it. */
-  again(): Promise<ImageBitmap>;
+  /** The same as `chip` once more, for a graphics chip that has it no longer: whole, or only so many dots wide. */
+  again(wide?: number): Promise<ImageBitmap>;
 }
 export interface Art {
   /** The room as painted, or null: then the stand-in is drawn. */
@@ -41,6 +42,12 @@ export interface Art {
   /** The names of all there will be, once `rest` is there: what is not wanted at once comes after the garage has been seen. */
   known: ReadonlySet<DecorName>;
   rest: Promise<void> | null;
+  /**
+   * The shop's pictures are 85 MB once they are unpacked, more than all the valley's together, and out on the road nobody
+   * sees one. Let go of all but these; and bring them all back, from the files as they came (which are small, and kept).
+   */
+  letGo(but: ReadonlySet<string>): void;
+  bringBack(): Promise<void>;
   /** For the page itself (ui.ts, skin.ts): empty until they are drawn, and then used in place of what is made in code. */
   icons: Map<IconName, HTMLCanvasElement>;
   frames: Map<string, HTMLCanvasElement>;
@@ -102,15 +109,21 @@ const before = (slot: SheetName): CutBefore | null => {
   // (The things of the shop may have been given other names since.)
   return cut && cut.names.join() === WAYS[slot].names.join() ? cut : null;
 };
+/** The files as they came, for whoever wants a sheet again (`bringBack`). */
+const files = new Map<string, Blob>();
 async function cutBefore({ file, says, pieces }: CutBefore, at: string, priority?: RequestPriority): Promise<Cut> {
   if (!pieces.length) return { says, pieces: [] };
-  const all = await readyPicture(file, at, priority);
-  const cut = pieces.map(([name, x, y, wide, high]): [string, HTMLCanvasElement] => {
+  const packed = files.get(file) ?? (await readyFile(file, at, priority));
+  files.set(file, packed);
+  const all = await createImageBitmap(packed);
+  const cut: Cut['pieces'] = [];
+  for (const [name, x, y, wide, high] of pieces) {
     const out = blank(wide, high);
     // (Many are read back when they are put into the picture: dressing.ts.)
     out.getContext('2d', { willReadFrequently: true })!.drawImage(all, x, y, wide, high, 0, 0, wide, high);
-    return [name, out];
-  });
+    cut.push([name, out]);
+    await aMoment();
+  }
   all.close();
   return { says, pieces: cut };
 }
@@ -121,7 +134,7 @@ export const roomOn = (canvas: HTMLCanvasElement): RoomPicture => ({
   canvas,
   chip: null,
   onto: (g, x, y, wide, high) => g.drawImage(canvas, x, y, wide, high),
-  again: () => createImageBitmap(canvas, FOR_CHIP),
+  again: (wide) => createImageBitmap(canvas, wide ? { ...FOR_CHIP, resizeWidth: wide } : FOR_CHIP),
 });
 const FOR_CHIP: ImageBitmapOptions = { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
 /**
@@ -133,7 +146,7 @@ async function roomPainted(at: string, canvas: boolean): Promise<RoomPicture | n
   if (READY && !canvas)
     try {
       const file = await readyFile(READY.room, at);
-      const again = () => createImageBitmap(file, FOR_CHIP);
+      const again = (wide?: number) => createImageBitmap(file, wide ? { ...FOR_CHIP, resizeWidth: wide } : FOR_CHIP);
       const chip = await again();
       const { width, height } = chip;
       const shape = PICTURE.width / PICTURE.height;
@@ -187,6 +200,7 @@ export async function loadArt(given: Partial<Record<Slot, HTMLCanvasElement>> = 
   const known = new Set<DecorName>();
   const shop: Array<{ slot: SheetName; into: Map<string, HTMLCanvasElement> }> = [...(['wheels', 'wheels_2'] as const).map((slot) => ({ slot, into: wheels })), ...DECOR_SHEETS.map((slot) => ({ slot, into: decor }))];
   const later: typeof shop = [];
+  const gone = new Set<SheetName>();
   const first: typeof shop = [];
   for (const one of shop) {
     const names = (!given[one.slot] && before(one.slot)?.pieces.map(([name]) => name)) || null;
@@ -196,7 +210,8 @@ export async function loadArt(given: Partial<Record<Slot, HTMLCanvasElement>> = 
   const bring = ({ slot, into }: (typeof shop)[number], priority?: RequestPriority) =>
     cut(slot, priority).then((pieces) => {
       for (const [name, piece] of pieces) {
-        into.set(name, piece);
+        // (One that was never let go of stays the one it was: it may be on a wall.)
+        if (!into.has(name)) into.set(name, piece);
         if (into === decor) known.add(name as DecorName);
       }
     });
@@ -225,6 +240,17 @@ export async function loadArt(given: Partial<Record<Slot, HTMLCanvasElement>> = 
     parts: new Map(parts).set('nitro', nitro[0]?.[1] ?? small(bottle())),
     decor,
     known,
+    letGo(but) {
+      for (const { slot, into } of shop) {
+        // (Only what can be had again without cutting a sheet up.)
+        if (given[slot] || !before(slot)) continue;
+        for (const [name] of before(slot)!.pieces) if (!but.has(name) && into.delete(name)) gone.add(slot);
+      }
+    },
+    async bringBack() {
+      const all = shop.filter(({ slot }) => gone.delete(slot));
+      await Promise.all(all.map((one) => bring(one, 'low')));
+    },
     rest: later.length ? Promise.all(later.map((one) => bring(one, 'low'))).then(() => {}) : null,
     says,
   };
