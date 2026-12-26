@@ -89,4 +89,4 @@ After a road, a bend or a fence of one of the eight has moved, or the car drives
 
 The bench's sliding drivers are in `src/bench/courses.ts`.
 
-**What it costs.** The steps that lay it all out while the garage is used are 7 ms at the longest here, 26 in all. In the picture, the lanterns are at most three calls more and the ghost three. The heaviest place found on a run was the cloud road with the ghost ahead: 184 calls and 315,000 triangles.
+**What it costs.** Laying the eight roads out while the garage is used takes 25 steps, by themselves 7 ms at the longest and 26 in all. In the whole game `scripts/runs/way.js` gave 29 ms for the longest step of everything here, on a machine with five others at work, as long as the car's own. In the picture, the lanterns are at most three calls more and the ghost three. The heaviest place found on a run was the cloud road with the ghost ahead: 184 calls and 315,000 triangles.
