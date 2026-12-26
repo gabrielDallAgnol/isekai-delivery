@@ -183,7 +183,9 @@ export const greens = {
     geo.setIndex([0, 1, 2, 0, 2, 3]);
     const all = new THREE.InstancedInterleavedBuffer(new Float32Array(MOST * EACH), EACH).setUsage(THREE.DynamicDrawUsage);
     ['greenAt', 'greenHow', 'greenWay'].forEach((name, k) => geo.setAttribute(name, new THREE.InterleavedBufferAttribute(all, 4, k * 4)));
-    geo.instanceCount = 0;
+    // (Never none at all: it is drawn once behind the garage, and what draws nothing is not made ready by that.)
+    geo.instanceCount = 1;
+    let many = 0;
     const mesh = new THREE.Mesh(geo, greenMaterial(marks));
     mesh.name = 'Greens';
     mesh.frustumCulled = false;
@@ -225,14 +227,15 @@ export const greens = {
         list.set(boughs, n);
         n += boughs.length;
       }
-      geo.instanceCount = n / EACH;
+      many = n / EACH;
+      geo.instanceCount = Math.max(1, many);
       mesh.visible = n > 0;
       all.clearUpdateRanges();
       all.addUpdateRange(0, n);
       all.needsUpdate = true;
     };
     changed = true;
-    return { mesh, update, many: () => geo.instanceCount };
+    return { mesh, update, many: () => many };
   },
 };
 
