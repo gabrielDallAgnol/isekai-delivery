@@ -56,7 +56,9 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
   document.title = 'Isekai Delivery: the garage';
   document.body.style.cssText = 'margin:0;overflow:hidden;background:#000;touch-action:none;user-select:none;-webkit-user-select:none';
   const light = isLight(asks);
-  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+  // (The last picture is kept only for a run from a command, which reads it back. Keeping it costs a phone one more copy of
+  // the whole page in every frame, and the memory for it.)
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: asks.has('keep') || navigator.webdriver || /Headless/.test(navigator.userAgent), powerPreference: 'high-performance' });
   developPicture(renderer);
   /** Drawn finer at home, where the picture stands still and is looked at closely, than on the road. */
   const fineness = (atHome: boolean) => renderer.setPixelRatio(Math.min(devicePixelRatio || 1, light && !atHome ? 1.5 : 2));
@@ -146,7 +148,9 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
 
   // ---- The page's small picture of the car itself, as it now is.
   let taken = '';
+  let lit = false;
   const snap = () => {
+    if (!lit) return;
     const now = JSON.stringify([mine().wears, mine().stance]);
     if (taken === now) return;
     taken = now;
@@ -1026,6 +1030,8 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     setTimeout(() => void way.open(), asks.has('late') ? 1e9 : 100);
   }
   requestAnimationFrame(tick);
+  // (The car's own picture on the bar is taken once the garage has been seen.)
+  setTimeout(() => void studio.ready(car.group).finally(() => (lit = true)), 60);
 
   (window as unknown as Record<string, unknown>).__LAB__ = {
     /** For `npm run play`: ready, step(seconds), and time only when stepped once `manual` is set. */

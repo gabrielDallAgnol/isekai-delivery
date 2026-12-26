@@ -109,8 +109,46 @@ function readyArt(): string {
   return list ? JSON.stringify(list) : '';
 }
 
+/**
+ * What the garage cannot be shown without is asked for by the page itself, before any script has run: the garage's code and
+ * all that it asks for in its turn, and the pictures that are seen first. Otherwise each is only heard of from the one before
+ * it, and on a phone's network every such step is a tenth of a second and more in which nothing comes.
+ */
+const FIRST = ['src/labs/garageLab.ts', 'src/car/maker/made.ts', 'src/car/maker/coupe.ts', 'src/car/roadCar.ts'];
+function askedForAtOnce(): Plugin {
+  let base = '/';
+  return {
+    name: 'asked-for-at-once',
+    apply: 'build',
+    configResolved: (config) => void (base = config.base),
+    transformIndexHtml: {
+      order: 'post',
+      handler(html, { bundle }) {
+        const code = new Set<string>();
+        const take = (file: string) => {
+          const chunk = bundle?.[file];
+          if (chunk?.type !== 'chunk' || chunk.isEntry || code.has(file)) return;
+          code.add(file);
+          chunk.imports.forEach(take);
+        };
+        const all = Object.values(bundle ?? {});
+        for (const first of FIRST) {
+          const chunk = all.find((each) => each.type === 'chunk' && each.moduleIds.some((id) => id.endsWith(first)));
+          if (!chunk) throw new Error(`${first} is in no file of the build any more: see askedForAtOnce in vite.config.ts`);
+          take(chunk.fileName);
+        }
+        const list = readyList() as { room: string; sheets: Record<string, { file: string }> } | null;
+        const pictures = list ? [list.sheets.frames.file, list.sheets.icons.file, list.room, list.sheets.parts.file].map((file) => `art/ready/${file}`) : [];
+        // (Only for the garage: a lab named in the address has no use for them.)
+        const script = `if(!/[?&#](town|pass|house|people|valley|bench|flat)\\b/.test(location.search+location.hash)){const ask=(rel,href,as)=>{const l=document.createElement('link');l.rel=rel;l.href=${JSON.stringify(base)}+href;l.crossOrigin='';if(as)l.as=as;document.head.append(l)};for(const f of ${JSON.stringify([...code])})ask('modulepreload',f);for(const f of ${JSON.stringify(pictures)})ask('preload',f,'fetch')}`;
+        return { html, tags: [{ tag: 'script', children: script, injectTo: 'head-prepend' }] };
+      },
+    },
+  };
+}
+
 export default defineConfig(({ command }) => ({
-  plugins: [art()],
+  plugins: [art(), askedForAtOnce()],
   define: {
     // (Which of the garage's pictures there are: src/garage/art.ts.)
     'import.meta.env.VITE_GARAGE_ART': JSON.stringify(fs.readdirSync(path.resolve(__dirname, 'public/art/garage')).join(' ')),

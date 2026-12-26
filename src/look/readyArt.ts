@@ -29,9 +29,10 @@ export interface CutBefore {
 }
 export const READY: Ready | null = import.meta.env.VITE_READY_ART ? (JSON.parse(import.meta.env.VITE_READY_ART) as Ready) : null;
 
-/** One of them, as a picture. (`at`: where the page's files are.) */
-export async function readyPicture(file: string, at: string): Promise<ImageBitmap> {
-  const res = await fetch(`${at}art/ready/${file}`);
+/** One of them, as a picture. `at` is where the page's files are; `priority` is low for what nobody is waiting for yet. */
+export const readyPicture = async (file: string, at: string, priority?: RequestPriority): Promise<ImageBitmap> => createImageBitmap(await readyFile(file, at, priority));
+export async function readyFile(file: string, at: string, priority: RequestPriority = 'auto'): Promise<Blob> {
+  const res = await fetch(`${at}art/ready/${file}`, { priority });
   if (!res.ok) throw new Error(`${file}: ${res.status}`);
-  return createImageBitmap(await res.blob());
+  return res.blob();
 }

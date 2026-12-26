@@ -117,6 +117,16 @@ export class Home {
     this.painted.fit = { ...GARAGE_FIT };
     this.painted.setPicture({ slot: 'scene', canvas: room, aspect: room.width / room.height, from: 'file', trouble: '' }, DOOR);
     this.shape = room.width / room.height;
+    const { backdrop } = this.painted;
+    if (art.roomForChip && backdrop) {
+      const chip = art.roomForChip;
+      Object.assign(backdrop, { image: chip, flipY: false });
+      // (Handed over once. A chip that has lost it is given it from the canvas.)
+      backdrop.onUpdate = () => {
+        Object.assign(backdrop, { image: room, flipY: true, onUpdate: null });
+        chip.close();
+      };
+    }
     this.eye.aspect = this.shape;
     this.eye.updateProjectionMatrix();
     const { scene } = this.painted;

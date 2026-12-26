@@ -285,24 +285,25 @@ function lineRound(plain: HTMLCanvasElement, outward: number, inward: number): H
   const { data } = plain.getContext('2d')!.getImageData(0, 0, w, h);
   const solid = new Uint8Array(w * h);
   for (let p = 0; p < w * h; p++) solid[p] = data[p * 4 + 3];
-  // What is outside: all that is joined to the first corner. (The patch has room all round the drawing.)
+  // What is outside: all that is joined to the first corner. (The patch has room all round the drawing.) A dot is put on
+  // the row once at most, so the row is never longer than the patch.
   const out = new Uint8Array(w * h);
-  const queue = [0];
+  const row = new Int32Array(w * h);
+  let left = 1;
   out[0] = 1;
   const edge: number[] = [];
-  while (queue.length) {
-    const p = queue.pop()!;
+  const last = w * (h - 1);
+  while (left) {
+    const p = row[--left];
     const x = p % w;
     let on = false;
-    const go = (q: number) => {
-      if (out[q]) return;
+    for (let k = 0; k < 4; k++) {
+      if (k === 0 ? x === 0 : k === 1 ? x === w - 1 : k === 2 ? p < w : p >= last) continue;
+      const q = k === 0 ? p - 1 : k === 1 ? p + 1 : k === 2 ? p - w : p + w;
+      if (out[q]) continue;
       if (solid[q] > 110) on = true;
-      else (out[q] = 1), queue.push(q);
-    };
-    if (x > 0) go(p - 1);
-    if (x < w - 1) go(p + 1);
-    if (p >= w) go(p - w);
-    if (p < w * (h - 1)) go(p + w);
+      else (out[q] = 1), (row[left++] = q);
+    }
     if (on) edge.push(p);
   }
   // The pen goes along the edge: each dot is as dark as the nearest bit of the edge makes it.
@@ -313,7 +314,7 @@ function lineRound(plain: HTMLCanvasElement, outward: number, inward: number): H
     for (let y = Math.max(0, ey - far); y <= Math.min(h - 1, ey + far); y++) {
       for (let x = Math.max(0, ex - far); x <= Math.min(w - 1, ex + far); x++) {
         const p = y * w + x;
-        const much = Math.min(1, (out[p] ? outward : inward) + 0.5 - Math.hypot(x - ex, y - ey)) * 235;
+        const much = Math.min(1, (out[p] ? outward : inward) + 0.5 - Math.sqrt((x - ex) * (x - ex) + (y - ey) * (y - ey))) * 235;
         if (much > ink[p]) ink[p] = much;
       }
     }
@@ -321,13 +322,18 @@ function lineRound(plain: HTMLCanvasElement, outward: number, inward: number): H
   const made = canvasOf(w, h);
   const g = made.getContext('2d')!;
   const image = g.createImageData(w, h);
+  const { data: line } = image;
   // (Drawn a little softly: the steps of the cut edge would show in it.)
   for (let y = 1; y < h - 1; y++) {
     for (let x = 1; x < w - 1; x++) {
       const p = y * w + x;
       const cross = ink[p - 1] + ink[p + 1] + ink[p - w] + ink[p + w];
       const all = ink[p] * 4 + cross * 2 + ink[p - w - 1] + ink[p - w + 1] + ink[p + w - 1] + ink[p + w + 1];
-      if (all) image.data.set([0x23, 0x1a, 0x16, Math.min(235, (all / 16) * 1.25)], p * 4);
+      if (!all) continue;
+      line[p * 4] = 0x23;
+      line[p * 4 + 1] = 0x1a;
+      line[p * 4 + 2] = 0x16;
+      line[p * 4 + 3] = Math.min(235, (all / 16) * 1.25);
     }
   }
   g.putImageData(image, 0, 0);

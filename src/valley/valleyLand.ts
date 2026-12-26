@@ -368,7 +368,8 @@ export async function loadValleyLand(base: string, pace = new Pace()): Promise<V
   return sent ? paced(pace, ValleyLand.sent(sent)) : readLand(base, pace);
 }
 export async function readLand(base: string, pace = new Pace()): Promise<ValleyLand> {
-  const res = await fetch(`${base}land/valley.json`);
+  // (It gives way on the network to what the garage is waiting for.)
+  const res = await fetch(`${base}land/valley.json`, { priority: 'low' });
   if (!res.ok) throw new Error('the land of the valley (land/valley.json) did not arrive');
   const written = await res.text();
   pace.who = 'land';
