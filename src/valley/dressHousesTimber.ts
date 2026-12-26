@@ -93,7 +93,7 @@ class Faces {
   private dark(y: number): number {
     if (!this.wall) return 1;
     const up = Math.min(1, Math.max(0, (y - this.wall[0]) / (this.wall[1] - this.wall[0] || 1)));
-    return up > 0.45 ? 1 - 0.27 * ((up - 0.45) / 0.55) ** 1.2 : 0.8 + 0.2 * (up / 0.45);
+    return up > 0.45 ? 1 - 0.2 * ((up - 0.45) / 0.55) ** 1.2 : 0.8 + 0.2 * (up / 0.45);
   }
   /**
    * A piece from x0 to x1 and y0 to y1 that stands `out` from the wall (or from `from`): its front, and those of its

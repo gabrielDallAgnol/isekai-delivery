@@ -201,13 +201,13 @@ const AGES: Age[] = (() => {
   const posts: Age['posts'] = [2 * PX, 0.1 * PX, 0.36];
   const row = (name: RowName, how: Omit<Age, 'x' | 'y' | 'w' | 'h'>, from = 0, to = 12): Age => ({ x: from * 2 * PX, y: ROWS[name].y, w: (to - from) * 2 * PX, h: ROWS[name].h, ...how });
   return [
-    row('shop', { wash: 0.6, eave: [0.55, 0.45], soil: [0.2, 0.5], posts }),
-    row('plain', { wash: 0.75, eave: [0.55, 0.45], soil: [0.24, 0.55], posts }),
+    row('shop', { wash: 0.6, eave: [0.55, 0.36], soil: [0.2, 0.5], posts }),
+    row('plain', { wash: 0.75, eave: [0.55, 0.36], soil: [0.24, 0.55], posts }),
     row('store', { wash: 0.62, eave: [0.34, 0.5], soil: [0.2, 0.3] }),
-    row('nagaya', { wash: 0.75, eave: [0.45, 0.52], soil: [0.24, 0.55] }),
-    row('lattice', { wash: 0.85, eave: [0.62, 0.48], soil: [0.12, 0.2], posts }),
+    row('nagaya', { wash: 0.75, eave: [0.45, 0.4], soil: [0.24, 0.55] }),
+    row('lattice', { wash: 0.85, eave: [0.62, 0.38], soil: [0.12, 0.2], posts }),
     row('paper', { wash: 0.45, eave: [0.6, 0.52], posts }),
-    row('boards', { wash: 0.9, eave: [0.45, 0.4], soil: [0.3, 0.55], posts }, 0, 9),
+    row('boards', { wash: 0.9, eave: [0.45, 0.3], soil: [0.3, 0.45], posts }, 0, 9),
     row('boards', { wash: 0.75 }, 9, 12),
     row('plasterWall', { wash: 0.85, eave: [0.4, 0.52], soil: [0.34, 0.6] }),
     row('templeWall', { wash: 0.8, eave: [0.4, 0.5], soil: [0.34, 0.55] }),
@@ -833,7 +833,7 @@ function* draw(g: G, kit: WallKit, straw: HTMLCanvasElement): Steps<Lit[]> {
       if (i % 4 === 1) {
         bay('door', 0, i, y + h * 0.16, h * 0.84, 1, 0.26, 1);
         fade(i * BAY, y + h * 0.16, BAY, h * 0.84, 'rgba(40,22,20,.2)', 'rgba(150,90,50,.12)');
-        deepen(i * BAY + post / 2, y + h * 0.16, BAY - post, h * 0.84, 0.42, 8);
+        deepen(i * BAY + post / 2, y + h * 0.16, BAY - post, h * 0.84, 0.32, 8);
         timber(i * BAY, y + h * 0.125, BAY, 5, '#74604f');
       } else if (i % 4 === 3) {
         const x0 = i * BAY + BAY * 0.25;
