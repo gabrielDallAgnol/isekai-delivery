@@ -12,6 +12,8 @@ type Placed = Array<[x: number, z: number, size: number]>;
 export const RED_GARDENS: Array<[x: number, z: number, radius: number]> = [
   [60, 266, 58],
   [22, 172, 48],
+  // The one at the end of Miso Street.
+  [-108, -509, 14],
 ];
 
 const FIRST_BEND: Placed = [[25, 298, 1.15], [41, 293, 1.4], [58, 283, 1.3], [77, 262, 1.5], [83, 247, 1.35], [93, 256, 1.55], [72, 276, 1.2], [88, 271, 1.3], [79, 233, 1.1], [101, 243, 1.25]];
@@ -29,9 +31,21 @@ const FREE: Array<[from: number, to: number]> = [[-372, -298], [-140, -82], [-30
 const riverside: Placed = [];
 for (let x = -462, i = 0; x < 548; x += 23 + 3 * Math.sin(i * 2.4), i++) if (!FREE.some(([a, b]) => x > a && x < b)) riverside.push([Math.round(x * 10) / 10, -357.5 - 2 * Math.abs(Math.sin(i * 1.7)), 1 + 0.12 * Math.sin(i * 3.1)]);
 
+/**
+ * At the south ends of the side streets of Long Street, across the great ring, where they ended on a fence and a field:
+ * one large tree in the line of each. The street's two rows frame it from Long Street on, and no two that are next to
+ * each other are alike. (Comb Street has the mouth of a short cut there, and the castle at its other end.)
+ */
+const AT_THE_ENDS = {
+  pine: [[-325, -506.5, 1.9], [765, -529, 1.8]] as Placed,
+  cherry: [[-215, -510.5, 1.9], [325, -487, 1.9], [655, -517.5, 1.8]] as Placed,
+  maple: [[-108, -509, 1.9]] as Placed,
+  willow: [[108, -491, 1.9], [545, -512, 1.8]] as Placed,
+};
+
 export const SHORE_TREES: Record<'cherry' | 'maple' | 'pine' | 'willow', Placed> = {
-  maple: [...FIRST_BEND, ...AT_THE_SHRINE],
-  willow: [...AT_THE_BRIDGE, ...riverside.filter((_, i) => i % 2 === 0)],
-  cherry: riverside.filter((_, i) => i % 2 === 1),
-  pine: [],
+  maple: [...FIRST_BEND, ...AT_THE_SHRINE, ...AT_THE_ENDS.maple],
+  willow: [...AT_THE_BRIDGE, ...riverside.filter((_, i) => i % 2 === 0), ...AT_THE_ENDS.willow],
+  cherry: [...riverside.filter((_, i) => i % 2 === 1), ...AT_THE_ENDS.cherry],
+  pine: AT_THE_ENDS.pine,
 };

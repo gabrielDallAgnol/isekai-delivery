@@ -5,7 +5,7 @@ import type { ValleyAsks, ValleyEye, ValleyPart } from './part';
 
 /**
  * Steam: what the hot springs are known by. It climbs from the gutters and the bath roofs of Steam Street, from the steaming
- * field, and, a wisp of it, from the lava caves.
+ * field, from under the trough over the white mountain road, and, a wisp of it, from the lava caves.
  *
  * Each cloud is one upright card that turns to the eye, and the drifting is painted on it by its shader. So all the steam
  * there is, is one thing to draw of two triangles a cloud, and nothing is worked out for it from frame to frame. What costs a
@@ -29,6 +29,8 @@ const CLOUDS: Cloud[] = [
   [-860, -1190, 5.7, 3.4, 4, 150, 0.5], [-960, -1150, 5.7, 3.4, 4, 150, 0.5], [-1040, -1150, 5.7, 3.4, 4, 150, 0.5],
   // The steaming field: the spring, the troughs, and where all of it falls into the pool.
   [-948, -1129, 2.4, 11, 17, 460, 0.85], [-938, -1127, 1.4, 9, 11, 300, 0.7], [-928.5, -1129, 0.4, 11, 13, 420, 0.85],
+  // The two basins under the leaks of the trough over the white mountain road (waterBridge in landmarksReached.ts), behind its trestles and clear of the road.
+  [-1310.9, -968, 0.6, 5, 9, 260, 0.7], [-1289.1, -956, 0.6, 5, 9, 260, 0.7],
   // The caves in the lava, the mouth toward the road: a wisp, and all there is to find them by.
   [-2579.5, -1778, 4.2, 4.6, 9, 330, 0.65],
 ];

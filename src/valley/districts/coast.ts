@@ -8,6 +8,7 @@ import { hang, layRow, layWayside, reach, type Piece, type RowStreet } from '../
 import { fishRack, UNDYED } from '../dressStreetThings';
 import { eaveSquid, lampOnCane, netRack, oars, saltPile, SQUID_LINES, squidRack, tubs } from './coastThings';
 import type { District } from './district';
+import { layHarvest } from './hills';
 
 /**
  * The coast: grey boards, white salt, cloth the colour of persimmons. Laid out for driving first:
@@ -141,5 +142,6 @@ export const coast: District = {
     yield;
     yield* layCove(ground);
     yield* layRing(ground);
+    yield* layHarvest(ground);
   },
 };

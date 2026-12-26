@@ -79,7 +79,7 @@ function wheel(k: Kit, x: number, far: boolean): void {
 }
 
 /** A trough of planks that carries water from a to b along z or x, its floor at y. */
-function trough(k: Kit, a: Point, b: Point): void {
+export function trough(k: Kit, a: Point, b: Point): void {
   const [dx, dz] = [Math.abs(b[0] - a[0]) > 0.1 ? 1 : 0, Math.abs(b[2] - a[2]) > 0.1 ? 1 : 0];
   k.beam(C.timberPale, a, b, 1.15, 0.14);
   for (const s of [0.55, -0.55]) k.beam(C.timber, [a[0] + dz * s, a[1] + 0.3, a[2] + dx * s], [b[0] + dz * s, b[1] + 0.3, b[2] + dx * s], 0.13, 0.62);
