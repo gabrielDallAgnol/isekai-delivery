@@ -40,6 +40,14 @@ const mine = (x: number, z: number) => farFrom(GROUND, x, z) === 0;
 const STEPS: Array<[name: string, z: number]> = [['Spear Street', -830], ['Bow Street', -1080], ['Saddle Street', -1330]];
 const inStep = (x: number, z: number) => STEPS.some(([, at]) => Math.abs(x + 480) < 19 && z < at + 9 && z > at - 51);
 
+/**
+ * The corners the letter is delivered round, sideways (jobsList.ts): where its four streets cross. Nothing stands at the
+ * wayside this near to them, metres: a cone of sand at the inside of one ended the slide of whoever cut it a little.
+ */
+const LETTER: Array<[x: number, z: number]> = [[-434, -872], [-403, -1123], [-537, -1080], [-535, -1332]];
+const NEAR = 16;
+const atCorner = (x: number, z: number) => LETTER.some(([cx, cz]) => Math.hypot(x - cx, z - cz) < NEAR);
+
 // ---- The gates.
 
 /** A gate's place is four metres wide, its door in the middle: what stands there stands at its posts. */
@@ -52,7 +60,8 @@ type Front = Parameters<Told[1]>[0];
 /** Whether nothing stands before a gate: the two that have a real one built round them (landmarksSamurai.ts) are dressed with that one, below, and at the thrown corners there is straw between the gates and the car has to have the rest. */
 function bare(f: Front): boolean {
   if (f.lot.eave > 4) return true;
-  if (!inStep((f.lot.x[0] + f.lot.x[1]) / 2, (f.lot.z[0] + f.lot.z[1]) / 2)) return false;
+  const [x, z] = [(f.lot.x[0] + f.lot.x[1]) / 2, (f.lot.z[0] + f.lot.z[1]) / 2];
+  if (!inStep(x, z) && !atCorner(x, z)) return false;
   lamps(f, 2, 1.15);
   return true;
 }
@@ -76,7 +85,7 @@ const atGate = (ground: StreetGround, way: OnWay, wx: number, wz: number, near =
 function atWall(ground: StreetGround, road: ValleyRoad, way: OnWay, side: number, things: Stood[], deep: number): boolean {
   const [wx, wz] = [-way.dz * side, way.dx * side];
   const wall = ground.front(way.x, way.z, wx, wz);
-  if (!wall || atGate(ground, way, wx, wz) || ground.meets(road, way.x, way.z, 6)) return false;
+  if (!wall || atCorner(way.x, way.z) || atGate(ground, way, wx, wz) || ground.meets(road, way.x, way.z, 6)) return false;
   // (As far out as the wall lets it.)
   for (let off = wall.far - deep; off >= innerOf(road.width) + deep; off -= 0.12) {
     const [x, z] = [way.x + wx * off, way.z + wz * off];
