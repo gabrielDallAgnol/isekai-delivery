@@ -153,7 +153,7 @@ const DRAWN = /* glsl */ `{
   float cPlain = 1.0 - tgGlass;
 
   // (Her own colour is never lost in the shade: she is the strongest thing in the picture.)
-  outgoingLight += diffuseColor.rgb * tgPaint * (1.0 - carSun) * mix(0.10, 0.20, uGolden) * (1.0 - uNight);
+  outgoingLight += diffuseColor.rgb * tgPaint * (1.0 - carSun) * mix(0.08, 0.13, uGolden) * (1.0 - uNight);
   // ---- The form: two washes, warm and cool, lighter above and deeper below.
   outgoingLight *= mix(vec3(1.0), carTone(cLit) * mix(0.70, 1.10, smoothstep(-0.25, 0.9, cNw.y)), cPlain);
   // Low down the light is lost under her, and what comes is the road's: dust and warm shade.

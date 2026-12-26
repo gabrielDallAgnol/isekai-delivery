@@ -40,7 +40,7 @@ export interface LiesThere {
 const BACK = 1.28;
 const ASIDE = 0.74;
 /** Puffs a second from each wheel in a full slide, and how far the tyres must be past their grip for any. */
-const RATE = 20;
+const RATE = 26;
 const FROM = 0.12;
 /** What is kept for each: where it is (3), how it is moving (3), its age, how long it lasts, how big it ends, a number of its own, what it is, its colour (3), and how high the ground was. */
 const KEPT = 15;
@@ -93,7 +93,7 @@ export function makeDust(most = 96): Dust {
         // The square stands where its puff is and faces the eye.
         vec4 mvPosition = modelViewMatrix * vec4(puff.xyz, 1.0);
         // (A puff the eye is about to pass through thins out, so the trail does not wall off the view from behind the car.)
-        vWhere.w = smoothstep(1.2, 4.5, -mvPosition.z);
+        vWhere.w = smoothstep(0.9, 3.4, -mvPosition.z);
         mvPosition.xy += at;
         vWhere.xyz = puff.xyz + (vec4(at, 0.0, 0.0) * viewMatrix).xyz;
         // How high over the ground this bit of it is: there a puff has no edge, it lies on the road.
@@ -131,8 +131,8 @@ export function makeDust(most = 96): Dust {
           // The line round it, a soft one: its own colour, deeper.
           c *= 1.0 - 0.34 * smoothstep(rim - 0.13, rim - 0.08, far) * (1.0 - vLife.x);
           // It comes quickly and goes slowly, wearing through from its edge as it goes.
-          a *= min(1.0, vLife.x * 12.0) * pow(1.0 - vLife.x, 0.9) * 0.9 * vWhere.w;
-          a *= 1.0 - smoothstep(0.0, 0.35, vLife.x - 0.35) * smoothstep(0.25, 1.0, far / rim) * 0.7;
+          a *= min(1.0, vLife.x * 14.0) * (1.0 - smoothstep(0.35, 1.0, vLife.x)) * 0.94 * vWhere.w * (1.0 - 1.9 * vLife.z);
+          a *= 1.0 - smoothstep(0.45, 0.85, vLife.x) * smoothstep(0.25, 1.0, far / rim) * 0.7;
           a *= smoothstep(-0.02, 0.22, vLife.w);
         } else {
           bool leaf = vLife.z < 1.5;
@@ -193,16 +193,17 @@ export function makeDust(most = 96): Dust {
     kept[k + 1] = drive.y + (what === PUFF ? 0.12 + chance() * 0.14 : 0.06);
     kept[k + 2] = drive.z + cos * back + sin * side + (chance() - 0.5) * 0.3;
     // It is thrown along with the car a little way, and up, and then hangs.
-    const along = what === PUFF ? 0.16 : what === LEAF ? 0.45 + 0.2 * chance() : 0.35 + 0.45 * chance();
+    const along = what === PUFF ? 0.30 * hard + 0.12 : what === LEAF ? 0.45 + 0.2 * chance() : 0.35 + 0.45 * chance();
     const wild = what === PUFF ? 0.7 : 3.2;
     kept[k + 3] = vx * along + (chance() - 0.5) * wild;
     kept[k + 4] = what === PUFF ? (0.5 + chance() * 1.1) * (0.6 + 0.6 * hard) : (what === LEAF ? 1.4 : 1.8) + chance() * 2.4;
     kept[k + 5] = vz * along + (chance() - 0.5) * wild;
     kept[k + 6] = 0;
-    kept[k + 7] = what === PUFF ? (0.6 + 0.35 * hard + chance() * 0.45) * (1 + 0.5 * dust.thick) : what === LEAF ? 1.1 + chance() * 0.9 : 0.75;
-    kept[k + 8] = what === PUFF ? (0.75 + 0.75 * hard + chance() * chance() * (0.6 + 1.2 * hard)) * (1 + 0.75 * dust.thick) : what === LEAF ? 0.10 + chance() * 0.09 : 0.04 + chance() * chance() * 0.09;
+    kept[k + 7] = what === PUFF ? (0.55 + 0.5 * hard + chance() * 0.5) * (1 + 0.5 * dust.thick) : what === LEAF ? 1.1 + chance() * 0.9 : 0.75;
+    kept[k + 8] = what === PUFF ? (0.7 + 0.95 * hard + chance() * chance() * (0.5 + 1.5 * hard)) * (1 + 0.75 * dust.thick) : what === LEAF ? 0.11 + chance() * 0.10 : 0.04 + chance() * chance() * 0.09;
     kept[k + 9] = chance();
-    kept[k + 10] = what;
+    // (A puff that was hardly thrown is a thin one: that is told by the part of a whole number over PUFF.)
+    kept[k + 10] = what === PUFF ? 0.4 * (1 - hard) * (kicks > 0 ? 0.5 : 1) : what;
     mixed.copy(dust.colour);
     if (what === LEAF) mixed.copy(LEAVES[seasonNow.toArray().indexOf(Math.max(...seasonNow.toArray()))][chance() < 0.5 ? 0 : 1]);
     else if (kicks > 0) mixed.lerp(SNOWY, Math.min(1, kicks));
@@ -234,7 +235,7 @@ export function makeDust(most = 96): Dust {
 
     if (wanted) {
       const hard = Math.min(1, (loose - FROM) / (0.7 - FROM));
-      owed += RATE * 2 * (1 + 0.9 * dust.thick) * Math.max(hard, 0.22 * quick) * dt;
+      owed += RATE * 2 * (1 + 0.9 * dust.thick) * Math.max(hard, 0.4 * quick) * dt;
       while (owed >= 1) {
         owed -= 1;
         const side = left ? ASIDE : -ASIDE;
@@ -244,7 +245,7 @@ export function makeDust(most = 96): Dust {
       }
     }
     if (leafy > 0.05) {
-      leaves += 16 * leafy * dt;
+      leaves += 22 * leafy * dt;
       for (; leaves >= 1; leaves -= 1) thrown(drive, LEAF, (chance() - 0.5) * 2 * ASIDE, 1, vx, vz, 0, on);
     }
     const lamps = Math.max(carLights.uBrake.value, 0.4 * airUniforms.uLamp.value);
@@ -272,7 +273,7 @@ export function makeDust(most = 96): Dust {
         kept[k + 5] *= slows;
       }
       // A stone that comes down hops once more, lower; a leaf stays where it falls.
-      if (what !== PUFF && kept[k + 1] < kept[k + 14] + 0.03) {
+      if (what > 0.5 && kept[k + 1] < kept[k + 14] + 0.03) {
         kept[k + 1] = kept[k + 14] + 0.03;
         kept[k + 4] = what === STONE ? Math.abs(kept[k + 4]) * 0.3 : 0;
         kept[k + 3] *= 0.5;
@@ -280,7 +281,7 @@ export function makeDust(most = 96): Dust {
       }
       const through = kept[k + 6] / kept[k + 7];
       // It grows fast at first and then slowly.
-      const across = what === PUFF ? kept[k + 8] * (0.25 + 0.75 * (1 - (1 - through) * (1 - through))) : kept[k + 8];
+      const across = what < 0.5 ? kept[k + 8] * (0.25 + 0.75 * (1 - (1 - through) * (1 - through))) : kept[k + 8];
       places.setXYZW(i, kept[k], kept[k + 1], kept[k + 2], across);
       lives.setXYZW(i, through, kept[k + 9], what, kept[k + 1] - kept[k + 14]);
       tints.setXYZ(i, kept[k + 11], kept[k + 12], kept[k + 13]);

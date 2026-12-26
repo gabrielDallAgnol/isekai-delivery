@@ -82,7 +82,7 @@ export function makeUnderfoot(land: ValleyLand, dust: Dust, light: boolean, grou
       on.shade += (goal.shade - on.shade) * goes;
       carWorld.uCarGround.value.copy(under);
       // (Dust in the air is much paler than the earth it came from.)
-      dust.colour.copy(under).lerp(PALE, 0.42);
+      dust.colour.copy(under).lerp(PALE, 0.28);
       tracks.update(drive, on.loose);
 
       // The water round her is wide and flat as far as she is concerned: a box she is in the middle of.
