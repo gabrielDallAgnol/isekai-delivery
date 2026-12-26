@@ -63,7 +63,7 @@ Timed one after the other on a machine shared with others. Two more pairs, when 
 
 - The car is made while the pictures are still coming, its own panels cut one at a time, and thinned by a helper (`src/car/thinBeside.ts`). The numbers its skin is asked for lie in plain lists.
 - When the valley stands, everything small is handed to the chip together, and only one thing of each paint is drawn by itself (`src/valley/ready.ts`).
-- The door does not wait for what lies more than 70 m behind the car. That is made on the way, beginning a second and a half after the car is out (`isBehind` in `src/valley/part.ts`). The pictures at the gate, a little further on, turned round and on the way back are the same as before, dot for dot.
+- The door does not wait for what lies more than 70 m behind the car. That is made on the way, beginning a second and a half after the car is out (`isBehind` in `src/valley/part.ts`). The pictures at the gate, a little further on, turned round and on the way back are the same as before, to within 2 of 255 at any dot.
 - Out on the road the shop's pictures are let go of, and a small one stands in for the garage's room. Both come back while the picture is dark on the way home (`letGo` and `bringBack` in `src/garage/art.ts`, `rest` and `wake` in `src/garage/home.ts`).
 - The ground reads its turf, its earth, its loose stones and its tufts only where a dot can show them (`src/valley/terrainSkin.ts`).
 
