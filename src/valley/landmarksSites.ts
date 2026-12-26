@@ -327,6 +327,13 @@ export function gateSites(land: ValleyLand): Array<{ x: number; y: number; z: nu
   const road = land.roads.find((r) => r.name === 'The gate road')!;
   const EVERY = 5.2;
   const out: Array<{ x: number; y: number; z: number; turn: number }> = [];
+  /**
+   * None so near to where the road begins and ends, metres: one turns in there from the pass, and the first small gate stood where the
+   * tail still swings out. The tall gate at either end is wide enough for that, and stands before the others now like a porch.
+   */
+  const TURNED_IN = 38;
+  let whole = 0;
+  for (let i = 1; i < road.x.length; i++) whole += Math.hypot(road.x[i] - road.x[i - 1], road.z[i] - road.z[i - 1]);
   let along = 0;
   let next = 22;
   for (let i = 0; i + 1 < road.x.length; i++) {
@@ -336,7 +343,7 @@ export function gateSites(land: ValleyLand): Array<{ x: number; y: number; z: nu
       const t = (next - along) / long;
       const [x, z] = [road.x[i] + dx * t, road.z[i] + dz * t];
       // (Four runs of gates, and the woods between them.)
-      if (next % 146 > 122 || offRoad(land, x, z, (other) => other !== road) < 6) continue;
+      if (next < TURNED_IN || next > whole - TURNED_IN || next % 146 > 122 || offRoad(land, x, z, (other) => other !== road) < 6) continue;
       out.push({ x, y: road.y[i] + (road.y[i + 1] - road.y[i]) * t, z, turn: alongRoad(dx / long, dz / long) });
     }
     along += long;
