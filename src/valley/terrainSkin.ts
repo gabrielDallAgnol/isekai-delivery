@@ -373,7 +373,7 @@ vec3 landWay;
   // ---- The ground of the towns: trodden earth, with gardens behind the houses.
   float built = smoothstep(0.3, 0.7, works.g + 0.5 * brush);
   if (built > 0.0) {
-    vec3 yard = mix(${rgb(142, 125, 102)}, ${rgb(166, 149, 121)}, smoothstep(0.43, 0.55, 0.6 * low.r + 0.4 * fine.g));
+    vec3 yard = mix(${rgb(152, 137, 111)}, ${rgb(174, 158, 128)}, smoothstep(0.38, 0.60, 0.6 * low.r + 0.4 * fine.g));
     // (Dust is blown against the walls, and lies there in a pale strip a step before them.)
     yard = mix(yard, ${rgb(204, 189, 158)}, 0.6 * smoothstep(0.3, 1.1, wall + 0.8 * (fine.g - 0.5)) * (1.0 - smoothstep(1.5, 3.0, wall + 2.0 * (low.r - 0.5))) * smoothstep(0.36, 0.5, low.g + 0.3 * (fine.r - 0.5)));
     float garden = smoothstep(0.52, 0.58, 0.6 * low.g + 0.4 * mid.r) * smoothstep(5.0, 9.0, d);
