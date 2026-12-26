@@ -23,23 +23,28 @@ class Depth {
     this.rows = Math.ceil((v1 - v0) / CELL) + 1;
     this.at = new Float32Array(this.cols * this.rows).fill(NONE);
   }
-  /** Lay a triangle on the grid, keeping the greatest `d` at each point. */
-  triangle(a: number[], b: number[], c: number[]): void {
-    const area = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
+  /**
+   * Lay a triangle on the grid, keeping the greatest `d` at each point: its three corners, each as (u, v, d). (In plain
+   * numbers and with no lists: a car is some twenty-seven thousand triangles, laid on four grids, before the garage is seen.)
+   */
+  triangle(au: number, av: number, ad: number, bu: number, bv: number, bd: number, cu: number, cv: number, cd: number): void {
+    const area = (bu - au) * (cv - av) - (cu - au) * (bv - av);
     if (Math.abs(area) < 1e-10) return;
-    const i0 = Math.max(0, Math.floor((Math.min(a[0], b[0], c[0]) - this.u0) / CELL));
-    const i1 = Math.min(this.cols - 1, Math.ceil((Math.max(a[0], b[0], c[0]) - this.u0) / CELL));
-    const j0 = Math.max(0, Math.floor((Math.min(a[1], b[1], c[1]) - this.v0) / CELL));
-    const j1 = Math.min(this.rows - 1, Math.ceil((Math.max(a[1], b[1], c[1]) - this.v0) / CELL));
+    const { u0, v0, cols, at } = this;
+    const i0 = Math.max(0, Math.floor((Math.min(au, bu, cu) - u0) / CELL));
+    const i1 = Math.min(cols - 1, Math.ceil((Math.max(au, bu, cu) - u0) / CELL));
+    const j0 = Math.max(0, Math.floor((Math.min(av, bv, cv) - v0) / CELL));
+    const j1 = Math.min(this.rows - 1, Math.ceil((Math.max(av, bv, cv) - v0) / CELL));
     for (let j = j0; j <= j1; j++) {
+      const v = v0 + j * CELL;
       for (let i = i0; i <= i1; i++) {
-        const [u, v] = [this.u0 + i * CELL, this.v0 + j * CELL];
-        const wb = ((u - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (v - a[1])) / area;
-        const wc = ((b[0] - a[0]) * (v - a[1]) - (u - a[0]) * (b[1] - a[1])) / area;
+        const u = u0 + i * CELL;
+        const wb = ((u - au) * (cv - av) - (cu - au) * (v - av)) / area;
+        const wc = ((bu - au) * (v - av) - (u - au) * (bv - av)) / area;
         if (wb < -0.02 || wc < -0.02 || wb + wc > 1.02) continue;
-        const d = a[2] + (b[2] - a[2]) * wb + (c[2] - a[2]) * wc;
-        const k = j * this.cols + i;
-        if (d > this.at[k]) this.at[k] = d;
+        const d = ad + (bd - ad) * wb + (cd - ad) * wc;
+        const k = j * cols + i;
+        if (d > at[k]) at[k] = d;
       }
     }
   }
@@ -107,16 +112,17 @@ export function measure(body: THREE.Object3D, wheels: { x: number; y: number; z:
     toBody.multiplyMatrices(back, mesh.matrixWorld);
     const count = index ? index.count : at.count;
     for (let i = 0; i < count; i += 3) {
-      [p, q, r].forEach((v, k) => v.fromBufferAttribute(at, index ? index.getX(i + k) : i + k).applyMatrix4(toBody));
-      const [mx, my, mz] = [(p.x + q.x + r.x) / 3, (p.y + q.y + r.y) / 3, (p.z + q.z + r.z) / 3];
-      if (skip(mx, my, mz)) continue;
+      p.fromBufferAttribute(at, index ? index.getX(i) : i).applyMatrix4(toBody);
+      q.fromBufferAttribute(at, index ? index.getX(i + 1) : i + 1).applyMatrix4(toBody);
+      r.fromBufferAttribute(at, index ? index.getX(i + 2) : i + 2).applyMatrix4(toBody);
+      const mx = (p.x + q.x + r.x) / 3;
+      if (skip(mx, (p.y + q.y + r.y) / 3, (p.z + q.z + r.z) / 3)) continue;
       high = Math.max(high, p.y, q.y, r.y);
       const s = mx < 0 ? -1 : 1;
-      const lay = (grid: Depth, of: (v: THREE.Vector3) => number[]) => grid.triangle(of(p), of(q), of(r));
-      lay(front, (v) => [v.x * s, v.y, v.z]);
-      lay(rear, (v) => [v.x * s, v.y, -v.z]);
-      lay(side, (v) => [v.z, v.y, v.x * s]);
-      lay(above, (v) => [v.x * s, v.z, v.y]);
+      front.triangle(p.x * s, p.y, p.z, q.x * s, q.y, q.z, r.x * s, r.y, r.z);
+      rear.triangle(p.x * s, p.y, -p.z, q.x * s, q.y, -q.z, r.x * s, r.y, -r.z);
+      side.triangle(p.z, p.y, p.x * s, q.z, q.y, q.x * s, r.z, r.y, r.x * s);
+      above.triangle(p.x * s, p.z, p.y, q.x * s, q.z, q.y, r.x * s, r.z, r.y);
     }
   });
   const minus = (n: number | null) => (n === null ? null : -n);

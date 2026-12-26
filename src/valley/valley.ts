@@ -64,6 +64,13 @@ const AIR_FROM = 160;
 const AIR_TO = 5200;
 /** How long building may take in one frame, milliseconds. */
 const SPARE = { light: 3, full: 4 };
+/**
+ * For so many seconds after the door has opened what lies behind the car goes on waiting: the chip gets much for the
+ * first time then. (Whoever turns round at once has it made as it comes round to the front.)
+ */
+const AT_FIRST = 1.5;
+/** Whoever is put back on the road from nearer than this, metres, still has round him what stood there. */
+const FEW_STEPS = 60;
 /** How far the camera sees: to the last of the mountains from the far corner of the map. */
 const SEES = 12000;
 /** Nobody drives nearer to the land's edge than the first; from the second on the car is held back and the picture goes dark. */
@@ -286,6 +293,7 @@ export async function openValley(asks: ValleyWants) {
   /** The same as `settle`, a little at a time: the page behind which this is done stays smooth. */
   const settleSlowly = async () => {
     look();
+    eye.frontOnly = true;
     for (let go = 0, more = true; more && go < 2000; go++) {
       more = false;
       for (const part of parts) {
@@ -293,6 +301,7 @@ export async function openValley(asks: ValleyWants) {
         if (pace.due) await pace.rest();
       }
     }
+    eye.frontOnly = false;
     building = false;
   };
   /**
@@ -311,7 +320,10 @@ export async function openValley(asks: ValleyWants) {
   const ring = asks.home ? ringAt(gate) : null;
   if (ring) scene.add(ring);
   /** Stand the car in the gate and have everything round it built, before anybody drives out of it. */
+  /** Seconds since the car stood ready in its gate. */
+  let sinceGate = Infinity;
   const waitAtGate = async () => {
+    sinceGate = 0;
     put(gate.x, gate.z, gate.heading);
     pace.who = 'round the gate';
     await settleSlowly();
@@ -319,7 +331,11 @@ export async function openValley(asks: ValleyWants) {
   const first = asks.at;
   if (first) go(first[0], first[1], THREE.MathUtils.degToRad(first[2] || 0));
   else await waitAtGate();
-  const back = () => go(road.x, road.z, road.heading);
+  const back = () => {
+    eye.fewSteps = Math.hypot(road.x - drive.x, road.z - drive.z) < FEW_STEPS;
+    go(road.x, road.z, road.heading);
+    eye.fewSteps = false;
+  };
 
   // ---- What is on the page. It is all in one box, which is not there while the garage is.
   const page = document.createElement('div');
@@ -360,7 +376,12 @@ export async function openValley(asks: ValleyWants) {
   await say('the paint');
   // (Of the car only what is seen of it on the road: the rest of it stays in the garage.)
   pace.who = 'the car for the road';
-  if (car.road) await inPieces(car.road.make(), pace);
+  if (car.road) {
+    await car.road.ahead();
+    pace.fresh();
+    if (pace.limited) await pace.rest();
+    await inPieces(car.road.make(), pace);
+  }
   await makeReady({ renderer, scene, camera: chase.camera, car: car.road?.show() ?? car.group, pace, other: asks.door, evening: (on, then) => {
     // (The air is one for the whole page, so it is put back before the garage is drawn.)
     hours.set(on);
@@ -570,6 +591,8 @@ export async function openValley(asks: ValleyWants) {
     // another one is first in every frame. One that is given nothing still does one small step of what it has begun.)
     building = false;
     let rest = spare;
+    eye.frontOnly = sinceGate < AT_FIRST;
+    sinceGate += dt;
     turn = (turn + 1) % parts.length;
     for (let k = 0; k < parts.length; k++) {
       const part = parts[(turn + k) % parts.length];

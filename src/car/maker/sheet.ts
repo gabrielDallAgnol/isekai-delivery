@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { weldedNormals } from '../../look/toon';
 import { atOnce, type Steps } from '../../steps';
 import { straighter, thinning } from '../thin';
+import type { Beside } from '../thinBeside';
 import { facing, meet, settle, type Skin, type V3 } from './skin';
 
 /**
@@ -298,7 +299,9 @@ export class Sheet {
   /** Take in what another sheet has. */
   add(other: Sheet): void {
     const [first, line] = [this.at.length / 3, this.lineAt.length / 3];
-    const all = (into: number[], more: number[], by = 0) => more.forEach((n) => into.push(n + by));
+    const all = (into: number[], more: number[], by = 0) => {
+      for (let i = 0; i < more.length; i++) into.push(more[i] + by);
+    };
     all(this.at, other.at);
     all(this.face, other.face);
     all(this.tint, other.tint);
@@ -330,6 +333,12 @@ export class Sheet {
   /** The same, a little at a time. */
   *lighten(): Steps<Lighter> {
     return (this.light ??= { skin: yield* thinning(this.at, this.face, this.index, LIGHTER.skin), ink: yield* thinning(this.at, this.swell, this.inked, LIGHTER.ink), line: straighter(this.lineAt, this.lineOut, this.lineIndex, LIGHTER.line) });
+  }
+  /** The same, worked out beside the page. (If nobody can, it is left to whoever asks for it.) */
+  async lightenBeside(beside: Beside): Promise<void> {
+    if (this.isLighter) return;
+    const [skin, ink] = await Promise.all([beside(this.at, this.face, this.index, LIGHTER.skin), beside(this.at, this.swell, this.inked, LIGHTER.ink)]);
+    if (skin && ink) this.light ??= { skin, ink, line: straighter(this.lineAt, this.lineOut, this.lineIndex, LIGHTER.line) };
   }
   /** The same, turned or moved on the left side of the car, and its mirror image on the right. */
   turned(by: THREE.Matrix4): Sheet {

@@ -5,13 +5,47 @@ import { addInk, toonMaterial } from '../look/toon';
 
 /** How far back on the roof a load sits, clear of whatever is on the roof's front edge. */
 export const LOAD_BACK = -0.33;
-/** How high the roof is where a load stands on it, in the body's own metres: found by looking straight down on it, whatever car this is. */
+/**
+ * How high the roof is where a load stands on it, in the body's own metres: found by looking straight down on it, whatever
+ * car this is. (Every face of the car is asked whether that place lies in it as seen from above. A line sent through all of
+ * it with three's own means took a phone nearly half a second before the garage was seen.)
+ */
 export function roofHeight(body: THREE.Object3D): number {
   body.updateWorldMatrix(true, true);
+  const toBody = new THREE.Matrix4();
+  const back = body.matrixWorld.clone().invert();
   // (Beside the middle: a car of panels is two halves, and a line exactly down the seam falls through between them now and then.)
-  const from = body.localToWorld(new THREE.Vector3(0.04, 4, LOAD_BACK));
-  const hit = new THREE.Raycaster(from, new THREE.Vector3(0, -1, 0)).intersectObject(body, true)[0];
-  return hit ? body.worldToLocal(hit.point.clone()).y : 1.2;
+  const [x, z] = [0.04, LOAD_BACK];
+  let high = -Infinity;
+  body.traverse((o) => {
+    const { isMesh, geometry, userData } = o as THREE.Mesh;
+    const at = isMesh && !userData.ink ? geometry.getAttribute('position') : null;
+    if (!at) return;
+    const e = toBody.multiplyMatrices(back, o.matrixWorld).elements;
+    // Its corners as the body has them, once each.
+    const [xs, ys, zs] = [new Float64Array(at.count), new Float64Array(at.count), new Float64Array(at.count)];
+    for (let i = 0; i < at.count; i++) {
+      const [px, py, pz] = [at.getX(i), at.getY(i), at.getZ(i)];
+      xs[i] = e[0] * px + e[4] * py + e[8] * pz + e[12];
+      ys[i] = e[1] * px + e[5] * py + e[9] * pz + e[13];
+      zs[i] = e[2] * px + e[6] * py + e[10] * pz + e[14];
+    }
+    const index = geometry.index?.array;
+    for (let i = 0; i + 2 < (index ? index.length : at.count); i += 3) {
+      const a = index ? index[i] : i;
+      const b = index ? index[i + 1] : i + 1;
+      const c = index ? index[i + 2] : i + 2;
+      if (Math.min(xs[a], xs[b], xs[c]) > x || Math.max(xs[a], xs[b], xs[c]) < x || Math.min(zs[a], zs[b], zs[c]) > z || Math.max(zs[a], zs[b], zs[c]) < z) continue;
+      const area = (xs[b] - xs[a]) * (zs[c] - zs[a]) - (xs[c] - xs[a]) * (zs[b] - zs[a]);
+      // (What looks down is seen from inside.)
+      if (area > -1e-12) continue;
+      const wb = ((x - xs[a]) * (zs[c] - zs[a]) - (xs[c] - xs[a]) * (z - zs[a])) / area;
+      const wc = ((xs[b] - xs[a]) * (z - zs[a]) - (x - xs[a]) * (zs[b] - zs[a])) / area;
+      if (wb < 0 || wc < 0 || wb + wc > 1) continue;
+      high = Math.max(high, ys[a] + (ys[b] - ys[a]) * wb + (ys[c] - ys[a]) * wc);
+    }
+  });
+  return high > 0 ? high : 1.2;
 }
 
 /** The load: a crate roped to the car's roof, from when a job is taken until it is handed over. */

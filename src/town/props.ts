@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { boxOf, drumOf } from './lent';
 import type { Footprint, TownBuilder } from './builder';
 
 /**
@@ -81,9 +82,7 @@ function keepOut(circles: Circle[], at: THREE.Matrix4, x: number, z: number, rad
 
 /** An upright round shape by its two radii and the height of its foot: open, so a hoop is the same shape made short. */
 function round(top: number, bottom: number, high: number, sides: number, y = 0, open = true): THREE.BufferGeometry {
-  const geo = new THREE.CylinderGeometry(top, bottom, high, sides, 1, open);
-  geo.translate(0, y + high / 2, 0);
-  return geo;
+  return drumOf(top, bottom, high, sides, open, y + high / 2);
 }
 
 /** A flat round face looking up: a lid, or water. */
@@ -96,10 +95,8 @@ function lid(radius: number, sides: number, y: number): THREE.BufferGeometry {
 
 /** A box by its size and the middle of its foot. */
 function block(w: number, h: number, d: number, x = 0, y = 0, z = 0, turn = 0): THREE.BufferGeometry {
-  const geo = new THREE.BoxGeometry(w, h, d);
-  if (turn) geo.rotateY(turn);
-  geo.translate(x, y + h / 2, z);
-  return geo;
+  if (!turn) return boxOf(w, h, d, x, y + h / 2, z);
+  return boxOf(w, h, d).rotateY(turn).translate(x, y + h / 2, z);
 }
 
 /** A shape turned on a lathe from its outline, foot first: [radius, height] pairs. */
@@ -114,7 +111,7 @@ function bar(from: number[], to: number[], thick: number, sides = 4): THREE.Buff
   const a = new THREE.Vector3(from[0], from[1], from[2]);
   const along = new THREE.Vector3(to[0], to[1], to[2]).sub(a);
   const long = along.length();
-  const geo = sides === 4 ? new THREE.BoxGeometry(thick, long, thick) : new THREE.CylinderGeometry(thick / 2, thick / 2, long, sides, 1, true);
+  const geo = sides === 4 ? boxOf(thick, long, thick) : drumOf(thick / 2, thick / 2, long, sides, true);
   geo.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), along.clone().divideScalar(long)));
   geo.translate(a.x + along.x / 2, a.y + along.y / 2, a.z + along.z / 2);
   return geo;

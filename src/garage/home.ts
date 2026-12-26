@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Car } from '../car/car';
 import type { DriveInput } from '../input';
+import type { Steps } from '../steps';
 import { LabDrive } from '../car/labDrive';
 import type { Looks } from '../car/looks';
 import type { Opens } from '../car/panels';
@@ -8,10 +9,10 @@ import { poseCar } from '../car/pose';
 import { byDay, PaintedScene } from '../labs/house/paintedScene';
 import { pictureTexture } from '../labs/house/pictures';
 import { holdToDoor } from '../labs/house/rooms';
-import type { Art } from './art';
+import type { Art, RoomPicture } from './art';
 import { Dressing, type Thing } from './dressing';
 import { DECOR, decorNamed, KINDS, type Decor, type DecorName, type Hung, type KindName, type Stages } from './goods';
-import { DESK, DOOR, footOf, GARAGE_FIT, garageCamera, RACK, rackPlace, SCREEN, SPOT_NAMES, SPOTS, TABLE, type Spot, type SpotName } from './place';
+import { DESK, DOOR, footOf, GARAGE_FIT, garageCamera, PICTURE, RACK, rackPlace, SCREEN, SPOT_NAMES, SPOTS, TABLE, type Spot, type SpotName } from './place';
 import { SOLIDS, volumeOf, type Volume } from './solid';
 
 /**
@@ -57,8 +58,10 @@ export function thingOf(decor: Decor, drawn: HTMLCanvasElement, spot: Spot): Thi
   return { drawn, tall: decor.tall, wide: decor.wide ?? 0.95, deep: decor.deep, solid, lit: decor.lit, over: !!drawnSide && drawnSide !== shows };
 }
 
+/** The room's stand-in while nobody is at home, dots across. */
+const SMALL_ROOM = 640;
+
 export class Home {
-  readonly painted: PaintedScene;
   readonly drive: LabDrive;
   /** The way the car faces on the turntable, and the way it is being turned to. */
   yaw = SHOWN;
@@ -108,24 +111,29 @@ export class Home {
 
   constructor(
     private art: Art,
-    room: HTMLCanvasElement,
+    room: RoomPicture,
     private car: Car,
     private looks: Looks,
-    shadow: number
+    /** The light and the ground, made before the picture is there (garageLab.ts). */
+    readonly painted: PaintedScene,
+    renderer: THREE.WebGLRenderer
   ) {
-    this.painted = new PaintedScene(shadow, true);
     this.painted.fit = { ...GARAGE_FIT };
-    this.painted.setPicture({ slot: 'scene', canvas: room, aspect: room.width / room.height, from: 'file', trouble: '' }, DOOR);
+    // (The chip's own picture takes the place of this one before anything is drawn.)
+    const picture = room.canvas ?? Object.assign(document.createElement('canvas'), { width: PICTURE.width / 8, height: PICTURE.height / 8 });
+    this.painted.setPicture({ slot: 'scene', canvas: picture, aspect: room.width / room.height, from: 'file', trouble: '' }, DOOR);
     this.shape = room.width / room.height;
     const { backdrop } = this.painted;
-    if (art.roomForChip && backdrop) {
-      const chip = art.roomForChip;
-      Object.assign(backdrop, { image: chip, flipY: false });
-      // (Handed over once. A chip that has lost it is given it from the canvas.)
-      backdrop.onUpdate = () => {
-        Object.assign(backdrop, { image: room, flipY: true, onUpdate: null });
-        chip.close();
+    if (room.chip && backdrop) {
+      this.room = room;
+      const hand = (chip: ImageBitmap) => {
+        // (Handed over once, and then the page lets go of it.)
+        Object.assign(backdrop, { image: chip, flipY: false, needsUpdate: true, onUpdate: () => ((backdrop.onUpdate = null), chip.close()) });
       };
+      hand(room.chip);
+      this.hand = hand;
+      // (A phone may take the chip away from a page that lies behind another. Then it has to be handed over anew.)
+      renderer.domElement.addEventListener('webglcontextrestored', () => void room.again(this.away ? SMALL_ROOM : undefined).then(hand));
     }
     this.eye.aspect = this.shape;
     this.eye.updateProjectionMatrix();
@@ -191,6 +199,40 @@ export class Home {
     });
     for (const light of scene.children) if (light instanceof THREE.Light) this.lamps.push({ light, full: light.intensity });
     this.bringMoving();
+  }
+
+  /** The room, if it can be had again; how it is handed to the chip; and whether the car is out. */
+  private room: RoomPicture | null = null;
+  private hand: ((chip: ImageBitmap) => void) | null = null;
+  private away = false;
+  /**
+   * The car is out on the road. The room is a third of all that the graphics chip holds then, and nobody sees it: a small
+   * one takes its place, which is there at once should it be needed.
+   */
+  async rest(): Promise<void> {
+    this.away = true;
+    const small = await this.room?.again(SMALL_ROOM);
+    if (!small) return;
+    if (!this.away) return small.close();
+    this.painted.backdrop!.dispose();
+    this.hand!(small);
+    this.rested = true;
+  }
+  private rested = false;
+  /** It is on its way home: the room is wanted as it was. */
+  async wake(): Promise<void> {
+    this.away = false;
+    if (!this.rested) return;
+    const whole = await this.room!.again();
+    if (this.away) return whole.close();
+    this.rested = false;
+    this.painted.backdrop!.dispose();
+    this.hand!(whole);
+  }
+
+  /** What has its picture in use as long as the page is open: the door's and the turntable's. */
+  get inUse(): Iterable<string> {
+    return this.moving.keys();
   }
 
   /** What moves (dressing.ts has the rest): those whose pictures are there. Asked again once the last of them have come. */
@@ -299,11 +341,20 @@ export class Home {
 
   /** Which parts stand on the rack (a kind whose best is on the car has nothing left there), and what hangs where. */
   furnish(onCar: Stages, hung: Hung): void {
+    for (const mesh of this.moving.values()) mesh.visible = false;
+    this.dressing.show(this.thingsFor(onCar, hung));
+  }
+  /** The same in pieces, before it is first shown: each thing is painted into the room by itself, and the room's own picture is handed to the chip. */
+  *furnishing(onCar: Stages, hung: Hung, renderer: THREE.WebGLRenderer): Steps<void> {
+    yield* this.dressing.making(this.thingsFor(onCar, hung));
+    if (this.painted.backdrop) renderer.initTexture(this.painted.backdrop);
+    yield;
+  }
+  private thingsFor(onCar: Stages, hung: Hung): Parameters<Dressing['show']>[0] {
     const things: Parameters<Dressing['show']>[0] = new Map();
     KINDS.forEach((kind, i) => {
       if ((onCar[kind.name] ?? 0) < 3) things.set(`rack/${kind.name}`, { thing: { drawn: this.art.parts.get(kind.name)!, tall: PART_TALL[kind.name], wide: 0.56 }, place: { at: rackPlace(i), kind: 'shelf', turn: 0 } });
     });
-    for (const mesh of this.moving.values()) mesh.visible = false;
     for (const spot of SPOT_NAMES) {
       const decor = decorNamed(hung[spot]);
       const drawn = decor && this.art.decor.get(decor.name);
@@ -316,7 +367,7 @@ export class Home {
         if (decor.kind === 'table') mesh.position.y = 0.004;
       }
     }
-    this.dressing.show(things);
+    return things;
   }
 
   // ---- The window on the picture.

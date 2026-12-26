@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { ValleyAsks, ValleyEye, ValleyPart } from './part';
+import { isBehind, type ValleyAsks, type ValleyEye, type ValleyPart } from './part';
 import { helped } from './helper';
 import { drawCards, GRASSES, placeGrass, sheetPicture, strokesPicture } from './woodsCards';
 import { cardShape, makeFar, manyCards, standsOf } from './woodsFar';
@@ -206,7 +206,7 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
         if (squares.has(key)) continue;
         const [dx, dz] = [land.x0 + (sx + 0.5) * SQUARE - eye.x, land.z0 + (sz + 0.5) * SQUARE - eye.z];
         const d = Math.hypot(dx, dz);
-        if (d > keep) continue;
+        if (d > keep || isBehind(eye, dx, dz, d - SQUARE * 0.71)) continue;
         const cost = d * (1.45 - (0.45 * (dx * eye.dx + dz * eye.dz)) / (d || 1));
         if (cost < least) (least = cost), (best = { key, sx, sz });
       }
@@ -226,7 +226,11 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
     while (missing) {
       if (!going) {
         const next = wanting(eye);
-        if (!next) return (missing = false);
+        if (!next) {
+          // (What was left out behind is looked for again as soon as all is asked for.)
+          if (eye.frontOnly) lookedAt = NaN;
+          return (missing = false);
+        }
         going = { ...next, work: plan.fill(next.sx, next.sz) };
       }
       for (;;) {
@@ -263,7 +267,7 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
       for (let c = 0; c < PATCHES * PATCHES; c++) {
         const dx = square.x + ((c % PATCHES) + 0.5) * side - SQUARE / 2 - eye.x;
         const dz = square.z + (Math.floor(c / PATCHES) + 0.5) * side - SQUARE / 2 - eye.z;
-        const d = Math.hypot(dx, dz);
+        const d = Math.sqrt(dx * dx + dz * dz);
         if (d > WIDEST + round || patchMany >= patches.length) continue;
         // (What stands close behind the eye still throws its shadow forward.)
         if (d > set.shade + round) {
@@ -310,7 +314,7 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
         const tall = list[i + 6];
         const ay = tree ? 0 : list[i + 4];
         // Its depth is square to its length: as much as its width, but for the long things, which are always as deep.
-        const deep = long ? 1 / (Math.hypot(ax, az) || 1) : 1;
+        const deep = long ? 1 / (Math.sqrt(ax * ax + az * az) || 1) : 1;
         const o = n * 16;
         (out[o] = ax), (out[o + 1] = ay), (out[o + 2] = az), (out[o + 3] = 0);
         (out[o + 4] = 0), (out[o + 5] = tall), (out[o + 6] = 0), (out[o + 7] = 0);
@@ -366,9 +370,9 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
       if (turnLeaves()) undress();
       far.update(eye);
       const all = spare === Infinity;
-      const coming = come(eye, all ? Infinity : performance.now() + spare * 0.6);
+      const coming = come(eye, all ? (eye.fewSteps ? 0 : Infinity) : performance.now() + spare * 0.6);
       choosing(eye, all);
-      return coming || turnOf < near.length;
+      return (coming && !eye.fewSteps) || turnOf < near.length;
     },
     counts() {
       let [trees, bytes] = [0, far.bytes];

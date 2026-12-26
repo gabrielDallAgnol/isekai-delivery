@@ -4,6 +4,7 @@ import { toonMaterial } from '../look/toon';
 import { atOnce, type Steps } from '../steps';
 import type { Made } from './maker/made';
 import { thinning, type Thinned } from './thin';
+import { thinBeside } from './thinBeside';
 
 /**
  * The car as it is driven. In the garage it is a hundred things that can each be opened, taken off or looked at from a
@@ -28,6 +29,8 @@ export interface RoadCar {
   readonly out: boolean;
   /** Whatever takes long about it, a little at a time, for the car as it now stands: it need not be done, but then `on` takes that much longer. Nothing to do if it has been done. */
   make(): Steps<void>;
+  /** What takes longest of that, done beside the page (thinBeside.ts): `make` then only lays together. It may be left out, and fails for nobody. */
+  ahead(): Promise<void>;
   /** All that is drawn of it, by itself: for being handed to the graphics chip before it is first seen (valley/ready.ts). */
   show(): THREE.Object3D;
   /** Once a frame, after its wheels have been turned. */
@@ -257,6 +260,14 @@ export function makeRoadCar(root: THREE.Object3D, body: THREE.Object3D, wheels: 
       },
     };
   };
+  /** The same faces, worked out beside the page: for the shapes that `build` will ask for. (Several things may have one shape: it is asked for once.) */
+  const coming = new WeakMap<THREE.BufferGeometry, { ink?: Promise<unknown>; shade?: Promise<unknown> }>();
+  const easeBeside = (shape: THREE.BufferGeometry, which: 'ink' | 'shade'): Promise<unknown> => {
+    const had = eased.get(shape) ?? eased.set(shape, {}).get(shape)!;
+    if (had[which]) return Promise.resolve();
+    const asked = coming.get(shape) ?? coming.set(shape, {}).get(shape)!;
+    return (asked[which] ??= thinBeside(shape.getAttribute('position').array, shape.getAttribute('normal').array, facesOf(shape), which === 'ink' ? INK : SHADE).then((index) => void (index && (had[which] ??= index))));
+  };
   /** A shadow is cast by the side of a face that looks away from the sun, as three does it; by either, where the paint has two sides. */
   const casts = function* (to: Gather, corner: (i: number) => number, shade: ArrayLike<number>, paint: THREE.Material): Steps<void> {
     for (let i = 0; i < shade.length; i += 3) {
@@ -414,6 +425,32 @@ export function makeRoadCar(root: THREE.Object3D, body: THREE.Object3D, wheels: 
     for (const [one, shape] of shapes) wearing(one, shape);
   };
 
+  /** (What is asked for here is what `build` asks of `ease`, and nothing more.) */
+  const ahead = async (): Promise<void> => {
+    const all = things();
+    if (signed(all) === as) return;
+    const wanted: Array<Promise<unknown>> = [made.lightenBeside(thinBeside)];
+    const isOwn = new Set(all.body.filter(({ mesh: m }) => made.isOwn(m.geometry)).map(({ mesh: m }) => m));
+    const inks = new Map(all.body.filter(({ mesh: m }) => isInk(m.material as THREE.Material)).map(({ mesh: m }) => [m.parent!, m]));
+    for (const { mesh: m } of all.body) {
+      if (isInk(m.material as THREE.Material)) continue;
+      const line = inks.get(m);
+      if (line && !isOwn.has(m)) wanted.push(easeBeside(line.geometry, 'ink'));
+      if (m.castShadow) wanted.push(easeBeside(m.geometry, 'shade'));
+    }
+    for (const { mesh: m } of all.wheel) {
+      if (isInk(m.material as THREE.Material)) {
+        const of = m.parent as THREE.Mesh;
+        wanted.push(easeBeside(m.geometry, 'ink'));
+        if (of.castShadow) wanted.push(easeBeside(of.geometry, 'shade'));
+      } else if (m.castShadow && !m.children.length) {
+        if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+        if (m.geometry.boundingSphere!.radius > SMALL) wanted.push(easeBeside(m.geometry, 'shade'));
+      }
+    }
+    await Promise.all(wanted);
+  };
+
   let out = false;
   const taken: Array<[THREE.Object3D, THREE.Object3D[]]> = [];
   const take = (from: THREE.Object3D, but: (o: THREE.Object3D) => boolean): void => {
@@ -469,6 +506,7 @@ export function makeRoadCar(root: THREE.Object3D, body: THREE.Object3D, wheels: 
     *make() {
       if (!out) yield* build();
     },
+    ahead: () => (out ? Promise.resolve() : ahead()),
     show() {
       const alone = new THREE.Group();
       const lamps = made.lamps.clone();

@@ -24,13 +24,19 @@ export function curve(pts: Array<[number, number]>): Curve {
   for (let i = n - 1; i > 0; i--) bend[i] = d[i] - c[i] * bend[i + 1];
   const slope = (i: number, end: 0 | 1) => (p[i + 1][1] - p[i][1]) / h[i] + (end ? (h[i] * (bend[i] + 2 * bend[i + 1])) / 6 : -(h[i] * (2 * bend[i] + bend[i + 1])) / 6);
   const [first, last] = [slope(0, 0), slope(n - 1, 1)];
+  // (It is asked again and again for every corner of a car, which was most of the time the car took to be made: so its
+  // numbers lie in plain lists, and a cube is two multiplications and no power.)
+  const [xs, ys, hs, bends] = [p.map((a) => a[0]), p.map((a) => a[1]), h, bend].map((list) => Float64Array.from(list));
+  const [x0, y0, xn, yn] = [xs[0], ys[0], xs[n], ys[n]];
   return (u) => {
-    if (u <= p[0][0]) return p[0][1] + (u - p[0][0]) * first;
-    if (u >= p[n][0]) return p[n][1] + (u - p[n][0]) * last;
+    if (u <= x0) return y0 + (u - x0) * first;
+    if (u >= xn) return yn + (u - xn) * last;
     let i = 0;
-    while (u > p[i + 1][0]) i++;
-    const [a, b] = [(p[i + 1][0] - u) / h[i], (u - p[i][0]) / h[i]];
-    return a * p[i][1] + b * p[i + 1][1] + (((a ** 3 - a) * bend[i] + (b ** 3 - b) * bend[i + 1]) * h[i] * h[i]) / 6;
+    while (u > xs[i + 1]) i++;
+    const long = hs[i];
+    const a = (xs[i + 1] - u) / long;
+    const b = (u - xs[i]) / long;
+    return a * ys[i] + b * ys[i + 1] + (((a * a * a - a) * bends[i] + (b * b * b - b) * bends[i + 1]) * long * long) / 6;
   };
 }
 
@@ -62,12 +68,21 @@ export function settle(skin: Skin, at: V3): V3 {
   }
   return p;
 }
+
+/** So many metres nearer the skin at most for every metre that a line goes on (`meet`). */
+const STEEP = 4;
 /** The first place on the skin that a line meets, coming in from `from` along `way` (a unit long). */
 export function meet(skin: Skin, from: V3, way: V3, most = 3.2): V3 {
   const at = (t: number): V3 => [from[0] + way[0] * t, from[1] + way[1] * t, from[2] + way[2] * t];
   const step = 0.05;
   let was = skin(...from);
   for (let t = step; t < most; t += step) {
+    // (Nowhere does the skin come nearer by more than STEEP metres for one that is gone. So as long as it is far off,
+    // whole steps can be left out, and what is met is the very same place.)
+    if (was > STEEP * step * 3) {
+      for (let k = Math.floor(was / (STEEP * step)) - 1; k > 1 && t + step < most; k--) t += step;
+      was = skin(...at(t - step));
+    }
     const now = skin(...at(t));
     if (now <= 0) {
       let [a, b, fa, fb] = [t - step, t, was, now];

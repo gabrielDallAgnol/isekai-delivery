@@ -1,6 +1,7 @@
 import dela from './fonts/dela-gothic-one-400.woff2?inline';
 import zen from './fonts/zen-maru-gothic-500.woff2?inline';
 import zenBlack from './fonts/zen-maru-gothic-900.woff2?inline';
+import type { RoomPicture } from './art';
 
 /**
  * The few pieces of the page that are things and not plain paper: the red plate that says what comes next, the price
@@ -257,8 +258,11 @@ const PIECES: Record<Piece, { draw: () => HTMLCanvasElement; cut: [number, numbe
   },
 };
 
-/** Put them where the page's style can use them: `class="sk-red"`, or `var(--sk-paper)`. */
+let laidOut = false;
+/** Put them where the page's style can use them: `class="sk-red"`, or `var(--sk-paper)`. Once: whoever is first with the painted ones does it. */
 export function layOutSkin(painted: Map<string, HTMLCanvasElement>): void {
+  if (laidOut) return;
+  laidOut = true;
   const css = [
     ['"Dela Gothic One"', 400, dela], ['"Zen Maru Gothic"', 500, zen], ['"Zen Maru Gothic"', 900, zenBlack],
   ].map(([name, weight, url]) => `@font-face { font-family:${name}; font-weight:${weight}; font-display:block; src:url(${url}) format("woff2"); }`);
@@ -277,7 +281,7 @@ export function layOutSkin(painted: Map<string, HTMLCanvasElement>): void {
 }
 
 /** The old computer as it stands in the owner's picture of the room, cut out along its own ink line, with work on its screen. */
-export function computerFrom(room: HTMLCanvasElement): HTMLCanvasElement {
+export function computerFrom(room: RoomPicture): HTMLCanvasElement {
   const line = [[475, 53], [734, 50], [743, 58], [747, 214], [712, 246], [706, 262], [680, 289], [469, 280], [484, 250]];
   // (Read off a picture 2304 wide: the piece looked at began at 622, 725, and was enlarged 3.005 times.)
   const scale = room.width / 2304;
@@ -293,7 +297,7 @@ export function computerFrom(room: HTMLCanvasElement): HTMLCanvasElement {
   g.closePath();
   g.save();
   g.clip();
-  g.drawImage(room, -x0, -y0);
+  room.onto(g, -x0, -y0, room.width, room.height);
   g.restore();
   g.strokeStyle = INK;
   g.lineWidth = 1.6 * scale;

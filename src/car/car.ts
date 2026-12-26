@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { loadModelIfThere } from '../look/model';
 import { addInk, toonMaterial } from '../look/toon';
+import { aMoment } from '../steps';
 import { loadStandInCar, type StandInCar } from './standInCar';
 import type { Made } from './maker/made';
 import type { RoadCar } from './roadCar';
@@ -111,7 +112,9 @@ function drawnCar(gltf: GLTF): StandInCar {
 
 /** The car made of panels. Its code is only fetched if it is asked for. */
 async function madeCar(): Promise<Car> {
-  const [{ makeCoupe, makeWheels }, { LAMP }, { makeRoadCar }] = await Promise.all([import('./maker/made'), import('./maker/coupe'), import('./roadCar')]);
+  const [{ cutOwn, makeCoupe, makeWheels }, { LAMP }, { makeRoadCar }] = await Promise.all([import('./maker/made'), import('./maker/coupe'), import('./roadCar')]);
+  // (Cut a slot at a time: the page can still draw, and take in its pictures.)
+  for (const _ of cutOwn()) await aMoment();
   const made = makeCoupe();
   lightTail(made.whole.material as THREE.Material, false, LAMP);
   const [root, body] = [new THREE.Group(), new THREE.Group()];

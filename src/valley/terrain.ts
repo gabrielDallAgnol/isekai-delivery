@@ -156,7 +156,9 @@ class Tiles {
     box.max.set(box.min.x + wide * land.step, reach[level].high[k], box.min.z + wide * land.step);
     if (!this.sight.intersectsBox(box)) return;
     const { min, max } = box;
-    const off = Math.hypot(Math.max(min.x - x, 0, x - max.x), Math.max(min.z - z, 0, z - max.z));
+    // (Math.hypot is slow, and leaves a scrap behind each time: this is asked some hundred times in every frame.)
+    const [dx, dz] = [Math.max(min.x - x, 0, x - max.x), Math.max(min.z - z, 0, z - max.z)];
+    const off = Math.sqrt(dx * dx + dz * dz);
     if (level > 0 && (level > COARSEST || off < this.slides[level - 1][1])) {
       // The quarter the eye is on the side of first: what is near hides what is far, and is best drawn before it.
       const right = x > (min.x + max.x) / 2 ? 1 : 0;

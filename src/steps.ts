@@ -7,6 +7,17 @@ import type { Pace } from './valley/pace';
  */
 export type Steps<T> = Generator<void, T, void>;
 
+/**
+ * The page has a moment to itself: to draw, to answer a finger, to take in what has come over the network. Asked for between
+ * two pieces of work that have nothing to do with each other, where there is no pace to ask.
+ */
+export const aMoment = (): Promise<void> =>
+  new Promise((done) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = () => (port1.close(), done());
+    port2.postMessage(0);
+  });
+
 /** All of it now. */
 export function atOnce<T>(steps: Steps<T>): T {
   for (;;) {

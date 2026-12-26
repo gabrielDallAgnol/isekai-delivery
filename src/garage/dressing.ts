@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { byDay } from '../labs/house/paintedScene';
 import { pictureTexture } from '../labs/house/pictures';
+import type { Steps } from '../steps';
+import type { RoomPicture } from './art';
 import { footOf, type Spot } from './place';
 import { inRoom, paintSolid, type Solid } from './solid';
 
@@ -49,6 +51,9 @@ const DEEP = 800;
 
 const canvasOf = (w: number, h: number): HTMLCanvasElement => Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.ceil(w)), height: Math.max(1, Math.ceil(h)) });
 
+/** (What is read back in the end is drawn away from the graphics chip: fetched from there, each would hold up the page.) */
+const brush = (canvas: HTMLCanvasElement): CanvasRenderingContext2D => canvas.getContext('2d', { willReadFrequently: true })!;
+
 export class Dressing {
   private made = new Map<string, Patch>();
   private day = byDay();
@@ -57,14 +62,14 @@ export class Dressing {
   private mean: [number, number, number];
 
   constructor(
-    private room: HTMLCanvasElement,
+    private room: RoomPicture,
     /** The painter's eye, with the room picture's own shape. */
     private eye: THREE.PerspectiveCamera,
     private camera: THREE.Camera
   ) {
     const small = canvasOf(96, 72);
-    const g = small.getContext('2d', { willReadFrequently: true })!;
-    g.drawImage(room, 0, 0, 96, 72);
+    const g = brush(small);
+    room.onto(g, 0, 0, 96, 72);
     this.small = g.getImageData(0, 0, 96, 72);
     this.mean = this.light(0, 0, 1, 1);
   }
@@ -83,6 +88,10 @@ export class Dressing {
     return sum.map((s) => s / Math.max(1, n) / 255) as [number, number, number];
   }
 
+  /** What `show` will need of these, one after another, for whoever has the time to do it in pieces. */
+  *making(things: Map<string, { thing: Thing; place: Place }>): Steps<void> {
+    for (const [key, { thing, place }] of things) if (!this.made.has(key)) this.made.set(key, this.put(thing, place)), yield;
+  }
   /** Show exactly these, and nothing else. The key says what it is and where, and must change if either does. */
   show(things: Map<string, { thing: Thing; place: Place }>): void {
     for (const [key, { mesh }] of this.made) mesh.visible = things.has(key);
@@ -165,7 +174,7 @@ export class Dressing {
 
     // ---- The thing itself: brought down to the room's own fineness, and set in the wall's perspective.
     const layer = canvasOf(w, h);
-    const g = layer.getContext('2d')!;
+    const g = brush(layer);
     g.imageSmoothingQuality = 'high';
     if (solid) paintSolid(g, solid, stand, drawn, eye, W, H, x0, y0, SHOWS / FINER, INK, 2.2 * fine);
     else {
@@ -184,7 +193,7 @@ export class Dressing {
     }
     // (Its outline alone, for the shadows and the ink.)
     const plain = canvasOf(w, h);
-    const pg = plain.getContext('2d')!;
+    const pg = brush(plain);
     pg.drawImage(layer, 0, 0);
     pg.globalCompositeOperation = 'source-in';
     pg.fillStyle = INK;
@@ -195,7 +204,7 @@ export class Dressing {
       const here = this.light(x0 / W, y0 / H, x1 / W, y1 / H);
       const by = here.map((c, i) => Math.min(1, Math.max(0.68, 1 + 0.55 * (c / this.mean[i] - 1.05))) * [0.97, 0.93, 0.85][i]);
       const keep = canvasOf(w, h);
-      keep.getContext('2d')!.drawImage(layer, 0, 0);
+      brush(keep).drawImage(layer, 0, 0);
       const shade = g.createLinearGradient(0, topY - y0, 0, lowY - y0);
       const tone = (f: number) => `rgb(${by.map((c) => Math.round(255 * Math.min(1, c * f))).join()})`;
       shade.addColorStop(0, tone(1.04));
@@ -282,39 +291,59 @@ export class Dressing {
  */
 function lineRound(plain: HTMLCanvasElement, outward: number, inward: number): HTMLCanvasElement {
   const { width: w, height: h } = plain;
-  const { data } = plain.getContext('2d')!.getImageData(0, 0, w, h);
+  const { data } = brush(plain).getImageData(0, 0, w, h);
   const solid = new Uint8Array(w * h);
   for (let p = 0; p < w * h; p++) solid[p] = data[p * 4 + 3];
-  // What is outside: all that is joined to the first corner. (The patch has room all round the drawing.) A dot is put on
-  // the row once at most, so the row is never longer than the patch.
+  // What is outside: all that is joined to the first corner. (The patch has room all round the drawing, so nothing solid is
+  // ever on its own edge.) A dot is put on the row once at most, so the row is never longer than the patch.
   const out = new Uint8Array(w * h);
   const row = new Int32Array(w * h);
-  let left = 1;
+  const edge = new Int32Array(w * h);
+  let [left, many] = [1, 0];
   out[0] = 1;
-  const edge: number[] = [];
   const last = w * (h - 1);
   while (left) {
     const p = row[--left];
     const x = p % w;
     let on = false;
-    for (let k = 0; k < 4; k++) {
-      if (k === 0 ? x === 0 : k === 1 ? x === w - 1 : k === 2 ? p < w : p >= last) continue;
-      const q = k === 0 ? p - 1 : k === 1 ? p + 1 : k === 2 ? p - w : p + w;
-      if (out[q]) continue;
-      if (solid[q] > 110) on = true;
-      else (out[q] = 1), (row[left++] = q);
+    if (x !== 0 && !out[p - 1]) {
+      if (solid[p - 1] > 110) on = true;
+      else (out[p - 1] = 1), (row[left++] = p - 1);
     }
-    if (on) edge.push(p);
+    if (x !== w - 1 && !out[p + 1]) {
+      if (solid[p + 1] > 110) on = true;
+      else (out[p + 1] = 1), (row[left++] = p + 1);
+    }
+    if (p >= w && !out[p - w]) {
+      if (solid[p - w] > 110) on = true;
+      else (out[p - w] = 1), (row[left++] = p - w);
+    }
+    if (p < last && !out[p + w]) {
+      if (solid[p + w] > 110) on = true;
+      else (out[p + w] = 1), (row[left++] = p + w);
+    }
+    if (on) edge[many++] = p;
   }
-  // The pen goes along the edge: each dot is as dark as the nearest bit of the edge makes it.
+  // The pen goes along the edge: each dot is as dark as the nearest bit of the edge makes it. (How dark, by how far off it
+  // is, is the same all along: so it is reckoned once, for what lies outside and for what lies inside.)
   const far = Math.ceil(Math.max(outward, inward)) + 1;
+  const wide = 2 * far + 1;
+  const pen = [inward, outward].map((reach) => Uint8Array.from({ length: wide * wide }, (_, i) => {
+    const [dx, dy] = [(i % wide) - far, Math.floor(i / wide) - far];
+    return Math.max(0, Math.min(1, reach + 0.5 - Math.sqrt(dx * dx + dy * dy)) * 235);
+  }));
   const ink = new Uint8Array(w * h);
-  for (const e of edge) {
-    const [ex, ey] = [e % w, (e / w) | 0];
+  for (let n = 0; n < many; n++) {
+    const e = edge[n];
+    const ex = e % w;
+    const ey = (e / w) | 0;
+    const x0 = Math.max(0, ex - far);
+    const x1 = Math.min(w - 1, ex + far);
     for (let y = Math.max(0, ey - far); y <= Math.min(h - 1, ey + far); y++) {
-      for (let x = Math.max(0, ex - far); x <= Math.min(w - 1, ex + far); x++) {
+      const from = (y - ey + far) * wide + far - ex;
+      for (let x = x0; x <= x1; x++) {
         const p = y * w + x;
-        const much = Math.min(1, (out[p] ? outward : inward) + 0.5 - Math.sqrt((x - ex) * (x - ex) + (y - ey) * (y - ey))) * 235;
+        const much = pen[out[p]][from + x];
         if (much > ink[p]) ink[p] = much;
       }
     }
@@ -344,7 +373,7 @@ function lineRound(plain: HTMLCanvasElement, outward: number, inward: number): H
 function footIn(drawn: HTMLCanvasElement): [number, number] {
   const { width: w } = drawn;
   const deep = Math.max(2, Math.round(drawn.height * 0.1));
-  const { data } = drawn.getContext('2d', { willReadFrequently: true })!.getImageData(0, drawn.height - deep, w, deep);
+  const { data } = brush(drawn).getImageData(0, drawn.height - deep, w, deep);
   let [from, to] = [w, 0];
   for (let p = 0; p < w * deep; p++) if (data[p * 4 + 3] > 120) (from = Math.min(from, p % w)), (to = Math.max(to, p % w));
   return to > from ? [from / w, to / w] : [0, 1];
@@ -353,7 +382,7 @@ function footIn(drawn: HTMLCanvasElement): [number, number] {
 /** Where a drawing's cord ends at the top, in shares of its width. */
 function cordOf(drawn: HTMLCanvasElement): number {
   const deep = Math.max(2, Math.round(drawn.height * 0.02));
-  const { data } = drawn.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, drawn.width, deep);
+  const { data } = brush(drawn).getImageData(0, 0, drawn.width, deep);
   let [sum, all] = [0, 0];
   for (let p = 0; p < drawn.width * deep; p++) (sum += (p % drawn.width) * data[p * 4 + 3]), (all += data[p * 4 + 3]);
   return all ? sum / all / drawn.width : 0.5;
@@ -367,7 +396,7 @@ function brought(from: HTMLCanvasElement, tall: number, over: boolean): HTMLCanv
 }
 function drawnAt(from: HTMLCanvasElement, w: number, h: number, over: boolean): HTMLCanvasElement {
   const next = canvasOf(w, h);
-  const g = next.getContext('2d')!;
+  const g = brush(next);
   g.imageSmoothingQuality = 'high';
   if (over) g.setTransform(-1, 0, 0, 1, next.width, 0);
   g.drawImage(from, 0, 0, next.width, next.height);
@@ -377,7 +406,7 @@ function drawnAt(from: HTMLCanvasElement, w: number, h: number, over: boolean): 
 /** The colour a lit thing throws round it: the mean of its brightest, strongest colours. */
 function glowOf(drawn: HTMLCanvasElement): string {
   const small = canvasOf(24, 24);
-  const g = small.getContext('2d', { willReadFrequently: true })!;
+  const g = brush(small);
   g.drawImage(drawn, 0, 0, 24, 24);
   const { data } = g.getImageData(0, 0, 24, 24);
   const sum = [0, 0, 0];

@@ -59,6 +59,25 @@ The first three and the last were timed on a machine nearly quiet, the old build
 
 Timed one after the other on a machine shared with others. Two more pairs, when it was busier, gave 23.4 and 12.4 s to the garage, and without the slowing 16.8 and 10.9 s. A second visit asks the host once for each file and gets none of them again. There is no service worker: it would save those questions, and the garage waits for the processor by then, not for them.
 
+**Shorter pieces, an earlier door, less to hold (26 December 2026, at night)**
+
+- The car is made while the pictures are still coming, its own panels cut one at a time, and thinned by a helper (`src/car/thinBeside.ts`). The numbers its skin is asked for lie in plain lists.
+- When the valley stands, everything small is handed to the chip together, and only one thing of each paint is drawn by itself (`src/valley/ready.ts`).
+- The door does not wait for what lies more than 70 m behind the car. That is made on the way, beginning a second and a half after the car is out (`isBehind` in `src/valley/part.ts`). The pictures at the gate, a little further on, turned round and on the way back are the same as before, to within 2 of 255 at any dot.
+- Out on the road the shop's pictures are let go of, and a small one stands in for the garage's room. Both come back while the picture is dark on the way home (`letGo` and `bringBack` in `src/garage/art.ts`, `rest` and `wake` in `src/garage/home.ts`).
+- The ground reads its turf, its earth, its loose stones and its tufts only where a dot can show them (`src/valley/terrainSkin.ts`).
+
+| The built page on a phone's settings, processor slowed four times, 6 Mbit/s, Drive pressed at once, the middle one of three | Before | Now |
+|---|---|---|
+| To the garage | 7.0 s | 6.5 s |
+| The longest piece of work before it is seen | 2.4 s | 0.57 s |
+| From Drive to the road | 17.6 s | 14.5 s |
+| The same with nothing drawn, which is the page's own work alone (the mean of two) | 7.9 s | 5.9 s |
+| Pictures kept by the page on the road | 150 MB | 62 MB |
+| Pictures kept by the chip on the road | 118 MB | 72 MB |
+
+Timed by turns on a nearly quiet machine, with no graphics chip: a real phone has still not been measured.
+
 **On the road**: the car driven over every road for 15 minutes of game time, 38 km, leaves nothing behind (memory, shapes, pictures and shaders stay where they were after the first minute). A dot of the picture is shaded 1.2 to 1.7 times, since what is near is drawn first. More than half of all shading is the ground's (`src/valley/terrainSkin.ts`): whoever wants a phone to work less begins there.
 
 ## Running it

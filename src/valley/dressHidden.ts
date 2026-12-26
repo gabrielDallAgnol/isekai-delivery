@@ -23,6 +23,8 @@ const COS = Float64Array.from({ length: WAYS }, (_, i) => Math.cos(i * TURN));
 const SIN = Float64Array.from({ length: WAYS }, (_, i) => Math.sin(i * TURN));
 /** The rows are looked at again when the eye has gone this far, metres. */
 const STEP = 2;
+/** So many rows are kept for a way at most. One more is not noted: then something is drawn that could have been left out. */
+const ROWS = 48;
 /** Houses are kept by squares this wide, metres. */
 const SQUARE = 48;
 /** A row has to stand this much before a thing, and over it, to hide it, metres. */
@@ -45,7 +47,9 @@ export class RowsHide {
   private lots = new Map<number, Lot[]>();
   private squares = new Map<number, Wall[]>();
   /** Along each way: how far off each row is and how steeply one looks up at its top, one after the other. */
-  private along: number[][] = Array.from({ length: WAYS }, () => []);
+  private along = new Float64Array(WAYS * ROWS * 2);
+  /** How many of those numbers each way has. */
+  private filled = new Uint16Array(WAYS);
   private x = NaN;
   private y = 0;
   private z = 0;
@@ -95,7 +99,7 @@ export class RowsHide {
     this.x = x;
     this.y = y;
     this.z = z;
-    for (const way of this.along) way.length = 0;
+    this.filled.fill(0);
     const many = Math.ceil(this.reach / SQUARE);
     const here = this.key(x, z);
     for (let a = -many; a <= many; a++) for (let b = -many; b <= many; b++) for (const wall of this.wallsOf(here + a * 8192 + b)) this.across(wall);
@@ -121,7 +125,11 @@ export class RowsHide {
     for (let i = Math.ceil(Math.min(from, to)); i <= last; i++) {
       const way = (i + WAYS) % WAYS;
       const far = turn / (COS[way] * ez - SIN[way] * ex);
-      if (far > 0.5 && far < this.reach) this.along[way].push(far, (wall.top - this.y) / far);
+      const at = this.filled[way];
+      if (far <= 0.5 || far >= this.reach || at >= ROWS * 2) continue;
+      this.along[way * ROWS * 2 + at] = far;
+      this.along[way * ROWS * 2 + at + 1] = (wall.top - this.y) / far;
+      this.filled[way] = at + 2;
     }
   }
 
@@ -166,9 +174,11 @@ export class RowsHide {
       }
       if (near > end) continue;
       const steep = high / (high > 0 ? near : end);
-      const rows = this.along[way];
+      const rows = this.along;
+      const from = way * ROWS * 2;
+      const to = from + this.filled[way];
       let held = false;
-      for (let k = 0; k < rows.length && !held; k += 2) held = rows[k] < near - SURE && rows[k + 1] > steep;
+      for (let k = from; k < to && !held; k += 2) held = rows[k] < near - SURE && rows[k + 1] > steep;
       if (!held) return false;
     }
     return true;
