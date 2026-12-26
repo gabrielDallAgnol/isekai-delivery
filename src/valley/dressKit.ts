@@ -3,6 +3,7 @@ import { SKY_PARS, skyUniforms } from '../look/sky';
 import { inkMaterial, toonMaterial } from '../look/toon';
 import type { Steps } from '../steps';
 import { boards } from '../town/bays';
+import { drumOf } from '../town/lent';
 import { LIT_PAPER, type Lamp } from '../town/lights';
 import { Things, type Thing } from '../town/things';
 import type { Maker } from './dressing';
@@ -264,7 +265,7 @@ export class DressKit implements Maker {
   }
 
   rod(material: THREE.Material, at: THREE.Matrix4, top: number, bottom: number, h: number, x: number, y: number, z: number, ink = 0, sides = 10): void {
-    this.add(new THREE.CylinderGeometry(top, bottom, h, sides).translate(x, y + h / 2, z), material, at, ink);
+    this.add(drumOf(top, bottom, h, sides, false).translate(x, y + h / 2, z), material, at, ink);
   }
 
   /** Lay a shape down where it stands, corner by corner. */
@@ -305,7 +306,9 @@ export class DressKit implements Maker {
         let hidden = false;
         if (side > 0) {
           const down = n[1] * normal[a * 3] + n[4] * normal[a * 3 + 1] + n[7] * normal[a * 3 + 2];
-          if (down < -0.985 * Math.hypot(n[0] * normal[a * 3] + n[3] * normal[a * 3 + 1] + n[6] * normal[a * 3 + 2], down, n[2] * normal[a * 3] + n[5] * normal[a * 3 + 1] + n[8] * normal[a * 3 + 2])) {
+          const east = n[0] * normal[a * 3] + n[3] * normal[a * 3 + 1] + n[6] * normal[a * 3 + 2];
+          const south = n[2] * normal[a * 3] + n[5] * normal[a * 3 + 1] + n[8] * normal[a * 3 + 2];
+          if (down < 0 && down < -0.985 * Math.sqrt(east * east + down * down + south * south)) {
             const y = (k: number) => m[1] * place[k * 3] + m[5] * place[k * 3 + 1] + m[9] * place[k * 3 + 2] + m[13];
             const high = Math.max(y(a), y(b), y(c)) - this.foot;
             hidden = high < LOW;
@@ -531,13 +534,14 @@ function turnInto(run: Run<Int8Array>, n: ArrayLike<number>, from: ArrayLike<num
   const tx = n[0] * x + n[3] * y + n[6] * z;
   const ty = n[1] * x + n[4] * y + n[7] * z;
   const tz = n[2] * x + n[5] * y + n[8] * z;
-  const by = (127 * side) / (Math.hypot(tx, ty, tz) || 1);
-  const o = run.length;
-  run.length += 4;
-  run.data[o] = Math.round(tx * by);
-  run.data[o + 1] = Math.round(ty * by);
-  run.data[o + 2] = Math.round(tz * by);
-  run.data[o + 3] = fourth;
+  // (Not Math.hypot, which takes many times as long: this is done twice for every corner of a street, while the car drives.)
+  const by = (127 * side) / (Math.sqrt(tx * tx + ty * ty + tz * tz) || 1);
+  const { data, length: o } = run;
+  run.length = o + 4;
+  data[o] = Math.round(tx * by);
+  data[o + 1] = Math.round(ty * by);
+  data[o + 2] = Math.round(tz * by);
+  data[o + 3] = fourth;
 }
 
 /** A shader's text with some of it changed. Whatever is not found is told of at once: a look that is quietly wrong is found much later. */

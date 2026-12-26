@@ -102,7 +102,9 @@ export class Kite {
     const card = new THREE.PlaneGeometry(WIDE, TALL + TAIL);
     // (Hung from the middle of its paper, which is where the string is tied.)
     card.translate(0, TALL / 2 - (TALL + TAIL) / 2, 0);
-    this.paint = new THREE.MeshBasicMaterial({ transparent: true, alphaTest: 0.5, side: THREE.DoubleSide, fog: false });
+    // (Paper has no inside: its two sides are drawn in one go. Otherwise three.js draws each by itself, and to do so works out
+    // afresh, twice in every frame, which shader the kite is to have: that was a tenth of the page's work for a whole frame.)
+    this.paint = new THREE.MeshBasicMaterial({ transparent: true, alphaTest: 0.5, side: THREE.DoubleSide, forceSinglePass: true, fog: false });
     this.sail = new THREE.Mesh(card, this.paint);
     const line = new THREE.BufferGeometry();
     line.setAttribute('position', new THREE.BufferAttribute(new Float32Array(POINTS * 3), 3).setUsage(THREE.DynamicDrawUsage));

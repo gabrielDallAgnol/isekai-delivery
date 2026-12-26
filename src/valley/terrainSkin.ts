@@ -164,15 +164,23 @@ vec3 landWay;
   // ---- Unevenness: the country's, the meadow's, and what is underfoot.
   vec4 wide = texture2D(uNoise, mat2(0.8, 0.6, -0.6, 0.8) * p / 1370.0);
   vec4 mid = texture2D(uNoise, p / 211.0);
-  vec4 low = texture2D(uNoise, mat2(0.92, -0.39, 0.39, 0.92) * p / 37.0);
-  vec4 fine = texture2D(uNoise, p / 7.3);
   float close = 1.0 - smoothstep(30.0, 120.0, far);
-  // (From far off the smaller patches would be seen to repeat, and are let go.)
+  // (From far off the smaller patches would be seen to repeat, and are let go. What is let go is not looked up either: a
+  // picture costs a phone most of what it does for a dot of the ground, and half the hills are this far off.)
   float near_ = 1.0 - smoothstep(0.7, 2.6, grain);
+  const mat2 turned = mat2(0.92, -0.39, 0.39, 0.92);
+  vec4 low = near_ > 0.0 ? textureGrad(uNoise, turned * p / 37.0, turned * px / 37.0, turned * py / 37.0) : vec4(0.5);
+  vec4 fine = grain < 5.0 ? textureGrad(uNoise, p / 7.3, px / 7.3, py / 7.3) : vec4(0.5);
   low = mix(mix(mid.gbra, vec4(0.5), 0.3), low, near_);
   low.a *= near_;
   float broad = 0.55 * wide.r + 0.45 * mid.r;
   float brush = 0.6 * low.b + 0.4 * mid.b - 0.5;
+  // The plan's pictures: what grows and what is built, and the roads.
+  vec2 cells = (q / uCells.z + 0.5) * uCells.w;
+  vec4 cover = texture2D(uCover, cells);
+  vec4 works = texture2D(uWorks, cells);
+  vec4 road = texture2D(uRoads, q / uSize);
+  float d = road.r * ${f(255 / ROAD_FINE)} - ${f(ROAD_IN)};
   // The painted grass, wanted by every edge that grass has: it is cut along the blades.
   // (Looked down on from a height it goes sooner than along a road: there its repeating would show as a weave.)
   float small = (1.0 - smoothstep(50.0, 150.0, far)) * (1.0 - smoothstep(0.045, 0.12, min(length(px), length(py))));
@@ -192,12 +200,16 @@ vec3 landWay;
   tx /= ${f(TILE)};
   ty /= ${f(TILE)};
   bool other = low.g + 0.35 * (fine.b - 0.5) > 0.5;
-  vec3 turf = small > 0.0 ? laid(uTurf, t, tx, ty, other) : vec3(0.2176);
+  float side = (road.g * 255.0 - 128.0) / ${f(ROAD_FINE)};
+  // (The tiles are the dearest pictures there are, and close to the car there would be two of them for every dot. In the
+  // middle of a town, and where a road's wheels go, no edge is cut along blades of grass: there it is not looked up unless
+  // it is the grass itself that is seen, further down.)
+  bool towny = works.g > 0.95 && works.b < 0.35 && (p.y > -345.0 || p.y < -505.0) && abs(d) > 0.5 + grain;
+  bool rolled = d < -1.4 - grain && (abs(side) - d < 3.9 ? abs(side) : abs(mod(abs(side), 3.4) - 1.7)) > 1.05;
+  bool cut = small > 0.0 && !towny && !rolled;
+  vec3 turf = cut ? laid(uTurf, t, tx, ty, other) : vec3(0.2176);
   float blades = (sqrt(turf.g) - 0.46) * 2.2 * small;
 
-  vec2 cells = (q / uCells.z + 0.5) * uCells.w;
-  vec4 cover = texture2D(uCover, cells);
-  vec4 works = texture2D(uWorks, cells);
 
   // ---- Grass, in the greens of the town's meadows.
   vec3 c = mix(${rgb(88, 112, 55)}, ${rgb(121, 140, 74)}, smoothstep(0.28, 0.72, broad + 0.3 * brush));
@@ -271,10 +283,6 @@ vec3 landWay;
     earthy = max(earthy, sand);
   }
 
-  // ---- The roads' picture, wanted from here on.
-  vec4 road = texture2D(uRoads, q / uSize);
-  float d = road.r * ${f(255 / ROAD_FINE)} - ${f(ROAD_IN)};
-  float side = (road.g * 255.0 - 128.0) / ${f(ROAD_FINE)};
   /** Metres across the road to a point of the picture: far less than \`grain\` where one looks along it, so that its kerbs are seen far down the street. */
   float cross_ = min(grain, abs(dFdx(d)) + abs(dFdy(d)));
 
@@ -362,11 +370,14 @@ vec3 landWay;
       float tuft = smoothstep(0.56, 0.66, 0.5 * fine.r + 0.5 * low.r + 0.55 * blades) * (1.0 - smoothstep(0.2, 0.5, lane - 0.2 * blades)) * clear * (1.0 - kept) * (1.0 - sand);
       way = mix(way, ${rgb(118, 124, 70)}, 0.8 * tuft);
       // Loose stones, most of them thrown to the sides, each with its shade beside it.
+      // (Looked for only where one is larger than a dot.)
+      if (grain < 0.4) {
       vec4 pebble = textureGrad(uNoise, p / 3.3, px / 3.3, py / 3.3);
       vec4 under = textureGrad(uNoise, (p - vec2(0.028, -0.036)) / 3.3, px / 3.3, py / 3.3);
       float least = mix(0.52, 0.74, smoothstep(-0.4, -1.8, d)) + 0.12 * kept;
       way *= 1.0 - 0.45 * smoothstep(least, least + 0.05, under.a) * seen;
       way = mix(way, mix(${rgb(150, 142, 128)}, ${rgb(196, 188, 170)}, pebble.b), smoothstep(least + 0.01, least + 0.06, pebble.a) * seen);
+      }
     }
     // A town's street has a kerb of flat stones and a drain beside it.
     if (d < 0.6) {
@@ -382,6 +393,8 @@ vec3 landWay;
     if (d > -1.0 && seen > 0.0) {
       // Tufts hold on beside it and lean in over the edge: a mound of blades, with its shade on the ground before it.
       float grows = (1.0 - kept) * (1.0 - sand) * (1.0 - rock) * seen * smoothstep(-0.6, 0.3, d) * (1.0 - smoothstep(1.6, 5.0, d));
+      // (None in a town's street, whose sides are kept.)
+      if (grows > 0.004) {
       float mound = 0.55 * texture2D(uNoise, p / 9.7 + 0.31).a + 0.45 * fine.g + 0.3 * (low.r - 0.5);
       float shade = 0.55 * textureGrad(uNoise, (p - vec2(0.12, -0.15)) / 9.7 + 0.31, px / 9.7, py / 9.7).a + 0.45 * fine.g + 0.3 * (low.r - 0.5);
       c = mix(c, c * 0.62, 0.8 * grows * smoothstep(0.32, 0.40, shade + 0.2 * blades));
@@ -390,6 +403,7 @@ vec3 landWay;
       float stands = grows * smoothstep(0.33, 0.41, mound + 0.32 * blades);
       c = mix(c, blade, stands);
       earthy *= 1.0 - stands;
+      }
     }
   }
 
@@ -426,8 +440,9 @@ vec3 landWay;
 
   // ---- The painted tiles, close up.
   if (small > 0.0) {
-    vec3 near = turf;
-    if (earthy > 0.01) near = mix(near, laid(uEarth, t, tx, ty, other), smoothstep(0.35, 0.65, earthy + 0.5 * (fine.r - 0.5)));
+    float bare = earthy > 0.01 ? smoothstep(0.35, 0.65, earthy + 0.5 * (fine.r - 0.5)) : 0.0;
+    vec3 near = cut || bare >= 1.0 ? turf : laid(uTurf, t, tx, ty, other);
+    if (bare > 0.0) near = mix(near, laid(uEarth, t, tx, ty, other), bare);
     if (shaded > 0.01) {
       // (Less orange than in the town, where there is a little of it under each tree and not a whole wood.)
       vec3 mould = laid(uMould, t.yx * 1.1, tx.yx * 1.1, ty.yx * 1.1, other);

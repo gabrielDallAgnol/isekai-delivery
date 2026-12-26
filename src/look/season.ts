@@ -58,7 +58,8 @@ vec4 groundIn(vec3 c, float earthy, vec3 at, float near, vec4 season) {
   if (season.x > 0.0) {
     c = mix(c, c * vec3(1.10, 1.10, 0.82), season.x * grassy);
     float drift = smoothstep(0.45, 0.75, skyNoise(at.xz * 0.23 + 3.0));
-    float petal = max(strewn(at.xz, 0.21, 0.10 + 0.55 * drift), strewn(at.xz + 9.3, 0.17, 0.42 * drift));
+    // (Each petal and each leaf is looked for only where it can be seen: from far off there is the colour of many.)
+    float petal = near > 0.0 ? max(strewn(at.xz, 0.21, 0.10 + 0.55 * drift), strewn(at.xz + 9.3, 0.17, 0.42 * drift)) : 0.0;
     c = mix(c, vec3(0.78, 0.40, 0.46), season.x * mix(0.10 * drift, petal * 0.9, near));
   }
   if (season.z > 0.0) {
@@ -66,8 +67,8 @@ vec4 groundIn(vec3 c, float earthy, vec3 at, float near, vec4 season) {
     vec3 straw = dot(c, vec3(0.3, 0.6, 0.1)) * mix(vec3(1.62, 1.22, 0.46), vec3(1.70, 1.00, 0.40), dry);
     c = mix(c, mix(c, straw, 0.8), season.z * grassy);
     float drift = smoothstep(0.42, 0.72, skyNoise(at.xz * 0.19 + 8.0));
-    float leaf = strewn(at.xz, 0.34, 0.07 + 0.5 * drift);
-    float other = strewn(at.zx + 4.1, 0.29, 0.05 + 0.36 * drift);
+    float leaf = near > 0.0 ? strewn(at.xz, 0.34, 0.07 + 0.5 * drift) : 0.0;
+    float other = near > 0.0 ? strewn(at.zx + 4.1, 0.29, 0.05 + 0.36 * drift) : 0.0;
     vec3 red = mix(vec3(0.48, 0.07, 0.02), vec3(0.62, 0.27, 0.03), skyHash(floor(at.xz / 0.34) + 5.0));
     c = mix(c, red, season.z * mix(0.12 * drift, leaf, near));
     c = mix(c, vec3(0.60, 0.33, 0.05), season.z * other * near);
