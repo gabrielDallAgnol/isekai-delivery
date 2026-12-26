@@ -65,9 +65,9 @@ export interface LandIsLost {
 /** And what it says: that it is there, that something is made or could not be, that it has done all it has to do. */
 export type HelperSays = { here: true } | { name: MadeName; made: unknown; took: number } | { name: MadeName; wrong: string } | { done: true };
 
-/** Who makes what, in this order: the garage is seen first, so its sheets go before all of the valley. */
+/** Who makes what, in this order: the garage is seen first, so its sheets go before all of the valley. (And the valley's in the order in which the page asks for them: the ground first of all.) */
 export const BY: Record<HelperAsks['who'], MadeName[]> = {
-  places: ['art/parts', 'art/tables', 'art/walls', 'art/decor', 'art/frames', 'art/wheels', 'art/nitro', 'art/apps', 'land', 'lots', 'blocks', 'woods', 'stands', 'ground'],
+  places: ['art/parts', 'art/tables', 'art/walls', 'art/decor', 'art/frames', 'art/wheels', 'art/nitro', 'art/apps', 'land', 'lots', 'woods', 'ground', 'stands', 'blocks'],
   pictures: ['art/doors', 'art/icons', 'art/small', 'art/large', 'art/wheels_2', 'art/rare', 'tiles', 'kit', 'atlas', 'cards', 'map'],
 };
 /** A helper says that it is there every so often, ms, also while it waits for the network. One that has not said a word for SILENT is given up. */
