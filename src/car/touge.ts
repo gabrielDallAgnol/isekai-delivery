@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { breathe } from '../look/air';
 import { toonMaterial } from '../look/toon';
+import { inCarLight, TO_SUN } from './carLight';
 import { LINEWORK_GLSL, lineworkSheet } from './linework';
 
 /**
@@ -121,12 +122,7 @@ const SHINE = /* glsl */ `{
   vec3 tgLow = mix(mix(vec3(0.80, 0.88, 0.95), vec3(1.0, 0.66, 0.34), uGolden), vec3(0.20, 0.30, 0.55), uNight);
   vec3 tgTop = mix(mix(vec3(0.26, 0.42, 0.66), vec3(0.34, 0.30, 0.48), uGolden), vec3(0.03, 0.05, 0.13), uNight);
   vec3 tgSky = mix(tgLow, tgTop, tgHigh);
-  #ifdef MADE
-    // (On paint the sky is a lighter tone of that paint by day, as a painter lays it: not a grey over it.)
-    vec3 tgOnPaint = mix(mix(outgoingLight * 1.55 + 0.03, tgSky, 0.3), tgSky, uNight);
-  #else
-    vec3 tgOnPaint = tgSky;
-  #endif
+  vec3 tgOnPaint = tgSky;
   float tgGloss = min(uShine * 3.0, 1.0) * tgPaint;
   outgoingLight *= 1.0 - 0.26 * (1.0 - tgOver) * tgGloss;
   outgoingLight = mix(outgoingLight, tgOnPaint, tgOver * (0.04 + 0.5 * tgEdge) * tgGloss);
@@ -136,6 +132,93 @@ const SHINE = /* glsl */ `{
   float tgSlant = vBodyAt.z * 0.8 + vBodyAt.y + abs(vBodyAt.x) * 0.35;
   float tgStreak = max(step(abs(tgSlant - 0.86), 0.085), step(abs(tgSlant - 0.70), 0.022));
   outgoingLight = mix(outgoingLight, tgSky, tgGlass * tgOver * (0.05 + 0.10 * tgStreak + 0.4 * tgEdge));
+}
+#include <opaque_fragment>`;
+
+/**
+ * The paint, the glass and the metal of the car the game drives, as a painter lays them (carLight.ts has what they are
+ * mixed from). What moves as she turns is found from the way each place looks out: the end of the land lies along her
+ * shoulders as one crisp pale line, over it the low sky as a wash of her own paint made lighter, under it the ground.
+ */
+const DRAWN = /* glsl */ `{
+  ${TO_SUN}
+  vec3 cN = normalize(normal);
+  vec3 cV = normalize(vViewPosition);
+  mat3 cW = transpose(mat3(viewMatrix));
+  vec3 cNw = cW * cN;
+  vec3 cSees = cW * reflect(-cV, cN);
+  float cRim = 1.0 - max(dot(cN, cV), 0.0);
+  float cLit = carSun * smoothstep(-0.02, 0.24, dot(cN, carSunV));
+  float cOpen = mix(0.6, 1.0, carSun);
+  float cPlain = 1.0 - tgGlass;
+
+  // (Her own colour is never lost in the shade: she is the strongest thing in the picture.)
+  outgoingLight += diffuseColor.rgb * tgPaint * (1.0 - carSun) * mix(0.10, 0.20, uGolden) * (1.0 - uNight);
+  // ---- The form: two washes, warm and cool, lighter above and deeper below.
+  outgoingLight *= mix(vec3(1.0), carTone(cLit) * mix(0.70, 1.10, smoothstep(-0.25, 0.9, cNw.y)), cPlain);
+  // Low down the light is lost under her, and what comes is the road's: dust and warm shade.
+  float cLow = smoothstep(0.66, 0.12, vBodyAt.y);
+  outgoingLight = mix(outgoingLight, outgoingLight * 0.50 + diffuseColor.rgb * carLand() * 0.16 + carLand() * 0.012, cLow * cPlain * 0.9);
+  // Dark gathers round the wheels' arches, and in the fold where the glass ends and the boot begins.
+  float cArch = length(vec2(abs(vBodyAt.z) - 1.277, vBodyAt.y - 0.362)) - 0.402;
+  outgoingLight *= 1.0 - 0.42 * exp(-max(cArch, 0.0) * 17.0) * step(0.55, abs(vBodyAt.x)) * step(vBodyAt.y, 0.86);
+  outgoingLight *= 1.0 - 0.34 * tgPaint * exp(-abs(vBodyAt.z + 1.80) * 11.0) * smoothstep(0.55, 0.9, cNw.y);
+
+  // ---- The shine of paint.
+  float cGloss = min(uShine * 3.0, 1.0) * tgPaint;
+  float cAt = cSees.y + 0.010 * sin(vBodyAt.x * 7.0 + vBodyAt.z * 4.0);
+  float cSoft = max(fwidth(cAt), 0.012);
+  float cOver = smoothstep(0.0, cSoft * 1.4, cAt);
+  float cSky = cOver * (1.0 - smoothstep(0.30, 0.46, cAt));
+  float cLine = cOver * (1.0 - smoothstep(0.06, 0.06 + cSoft * 2.0, cAt));
+  float cGraze = cRim * cRim;
+  // (The lighter tone of her own paint leans to the sun's yellow: a red that is only whitened is pink.)
+  vec3 cLighter = mix(outgoingLight * vec3(1.62, 1.75, 1.45) + vec3(0.030, 0.024, 0.018), carLow() * cOpen, 0.13);
+  outgoingLight = mix(outgoingLight, cLighter, cSky * (0.16 + 0.62 * cGraze) * cGloss);
+  outgoingLight = mix(outgoingLight, carHigh() * cOpen, smoothstep(0.46, 0.50, cAt) * (0.03 + 0.30 * cGraze) * cGloss);
+  outgoingLight = mix(outgoingLight, carLow() * cOpen, cLine * (0.16 + 0.42 * cRim) * cGloss);
+  // (Just under that line the land is darkest, and nearer it is the road again.)
+  outgoingLight *= 1.0 - 0.30 * (1.0 - cOver) * smoothstep(-0.42, -0.02, cAt) * cGloss;
+  outgoingLight += carLand() * 0.05 * smoothstep(-0.15, -0.6, cAt) * cGloss;
+  // The sun itself: a hot spot with an edge, in a soft one.
+  float cHot = dot(cSees, cW * carSunV);
+  outgoingLight += mix(vec3(1.0, 0.90, 0.72), vec3(1.0, 0.62, 0.30), uGolden) * (1.0 - uNight) * carSun * cGloss * (0.10 * smoothstep(0.80, 0.93, cHot) + 0.55 * smoothstep(0.972, 0.980, cHot));
+  outgoingLight += vec3(0.30, 0.42, 0.75) * uNight * 0.2 * smoothstep(0.66, 0.70, cRim) * cOver * cGloss;
+
+  // ---- Metal: ground, a dark line, sky.
+  if (tgMetal > 0.0) {
+    vec3 cBand = mix(carLand() * 0.40, carLow() * cOpen, smoothstep(-0.02, 0.03, cAt));
+    cBand *= 1.0 - 0.7 * smoothstep(-0.30, -0.04, cAt) * (1.0 - smoothstep(-0.02, 0.03, cAt));
+    outgoingLight = mix(outgoingLight, cBand * (diffuseColor.rgb * 0.8 + 0.15), 0.6 * tgMetal);
+  }
+
+  // ---- Glass: dark, with the room behind it, the sky down from its upper edge, and a slanting light that slides as she turns.
+  if (tgGlass > 0.0) {
+    vec3 cGlass = vec3(0.010, 0.016, 0.028);
+    vec3 cDay = carLow() * vec3(0.10, 0.145, 0.17) * cOpen;
+    vec3 cIn = mat3(uCarIn) * cW * -cV;
+    if (vBodyAt.z < -0.9 && cIn.z > 0.05 && uCarThere > 0.0) {
+      // The windscreen's light seen through her, and the two seats before it.
+      vec3 cSeat = vBodyAt + cIn * ((-0.30 - vBodyAt.z) / cIn.z);
+      vec3 cFront = vBodyAt + cIn * ((0.42 - vBodyAt.z) / cIn.z);
+      float cX = abs(cSeat.x) - 0.35;
+      float cSeats = max(smoothstep(0.235, 0.215, abs(cX)) * smoothstep(0.985, 0.965, cSeat.y + cX * cX * 1.6), smoothstep(1.0, 0.92, length(vec2(cX / 0.135, (cSeat.y - 1.055) / 0.095))));
+      float cThrough = smoothstep(0.88, 0.93, cFront.y) * smoothstep(1.24, 1.19, cFront.y + abs(cFront.x) * 0.06) * smoothstep(0.70, 0.66, abs(cFront.x));
+      cGlass = mix(cGlass, cDay, cThrough * (1.0 - cSeats));
+    }
+    cGlass += carHigh() * cOpen * 0.42 * smoothstep(1.02, 1.33, vBodyAt.y);
+    // (Along the car on her sides, across her on the two screens; and it goes by as she turns under the sky.)
+    vec2 cHead = normalize(vec2(uCarIn[0].x, uCarIn[2].x) + 1e-4);
+    float cSlant = (abs(vBodyAt.x) > 0.62 && abs(cN.y) < 0.9 ? vBodyAt.z : vBodyAt.x) + vBodyAt.y * 1.1 + 0.9 * cHead.y;
+    float cStreak = fract(cSlant * 0.55 + 0.05);
+    float cEdge = fwidth(cSlant) * 0.8;
+    cStreak = smoothstep(0.30, 0.30 + cEdge, cStreak) * (1.0 - smoothstep(0.32, 0.50, cStreak)) + 0.8 * smoothstep(0.56, 0.56 + cEdge, cStreak) * (1.0 - smoothstep(0.585, 0.585 + cEdge, cStreak));
+    cGlass = mix(cGlass, carLow() * cOpen * 0.7, cStreak * 0.36);
+    cGlass = mix(cGlass, carLow() * cOpen, 0.40 * cGraze * cRim * cOver);
+    outgoingLight = mix(outgoingLight, cGlass, tgGlass);
+  }
+  outgoingLight += (diffuseColor.rgb * cPlain + 0.03) * carLantern(cNw);
+  outgoingLight *= 1.0 - carHollow() * cPlain;
 }
 #include <opaque_fragment>`;
 
@@ -178,7 +261,8 @@ export function atRest(geometry: THREE.BufferGeometry): void {
 /** For a car made of panels: each place says by itself how much of it is paint, what colour the rest is, and whether it is glass. */
 const TINTED = /* glsl */ `
         tgPaint = vTint.a;
-        tgGlass = vGlass;
+        tgGlass = step(0.5, vGlass) * step(vGlass, 1.5);
+        tgMetal = step(1.5, vGlass);
         diffuseColor.rgb = mix(vTint.rgb, diffuseColor.rgb, vTint.a);`;
 /** Give a material the trial's paint. `body`: it is the car's own shell, and wears the line work; `tinted`: it is a car made of panels. */
 function touge(mat: THREE.MeshToonMaterial, body: boolean, tinted = false): THREE.MeshToonMaterial {
@@ -206,6 +290,7 @@ function touge(mat: THREE.MeshToonMaterial, body: boolean, tinted = false): THRE
         ${DEEPER}
         float tgPaint = 1.0;
         float tgGlass = 0.0;
+        float tgMetal = 0.0;
         ${
           body
             ? /* glsl */ `
@@ -227,9 +312,11 @@ function touge(mat: THREE.MeshToonMaterial, body: boolean, tinted = false): THRE
         }
         ${SEAM}
         tgPaint *= 1.0 - tgSeam;
-        tgGlass *= 1.0 - tgSeam;`
+        tgGlass *= 1.0 - tgSeam;
+        tgMetal *= 1.0 - tgSeam;`
       )
-      .replace('#include <opaque_fragment>', SHINE);
+      .replace('#include <opaque_fragment>', body ? SHINE : DRAWN);
+    if (!body) inCarLight(shader);
   };
   mat.customProgramCacheKey = () => `touge-${body ? 'body' : tinted ? 'made' : 'part'}:${key}`;
   return mat;
@@ -265,7 +352,7 @@ export function lineMaterial(color: number): THREE.MeshBasicMaterial {
         float wide = length(aOut);
         float far = -(modelViewMatrix * vec4(transformed, 1.0)).z;
         // (Far off it is let go thin again, or a small car would be all lines.)
-        float least = min(0.0013 * far / projectionMatrix[1][1], 0.011) * mix(0.75, 1.2, smoothstep(0.0024, 0.005, wide));
+        float least = min(0.0011 * far / projectionMatrix[1][1], 0.011) * mix(0.75, 1.2, smoothstep(0.0024, 0.005, wide));
         transformed += aOut / wide * max(wide, least);
       }`
     );

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { pictureTexture } from '../labs/house/pictures';
 import { addInk, toonMaterial } from '../look/toon';
 import type { Car } from './car';
+import { carFlat, carInk } from './carLight';
 import { carNamed, type CarName, type CarSpec } from './cars';
 import { bolt, SHAPED, type Stuff } from './kit';
 import { measure, type Shape } from './measure';
@@ -244,11 +245,11 @@ export function dress(car: Car, name: CarName = 'coupe', opens = false): Looks {
   }
 
   // ---- Shapes: made the first time each is worn.
-  const flat = (color: number, rim = 0.1): THREE.Material => toonMaterial({ bare: true, color, rimStrength: rim, side: THREE.DoubleSide });
+  const flat = (color: number, rim = 0.1, metal = 0): THREE.Material => carFlat({ color, rimStrength: rim, side: THREE.DoubleSide, metal });
   const lit = (color: number): THREE.Material => new THREE.MeshBasicMaterial({ color });
   const stuffs: Record<Stuff, THREE.Material> = {
-    paint: coat, dark: flat(0x2a2a2f, 0.12), mesh: flat(0x111114, 0), iron: flat(0x565b63, 0.22), brass: flat(0xd6a545, 0.3), wood: flat(0xb0814c, 0.08), steel: flat(0xb4bac0, 0.25),
-    pale: flat(0xe9e6dc, 0), red: flat(0xc9402c, 0.12), copper: flat(0xb9713f, 0.25), lens: lit(0xfff6d8), amber: lit(0xffc23e), paper: lit(0xffd98e),
+    paint: coat, dark: flat(0x2a2a2f, 0.12), mesh: flat(0x111114, 0), iron: flat(0x565b63, 0.22, 0.5), brass: flat(0xd6a545, 0.3, 0.7), wood: flat(0xb0814c, 0.08), steel: flat(0xb4bac0, 0.25, 0.8),
+    pale: flat(0xd9d8d0, 0), red: flat(0xc9402c, 0.12), copper: flat(0xb9713f, 0.25, 0.7), lens: lit(0xfff6d8), amber: lit(0xffc23e), paper: lit(0xffd98e),
     skin: fits ? (shell!.material as THREE.Material) : coat, darkskin: fits ? tougeBare(0x2a2a2f) : coat, ironskin: fits ? tougeBare(0x565b63) : coat,
   };
   const shapes = new Map<string, THREE.Group | null>();
@@ -264,8 +265,12 @@ export function dress(car: Car, name: CarName = 'coupe', opens = false): Looks {
         for (const [stuff, geometry] of bits.welded()) {
           const mesh = new THREE.Mesh(geometry, stuffs[stuff]);
           mesh.userData.bolted = true;
-          mesh.castShadow = true;
-          if (!['lens', 'amber', 'mesh', 'pale'].includes(stuff)) addInk(mesh, 0.011, clean ? TOUGE_LINE.colour : undefined).userData.bolted = true;
+          mesh.castShadow = mesh.receiveShadow = true;
+          if (!['lens', 'amber', 'mesh', 'pale'].includes(stuff)) {
+            const line = addInk(mesh, 0.011, clean ? TOUGE_LINE.colour : undefined);
+            line.userData.bolted = true;
+            if (made) line.material = carInk(0.011, TOUGE_LINE.colour);
+          }
           if (fits) canMove(geometry, false);
           group.add(mesh);
         }
@@ -293,13 +298,13 @@ export function dress(car: Car, name: CarName = 'coupe', opens = false): Looks {
     return holder;
   });
   const isRight = (i: number) => wheels[i].name.endsWith('R');
-  const rubber = toonMaterial({ bare: true, color: 0x232126, rimStrength: 0.1 });
-  const hollow = toonMaterial({ bare: true, color: 0x1a191d, rimStrength: 0, side: THREE.DoubleSide });
-  const iron = toonMaterial({ bare: true, color: 0x777c82, rimStrength: 0.1 });
-  const caliper = toonMaterial({ bare: true, color: 0xc9a13a, rimStrength: 0.1 });
-  const barrel = toonMaterial({ bare: true, color: 0xbfc4c9, rimStrength: 0.2, side: THREE.DoubleSide });
-  const face = toonMaterial({ bare: true, alphaTest: 0.5, rimStrength: 0 });
-  const wall = toonMaterial({ bare: true, color: 0xe9e4d6, rimStrength: 0 });
+  const rubber = carFlat({ color: 0x232126, rimStrength: 0.1 });
+  const hollow = carFlat({ color: 0x1a191d, rimStrength: 0, side: THREE.DoubleSide });
+  const iron = carFlat({ color: 0x777c82, rimStrength: 0.1, metal: 0.6 });
+  const caliper = carFlat({ color: 0xc9a13a, rimStrength: 0.1, metal: 0.4 });
+  const barrel = carFlat({ color: 0xbfc4c9, rimStrength: 0.2, metal: 0.7, side: THREE.DoubleSide });
+  const face = carFlat({ alphaTest: 0.5, rimStrength: 0, metal: 0.35 });
+  const wall = carFlat({ color: 0xe9e4d6, rimStrength: 0 });
   const tyres = new Map<string, THREE.Group[]>();
   /** The four wheels at one size of rim, made the first time that size is worn. */
   const sized = (size: string): THREE.Group[] => {
@@ -321,12 +326,13 @@ export function dress(car: Car, name: CarName = 'coupe', opens = false): Looks {
       const add = (geometry: THREE.BufferGeometry, material: THREE.Material, x = 0, as = ''): THREE.Mesh => {
         const mesh = new THREE.Mesh(geometry, material);
         mesh.position.x = x;
-        mesh.castShadow = true;
+        mesh.castShadow = mesh.receiveShadow = true;
         mesh.name = as;
         group.add(mesh);
         return mesh;
       };
-      addInk(add(tyreShape, rubber), 0.012);
+      const line = addInk(add(tyreShape, rubber), 0.012);
+      if (car.made) line.material = carInk(0.012, TOUGE_LINE.colour);
       add(barrelShape, barrel, 0.012);
       add(new THREE.CircleGeometry(RIM, 32).rotateY(Math.PI / 2), hollow, -0.02);
       add(new THREE.CylinderGeometry(0.17, 0.17, 0.016, 32).rotateZ(Math.PI / 2), iron, 0.0);
