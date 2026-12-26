@@ -182,7 +182,9 @@ function* layPasses(ground: StreetGround): Steps<void> {
         yield;
         const at = from + ((to - from) * k) / many;
         const way = ground.on(winding, 's', at);
-        if (way) beside(ground, way, out, winding.width / 2 + 2.9 + ground.shoulder(winding, at, out), bendLight(3, true));
+        const off = winding.width / 2 + 2.9 + ground.shoulder(winding, at, out);
+        // (Not in the mouth of the road to the cliff shrine, which leaves this one outside a bend.)
+        if (way && !ground.meets(winding, way.x - way.dz * out * off, way.z + way.dx * out * off, 2.4)) beside(ground, way, out, off, bendLight(3, true));
       }
     }
   }
