@@ -91,7 +91,7 @@ vec3 skyAt(vec3 d) {
   // An evening sun gilds that same side, the more the nearer they stand to it, and is rose further off. At night it is
   // the moon that does it, in silver, and only near itself.
   float lit = uGolden * mix(0.25 + 0.75 * pow(0.5 + 0.5 * dot(d, uSunWay), 4.0), 0.06 + 0.94 * pow(moon, 5.0), uNight);
-  cloud = mix(cloud, uCloudLit, lit * (0.12 + 0.88 * bright) * mix(0.8, 1.0, uNight));
+  cloud = mix(cloud, uCloudLit, lit * (0.12 + 0.88 * bright) * mix(0.62, 1.0, uNight));
   c = mix(c, mix(uCloud, uCloudLit, lit), high * 0.6);
   // (Low down they stand behind a good deal of air.)
   c = mix(c, mix(airAt(d), cloud, 0.35 + 0.65 * smoothstep(0.0, 0.24, d.y)), cover * smoothstep(-0.005, 0.03, d.y) * 0.96);
@@ -156,7 +156,7 @@ void main() {
       to.y *= small ? 1.5 : 1.0;
       float here = 1.0 - 0.5 * length(to) / round_;
       // (Cut off level at its foot.)
-      here = min(here, 0.5 + 0.16 * (p.y + 0.35 * (bent.y - p.y) - foot + 0.25 * size));
+      here = min(here, 0.5 + 0.16 * (p.y + 0.35 * (bent.y - p.y) - foot + (small ? 0.9 : 0.25) * size));
       inside = max(inside, here);
       if (here > 0.0) facing += vec3(to / round_, 1.0) * exp2(48.0 * here - 24.0);
     }
