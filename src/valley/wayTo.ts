@@ -1,10 +1,12 @@
 import type { WayKind } from '../map/valley';
+import { atOnce, Once, type Steps } from '../steps';
 import { ON_BRIDGE, type ValleyLand } from './valleyLand';
 
 /**
  * The way by road from one place to another, for the map: over the points the roads are made of, about ten thousand of
- * them, joined wherever two roads meet. It is laid out when somebody first asks for a way, which is with the map open and
- * the valley standing still behind it, and takes some ten milliseconds then; each way after that takes a few.
+ * them, joined wherever two roads meet. It is laid out once, with the valley (`netOf`), and each way after that takes a few
+ * milliseconds. The large map stands still and has it at once (`wayTo`). The small one asks for it while the car is being
+ * driven, and so has it a little at a time (`waySteps`).
  */
 /** How much further a metre feels on each kind of road. (A short cut is for whoever knows it: the map does not send anyone there.) */
 const FEELS: Record<WayKind, number> = { highway: 1, road: 1.12, street: 1.4, cut: 3 };
@@ -21,7 +23,7 @@ interface Net {
   first: Uint32Array;
   to: Uint32Array;
 }
-function lay(land: ValleyLand): Net {
+function* lay(land: ValleyLand): Steps<Net> {
   const count = land.roads.reduce((sum, road) => sum + road.x.length, 0);
   const [x, y, z, feels] = [0, 1, 2, 3].map(() => new Float32Array(count));
   const [of, bridge] = [new Uint16Array(count), new Uint8Array(count)];
@@ -29,7 +31,8 @@ function lay(land: ValleyLand): Net {
   const boxes = new Map<number, number[]>();
   const box = (px: number, pz: number) => Math.floor(px / MEET) * 65536 + Math.floor(pz / MEET);
   let n = 0;
-  land.roads.forEach((road, r) => {
+  for (const [r, road] of land.roads.entries()) {
+    yield;
     const from = n;
     for (let i = 0; i < road.x.length; i++, n++) {
       x[n] = road.x[i];
@@ -55,7 +58,8 @@ function lay(land: ValleyLand): Net {
       if (those) those.push(i);
       else boxes.set(at, [i]);
     }
-  });
+  }
+  yield;
   const first = new Uint32Array(count + 1);
   for (const end of links) first[end + 1]++;
   for (let i = 0; i < count; i++) first[i + 1] += first[i];
@@ -74,13 +78,20 @@ export interface WayThere {
   /** By road, metres. */
   metres: number;
 }
-const nets = new WeakMap<ValleyLand, Net>();
+const nets = new WeakMap<ValleyLand, Once<Net>>();
+/** The roads as one net: for whoever makes the valley, to have it laid out in good time. */
+export function netOf(land: ValleyLand): Once<Net> {
+  let net = nets.get(land);
+  if (!net) nets.set(land, (net = new Once(lay(land))));
+  return net;
+}
+/** So many points are looked at between two places where the search may be left: some tenths of a millisecond. */
+const AT_A_TIME = 250;
 
 /** The way from here to there, along the roads' middle lines; or nothing, if there is none. */
-export function wayTo(land: ValleyLand, from: { x: number; z: number }, there: { x: number; z: number }): WayThere | null {
-  let net = nets.get(land);
-  if (!net) nets.set(land, (net = lay(land)));
-  const { x, z, feels, first, to } = net;
+export const wayTo = (land: ValleyLand, from: { x: number; z: number }, there: { x: number; z: number }): WayThere | null => atOnce(waySteps(land, from, there));
+export function* waySteps(land: ValleyLand, from: { x: number; z: number }, there: { x: number; z: number }): Steps<WayThere | null> {
+  const { x, z, feels, first, to } = netOf(land).now();
   const nearest = (p: { x: number; z: number }) => {
     let [best, least] = [0, Infinity];
     for (let i = 0; i < x.length; i++) {
@@ -120,7 +131,8 @@ export function wayTo(land: ValleyLand, from: { x: number; z: number }, there: {
     heap[k] = last;
     return top;
   };
-  while (heap.length) {
+  for (let looked = 1; heap.length; looked++) {
+    if (looked % AT_A_TIME === 0) yield;
     const [i, at] = take();
     if (i === end) break;
     if (at > long[i]) continue;

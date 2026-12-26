@@ -1,5 +1,6 @@
 import type { LabDrive } from '../car/labDrive';
 import { districtAt, HIDES, VIEWS, type DistrictName } from '../map/valley';
+import { heardOf } from '../kept';
 import type { ValleyLand } from './valleyLand';
 
 /**
@@ -68,6 +69,7 @@ export function makeFound(land: ValleyLand, drive: LabDrive, tell: (find: Find, 
   ];
   const height = new Map(all.map((find) => [find, land.height(find.x, find.z)]));
   const found = read(all);
+  heardOf(KEY, () => read(all).forEach((title) => found.add(title)));
 
   const find = (what: Find) => {
     found.add(what.title);

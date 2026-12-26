@@ -23,7 +23,7 @@ function linesOf(job: ValleyJob): string[] {
 }
 const RULES: Partial<Record<ValleyJob['kind'], string>> = {
   sideways: 'Hold each slide for a moment and touch nothing. Knocks cost you',
-  clock: 'The clock starts with your wheels. Too late pays a fifth, and knocks cost you',
+  clock: 'The clock starts when you drive off. Too late pays a fifth, and knocks cost you',
 };
 function paysOf(job: ValleyJob): string[] {
   if (job.kind === 'careful') return [`Up to ${yen(job.pays)}. ${job.rule}`];

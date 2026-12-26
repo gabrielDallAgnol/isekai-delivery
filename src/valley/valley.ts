@@ -38,6 +38,7 @@ import { paintValleyMap, makeValleyMap } from './valleyMap';
 import { nearestRoad } from './valleyMapPaint';
 import { makeWading, makeWater } from './water';
 import { makeLastResort, makeWayOut } from './wayOut';
+import { netOf } from './wayTo';
 
 /**
  * The whole valley, with a car in it, its deliveries, its map and the page's few buttons: everything but the page. The
@@ -347,6 +348,8 @@ export async function openValley(asks: ValleyWants) {
     if (coins && asks.coins) asks.coins(coins), relabel();
     jobs.place(title, `${FOUND[kind]}${coins && asks.coins ? `, and ${yen(coins)} under a stone` : ''}. It is on the map now.`);
   });
+  pace.who = 'the net of roads';
+  await netOf(land).soon(pace);
   const map = makeValleyMap({ land, drive, base, go, painted: await paintValleyMap(land, pace), found, there: (title) => jobs.say(`Here it is: ${title.replace(/^The /, 'the ')}`) });
   page.appendChild(map.el);
   if (pace.limited) await pace.rest();

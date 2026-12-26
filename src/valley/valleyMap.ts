@@ -7,6 +7,7 @@ import { desk } from './jobsDesk';
 import type { Pace } from './pace';
 import { atOnce, paced, type Work } from './paceWork';
 import type { ValleyLand } from './valleyLand';
+import { WayLine } from './wayLine';
 import { wayTo, type WayThere } from './wayTo';
 import { AIM_PAINT, drawDot, drawFound, drawGoal, drawLand, drawUnfound, drawWay, GOAL_PAINT, goalSvg, INK, LOOKOUT_PAINT, makeInk, makeSheet, type MapInk, nearestRoad, PAPER, SECRET_PAINT, WAITS_PAINT } from './valleyMapPaint';
 
@@ -100,6 +101,8 @@ interface Quick {
   faces?: boolean;
 }
 const quick = (title: string, x: number, z: number, dx: number, dz: number, road?: string): Quick => ({ title, x, z, to: { x: x + dx, z: z + dz }, road });
+/** The red gate, as a sign for home. */
+const HOME_SIGN = '<svg viewBox="-12 -12 24 24" width="24" height="24"><g fill="none" stroke-linecap="round" stroke="#fffaf0" stroke-width="5.4"><path d="M-6.5-5Q0-3.6 6.5-5M-4.8-.6H4.8M-4-4.4V6M4-4.4V6"/></g><g fill="none" stroke-linecap="round" stroke="#b8321f" stroke-width="2.3"><path d="M-6.5-5Q0-3.6 6.5-5M-4.8-.6H4.8M-4-4.4V6M4-4.4V6"/></g></svg>';
 const PLACES: Array<{ title: string; places: Quick[] }> = [
   { title: 'Lookouts', places: VIEWS.map((v) => ({ title: v.title, x: v.x, z: v.z, to: v.to, faces: true })) },
   {
@@ -140,7 +143,7 @@ const PLACES: Array<{ title: string; places: Quick[] }> = [
 
 const CSS = `
 #v-mini { position:fixed; top:calc(8px + env(safe-area-inset-top)); right:calc(8px + env(safe-area-inset-right)); z-index:4; padding:0; margin:0; border:0; border-radius:50%; background:${PAPER}; overflow:hidden; cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent; contain:strict; }
-#v-mini canvas { position:absolute; left:0; top:0; transform-origin:0 0; will-change:transform; }
+#v-mini canvas { position:absolute; left:0; top:0; transform-origin:0 0; will-change:transform; } #v-mini canvas.way { width:100%; height:100%; will-change:auto; }
 #v-mini svg { position:absolute; pointer-events:none; }
 #v-mini i { position:absolute; inset:0; border-radius:50%; box-shadow:inset 0 0 0 ${RIM}px ${INK}, inset 0 0 0 ${RIM + 1.5}px #d9b566; }
 #v-mini b { position:absolute; left:50%; top:50%; width:16px; height:16px; margin:-8px; border-radius:50%; background:${INK}; color:#fff1d6; font:800 12px/16px ui-sans-serif,system-ui,sans-serif; text-align:center; will-change:transform; }
@@ -215,7 +218,17 @@ export function makeValleyMap({ land, drive, go, painted = atOnce(paintingMap(la
   const pin = document.createElement('span');
   pin.innerHTML = goalSvg(AIM_PAINT);
   pin.hidden = true;
-  el.append(sheet, document.createElement('i'), north, pin, goal);
+  // (Home, small, for whoever has nothing else to go by: the way back is found without the large map.)
+  const home = document.createElement('span');
+  home.innerHTML = HOME_SIGN;
+  const red = SIGHTS.find((sight) => sight.name === 'red_gate')!;
+  // (The sheet under it is one picture that is only moved. The way is drawn over it, on a canvas no larger than the map itself.)
+  const line = new WayLine(land, drive);
+  const over = document.createElement('canvas');
+  over.className = 'way';
+  const pen = over.getContext('2d')!;
+  let drawnOver = false;
+  el.append(sheet, over, document.createElement('i'), north, home, pin, goal);
   el.insertAdjacentHTML('beforeend', `<svg viewBox="-10 -10 20 20" width="20" height="20"><path d="M0-8 6 7 0 3.6-6 7Z" fill="#e0402c" stroke="#fffaf0" stroke-width="2.4" stroke-linejoin="round" paint-order="stroke"/></svg>`);
   const arrow = el.lastElementChild as SVGElement;
   let size = 0;
@@ -228,6 +241,7 @@ export function makeValleyMap({ land, drive, go, painted = atOnce(paintingMap(la
     const sideways = innerWidth > innerHeight;
     size = Math.round(innerWidth > 1100 && innerHeight > 560 ? 176 : sideways ? Math.min(132, Math.max(84, innerHeight - 214)) : 124);
     el.style.width = el.style.height = `${size}px`;
+    over.width = over.height = Math.round(size * Math.min(2, devicePixelRatio || 1));
     arrow.style.left = `${size / 2 - 10}px`;
     arrow.style.top = `${size / 2 + (size / 2) * LOW - 10}px`;
     last.x = Infinity;
@@ -248,6 +262,7 @@ export function makeValleyMap({ land, drive, go, painted = atOnce(paintingMap(la
     // (By where the car is going, and a little late: a slide would else swing the whole map.)
     const off = drive.follow - turn;
     turn += Math.atan2(Math.sin(off), Math.cos(off)) * Math.min(1, dt * 7);
+    if (line.update(dt)) anew = true;
     if (!anew && Math.hypot(drive.x - last.x, drive.z - last.z) < 0.3 && Math.abs(turn - last.turn) < 0.004 && Math.abs(reach - last.reach) < 0.3) return;
     anew = false;
     Object.assign(last, { x: drive.x, z: drive.z, turn, reach });
@@ -255,10 +270,30 @@ export function makeValleyMap({ land, drive, go, painted = atOnce(paintingMap(la
     const scale = (mid - RIM) / reach / SHEET;
     sheet.style.transform = `translate(${mid}px,${mid + mid * LOW}px) rotate(${turn.toFixed(4)}rad) scale(${scale.toFixed(4)}) translate(${((land.x0 - drive.x) * SHEET).toFixed(2)}px,${((land.z0 - drive.z) * SHEET).toFixed(2)}px)`;
     north.style.transform = `translate(${(Math.sin(turn) * (mid - 9)).toFixed(1)}px,${(-Math.cos(turn) * (mid - 9)).toFixed(1)}px)`;
+    drawOver(mid, scale * SHEET);
     if (marked) onRim(goal, marked);
+    onRim(home, red);
     if (!aim) return;
     onRim(pin, aim);
     if (Math.hypot(aim.x - drive.x, aim.z - drive.z) < ARRIVED) there?.(aim.title), aimAt(null);
+  };
+  /** The way to where the load goes, or else to his own mark. */
+  const drawOver = (mid: number, metre: number) => {
+    if (drawnOver) pen.setTransform(1, 0, 0, 1, 0, 0), pen.clearRect(0, 0, over.width, over.height);
+    drawnOver = false;
+    if (!line.shows) return;
+    const sharp = over.width / size;
+    const [cos, sin] = [Math.cos(turn) * metre * sharp, Math.sin(turn) * metre * sharp];
+    const [cx, cy] = [mid * sharp, (mid + mid * LOW) * sharp];
+    pen.setTransform(cos, sin, -sin, cos, cx - drive.x * cos + drive.z * sin, cy - drive.x * sin - drive.z * cos);
+    if (!line.trace(pen, reach * 1.45)) return;
+    drawnOver = true;
+    pen.lineJoin = pen.lineCap = 'round';
+    for (const [wide, colour] of [[6, '#fffaf0'], [3.4, marked?.way ? (marked.waits ? WAITS_PAINT : GOAL_PAINT) : AIM_PAINT]] as const) {
+      pen.lineWidth = wide / metre;
+      pen.strokeStyle = colour;
+      pen.stroke();
+    }
   };
   /** Where a place is on the page, from the round map's own middle; if that is past the rim, on the rim, straight on from the car. */
   const onRim = (mark: HTMLElement, at: { x: number; z: number }) => {
@@ -336,8 +371,10 @@ export function makeValleyMap({ land, drive, go, painted = atOnce(paintingMap(la
     const district = districtAt(aim.x, aim.z).title;
     about.querySelector('span')!.innerHTML = `<b>${aim.title}</b>${district}${far ? `, ${far < 950 ? `${Math.max(1, Math.round(far / 50)) * 50} m` : `${(far / 1000).toFixed(1)} km`} by road` : ''}`;
   };
+  const leads = () => line.set(marked?.way ? marked : aim);
   const aimAt = (at: typeof aim) => {
     aim = at;
+    leads();
     pin.hidden = !at;
     anew = true;
     if (open) findWays();
@@ -704,7 +741,9 @@ export function makeValleyMap({ land, drive, go, painted = atOnce(paintingMap(la
     show,
     mark(at) {
       marked = at;
+      leads();
       goal.hidden = !at;
+      home.hidden = !!at?.way;
       if (at) goal.innerHTML = goalSvg(at.waits ? WAITS_PAINT : GOAL_PAINT);
       anew = true;
       if (open) findWays();

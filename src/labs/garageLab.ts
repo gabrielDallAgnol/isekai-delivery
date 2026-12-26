@@ -23,12 +23,13 @@ import type { Pin } from '../garage/pins';
 import { Pointer } from '../garage/pointer';
 import type { Road } from '../garage/road';
 import { garageView } from '../garage/room';
-import { fresh, owns, readSave, writeSave, type CarSave, type Save } from '../garage/save';
+import { fresh, KEY as SAVED, owns, readSave, writeSave, type CarSave, type Save } from '../garage/save';
 import { basket, fitting, GROUPS, kitOf, PART_PINS, POSES, shelvesOf, wearKit, wornLines, type GroupName, type Shelf } from '../garage/shop';
 import { Studio } from '../garage/studio';
 import { bars, DIALS, dialNamed, OWN_SETUPS, PRESETS, setUp, tidy } from '../garage/tuning';
 import { Turbo } from '../garage/turbo';
 import { askForValley, Way } from '../garage/way';
+import { heardOf } from '../kept';
 import { board, inShort, OLD_TOWN, WORK } from '../garage/work';
 import { clock, paysFor, Ui, type Panel, type RoadView, type Showing, type Side } from '../garage/ui';
 import { Input, isLight, wantsTouch, type DriveInput } from '../input';
@@ -241,9 +242,23 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     if (mode === 'home' && other && !home.arriving) home.aim = home.rests;
   };
   const keep = () => {
-    writeSave(save);
+    write();
     paint();
   };
+  /** A browser that keeps nothing (a private window, or one that is full) lets one play as well, but he is told so: once. */
+  let toldLost = false;
+  const write = () => {
+    if (writeSave(save) || toldLost) return;
+    toldLost = true;
+    ui.say('This browser keeps nothing. All of it lasts until this page is shut', false, 6);
+  };
+  // (The game is open a second time, and something was earned or bought there.)
+  heardOf(SAVED, () => {
+    save = readSave();
+    for (const car of Object.values(save.cars)) if (car) fitting(car.wears);
+    takeOff();
+    paint();
+  });
 
   // ---- Changing places in the dark.
   let fade: { t: number; way: 1 | -1; then: () => void } | null = null;
@@ -291,7 +306,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
         purse: () => `${yen(save.money)}${save.owed ? `  +${yen(save.owed.pay)}` : ''}`,
         hand(job) {
           save.job = job?.name ?? null;
-          writeSave(save);
+          write();
         },
         paid(sum, { name }, mark) {
           const about = WORK.find((j) => j.name === name)!;
@@ -300,11 +315,11 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
           if (sum > (save.best[name] ?? 0)) save.best[name] = sum;
           // (Nothing brought, nothing counted.)
           if (sum) save.trips++, pocket(sum, inShort(name), gift);
-          writeSave(save);
+          write();
         },
         coins(sum) {
           pocket(sum, 'under a stone');
-          writeSave(save);
+          write();
         },
       });
   /** Whether it is evening where the job in hand is done. */
@@ -375,7 +390,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     const tin = Math.min(fine - pocketed, save.money);
     save.money -= tin;
     save.owed = { pay: (had?.pay ?? 0) - pocketed, words: `${had?.words ?? ''} The watch had ${yen(pocketed + tin)} for the trouble.`.trim(), loads: had?.loads ?? {}, gifts: had?.gifts ?? [] };
-    writeSave(save);
+    write();
   };
   const goHome = () =>
     through(() => {
@@ -462,7 +477,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     navigator.vibrate?.([30, 40, 60]);
     ui.say(`${kind.stages[fit.stage - 1].title}: on`, true, 2.4);
     nextFit();
-    writeSave(save);
+    write();
     if (!s.fit && s.leaving) return void leave();
     paint();
   };
@@ -548,7 +563,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
       save.games[name] = Math.max(save.games[name] ?? 0, Math.round(+made) || 0);
       const prize = DECOR.find((d) => d.wins === name)!;
       if (+made >= GAMES[name].target && !save.decor.includes(prize.name)) save.decor.push(prize.name);
-      return void writeSave(save);
+      return void write();
     }
     // ---- The car: a side of it, a pin, a row, a choice.
     else if (what === 'side') {
@@ -606,7 +621,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
         wear();
       }
       return ui.tuned(save);
-    } else if (what === 'kept') return void writeSave(save);
+    } else if (what === 'kept') return void write();
     else if (what === 'preset') mine().dials = tidy(PRESETS.find((p) => p.name === with_)?.dials);
     else if (what === 'recall') mine().dials = tidy(mine().setups[+with_]);
     else if (what === 'store') {
@@ -667,7 +682,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
       for (const { kind, stage } of queue) mine().bought[kind] = stage;
       s.picks = { parts: {}, hung: {} };
       settleLooks();
-      writeSave(save);
+      write();
       ui.say(lines.length === 1 ? `${lines[0].title}: yours` : `All ${lines.length}: yours`, true, 2);
       // (Parts are bolted on, one after another; the rest is on already.)
       if (queue.length) nextFit();
@@ -680,7 +695,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
       home.drop();
       nextFit();
       if (s.leaving) {
-        writeSave(save);
+        write();
         return leave();
       }
     } else if (what === 'tin') {

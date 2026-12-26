@@ -20,6 +20,8 @@ export interface CardsAsks {
   /** The box on the page that all of this is put into. */
   page: HTMLElement;
   take(job: ValleyJobName): void;
+  /** The one after it, from the paper: its load is to be fetched. */
+  next(job: ValleyJobName): void;
   giveUp(): void;
   /** The line was pressed: the list, please. */
   show(): void;
@@ -61,7 +63,7 @@ const paysFor = (job: ValleyJob, mark: 0 | 1 | 2) => (job.kind === 'clock' || jo
 /** How each kind is paid, where the job does not say so itself (`rule`). */
 const RULE: Partial<Record<ValleyJob['kind'], string>> = {
   sideways: 'Each clean slide pays: held for a moment, and gathered up without touching anything. Never twice in one place.',
-  clock: 'The clock starts with your wheels, and stops when you stand in the ring. Knocks cost you: what arrives broken is not paid for.',
+  clock: 'The clock starts when you drive off, and stops when you stand in the ring. Knocks cost you: what arrives broken is not paid for.',
 };
 /** Small signs for the figures in the line, so that a count is not read as a part of the clock beside it: a pot, a bell, a kettle and a box. */
 const SIGNS = {
@@ -110,6 +112,7 @@ const CSS = `
 #vj-cards .end .word { display:flex; align-items:center; gap:14px; margin:7px 0 3px; font:400 27px/1.05 var(--sign); } #vj-cards .end .word .pips { gap:6px; } #vj-cards .end .word .pips i { width:18px; height:18px; border-width:2.5px; }
 #vj-cards .end .note { margin:5px 0 9px; padding:7px 11px 8px; background:#fffaf0; border-left:4px solid var(--red); font-size:14px; line-height:1.3; }
 #vj-cards .sum { display:grid; grid-template-columns:1fr auto; gap:1px 12px; font-size:13.5px; } #vj-cards .sum span:nth-child(even) { text-align:right; font-weight:900; } #vj-cards .sum .all { font:400 21px/1.35 var(--sign); border-top:1.5px solid #33261f55; margin-top:4px; padding-top:2px; } #vj-cards .sum .new { color:var(--red); font-size:12.5px; font-weight:900; font-family:"Zen Maru Gothic",sans-serif; margin-left:9px; vertical-align:middle; }
+#vj-cards .end .on { margin:7px 0 0; padding-top:6px; border-top:1.5px solid #33261f33; font-size:13px; line-height:1.3; }
 #vj-cards .end .do { padding:10px 16px 14px; }
 /* (A low page: a phone on its side inside a browser with its bars. Five jobs and the whole of one are seen without scrolling.) */
 @media (max-height:400px) and (min-aspect-ratio:1/1) {
@@ -153,7 +156,8 @@ export interface Cards {
   /** The list of the jobs that are to be had, with this one looked at; `on` is the one that is under way. */
   /** `taken`: the one in hand is not on the roof yet. */
   list(bests: Bests, open: ValleyJob[], look: ValleyJobName, on: ValleyJobName | null, taken?: boolean): void;
-  finish(what: Finished, next: ValleyJobName): void;
+  /** `far`: how far off the next one waits. */
+  finish(what: Finished, next: ValleyJob, far: string): void;
   shut(): void;
   /** The line while driving: false takes it away. With `waits`, it says that this load is to be had near by. */
   line(job: ValleyJob | false, waits?: boolean): void;
@@ -280,7 +284,8 @@ export function makeCards(asks: CardsAsks): Cards {
     }
     const button = from.closest<HTMLElement>('[data-do]');
     const does = button?.dataset.do;
-    if (does === 'take') take((button!.dataset.with as ValleyJobName | undefined) ?? look, button!);
+    if (does === 'take') take(look, button!);
+    else if (does === 'next') close(), asks.next(button!.dataset.with as ValleyJobName);
     else if (does === 'up') close(), asks.giveUp();
     else if (does === 'shut' || from === sheet) shut();
   });
@@ -316,7 +321,7 @@ export function makeCards(asks: CardsAsks): Cards {
       const [rows, at_] = [sheet.querySelector<HTMLElement>('.rows')!, sheet.querySelector<HTMLElement>('.row.on')];
       if (at_) rows.scrollTop = at_.offsetTop + at_.offsetHeight - rows.offsetTop - rows.clientHeight + 24;
     },
-    finish({ job, mark, word, note, rows, paid, best, was }, next) {
+    finish({ job, mark, word, note, rows, paid, best, was }, next, far) {
       showing = null;
       open = true;
       going = false;
@@ -324,8 +329,8 @@ export function makeCards(asks: CardsAsks): Cards {
       const more = best ? `<i class="new" style="font-style:normal">${was === null ? 'your first' : `your best, was ${yen(was)}`}</i>` : '';
       // (The red one is what there is to do now: the next job, or this one once more if there is much left to be had from it.)
       const red = mark < 2 ? 'next' : 'again';
-      const buttons = `<button class="${red === 'again' ? 'main' : 'plain'}" data-do="take">Again</button><button class="${red === 'next' ? 'main' : 'plain'}" data-do="take" data-with="${next}">Next</button>`;
-      sheet.innerHTML = `<div class="paper end"><div class="words"><div class="top">${sigil(job.kind)}<span>${job.title}</span></div><div class="word">${word}${pips(3 - mark)}</div><div class="note">${note}</div><div class="sum">${rows.map(([what, how]) => `<span>${what}</span><span>${how}</span>`).join('')}<span class="all">Paid${more}</span><span class="all">${yen(paid)}</span></div></div><div class="do"><button class="plain" data-do="shut">Drive on</button>${buttons}</div></div>`;
+      const buttons = `<button class="${red === 'again' ? 'main' : 'plain'}" data-do="take">Again</button><button class="${red === 'next' ? 'main' : 'plain'}" data-do="next" data-with="${next.name}">Next</button>`;
+      sheet.innerHTML = `<div class="paper end"><div class="words"><div class="top">${sigil(job.kind)}<span>${job.title}</span></div><div class="word">${word}${pips(3 - mark)}</div><div class="note">${note}</div><div class="sum">${rows.map(([what, how]) => `<span>${what}</span><span>${how}</span>`).join('')}<span class="all">Paid${more}</span><span class="all">${yen(paid)}</span></div><p class="on">Next, ${far} from here: <b>${next.title}</b>, ${yen(most(next))}</p></div><div class="do"><button class="plain" data-do="shut">Drive on</button>${buttons}</div></div>`;
       seen();
     },
     shut,

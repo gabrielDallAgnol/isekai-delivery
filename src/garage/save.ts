@@ -47,7 +47,7 @@ export interface Save {
   games: Partial<Record<GameName, number>>;
   wall: WallName;
 }
-const KEY = 'isekai-garage-2';
+export const KEY = 'isekai-garage-2';
 /** The first garage's (24 December 2026, for a day): read once and turned into the new one. */
 const OLD = 'isekai-garage-1';
 
