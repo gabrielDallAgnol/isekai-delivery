@@ -55,7 +55,7 @@ export const LAMP_LIT = /* glsl */ `
 #ifdef USE_FOG
 {
   float duskHas = dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722));
-  if (duskHas < 0.075) outgoingLight += uDusky * pow(diffuseColor.rgb, vec3(0.68)) * (1.0 - smoothstep(0.0, 0.075, duskHas));
+  if (duskHas < 0.07) outgoingLight += uDusky * pow(diffuseColor.rgb, vec3(0.74)) * (1.0 - smoothstep(0.0, 0.07, duskHas));
   if (uBeamAt.w > 0.0) {
     vec3 beamTo = cameraPosition + vAirWay - uBeamAt.xyz;
     float beamOn = dot(beamTo, uBeamWay);

@@ -96,7 +96,7 @@ const TIME: Record<'day' | 'evening' | 'night' | 'morning', Time> = {
     warm: 0.45,
     rim: 0.3,
     edge: 0xffd9a4,
-    dusky: 0x465475,
+    dusky: 0x6a8096,
     // (No glow: laid side by side by day, nobody could have told which of the two had it, and it is ten more things to draw.)
     look: { dark: [0.012, 0.012, 0.04], light: [1.03, 1.01, 0.96], colour: 1.16, contrast: 0.16, corners: 0.2, glow: 0 },
   },
@@ -108,7 +108,7 @@ const TIME: Record<'day' | 'evening' | 'night' | 'morning', Time> = {
     warm: 1,
     rim: 1,
     edge: 0xffb060,
-    dusky: 0x30304e,
+    dusky: 0x363450,
     look: EVENING_GOLD,
   },
   morning: {
@@ -131,7 +131,7 @@ const TIME: Record<'day' | 'evening' | 'night' | 'morning', Time> = {
     warm: 1,
     rim: 1,
     edge: 0x7fa0f0,
-    dusky: 0x324272,
+    dusky: 0x584c80,
     // (Blue in the dark, the lamps left warm, more colour than the day has, and a glow round every light.)
     look: { dark: [0.008, 0.016, 0.055], light: [1.05, 1.0, 0.93], colour: 1.24, contrast: 0.3, corners: 0.3, glow: 1.3, shafts: 1, night: 0.72 },
   },

@@ -67,3 +67,17 @@ Every number of a day, an evening and a night stands in two tables at the head o
 | Development | Shade is lifted a little toward blue, whites stay white. No glow by day: side by side nobody could tell which picture had it. No shade in creases worked out from the depth: the depth is thrown away before the picture is copied, and keeping it is expected to cost a phone a good deal (reasoned, not measured). | `grade.ts` |
 
 What it costs, by day, against the day before it (no graphics chip, the least of 30 pictures, three runs of each in turn, 640 by 296): 232 to 239 ms, 148 to 154 ms and 228 to 228 ms at three places, so up to four or five in a hundred more. The clouds are painted once, with the garage's first picture: about 215 ms on the same machine, on which one picture of the garage takes 55.
+
+## The time of day, and the night
+
+The time passes by itself while one drives, about a quarter of an hour from one day to the next: day (4 minutes), evening, night, a short misty morning. It stands while the car stands. The button under More holds it: `Time: passes`, `day`, `evening`, `night`. A delivery whose light belongs to it (`Job.hour`) has its evening for as long as it takes, and gives back what was. Remembered by itself (`isekai-valley-time`), not in the garage's save. In a lab: `&hour=passes|day|evening|night|morning`.
+
+| What | How | Where |
+|---|---|---|
+| The clock | Turns one wheel: 0 day, 1 evening, 2 night, 3 morning. Each stays a while, and turns into the next in about a minute. | `src/valley/timeOfDay.ts` |
+| What an hour looks like | The tables, as before, with a morning in them: the sun low in the south east, mist, no lamps. | `src/look/hour.ts` |
+| Head lamps | No lamp of three.js and no picture thrown: each paint works out from where a dot lies how much of the two lamps it gets, so the pool bends over walls and trees. They look a little into the bend and into a slide. Behind one question by day. | `src/look/lamplight.ts`, `src/car/lamps.ts` |
+| Bends | The heads of stakes, mile stones and fences throw the lamps' light back, as far as one can see them. | `CATCHES`, `lamplight.ts`; `woodsLook.ts` |
+| Light before the windows | A fan on the ground before each paper screen and each open shop, from the houses' plan alone, 240 m far on a phone. One thing to draw. | `src/valley/windowLight.ts` |
+| Castle and pagodas | Fires at their feet, only for what is within their reach. | `FIRES`, `lamplight.ts`; `landmarks.ts` |
+| The darkest shade | What would come out close to black gets a little cool light, by its own colour, so that its painting is still seen. Whatever is lighter than that is left alone. | `dusky`, `hour.ts`; `LAMP_LIT` |
