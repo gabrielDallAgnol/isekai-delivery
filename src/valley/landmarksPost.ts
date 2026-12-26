@@ -227,9 +227,9 @@ export function* wisteria(k: Kit, far: boolean): Generator<void> {
       const lift = 0.35 + 0.3 * chance(f, i, 2);
       if (!far && chance(f, i, 3) < 0.12) continue;
       const [a, b, c, d]: Point[] = [[x - w + off(1), up(1) + lift, z + step + off(2)], [x + w + off(3), up(1) + lift, z + step + off(4)], [x + w + off(5), up(0) + lift + 0.12, z + off(6)], [x - w + off(7), up(0) + lift + 0.12, z + off(8)]];
-      k.quad(a, b, c, d, C.maple, 0.9 + 0.3 * chance(f, i, 4));
+      k.quad(a, b, c, d, C.arbour, 0.9 + 0.3 * chance(f, i, 4));
       const under = ([px, py, pz]: Point): Point => [px, py - 0.08, pz];
-      k.quad(under(d), under(c), under(b), under(a), C.maple, 0.75);
+      k.quad(under(d), under(c), under(b), under(a), C.arbour, 0.75);
       if (!far) for (const s of [0.35, 0.8]) k.beam(C.timberPale, [x, up(0) + 0.28, z], [x, up(1) + 0.28, z + step], 0.1, 0.1, false, s);
     }
     // The flowers: long ones at the sides, short ones over the middle, where a load on the roof has to pass.

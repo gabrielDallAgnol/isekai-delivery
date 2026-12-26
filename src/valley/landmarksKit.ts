@@ -96,6 +96,8 @@ export const C = {
   /** Hanging flowers: they turn with the leaves in autumn, and in winter only their dry stalks and pods are left. */
   violet: paint(0x8a72c0, 0.69),
   violetPale: paint(0xb8a4de, 0.69),
+  /** The leaves over them: dry in winter, where a maple's in this kit stay as they were. */
+  arbour: paint(0x64803d, 0.69),
   moss: paint(0x62753f),
   water: paint(0x4f7f86),
   hot: paint(0x9fd0c6, HOT),
