@@ -15,7 +15,7 @@ import { cairns, iceJetty, springField } from './landmarksSprings';
 import { BARK, COPPER, patch, PLASTERED, THATCH, TILED, tower, turret, wallGate, walls, whiteWall } from './landmarksWalls';
 import { barrackGate, fireTower, ridingSand, ridingStand, spearStand } from './landmarksSamurai';
 import { bellCourt, clothGate, CRAFT_NAMES, craftSign, drumGate, lanternGate, moatView, streetGate } from './landmarksWards';
-import { inkPine, needleEye, seaView } from './landmarksReached';
+import { inkPine, needleEye, seaView, waterBridge } from './landmarksReached';
 import type { ValleyLand } from './valleyLand';
 
 /**
@@ -551,7 +551,9 @@ export const SIGHT_KINDS: Record<string, SightKind> = {
   ring_cedar: { make: (k) => ringCedar(k), sees: 420 },
   rock_wall: { make: rockWall, sees: 420 },
   snow_cutting: { make: snowCutting, sees: 420 },
-  mountain_gate: { make: mountainGate, sees: 420, far: true },
+  mountain_gate: { make: (k, far) => mountainGate(k, far), sees: 420, far: true },
+  snow_gate: { make: (k, far) => mountainGate(k, far, 8.4), sees: 420, far: true },
+  water_bridge: { make: (k) => waterBridge(k), sees: 420 },
   log_slide: { make: (k) => logSlide(k), sees: 420 },
   cliff_fire: { make: cliffFire, sees: 520, far: true },
   spear_stand: { make: (k) => spearStand(k), sees: 420 },

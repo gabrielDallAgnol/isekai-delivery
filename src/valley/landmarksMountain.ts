@@ -313,10 +313,11 @@ export function logSlide(k: Kit): void {
 
 /**
  * The outer gate of the temple on its stilts, two storeys of old timber over the road with a roof of bark: the way down
- * through the cedars ends in it, and whoever comes by on the valley ring sees that something begins here.
+ * through the cedars ends in it, and whoever comes by on the valley ring sees that something begins here. A wider one, `open` metres to either side, stands over the white
+ * mountain road, where the moor ends and the long wood begins that leads into the snow.
  */
-export function mountainGate(k: Kit, far: boolean): void {
-  const [open, deep, first, second] = [6.7, 2.7, 6, 3];
+export function mountainGate(k: Kit, far: boolean, open = 6.7): void {
+  const [deep, first, second] = [2.7, 6, 3];
   // Six posts on stone feet, three to a side, and what binds them.
   for (const s of [1, -1]) {
     if (far) k.box(C.timberDark, 1.6, first, deep * 2, s * (open + 0.6), 0, 0);

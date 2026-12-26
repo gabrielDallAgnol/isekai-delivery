@@ -1,5 +1,6 @@
 import { C, chance, Kit, paint, type Point } from './landmarksKit';
 import { lineOf } from './landmarksMountain';
+import { trough } from './landmarksPost';
 import type { Site } from './landmarksSites';
 import type { ValleyLand } from './valleyLand';
 
@@ -13,6 +14,8 @@ import type { ValleyLand } from './valleyLand';
  *     with a way round it on every side: ink is made of the soot of pines.
  *   - FAN ISLAND had four corners between the same two rows. The outer row is taken away at each (CLEARED in landmarksSites.ts),
  *     so that the car comes out over the sea, every time with something else on its other side.
+ *   - THE WHITE MOUNTAIN ROAD, on its last three hundred metres down to the springs, runs in a deep cut between two woods. The
+ *     springs' water goes over it from bank to bank, and where the trough leaks it falls beside the road, on the left and on the right.
  */
 
 const STEEL = paint(0xb9bcc0);
@@ -114,3 +117,55 @@ export function* seaView(k: Kit, site: Site, land: ValleyLand): Generator<void> 
 }
 /** Where the four corners are, metres along the street from where the bridge comes to it. */
 const CORNERS = [32, 170, 328, 488];
+
+/**
+ * The trough over the cut: hot water from the mountain on its way to the inns below, on two trestles thirteen metres over
+ * the road. Two of its joints have leaked for so long that somebody has put a basin under each. The road runs along z.
+ */
+export function waterBridge(k: Kit): void {
+  const [top, from, to] = [12.6, 31, -31];
+  // (It falls by a hand to every ten metres, from the mountain's side to the other, and ends in the ground at both.)
+  const up = (x: number) => top + x * 0.03;
+  const cuts = [to, -19, -9.6, 0, 9.6, 19, from];
+  for (let i = 0; i + 1 < cuts.length; i++) trough(k, [cuts[i], up(cuts[i]), 0], [cuts[i + 1], up(cuts[i + 1]), 0]);
+  for (const x of [-19, -9.6, 9.6, 19]) {
+    const high = up(x) - 0.1;
+    const foot = Math.min(k.floor(x, 2.4), k.floor(x, -2.4));
+    const splay = 0.9 + (high - foot) * 0.16;
+    for (const s of [1, -1]) {
+      k.beam(C.timberDark, [x, k.floor(x, s * splay) - 0.5, s * splay], [x, high, s * 0.6], 0.46, 0.46, false);
+      if (Math.abs(x) < 10) k.stopPost(x, s * splay, 0.35);
+    }
+    k.beam(C.timberDark, [x, high - 0.15, -1.3], [x, high - 0.15, 1.3], 0.4, 0.4, true);
+    const w = (y: number) => splay + (0.6 - splay) * ((y - foot) / (high - foot));
+    const [y0, y1] = [foot + (high - foot) * 0.3, foot + (high - foot) * 0.75];
+    for (const s of [1, -1]) k.beam(C.timber, [x, y0, -s * w(y0)], [x, y1, s * w(y1)], 0.26, 0.26, false);
+    if (Math.abs(x) > 10) continue;
+    const s = Math.sign(x);
+    // Struts out over the road, and a lamp on each side of the trestle for the evening.
+    for (const z of [0.6, -0.6]) k.beam(C.timberDark, [x, high - 3.4, z], [x - s * 3.6, up(x - s * 3.6), z], 0.24, 0.26, false);
+    for (const z of [1, -1]) k.paperLantern(x, 4.4, z * (w(4.4) + 0.5), 0.5, 1.35, 9);
+    // What leaks out behind the trestle: thin strands that come apart as they fall, and the basin they have been given. (In two flat sheets the water looked like two posts.)
+    const at = x + s * 2.4;
+    const y = k.floor(at, 0);
+    const head = up(at) + 0.1;
+    for (let i = 0; i < 9; i++) {
+      const [z, own] = [i % 2 ? 0.72 : -0.72, chance(i, x, 2)];
+      const lies = ((i + 0.5) / 9 - 0.5) * 1.5;
+      const foot = i % 3 === 1 ? y + 0.7 + (head - y) * (0.25 + 0.3 * own) : y + 0.6;
+      const wide = 0.07 + 0.11 * own;
+      // (Broad where it leaves the trough, drawn out half way down.)
+      const mid = foot + (head - foot) * 0.55;
+      k.sheet([at + lies - wide, mid, z * 1.2], [at + lies + wide, mid, z * 1.2], [at + lies * 0.7 + wide * 1.5, head, z], [at + lies * 0.7 - wide * 1.5, head, z], C.fall, 0.76 + 0.3 * own);
+      k.sheet([at + lies * 1.25 - wide * 0.4, foot, z * 1.4], [at + lies * 1.25 + wide * 0.4, foot, z * 1.4], [at + lies + wide, mid, z * 1.2], [at + lies - wide, mid, z * 1.2], C.fall, 0.9 + 0.25 * own);
+    }
+    for (let i = 0; i < 6; i++) k.rock(C.fall, at + 1.1 * Math.sin(i * 2.4), y + 0.5, 1.1 * Math.cos(i * 2.4), 0.42, 0.22 + 0.2 * chance(i, x), 0.42, i, 6, 1, 0.3);
+    k.rod(C.stoneDark, 1.9, 1.75, 1, at, y - 0.35, 0, 10, false);
+    k.rod(C.water, 1.6, 1.6, 0.05, at, y + 0.58, 0, 10);
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2 + at;
+      k.rock(i % 2 ? C.stone : C.stoneDark, at + Math.sin(a) * 1.8, y - 0.3, Math.cos(a) * 1.8, 0.7, 0.8 + 0.5 * chance(i, 6), 0.7, i + 3, 5, 2, 0.3, C.moss);
+    }
+    k.stopPost(at, 0, 1.9);
+  }
+}
