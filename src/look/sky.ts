@@ -63,7 +63,7 @@ vec3 skyAt(vec3 d) {
   vec4 heap = texture2D(uClouds, vec2(at.x, clamp(at.y, 0.004, 0.996)));
   float fray = texture2D(uClouds, vec2(at.x * 5.0 + 0.3, fract(at.y * 3.1) * 0.98 + 0.01)).a - 0.5;
   float above = 1.0 - smoothstep(0.86, 1.0, at.y);
-  float inside = heap.r + 0.035 * fray + 0.24 * uOvercast - 0.02;
+  float inside = heap.r + 0.012 * fray + 0.24 * uOvercast - 0.02;
   // (Crisp along the lit top, and running out into the air at the foot.)
   float soft = mix(0.075, 0.016, smoothstep(0.34, 0.62, heap.g));
   float cover = smoothstep(0.505 - soft, 0.505 + soft, inside) * above;
@@ -87,7 +87,7 @@ vec3 skyAt(vec3 d) {
   // Three tones, as a painter lays them: what has the sun, a half tone, and the foot that has none, with one soft edge between each two.
   // (1 where the sun stands far to the right of it, -1 far to the left.)
   float sunward = clamp(2.5 * dot(normalize(uSunWay.xz + vec2(1e-5)), normalize(vec2(-d.z, d.x) + vec2(1e-5))), -1.0, 1.0);
-  float turned = (heap.g - 0.5) * 1.9 + (heap.b - 0.5) * 0.9 * sunward * (1.0 - 0.6 * pow(toward, 3.0)) + 0.16 * fray;
+  float turned = (heap.g - 0.5) * 1.9 + (heap.b - 0.5) * 0.9 * sunward * (1.0 - 0.6 * pow(toward, 3.0)) + 0.07 * fray;
   float bright = 0.35 * smoothstep(-0.55, -0.35, turned) + 0.65 * smoothstep(-0.12, 0.04, turned);
   vec3 cloud = mix(uCloudShade, uCloud, bright);
   // An evening sun gilds that same side, the more the nearer they stand to it, and is rose further off. At night it is
@@ -138,7 +138,7 @@ void main() {
   vec3 facing = vec3(0.0);
   for (int k = 0; k < 15; k++) {
     float one = float(k);
-    // Three great masses with much sky between them, three flat ones a little higher, and a long low bank far off. Fewer and
+    // Three great masses with much sky between them, three groups of long flat ones a little higher, and a long low bank far off. Fewer and
     // larger than there were: nine heaps of one size, each of nine round tops of one size, were popcorn.
     bool far = k >= 6;
     bool flat_ = k >= 3 && !far;
@@ -148,7 +148,23 @@ void main() {
     float foot = far ? 0.8 + 1.0 * b : flat_ ? 12.5 + 5.5 * b : 4.6 + 2.6 * b;
     float size = far ? 2.0 + 1.5 * a : flat_ ? 1.8 + 0.8 * b : 5.0 + 2.2 * skyHash(vec2(one, 4.1));
     float dx = mod(bent.x - x + 90.0, 180.0) - 90.0;
-    if (abs(dx) > size * (flat_ ? 6.6 : 4.6) || abs(bent.y - foot) > size * 4.0) continue;
+    if (abs(dx) > size * (flat_ ? 11.0 : 4.6) || abs(bent.y - foot) > size * 4.0) continue;
+    if (flat_) {
+      // Three long slivers one over another, each thickest somewhere and running out to a point: their backs are a little uneven,
+      // and they are not made of round tops, which this thin are a worm.
+      for (int j = 0; j < 3; j++) {
+        float c = skyHash(vec2(one * 5.3, float(j) + 0.5));
+        float reach = size * (j == 0 ? 7.5 : 3.0 + 3.0 * c);
+        float along = (dx - size * (j == 0 ? 0.0 : (c - 0.5) * 8.0)) / reach;
+        float thick = size * (j == 0 ? 0.40 : 0.26) * max(0.0, 1.0 - along * along) * (0.55 + 0.9 * ringNoise(vec2(p.x / 3.6 + float(j) * 9.0, one), 50.0));
+        float over = p.y - foot - float(j) * size * 0.42 - 0.02 * dx;
+        float here = 0.5 + 0.30 * min(thick - over, 0.35 * thick + over);
+        if (abs(along) > 1.0) here = 0.0;
+        inside = max(inside, here);
+        if (here > 0.0) facing += vec3(0.0, 0.9 * clamp(over / max(thick, 0.05), 0.0, 1.0) - 0.25, 1.0) * exp2(26.0 * here - 13.0);
+      }
+      continue;
+    }
     // One round top is the highest, somewhere left or right of the middle, and the others fall away from it to both sides.
     float peak = (skyHash(vec2(one, 6.9)) - 0.5) * 1.1;
     for (int j = 0; j < 7; j++) {
@@ -156,15 +172,15 @@ void main() {
       float c = skyHash(vec2(one * 3.1, float(j) + 0.5));
       float falls = max(0.0, 1.0 - (t - peak) * (t - peak) * 0.72);
       float round_ = size * (0.42 + 0.34 * c + 0.42 * falls * falls);
-      vec2 middle = vec2(t * size * (far ? 3.1 : flat_ ? 4.6 : 2.5) + (c - 0.5) * size * 0.5, foot + round_ * 0.2 + size * falls * falls * (flat_ ? 0.12 : far ? 0.35 : 1.15) * (0.55 + 0.45 * skyHash(vec2(float(j) + 3.3, one))));
+      vec2 middle = vec2(t * size * (far ? 3.1 : 2.5) + (c - 0.5) * size * 0.5, foot + round_ * 0.2 + size * falls * falls * (far ? 0.35 : 1.15) * (0.55 + 0.45 * skyHash(vec2(float(j) + 3.3, one))));
       vec2 to = vec2(dx, bent.y) - middle;
-      to.y *= flat_ ? 2.4 : far ? 1.3 : 1.0;
+      if (far) to.y *= 1.3;
       float here = 1.0 - 0.5 * length(to) / round_;
       // (Cut off level at its foot.)
-      here = min(here, 0.5 + 0.13 * (p.y + 0.22 * (bent.y - p.y) - foot + (flat_ ? 0.8 : 0.2) * size));
+      here = min(here, 0.5 + 0.13 * (p.y + 0.22 * (bent.y - p.y) - foot + 0.2 * size));
       inside = max(inside, here);
       // (Half of how it is turned is the round top's own, and half is how high in the whole mass it lies: lit above, and one calm shade along the foot.)
-      if (here > 0.0) facing += vec3(to.x / round_, 0.45 * to.y / round_ + 0.95 * clamp((bent.y - foot) / (size * (flat_ ? 0.8 : far ? 1.1 : 1.9)), 0.0, 1.0) - 0.5, 1.0) * exp2(26.0 * here - 13.0);
+      if (here > 0.0) facing += vec3(to.x / round_, 0.45 * to.y / round_ + 0.95 * clamp((bent.y - foot) / (size * (far ? 1.1 : 1.9)), 0.0, 1.0) - 0.5, 1.0) * exp2(26.0 * here - 13.0);
     }
   }
   facing.xy /= max(facing.z, 1e-9);

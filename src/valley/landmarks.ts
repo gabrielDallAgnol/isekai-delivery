@@ -10,6 +10,8 @@ import { gateSites, landmarkSites, offRoad, type Lookout, type Mouth, type Site 
 import { drawRuns, type Run } from './landmarksRuns';
 import { hide, lookout, mouth } from './landmarksSmall';
 import { farLamps, templeThings } from './landmarksTemples';
+import { inkOf } from './dressKit';
+import { FEET_SEEN, feetOf } from './landmarksFoot';
 import { watersOf } from './landmarksPaint';
 import { bankWall, wallGate, whiteWall } from './landmarksWalls';
 import { paced, type Work as Slow } from './paceWork';
@@ -58,6 +60,8 @@ interface Group {
   hidden: boolean;
   /** What it stops the car with has been said. */
   told: boolean;
+  /** The soft dark on the ground at its foot. */
+  feet?: THREE.Mesh;
   gap: number;
   /** Each of its works in the finished shape. */
   runs: Run[];
@@ -69,6 +73,7 @@ export async function makeLandmarks({ land, light, obstacles, pace }: ValleyAsks
   object.name = 'Landmarks';
   watersOf(land);
   const material = kitMaterial(0, !light);
+  const soft = inkOf();
   const ground = land.height;
   const groups: Group[] = [];
   const more = light ? 1 : FURTHER;
@@ -149,7 +154,7 @@ export async function makeLandmarks({ land, light, obstacles, pace }: ValleyAsks
   // ---- As the eye goes about.
   let bytes = 0;
   object.traverse((o) => (o instanceof THREE.Mesh ? (bytes += bytesOf(o.geometry)) : 0));
-  let job: { group: Group; k: Kit; at: number; from: { mark: number; corner: number }; runs: Run[]; going: Generator<void> | null; finishing: Slow<THREE.BufferGeometry | null> | null } | null = null;
+  let job: { group: Group; k: Kit; at: number; from: { mark: number; corner: number }; runs: Run[]; going: Generator<void> | null; finishing: Slow<THREE.BufferGeometry | null> | null; made?: THREE.BufferGeometry | null; feet?: Slow<THREE.BufferGeometry | null> } | null = null;
   const seen = new THREE.Vector3(NaN, 0, 0);
   /** Whether houses stand before all of a thing (the eye can say: part.ts), and where the eye was when it was last asked. */
   let hides: ValleyEye['hides'];
@@ -162,11 +167,18 @@ export async function makeLandmarks({ land, light, obstacles, pace }: ValleyAsks
     for (const undo of group.undo ?? []) undo();
     group.undo = undefined;
     object.remove(group.mesh!);
+    if (group.feet) {
+      bytes -= bytesOf(group.feet.geometry);
+      group.feet.geometry.dispose();
+      object.remove(group.feet);
+      group.feet = undefined;
+    }
     group.mesh = null;
   };
   const show = (group: Group) => {
     const near = group.mesh !== null && group.gap < group.sees;
     if (group.mesh) group.mesh.visible = near;
+    if (group.feet) group.feet.visible = near && group.gap < FEET_SEEN;
     if (group.far) group.far.visible = !near && !group.hidden;
   };
   const lookRound = (eye: ValleyEye) => {
@@ -207,11 +219,30 @@ export async function makeLandmarks({ land, light, obstacles, pace }: ValleyAsks
         // (One that is made in one go may have moved to a place of its own.)
         job.going = group.works[job.at++](k) || null;
       } else {
-        job.finishing ??= k.finishing();
-        const { done, value: geometry } = job.finishing.next();
-        if (!done) {
+        if (job.made === undefined) {
+          job.finishing ??= k.finishing();
+          const { done, value } = job.finishing.next();
+          if (done) job.made = value;
           if (performance.now() - from >= spare) return;
           continue;
+        }
+        // And the dark on the ground along its foot (landmarksFoot.ts).
+        const geometry = job.made;
+        if (geometry) {
+          job.feet ??= feetOf(geometry, ground);
+          const { done, value } = job.feet.next();
+          if (!done) {
+            if (performance.now() - from >= spare) return;
+            continue;
+          }
+          if (value) {
+            bytes += bytesOf(value);
+            group.feet = new THREE.Mesh(value, soft);
+            group.feet.name = `${group.name} foot`;
+            group.feet.renderOrder = -1;
+            group.feet.matrixAutoUpdate = false;
+            object.add(group.feet);
+          }
         }
         group.told = true;
         group.undo = k.undo;

@@ -7,6 +7,7 @@ import { boards } from '../town/bays';
 import { drumOf } from '../town/lent';
 import { LIT_PAPER, type Lamp } from '../town/lights';
 import { Things, type Thing } from '../town/things';
+import { layFeet, SOFT_FRAGMENT, SOFT_VERTEX, type Poured } from './dressFoot';
 import type { Maker } from './dressing';
 import type { ValleyKit } from './wallKit';
 
@@ -159,6 +160,8 @@ export class DressKit implements Maker {
   private thinnest = 0;
   /** Whose the corners are, in the order they lie in: [thing, first corner, how many]. */
   private spans: Array<[Thing, number, number]> = [];
+  /** The shapes laid down since the last feet were. */
+  private poured: Poured[] = [];
 
   /** For each corner of the shape being added: where it went, or -1. */
   private went = new Int32Array(1024);
@@ -375,9 +378,10 @@ export class DressKit implements Maker {
       }
     }
     const thing = this.things.open;
+    const count = this.place.length / 3 - first;
+    if (count) this.poured.push({ thing, first, count, ux: m[0], uz: m[2] });
     if (!thing) return;
     const last = this.spans[this.spans.length - 1];
-    const count = this.place.length / 3 - first;
     if (last && last[0] === thing && last[1] + last[2] === first) last[2] += count;
     else if (count) this.spans.push([thing, first, count]);
   }
@@ -416,6 +420,29 @@ export class DressKit implements Maker {
     return weld;
   }
 
+  /** Lay the soft dark round the feet of all that was made since the last time (dressFoot.ts), among the ink. */
+  feet(height: (x: number, z: number) => number): void {
+    const { place, normal, painted, uv, welded, boldInk } = this;
+    layFeet(this.poured, place.data, this.foot, height, (thing, corners, faces) => {
+      const first = place.length / 3;
+      const count = corners.length / 4;
+      for (const run of [place, normal, painted, uv, welded]) run.room(count * 4);
+      for (let k = 0; k < corners.length; k += 4) {
+        place.data.set([corners[k], corners[k + 1], corners[k + 2]], place.length);
+        normal.data.set([0, 127, 0, 0], normal.length);
+        painted.data.fill(0, painted.length, painted.length + 4);
+        uv.data.fill(0, uv.length, uv.length + 2);
+        welded.data.set([0, 127, 0, -Math.round(127 * corners[k + 3])], welded.length);
+        (place.length += 3), (normal.length += 4), (painted.length += 4), (uv.length += 2), (welded.length += 4);
+      }
+      boldInk.room(faces.length);
+      for (const at of faces) boldInk.data[boldInk.length++] = first + at;
+      this.thickest = Math.max(this.thickest, BOLD);
+      if (thing) this.spans.push([thing, first, count]);
+    });
+    this.poured = [];
+  }
+
   /** How many corners have been laid down, and the room that is taken up by those from one of them on. */
   get laid(): number {
     return this.place.length / 3;
@@ -436,6 +463,7 @@ export class DressKit implements Maker {
   clear(): void {
     for (const run of [this.place, this.normal, this.painted, this.uv, this.welded, this.casting, this.resting, this.boldInk, this.thinInk]) run.length = 0;
     this.spans = [];
+    this.poured = [];
     this.thickest = this.thinnest = 0;
     this.things = new Things();
     this.lamps = [];
@@ -596,15 +624,21 @@ function swapped(text: string, changes: Array<[string, string]>): string {
 }
 
 /** The line round things (look/toon.ts, inkMaterial), whose thickness is each corner's own, and which thins away where it would be finer than a dot. */
-function inkOf(): THREE.Material {
+export function inkOf(): THREE.Material {
   const ink = inkMaterial(1);
+  // (The soft dark at the feet of things is among its triangles, and lets the ground through. It is laid on the ground, and must not
+  // keep the light of lanterns or the marks of tyres from being laid there too.)
+  ink.transparent = true;
+  ink.depthWrite = false;
   const first = ink.onBeforeCompile;
   ink.onBeforeCompile = (shader, renderer) => {
     first.call(ink, shader, renderer);
     shader.vertexShader = swapped(shader.vertexShader, [
       ['uniform float uInk;', 'attribute vec4 welded;'],
-      ['normalize(normal) * (uInk *', `welded.xyz / max(length(welded.xyz), 0.001) * (welded.w * ${THICKEST} * (1.0 - smoothstep(0.65, 1.0, inkDist / (welded.w * ${(THICKEST * INK_REACH).toFixed(1)}))) *`],
+      ['normalize(normal) * (uInk *', `welded.xyz / max(length(welded.xyz), 0.001) * (max(welded.w, 0.0) * ${THICKEST} * (1.0 - smoothstep(0.65, 1.0, inkDist / (max(welded.w, 0.001) * ${(THICKEST * INK_REACH).toFixed(1)}))) *`],
+      ...SOFT_VERTEX,
     ]);
+    shader.fragmentShader = swapped(shader.fragmentShader, SOFT_FRAGMENT);
   };
   ink.customProgramCacheKey = () => 'valley-dress-ink';
   ink.name = 'Dress_ink';

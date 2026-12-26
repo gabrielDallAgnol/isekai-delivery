@@ -310,6 +310,8 @@ vec3 landWay;
 
   // ---- The floor of the woods: leaf mould near by, and from far off the green of what stands on it.
   float wood = smoothstep(0.34, 0.60, cover.r + 0.5 * brush);
+  /** How far a wood on the plan has no trees here. */
+  float open_ = 1.0;
   if (wood > 0.0) {
     vec3 leafy = mix(${rgb(74, 94, 50)}, ${rgb(54, 76, 44)}, smoothstep(0.35, 0.65, 0.5 * low.g * near_ + 0.5 * mid.g + 0.25 * (1.0 - near_)));
     // (Crowns while they can be told apart, and beyond that whole stands of trees.)
@@ -323,7 +325,7 @@ vec3 landWay;
     floor_ = mix(floor_, ${rgb(124, 114, 82)}, 0.45 * washed(0.65 * low.r + 0.35 * fine.r, 0.56, 0.05, rim));
     // A wood on the plan is not a tree on every metre. How dark it is under the leaves for thirty metres round, all in one look,
     // says where the trees stand: between them it is a clearing with grass and straw, and a bank with the light on it.
-    float open_ = 1.0 - smoothstep(0.03, 0.15, textureLod(uRoads, q / uSize, 4.3).a + 0.05 * brush);
+    open_ = 1.0 - smoothstep(0.03, 0.15, textureLod(uRoads, q / uSize, 4.3).a + 0.05 * brush);
     leafy = mix(floor_, leafy, smoothstep(120.0, 420.0, far));
     c = mix(c, leafy, wood * (1.0 - 0.86 * open_));
     shaded = wood * (1.0 - open_);
@@ -336,14 +338,14 @@ vec3 landWay;
   if (sand > 0.0) {
     // Calm and pale: broad sweeps of two tones that run into each other, and hardly a stain. What gives a dune its form is its
     // light side and its cool one, with a soft crest between the two.
-    vec3 pale = mix(${rgb(226, 208, 168)}, ${rgb(210, 189, 148)}, smoothstep(0.34, 0.66, 0.6 * mid.r + 0.4 * low.g));
+    vec3 pale = mix(${rgb(232, 215, 176)}, ${rgb(205, 183, 141)}, smoothstep(0.42, 0.56, 0.55 * mid.r + 0.25 * wide.g + 0.2 * low.g));
     pale = mix(pale, ${rgb(196, 177, 144)}, 0.4 * washed(0.7 * mid.g + 0.3 * low.b, 0.60, 0.07, rim));
-    pale *= mix(vec3(0.80, 0.81, 0.90), vec3(1.05, 1.04, 1.01), smoothstep(-0.13, 0.07, sunny + 0.03 * (low.r - 0.5)));
+    pale *= mix(vec3(0.75, 0.77, 0.88), vec3(1.06, 1.045, 1.01), smoothstep(-0.10, 0.05, sunny + 0.03 * (low.r - 0.5)));
     // The wind's ripples: fine lines a hand and a half apart that bend a little and break off, in long fields with none between.
     float blown = (p.x * 0.82 + p.y * 0.57 + 1.5 * low.r + 0.35 * fine.r) * 2.3;
     float crest = abs(fract(blown) - 0.5) * 2.0;
-    float fields = smoothstep(0.42, 0.58, 0.55 * low.g + 0.45 * mid.b) * (1.0 - smoothstep(0.05, 0.16, grain));
-    ripple = 1.0 - sand * fields * (0.13 * smoothstep(0.45, 0.95, crest) - 0.05 * smoothstep(0.45, 0.0, crest));
+    float fields = smoothstep(0.38, 0.52, 0.35 * low.g + 0.65 * mid.b) * (1.0 - smoothstep(0.07, 0.24, grain));
+    ripple = 1.0 - sand * fields * (0.17 * smoothstep(0.45, 0.95, crest) - 0.06 * smoothstep(0.45, 0.0, crest));
     c = mix(c, pale * ripple, sand);
     earthy = max(earthy, sand);
   }
@@ -353,6 +355,16 @@ vec3 landWay;
   float cross_ = min(grain, abs(slope_.x) + abs(slope_.y));
   /** Which way it is away from the road, over the ground (of any length). */
   vec2 uphill = vec2(slope_.x * py.y - slope_.y * px.y, slope_.y * px.x - slope_.x * py.x);
+
+  // Open country is laid in large patches with a brush's edge: a deep cool green here, straw there, so that a hillside or a meadow
+  // is seen to have been painted, from near by and from across the valley.
+  float meadow_ = (1.0 - sand) * (1.0 - field) * (1.0 - wood * (1.0 - open_)) * (1.0 - 0.6 * dry);
+  if (meadow_ > 0.0) {
+    float laid1 = 0.60 * wide.r + 0.40 * mid.g + 0.10 * (low.r - 0.5);
+    float laid2 = 0.55 * wide.b + 0.45 * mid.r + 0.10 * (low.b - 0.5);
+    c = mix(c, c * vec3(0.70, 0.86, 0.72), 0.80 * meadow_ * smoothstep(0.505, 0.530, laid1));
+    c = mix(c, mix(c * vec3(1.24, 1.10, 0.84), ${rgb(196, 182, 112)}, 0.30), 0.80 * meadow_ * smoothstep(0.520, 0.545, laid2));
+  }
 
   // A slope that has the sun is a wash warmer and lighter, and one that has none is cooler: the light itself is laid over all
   // of it later, but in one even tone, and a hill of one tone is a card.

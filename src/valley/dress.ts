@@ -265,6 +265,7 @@ export async function makeDress({ land, base, light, obstacles, pace }: ValleyAs
   {
     const flat = new THREE.Matrix4();
     maker.box(maker.planks(), flat, 1, 1, 1, 0, 0, 0, 0.02);
+    maker.feet(() => 0);
     const { solid, ink } = maker.join(new THREE.Mesh());
     maker.clear();
     for (const [shape, paint] of [[solid, maker.paint], [solid, atRim], [ink!, maker.ink]] as const) {
@@ -306,6 +307,7 @@ export async function makeDress({ land, base, light, obstacles, pace }: ValleyAs
         thing.broken = cell.gone.get(item)?.has(k) ?? false;
       });
       if (maker.laid > corner) rooms.push(maker.roomFrom(corner));
+      maker.feet(land.height);
       if (maker.lamps.length > lamp) pools.push(...poolsOf(maker.lamps.slice(lamp), wallBehind(cell), land.height));
       thousand += ((performance.now() - began) / Math.max(0.05, item.weighs / 1000) - thousand) * 0.05;
       return false;
