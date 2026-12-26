@@ -15,15 +15,15 @@ import { BARE, BROAD, BUSH, KINDS, TUFT, MAPLE, CHERRY, WILLOW, THIN, TREES, TRE
 type Year = Record<'spring' | 'summer' | 'autumn' | 'winter', [number, number]>;
 const year = (spring: [number, number], summer: [number, number], autumn: [number, number], winter: [number, number]): Year => ({ spring, summer, autumn, winter });
 const LEAVES: Record<KindName, Year> = {
-  cedar: year([0x4a7054, 0x6c8c58], [0x3a6350, 0x587c50], [0x44664a, 0x74844a], [0x466658, 0x64806c]),
-  pine: year([0x5c7f46, 0x85a052], [0x4c7644, 0x78944a], [0x54733e, 0x869048], [0x4c6e50, 0x708a5e]),
-  broad: year([0x8cb04c, 0xbcc860], [0x5c8c3a, 0x9aac4a], [0xb86028, 0xe0a23c], [0x6b5a48, 0x7d6a56]),
-  maple: year([0x9cba52, 0xc4cc70], [0x64943e, 0x9cb050], [0xb82c1c, 0xe67c2e], [0x6b5444, 0x7d6456]),
-  cherry: year([0xf0a4bc, 0xfcd0da], [0x5c8840, 0x92a850], [0xb44c30, 0xdc8c3c], [0x6b5650, 0x7d6862]),
-  willow: year([0xa8c25c, 0xc6cc74], [0x82a44c, 0xa6b45c], [0xc0a444, 0xdcc05c], [0x857a58, 0x988c68]),
-  bamboo: year([0x86a83e, 0xb4bc58], [0x78a03e, 0xa8b650], [0x8c9c40, 0xb8b058], [0x7c9458, 0xa0ac70]),
-  bush: year([0x74994a, 0xa4b45a], [0x507f3c, 0x86a048], [0x9c6030, 0xb8903c], [0x5e6a4c, 0x7e8060]),
-  tuft: year([0x88aa48, 0xb4be60], [0x6c9440, 0xa0aa50], [0xb09848, 0xd0b45e], [0xa0967a, 0xc0beb4]),
+  cedar: year([0x4c6b50, 0x6a8456], [0x40624e, 0x5c7a50], [0x4a6448, 0x707a48], [0x48645a, 0x64786a]),
+  pine: year([0x5e7a46, 0x82984e], [0x4e7042, 0x768a48], [0x566e3e, 0x80864a], [0x4e6a50, 0x70845e]),
+  broad: year([0x86a250, 0xb2ba62], [0x5a7e3c, 0x909c4c], [0xb06030, 0xd89c42], [0x6b5a48, 0x7d6a56]),
+  maple: year([0x94ae56, 0xbac070], [0x628640, 0x92a04e], [0xb0301e, 0xdc7a32], [0x6b5444, 0x7d6456]),
+  cherry: year([0xeca0b8, 0xf8ccd6], [0x5c7c42, 0x8a9a4e], [0xa84c32, 0xd0883e], [0x6b5650, 0x7d6862]),
+  willow: year([0x9eb45c, 0xbcc270], [0x7c984c, 0x9ea85a], [0xb89e48, 0xd2b65c], [0x857a58, 0x988c68]),
+  bamboo: year([0x829c42, 0xaab058], [0x769640, 0xa0aa50], [0x8a9642, 0xb0a858], [0x7a8c58, 0x9ca470]),
+  bush: year([0x70904a, 0x9cac5a], [0x4e743e, 0x80944a], [0x9c6030, 0xb8903c], [0x5e6a4c, 0x7e8060]),
+  tuft: year([0x84a04a, 0xacb45e], [0x688a42, 0x98a050], [0xb09848, 0xd0b45e], [0xa0967a, 0xc0beb4]),
   plume: year([0x929e54, 0xaaae66], [0x8c9c50, 0xb4b064], [0xb89a50, 0xd0b46c], [0xa89a74, 0xc2b8a2]),
   tea: year([0x66923a, 0x86a848], [0x3f6e34, 0x5e8238], [0x466a30, 0x64803a], [0x55705a, 0x92a094]),
   rice: year([0x92b458, 0xb0c46a], [0x74983c, 0x98aa48], [0xcc9c40, 0xe0b456], [0xa89468, 0xc0b498]),
@@ -39,11 +39,11 @@ const LEAVES: Record<KindName, Year> = {
  * spring, hydrangeas and lilies in summer, red spider lilies and berries in autumn, camellias in the snow.
  */
 const FLOWERS: Record<number, Record<'spring' | 'summer' | 'autumn' | 'winter', [number, number, number]>> = {
-  [BUSH]: { spring: [0xe86a94, 0xf6e4e8, 8], summer: [0x7c86dc, 0xb49ae0, 7], autumn: [0xd8482a, 0xe88a34, 5], winter: [0xc83244, 0xe07a8c, 5] },
+  [BUSH]: { spring: [0xe86a94, 0xf6e4e8, 8], summer: [0x8c98d8, 0xc0aee0, 6], autumn: [0xd8482a, 0xe88a34, 5], winter: [0xc83244, 0xe07a8c, 5] },
   [TUFT]: { spring: [0xf2cc38, 0xf6eef0, 7], summer: [0xf4efe0, 0xee9a3c, 5], autumn: [0xd6342c, 0xe8d6e0, 5], winter: [0, 0, 0] },
 };
 /** The bark of each tree on its card, and of a bare one. The shapes near by carry the same. */
-export const BARKS: Array<[number, number, number]> = [[0.15, 0.085, 0.058], [0.25, 0.115, 0.062], [0.105, 0.075, 0.055], [0.105, 0.075, 0.055], [0.12, 0.07, 0.06], [0.105, 0.075, 0.055], [0.1, 0.1, 0.05], [0.13, 0.1, 0.085]];
+export const BARKS: Array<[number, number, number]> = [[0.142, 0.09, 0.064], [0.25, 0.115, 0.062], [0.105, 0.075, 0.055], [0.105, 0.075, 0.055], [0.12, 0.07, 0.06], [0.105, 0.075, 0.055], [0.1, 0.1, 0.05], [0.13, 0.1, 0.085]];
 /** Those that stand bare in winter. */
 export const LOSES_LEAVES = new Set<number>([BROAD, MAPLE, CHERRY, WILLOW]);
 
@@ -134,6 +134,29 @@ vec2 woodsWind(vec2 at) {
 }
 `;
 
+/**
+ * Whether the sun reaches a place, asked once for each corner of a shape and not for each dot: a bough or a blade is in the
+ * shade as a whole, which is softer than an edge drawn across its leaves, and costs next to nothing. Toward the rim of the
+ * ground that has shadows it fades, as the shadows themselves do.
+ */
+const SHADE = /* glsl */ `
+uniform vec3 uSunWay;
+#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0 && defined( SHADOWMAP_TYPE_PCF )
+uniform sampler2DShadow directionalShadowMap[ NUM_DIR_LIGHT_SHADOWS ];
+float woodsShade(vec3 at) {
+  vec4 on = directionalShadowMatrix[0] * vec4(at, 1.0);
+  on.xyz /= on.w;
+  vec2 rim = abs(on.xy - 0.5);
+  if (max(rim.x, rim.y) > 0.49 || on.z > 1.0) return 1.0;
+  return mix(texture(directionalShadowMap[0], on.xyz - vec3(0.0, 0.0, 0.0006)), 1.0, smoothstep(0.34, 0.49, max(rim.x, rim.y)));
+}
+#else
+float woodsShade(vec3 at) { return 1.0; }
+#endif
+`;
+/** The sun's own light where that says so; the sky's stays. */
+const SHADED = '#include <lights_fragment_begin>\nreflectedLight.directDiffuse *= vShade;';
+
 /** How light a leaf is, made into a colour: what lies in the dark of a crown is cool, and what the light reaches warm. */
 const WASH = /* glsl */ `
 vec3 woodsWash(float light) { return mix(vec3(0.70, 0.90, 1.16), vec3(1.10, 1.05, 0.80), smoothstep(0.30, 1.15, light)); }
@@ -176,6 +199,8 @@ export function nearMaterial({ kind, marks, sheet, sway, reach }: NearLook): THR
   // (For the sun a bough lies as it was laid, and it is as thick from behind.)
   if (turns) mat.shadowSide = THREE.DoubleSide;
   const high = tree ? TREE_SIZE[kind].high * 0.55 : 0;
+  /** What leaves and blades take of the shade of what stands between them and the sun. */
+  const shaded = tree || drawn;
   const many = drawn ? pictures(kind) : 1;
   const blooms = kind === BUSH ? 0 : kind === TUFT ? 2 : -1;
   const own = { uSilver: { value: SILVER }, uKind: { value: kind }, uSway: { value: sway }, uReach: reach, uCrown: { value: high } };
@@ -191,10 +216,11 @@ uniform float uSway, uReach, uCrown;
 uniform float uLeafSize[${TREES.length + 1}];
 uniform vec4 uBloom[4];
 varying vec3 vTint;
-varying float vLeaf;
+varying float vLeaf, vShade;
 varying vec4 vBloom;
 ${TELLING}`
     );
+    if (shaded) shader.vertexShader = swap(shader.vertexShader, '#include <clipping_planes_pars_vertex>', `#include <clipping_planes_pars_vertex>\n${SHADE}`);
     if (many > 1)
       shader.vertexShader = swap(
         shader.vertexShader,
@@ -222,8 +248,11 @@ vMapUv.x += floor(fract(woodsOwn(instanceMatrix[3].xz) * 57.3${turns ? ' + mid.x
       vec2 woodsAt = instanceMatrix[3].xz;
       vTint = mix(vec3(1.0), woodsLeaf(uKind, woodsAt), leaf);
       vLeaf = leaf;
-      ${blooms < 0 ? 'vBloom = vec4(0.0);' : `float bloomOwn = fract(woodsOwn(woodsAt) * 31.7);
+      ${blooms < 0 ? 'vBloom = vec4(0.0);' : `// (In drifts, a patch of them here and none for a while.)
+      float bloomOwn = fract(woodsOwn(woodsAt) * 31.7) + 1.0 - smoothstep(-0.2, 0.7, sin(woodsAt.x * 0.083 + 2.0 * sin(woodsAt.y * 0.061)));
       vBloom = vec4(mix(uBloom[${blooms}].rgb, uBloom[${blooms + 1}].rgb, step(0.5, fract(bloomOwn * 7.3))), step(bloomOwn, uBloom[${blooms}].a));`}
+      ${shaded ? `// (Asked a little nearer to the sun than it stands, or it would lie in the shade of itself.)
+      vShade = mix(1.0, woodsShade((modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz + uSunWay * ${tree ? 'mix(1.2, 2.3, leaf)' : '0.7'}), ${tree ? 'mix(1.0, 0.62, leaf)' : '1.0'});` : 'vShade = 1.0;'}
       ${tree ? 'transformed = mix(transformed, mix(vec3(0.0, uCrown, 0.0), transformed, uLeafSize[uKind]), leaf);' : ''}
       transformed.xz += woodsWind(woodsAt) * uSway * transformed.y * transformed.y;
       ${turns ? `vec2 bough = corner * away${tree ? ' * mix(1.0, uLeafSize[uKind], leaf)' : ''} * vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz));
@@ -243,7 +272,7 @@ vMapUv.x += floor(fract(woodsOwn(instanceMatrix[3].xz) * 57.3${turns ? ' + mid.x
           gl_Position = projectionMatrix * mvPosition;
         }`
       );
-    shader.fragmentShader = swap(shader.fragmentShader, '#include <common>', '#include <common>\nvarying vec3 vTint;\nvarying float vLeaf;\nvarying vec4 vBloom;\nuniform vec3 uSilver;');
+    shader.fragmentShader = swap(shader.fragmentShader, '#include <common>', '#include <common>\nvarying vec3 vTint;\nvarying float vLeaf, vShade;\nvarying vec4 vBloom;\nuniform vec3 uSilver;');
     shader.fragmentShader = swap(shader.fragmentShader, '#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n${WASH}`);
     shader.fragmentShader = swap(
       shader.fragmentShader,
@@ -270,7 +299,8 @@ vMapUv.x += floor(fract(woodsOwn(instanceMatrix[3].xz) * 57.3${turns ? ' + mid.x
         ${tree ? 'float woodsUp = dot(normal, viewMatrix[1].xyz) - 0.25 * (1.0 - vLeaf) + 0.7 * (1.0 - vLeaf) * (card.g - 0.5) * step(0.13, vMapUv.x);\n        diffuseColor.rgb = woodsSnow(diffuseColor.rgb, woodsUp, mix(1.0, woodsLight * vColor.r, vLeaf));' : ''}
         ${kind === BUSH ? 'diffuseColor.rgb = woodsSnow(diffuseColor.rgb, card.b * 2.0 - 1.0, woodsLight);' : ''}`
       );
-    shader.fragmentShader = swap(shader.fragmentShader, '#include <opaque_fragment>', SHINES);
+    if (shaded) shader.fragmentShader = swap(shader.fragmentShader, '#include <lights_fragment_begin>', SHADED);
+    shader.fragmentShader = swap(shader.fragmentShader, '#include <opaque_fragment>', SHINES.replace('woodsThin *', 'vShade * woodsThin *'));
   });
   return mat;
 }

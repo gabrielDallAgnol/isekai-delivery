@@ -48,6 +48,22 @@ export const BOUGH = {
   willow: place(2, 0, 1, 2),
 } as const;
 export type BoughName = keyof typeof BOUGH;
+/**
+ * What of its place each bough really fills, from its lower left to its upper right. Only that much of it is drawn: a phone
+ * looks at every dot of a picture, the empty ones too. (Whoever paints one anew looks here whether it still fits.)
+ */
+export const FILLS: Partial<Record<BoughName, readonly [number, number, number, number]>> = {
+  cedarA: [2, 8, 126, 120],
+  cedarB: [2, 8, 126, 120],
+  broadA: [2, 15, 121, 118],
+  broadB: [4, 11, 121, 118],
+  maple: [7, 21, 124, 107],
+  cherry: [9, 20, 118, 116],
+  pine: [11, 26, 242, 95],
+  bamboo: [2, 11, 126, 105],
+  twigs: [2, 9, 126, 117],
+  willow: [2, 15, 125, 248],
+};
 
 /** One picture and its smaller copies. */
 export interface Mip {
@@ -86,23 +102,25 @@ class Brush {
    */
   leaf(x: number, y: number, long: number, wide: number, way: number, tone: number, tilt: number, shape: Leaf = 'leaf', ink = 0.5): void {
     const [c, s] = [Math.cos(way), Math.sin(way)];
-    const reach = Math.max(long, wide) + 1;
-    const [x0, x1] = [Math.max(4, Math.floor((x - reach) * 2)), Math.min(this.w - 5, Math.ceil((x + reach) * 2))];
-    const [y0, y1] = [Math.max(4, Math.floor((y - reach) * 2)), Math.min(this.h - 5, Math.ceil((y + reach) * 2))];
+    const [rx, ry] = [Math.abs(c) * long + Math.abs(s) * wide, Math.abs(s) * long + Math.abs(c) * wide];
+    const [x0, x1] = [Math.max(4, Math.floor((x - rx) * 2)), Math.min(this.w - 5, Math.ceil((x + rx) * 2))];
+    const [y0, y1] = [Math.max(4, Math.floor((y - ry) * 2)), Math.min(this.h - 5, Math.ceil((y + ry) * 2))];
     const width = WIDTH[shape];
     // (The line is as broad as half a dot of the picture, however large the leaf.)
     const line = Math.min(0.4, 0.75 / wide);
     for (let j = y0; j <= y1; j++)
       for (let i = x0; i <= x1; i++) {
-        const [dx, dy] = [(i + 0.5) / 2 - x, (j + 0.5) / 2 - y];
-        const [a, b] = [(dx * c + dy * s) / long, (dy * c - dx * s) / wide];
+        const dx = (i + 0.5) / 2 - x;
+        const dy = (j + 0.5) / 2 - y;
+        const a = (dx * c + dy * s) / long;
+        const b = (dy * c - dx * s) / wide;
+        if (a < -1 || a > 1 || b < -1 || b > 1) continue;
         let out: number;
         if (shape === 'star') {
           // Five points, the stalk's side short.
           const turn = Math.atan2(b, a);
           out = Math.hypot(a, b) / ((0.36 + 0.64 * Math.pow(Math.abs(Math.cos(turn * 2.5)), 1.5)) * (0.78 + 0.22 * Math.cos(turn)));
         } else {
-          if (a < -1 || a > 1) continue;
           out = Math.abs(b) / Math.max(width(a), 1e-3);
         }
         if (out > 1) continue;
@@ -159,25 +177,26 @@ function* head(brush: Brush, seed: number, lobes: Array<[number, number, number]
   }
 }
 
-/** A cedar's spray: drooping fingers hung with short needles, one over the other, light at their ends. */
+/** A cedar's spray: drooping fingers hung with short needles, one over the other, dark where they are hidden and light at their ends. */
 function* cedarSpray(brush: Brush, seed: number): Steps {
-  for (let k = 0; k < 13; k++) {
+  const MANY = 20;
+  for (let k = 0; k < MANY; k++) {
     const own = (n: number) => chance(seed, k, n);
     const layer = Math.floor(k / 5);
-    // (Each finger leaves the bough high up and hangs outward: the highest are laid last.)
-    const side = ((k % 5) - 2) / 2 + 0.24 * (own(1) - 0.5);
-    const [x0, y0] = [64 + side * 14, 62 + layer * 19 + 6 * own(2)];
-    const [ex, ey] = [side * (43 - 6 * layer) + 6 * (own(3) - 0.5), -34 - 14 * (1 - Math.abs(side)) - 6 * own(4)];
-    for (let i = 0; i < 17; i++) {
-      const t = (i + 0.5) / 17;
-      const [x, y] = [x0 + ex * t, y0 + ey * t * t + 10 * t * (1 - t)];
-      const down = Math.atan2(2 * ey * t + 10 * (1 - 2 * t), ex);
+    // (Each finger leaves the bough high up and hangs outward: the lowest and widest are laid first, the highest last.)
+    const side = ((k % 5) - 2) / 2 + (layer % 2 ? 0.25 : 0) * (k % 5 < 4 ? 1 : -4) * 0.8 + 0.2 * (own(1) - 0.5);
+    const [x0, y0] = [64 + side * (20 - 2 * layer), 52 + layer * 15 + 5 * own(2)];
+    const [ex, ey] = [side * (38 - 5 * layer) + 6 * (own(3) - 0.5), -24 - 12 * (1 - Math.abs(side)) - 8 * own(4)];
+    for (let i = 0; i < 15; i++) {
+      const t = (i + 0.5) / 15;
+      const [x, y] = [x0 + ex * t, y0 + ey * t * t + 9 * t * (1 - t)];
+      const down = Math.atan2(2 * ey * t + 9 * (1 - 2 * t), ex);
       for (const s of [1, -1]) {
         const n = (m: number) => chance(seed * 64 + k, i * 2 + (s > 0 ? 1 : 0), m);
-        const long = (9.5 - 4 * t) * (0.8 + 0.4 * n(1));
-        const way = down + s * (0.75 - 0.35 * t) + 0.25 * (n(2) - 0.5);
-        const tone = (0.42 + 0.17 * layer + 0.36 * t * t + (Math.sin(way) > -0.3 ? 0.1 : 0)) * (0.88 + 0.24 * n(3));
-        brush.leaf(x + Math.cos(way) * long * 0.6, y + Math.sin(way) * long * 0.6, long, 2.5, way, tone, 0.5 + 0.3 * (n(4) - 0.5) + 0.12 * layer, 'leaf', 0.24);
+        const long = (10 - 4 * t) * (0.8 + 0.4 * n(1));
+        const way = down + s * (0.8 - 0.35 * t) + 0.25 * (n(2) - 0.5);
+        const tone = (0.36 + 0.13 * layer + 0.42 * t * t + (Math.sin(way) > -0.3 ? 0.1 : 0)) * (0.88 + 0.24 * n(3));
+        brush.leaf(x + Math.cos(way) * long * 0.6, y + Math.sin(way) * long * 0.6, long, 2.7, way, tone, 0.45 + 0.3 * (n(4) - 0.5) + 0.1 * layer, 'leaf', 0.24);
       }
       if (i % 6 === 5) yield;
     }

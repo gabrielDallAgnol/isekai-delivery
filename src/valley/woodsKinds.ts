@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BOUGH, BOUGHS, chance, type BoughName } from './woodsBoughs';
+import { BOUGH, BOUGHS, chance, FILLS, type BoughName } from './woodsBoughs';
 import type { Steps } from './woodsSteps';
 
 export { chance };
@@ -61,7 +61,6 @@ interface Head {
   long?: number;
   names: BoughName[];
   tone?: number;
-  sides?: number;
   /** How far down its side they stand: -1 its very foot. */
   low?: number;
 }
@@ -104,6 +103,7 @@ class Shape {
   /** One bough: its middle, how wide and high it is, which way the part of the crown looks that it belongs to, and how light it is at its top and foot. */
   bough(mid: P, wide: number, high: number, way: P, name: BoughName, top: number, foot: number, turned = 0, back = false, leaf = 1): void {
     const { x, y, wide: w, high: h } = BOUGH[name];
+    const [x0, y0, x1, y1] = FILLS[name] ?? [0, 0, w, h];
     const long = Math.hypot(...way) || 1;
     const n: P = [way[0] / long, way[1] / long, way[2] / long];
     // (For the sun it lies flat against the crown.)
@@ -112,14 +112,15 @@ class Shape {
     const up: P = [n[1] * right[2], n[2] * right[0] - n[0] * right[2], -n[1] * right[0]];
     const [c, s] = [Math.cos(turned), Math.sin(turned)];
     const k = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([i, j]) => {
-      const [a, b] = [(i * wide) / 2, (j * high) / 2];
+      const [across, along] = [i < 0 ? x0 / w : x1 / w, j < 0 ? y0 / h : y1 / h];
+      const [a, b] = [((back ? 1 - across : across) - 0.5) * wide, (along - 0.5) * high];
       const [r, t] = [a * c - b * s, a * s + b * c];
-      const u = (x + 1 + (back ? (1 - i) / 2 : (1 + i) / 2) * (w - 2)) / BOUGHS;
-      const v = (y + 1 + ((1 + j) / 2) * (h - 2)) / BOUGHS;
+      const [u, v] = [(x + across * w) / BOUGHS, (y + along * h) / BOUGHS];
       return this.turning(mid, r, t, [mid[0] + right[0] * r + up[0] * t, mid[1] + right[1] * r + up[1] * t, mid[2] + right[2] * r + up[2] * t], n, grey(j > 0 ? top : foot), leaf, u, v);
     });
-    this.tri(k[0], k[1], k[2]);
-    this.tri(k[1], k[3], k[2]);
+    // (Seen the other way round, its corners go the other way about.)
+    if (back) this.tri(k[1], k[0], k[3]), this.tri(k[0], k[2], k[3]);
+    else this.tri(k[0], k[1], k[2]), this.tri(k[1], k[3], k[2]);
   }
 
   /** A whole picture that turns to the eye, its place on it from 0 to 1 each way. */
@@ -152,9 +153,9 @@ class Shape {
     for (let i = 0; i < 3; i++) {
       const a = ((i + 0.6 * chance(seed, i, 3)) / 3) * Math.PI * 2;
       const [c, s] = [Math.cos(a), Math.sin(a)];
-      const out = wide * (2.7 + 0.9 * chance(seed, i, 4));
+      const out = wide * (2.2 + 0.7 * chance(seed, i, 4));
       const low: Rgb = [colour[0] * 0.75, colour[1] * 0.75, colour[2] * 0.75];
-      const at = (r: number, b: number, y: number, col: Rgb, u: number, v: number) => this.point([c * r - s * b, y, s * r + c * b], [c * 0.4 - s * b * 2, 0.8, s * 0.4 + c * b * 2], col, 0, strip(BOUGH.bark, u), v);
+      const at = (r: number, b: number, y: number, col: Rgb, u: number, v: number) => this.point([c * r - s * b, y, s * r + c * b], [c * 0.7 - s * b * 2, 0.45, s * 0.7 + c * b * 2], col, 0, strip(BOUGH.bark, u), v);
       const [p, q, r] = [at(wide * 0.5, 0, high, colour, 0.5, 0), at(out, wide * 0.75, -0.25, low, 0.1, 0.12), at(out, -wide * 0.75, -0.25, low, 0.9, 0.12)];
       this.tri(p, q, r);
     }
@@ -196,8 +197,7 @@ class Shape {
    * A head of leaves: its dark heart, and boughs all over it but for its underside. It is lit as part of the whole crown
    * (whose middle is given), so that a crown of several has one light side and one dark.
    */
-  head(mid: P, wide: number, high: number, crown: P, seed: number, { many = 12, size = 1, long = 1, names, tone = 1, sides = 4, low = -0.5 }: Head): void {
-    this.heart(mid, wide * 0.74, high * 0.74, 0.5 * tone, sides);
+  head(mid: P, wide: number, high: number, crown: P, seed: number, { many = 12, size = 1, long = 1, names, tone = 1, low = -0.5 }: Head): void {
     const off: P = [mid[0] - crown[0], 0, mid[2] - crown[2]];
     const aside = Math.hypot(...off);
     for (let i = 0; i < many; i++) {
@@ -234,7 +234,7 @@ class Shape {
 }
 
 /** Wood, straw and stone, as linear colours. */
-const CEDAR_BARK: Rgb = [0.15, 0.085, 0.058];
+const CEDAR_BARK: Rgb = [0.142, 0.09, 0.064];
 const RED_BARK: Rgb = [0.27, 0.115, 0.055];
 /** Below a man's height the red of a red pine is under old grey plates. */
 const PINE_FOOT: Rgb = [0.15, 0.1, 0.075];
@@ -248,8 +248,8 @@ const dim = (c: Rgb, v: number): Rgb => [c[0] * v, c[1] * v, c[2] * v];
 /** Tall and close, its sprays hanging in storeys, the lowest wide and dark and the top a light point. */
 function cedar(): THREE.BufferGeometry {
   const s = new Shape();
-  s.ribbon([[0, -0.6, 0], [0, 0.5, 0], [0, 2.4, 0], [0, 8, 0]], [0.95, 0.6, 0.42, 0.3], [dim(CEDAR_BARK, 0.6), dim(CEDAR_BARK, 0.95), dim(CEDAR_BARK, 1.15), dim(CEDAR_BARK, 0.5)]);
-  s.roots(0.46, CEDAR_BARK, 3);
+  s.ribbon([[0, -0.6, 0], [0, 0.35, 0], [0, 1.5, 0], [0, 8, 0]], [0.72, 0.53, 0.42, 0.3], [dim(CEDAR_BARK, 0.6), dim(CEDAR_BARK, 0.95), dim(CEDAR_BARK, 1.15), dim(CEDAR_BARK, 0.5)]);
+  s.roots(0.44, CEDAR_BARK, 3, 0.75);
   s.heart([0, 6.2, 0], 1.75, 10.6, 0.46, 5, 1.6);
   const storeys: Array<[number, number, number, number]> = [[4.9, 2.35, 6, 3.3], [6.5, 2.5, 7, 3.3], [8.2, 2.25, 7, 3.1], [9.9, 1.95, 6, 2.9], [11.6, 1.6, 6, 2.6], [13.2, 1.25, 5, 2.35], [14.7, 0.9, 4, 2.05], [16.1, 0.55, 3, 1.8], [17.6, 0.12, 2, 1.65]];
   storeys.forEach(([y, out, many, size], k) => {
@@ -274,9 +274,9 @@ function pine(): THREE.BufferGeometry {
   s.roots(0.36, PINE_FOOT, 5, 0.9);
   const crown: P = [0, 5.6, 0];
   const pads: Array<[P, number, number, P]> = [[[2.75, 5.5, 0.8], 1.75, 0.6, [0.2, 4.2, 0]], [[-2.7, 6.7, -0.8], 1.85, 0.62, [-0.2, 5.4, -0.1]], [[1.5, 7.5, -1.7], 1.7, 0.6, [0, 6.4, 0]], [[-0.7, 7.9, 1.7], 1.75, 0.6, [0, 6.9, 0]], [[1.9, 8.9, 0.7], 1.5, 0.58, [0.4, 8, 0.1]], [[-0.2, 9.8, -0.1], 1.75, 0.78, [0.5, 8.6, 0.2]]];
+  pads.forEach(([p, wide, high]) => s.heart([p[0], p[1] + 0.05, p[2]], wide * 0.8, high * 0.7, 0.44, 4, high * 0.34));
   pads.forEach(([p, wide, high, from], k) => {
     if (k < 5) s.tube([from, [p[0], p[1] - high * 0.35, p[2]]], [0.13, 0], 3, dim(RED_BARK, 1.1), 0.9);
-    s.heart([p[0], p[1] + 0.05, p[2]], wide * 0.8, high * 0.7, 0.44, 4, high * 0.34);
     for (let i = 0; i < 8; i++) {
       const own = (n: number) => chance(31 + k, i, n);
       const top = i > 4;
@@ -298,10 +298,14 @@ function round(seed: number, high: number, fork: number, wide: number, heads: Ar
   s.ribbon([[0, -0.6, 0], [lean * 0.15, fork * 0.3, 0.02], [lean * 0.4, fork, 0.1], [lean, high * 0.72, 0]], [0.062 * high, 0.036 * high, 0.027 * high, 0.012 * high], [dim(bark, 0.65), bark, dim(bark, 1.1), dim(bark, 0.6)]);
   s.roots(0.036 * high, bark, seed, fork * 0.36);
   const crown: P = [lean, high * 0.5, 0];
-  heads.forEach(([a, out, y, r], k) => {
-    const at: P = [lean + Math.cos(a * Math.PI * 2) * out * wide, y * high, Math.sin(a * Math.PI * 2) * out * wide];
+  const places = heads.map(([a, out, y]): P => [lean + Math.cos(a * Math.PI * 2) * out * wide, y * high, Math.sin(a * Math.PI * 2) * out * wide]);
+  const lights = heads.map(([, , y]) => (look.tone ?? 1) * (0.84 + (0.3 * (y - 0.5)) / 0.35));
+  // (All the hearts before any bough: what is behind one is then never painted.)
+  heads.forEach(([, , , r], k) => s.heart(places[k], r * 0.74, r * squash * 0.74, 0.5 * lights[k], 4));
+  heads.forEach(([, , , r], k) => {
+    const at = places[k];
     if (k < 3) s.tube([[lean * 0.4, fork * 0.92, 0.1], [at[0] * 0.85, at[1] - r * 0.25, at[2] * 0.85]], [0.019 * high, 0], 3, dim(bark, 0.95), 0.9);
-    s.head(at, r, r * squash, crown, seed + k, { ...look, tone: (look.tone ?? 1) * (0.84 + 0.3 * (y - 0.5) / 0.35) });
+    s.head(at, r, r * squash, crown, seed + k, { ...look, tone: lights[k] });
   });
   return s.done();
 }
@@ -312,7 +316,8 @@ function willow(): THREE.BufferGeometry {
   s.roots(0.34, BARK, 7, 0.9);
   for (const [x, z] of [[1.5, 0.5], [-1.4, -0.7]]) s.tube([[0.25, 3, 0], [x, 5.9, z]], [0.15, 0], 3, BARK, 0.9);
   const crown: P = [0, 4.6, 0];
-  s.head([0, 6.25, 0], 2.35, 1.45, crown, 71, { many: 13, size: 0.92, names: ['cherry', 'broadB'], tone: 1.02, sides: 6, low: 0.05 });
+  s.heart([0, 6.25, 0], 1.74, 1.07, 0.5, 6);
+  s.head([0, 6.25, 0], 2.35, 1.45, crown, 71, { many: 13, size: 0.92, names: ['cherry', 'broadB'], tone: 1.02, low: 0.05 });
   // Its branches hang: curtains in three rounds, the outer ones nearly to the ground, light where they end.
   for (let i = 0; i < 38; i++) {
     const own = (n: number) => chance(7, i, n);
@@ -624,9 +629,9 @@ export function* buildKinds(): Steps<THREE.BufferGeometry[]> {
   const make: Record<KindName, () => THREE.BufferGeometry> = {
     cedar,
     pine,
-    broad: () => round(41, 10.5, 3.2, 3.0, [[0.05, 0.62, 0.52, 2.0], [0.4, 0.6, 0.55, 2.05], [0.72, 0.6, 0.5, 2.0], [0.22, 0.34, 0.72, 2.0], [0.9, 0.36, 0.7, 1.95], [0.55, 0.22, 0.8, 1.9]], BARK, 0.84, { names: ['broadA', 'broadB'], size: 1.14, many: 9 }),
-    maple: () => round(47, 7.6, 2.0, 2.8, [[0.08, 0.66, 0.5, 1.75], [0.42, 0.68, 0.53, 1.75], [0.74, 0.64, 0.47, 1.8], [0.24, 0.4, 0.7, 1.65], [0.92, 0.42, 0.68, 1.6], [0.58, 0.16, 0.83, 1.55]], BARK, 0.6, { names: ['maple'], size: 0.98, long: 1.35, low: -0.35, many: 9 }),
-    cherry: () => round(53, 7.2, 1.7, 3.1, [[0.12, 0.66, 0.5, 1.85], [0.46, 0.68, 0.53, 1.8], [0.78, 0.66, 0.49, 1.85], [0.28, 0.4, 0.7, 1.7], [0.95, 0.4, 0.69, 1.7], [0.6, 0.18, 0.82, 1.55]], CHERRY_BARK, 0.66, { names: ['cherry'], size: 1.12, long: 1.12, tone: 1.06, many: 9 }),
+    broad: () => round(41, 10.5, 3.2, 3.0, [[0.03, 0.62, 0.53, 2.0], [0.37, 0.62, 0.55, 2.0], [0.7, 0.62, 0.51, 2.05], [0.2, 0.36, 0.7, 2.0], [0.7, 0.34, 0.72, 1.95], [0.45, 0.04, 0.82, 1.85]], BARK, 0.84, { names: ['broadA', 'broadB'], size: 1.14, many: 9 }),
+    maple: () => round(47, 7.6, 2.0, 2.8, [[0.03, 0.66, 0.5, 1.75], [0.37, 0.68, 0.53, 1.75], [0.7, 0.66, 0.47, 1.8], [0.2, 0.42, 0.69, 1.65], [0.7, 0.42, 0.67, 1.6], [0.45, 0.06, 0.83, 1.5]], BARK, 0.6, { names: ['maple'], size: 0.98, long: 1.35, low: -0.35, many: 9 }),
+    cherry: () => round(53, 7.2, 1.7, 3.1, [[0.05, 0.68, 0.51, 1.8], [0.39, 0.7, 0.53, 1.8], [0.73, 0.68, 0.49, 1.85], [0.22, 0.42, 0.7, 1.7], [0.72, 0.42, 0.69, 1.7], [0.5, 0.06, 0.82, 1.5]], CHERRY_BARK, 0.66, { names: ['cherry'], size: 1.12, long: 1.12, tone: 1.06, many: 9 }),
     willow,
     bamboo,
     bush: () => grass(BUSH),
