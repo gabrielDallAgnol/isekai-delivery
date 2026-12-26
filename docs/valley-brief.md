@@ -15,7 +15,7 @@
 |---|---|
 | **The car cannot fly** | It stands on the ground at every moment (`stand`, `labDrive.ts`). No ramps, and no job may promise a jump |
 | **Dressing appears at 90 to 112 m** on a phone, under three seconds at speed | What must be read sooner is a landmark (`landmarks*.ts`), seen from 420 m |
-| **A reach**, below, is something to steer round | One soft, tall group from the edge: to half a metre short of the middle on a 9 m street, a metre past it from 12 m on. Five metres stay clear; sides alternate; 80 m apart, 30 m from crossings |
+| **A reach**, below, is something to steer round | One soft, tall group from the edge: between houses it ends 1.2 m short of the middle (played, a knock on the middle line every few seconds was no game). Five metres stay clear; sides alternate; 80 m apart, 30 m from crossings |
 | **Budget** | 90,000 triangles and 30 calls of dressing in any frame; 60,000 on the terrace sweep, shrine touge, cloud road and in the bamboo, where frames are already near 350,000 |
 | **Farms and tea houses have no door yet** | They are lots of the kind `free`, which `doorAt` (`jobsPlace.ts`) passes over. Hills and springs need that changed, once |
 | **Marks** | Measured, never guessed: add the job's way to `scripts/runs/valley_jobs.js`. `KETTLE` and `BELL` have to become the job's own |
@@ -40,7 +40,7 @@ Nobody's streets: the city west of x -424 to **samurai**, east of 425 to **harbo
 **Light:** white, black, pine green. Best in snow, and at dusk by fire.
 **Secret:** the castle garden (-175, -1255). Four stone lanterns along Inner moat street lead to its mouth at -106, -1186.
 **Delivery, sideways:** *A very important letter*, an empty box, from -554, -825 to -545, -1325. "Nobody has written to him for two years. Kindly arrive loudly, past all the neighbours."
-**Leave empty:** Outer moat street, the longest even bend in the city: only lanterns on the water's side, every 30 m.
+**Leave free:** Outer moat street, the longest even bend in the city: nothing but at its edges. Lanterns on the water's side every 30 m, and on the outer side every 120 m a heap between two banners, to count by.
 
 ## Temples: the long bend
 
@@ -69,7 +69,7 @@ Nobody's streets: the city west of x -424 to **samurai**, east of 425 to **harbo
 | Rope, Sail, Anchor, Tea Ship, Net | Ropes on trestles; wet sailcloth to burst; iron anchors against walls; tea chests; nets on tall poles |
 | Sake, Barrel, Crane, Pilot | Cask pyramids and cedar balls; barrels in rows; hoists with a bale overhead; striped poles |
 | **Barrel, Crane, Pilot, 17 s each** | A reach every 90 to 110 m, midway between crossings |
-| **Willow Boulevard** | Willows and lantern frames as reaches: z -760, -867, -980, -1330, -1500 |
+| **Willow Boulevard** | Willows and lantern frames as reaches: z -760, -867, -980, -1130, -1240, -1345, -1500; between them pairs of willows |
 | The great quay (x 955 to 985, z -855 to -1045) | Slabs in place of grass, mooring posts along x 984, three islands of cargo to slide round |
 
 Two dyes to a street and no more.

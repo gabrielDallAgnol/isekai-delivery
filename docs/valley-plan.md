@@ -163,7 +163,7 @@ The country is mostly land, trees and road, so it costs far less than the city. 
 
 | District | Triangles | Most things drawn |
 |---|---|---|
-| Stretch (post town, long streets) | 381,000 | 138 |
+| Stretch (post town, long streets) | 376,000 (driven, at dusk) | 163 |
 | Samurai quarter and castle | 327,000 | 135 |
 | Temples and cherry hill | 344,000 | 151 |
 | Harbour and Fan Island | 354,000 | 156 |

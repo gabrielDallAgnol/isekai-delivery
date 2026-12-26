@@ -65,7 +65,9 @@ This was tried as it stands, and the check below found nothing wrong with it. It
 
 **The rules** are those of `dressing.ts`: the middle of a road stays free. Between houses a thing may come as near to it as `innerOf(width)` says, in the open 1.2 m in from the edge of a road 10 m wide or more and not at all on a narrower one. What is meant to be in the way is stood with a last `true` (`reach` does so), breaks, is seen from 80 m off, and leaves 3.2 m beside it. Nothing of a district may stand more than 20 m outside its ground.
 
-**What it may cost:** the heaviest frame today has 417,000 triangles and 231 calls with the car, of which the dressing is 92,000 and 39. A cell is one call, or two with its ink lines: a square of 40 m, for each street in it. So a street costs much the same in calls whether it is sparse or full, and one thing by itself in open country costs as much as a whole square.
+**On a city street, besides:** what reaches into it ends 1.2 m short of the middle (`aside`), so that whoever keeps to the middle is never stopped; one true block to a street, by a crossing. Nothing is hung within 40 m of a gate over the street and nothing stands at its posts (`layRow` sees to both). A tall cloth is never red with white, which means a short cut (`flag` sees to it). One or two dyes to a street or a ward. In the reach of a chasing camera no two cloths stand closer than 35 m.
+
+**What it may cost:** the heaviest frame of a driven car, at dusk, which costs more than one that stands by day, is the great avenue's before the city gate: 376,000 triangles and 138 calls. A phone should have less than 420,000 and 190. (Of landmarks only the runs of a square's list that are in sight are drawn, and only those near enough are drawn into the shadows: `landmarksRuns.ts`.) A cell is one call, or two with its ink lines: a square of 40 m, for each street in it. So a street costs much the same in calls whether it is sparse or full, and one thing by itself in open country costs as much as a whole square.
 
 ## Checking it
 
