@@ -203,9 +203,9 @@ function* layQuay(ground: StreetGround): Steps<void> {
 
 // ---- Willow Boulevard and the canal.
 
-/** From its left edge to a metre past its middle: two willows, and lanterns between them. */
-const EVENING = (dye: number): Reach => [...put(willow, -0.1), ...put(lanterns(3.4, dye), -2.9, 0.1), ...put(willow, -5.6)];
-const BOULEVARD: Array<[z: number, things: Reach]> = [[-760, EVENING(INDIGO)], [-867, EVENING(MADDER)], [-980, EVENING(INDIGO)], [-1330, EVENING(MADDER)]];
+/** From its left edge to a step before its middle: two willows, and lanterns between them. */
+const EVENING = (dye: number): Reach => [...put(willow, -1.9), ...put(lanterns(2.6, dye), -4, 0.1), ...put(willow, -6.1)];
+const BOULEVARD: Array<[z: number, things: Reach]> = [[-760, EVENING(INDIGO)], [-867, EVENING(MADDER)], [-980, EVENING(INDIGO)], [-1130, EVENING(MADDER)], [-1240, EVENING(INDIGO)], [-1345, EVENING(MADDER)]];
 
 function* layBoulevard(ground: StreetGround): Steps<void> {
   const road = ground.road('Willow Boulevard');
@@ -214,15 +214,15 @@ function* layBoulevard(ground: StreetGround): Steps<void> {
     const way = ground.on(road, 'z', z);
     if (way) reach(ground, way, n % 2 ? 1 : -1, things);
   }
-  // Between them willows at the edge, one on this side and one on that: a driver counts them.
-  let side = 1;
-  for (let z = -640; z > -1352; z -= 31) {
+  // Between them willows at the edge in pairs, one on either side: a driver goes through one gate of them after the other. (One by one, now here and now there, they were lost before the houses.)
+  for (let z = -640; z > -1352; z -= 34) {
     yield;
     const way = ground.on(road, 'z', z);
     if (!way || ground.meets(road, way.x, way.z, 5) || BOULEVARD.some(([at]) => Math.abs(at - z) < 17)) continue;
-    const off = 6.4 * side;
-    const [x, zz] = [way.x - way.dz * off, way.z + way.dx * off];
-    if (ground.clear(x, zz, 0.8) && ground.stand(x, zz, z, willow)) side = -side;
+    for (const off of [6.4, -6.4]) {
+      const [x, zz] = [way.x - way.dz * off, way.z + way.dx * off];
+      if (ground.clear(x, zz, 0.8)) ground.stand(x, zz, z + off, willow);
+    }
   }
 }
 

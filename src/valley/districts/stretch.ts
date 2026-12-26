@@ -9,9 +9,9 @@ import { clothFrame, flag, notices, roofedWell, scaffold, UNDYED, type Wares } f
 import { diceAt } from '../housesPlan';
 import { LANTERN_MEN, SCREEN_MEN, UMBRELLA_MEN, UMBRELLAS, vats, veil } from './cityThings';
 import { layUpperPostEast } from './coastUpperPost';
-import { layPostCrafts } from './crafts';
+import { layMoatSide, layPostCrafts } from './crafts';
 import { lengths } from './craftsThings';
-import type { District } from './district';
+import type { Box, District } from './district';
 import { layWestRoads } from './hills';
 
 /**
@@ -323,7 +323,6 @@ function layMarket(ground: StreetGround): void {
     ground.stand(sx * 39.6, -589.5, 0, water);
     // The corners of the crossing, which a driver steers by.
     for (const z of [-586.8, -573.2]) ground.stand(sx * 10.8, z, 0, lamp);
-    ground.stand(sx * 41.4, -580, Math.PI / 2, lights(5.2, 5.9, 5));
   }
   ground.stand(0, -561, 0, lights(9.9, 6.8, 8));
   ground.stand(0, -611, 0, lights(9.6, 6.8, 8));
@@ -373,11 +372,12 @@ function layCastleSquare(ground: StreetGround): void {
   ground.stand(50.5, -737.4, -Math.PI / 2, casks([4, 3, 2]));
 }
 
+const GROUND: Box[] = [[-440, -800, 400, -480], [-480, -480, 480, 200], [-240, 200, 280, 560]];
 export const stretch: District = {
   name: 'stretch',
   title: 'Post town, five arches, city gate, to the castle moat',
   // (With the road from the red gate and what lies round it, so that whoever comes out of the garage has only this one to wait for.)
-  ground: [[-440, -800, 400, -480], [-480, -480, 480, 200], [-240, 200, 280, 560]],
+  ground: GROUND,
   *lay(ground) {
     for (const part of [layPostTown, layBanks, layRiverRoad, layMarket, layCastleSquare]) {
       part(ground);
@@ -385,6 +385,7 @@ export const stretch: District = {
     }
     yield* layStreets(ground);
     yield* layPostCrafts(ground);
+    yield* layMoatSide(ground, GROUND);
     yield* layUpperPostEast(ground);
     // (The west half of two of its roads belongs to the hills' story.)
     yield* layWestRoads(ground);

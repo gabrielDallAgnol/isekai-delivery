@@ -6,7 +6,8 @@ import { bales, basketPile, casks, lights, mark, parasols, pine, put, seat, stal
 import { facing, type Stood, type StreetGround } from '../dressStreetGround';
 import { reach } from '../dressStreetRows';
 import { UNDYED } from '../dressStreetThings';
-import type { District } from './district';
+import { layMoatSide } from './crafts';
+import type { Box, District } from './district';
 import { over } from './samuraiThings';
 import { FESTIVAL, LANES, laneBeats, type Lane } from './templesPlaces';
 import { BELL, BURNER, DRUM, FESTIVE, mossStoneOf, ropeOfLanterns, STAVES, TALL_LANTERN, TARGET } from './templesThings';
@@ -44,12 +45,27 @@ function* layLanes(ground: StreetGround): Steps<void> {
   }
 }
 
-/** Banners along the bend, green with an undyed band, as the temples hang them: they go by like the posts of a railing. */
+/** Stand a pine behind a temple's wall on one side of a road, where the yard is free: it leans over. */
+function leanOver(ground: StreetGround, road: ReturnType<StreetGround['road']>, axis: 's' | 'z', at: number, side: number, k: number): void {
+  for (const more of [0, 4, -4, 7]) {
+    const way = ground.on(road, axis, at + more);
+    if (!way) continue;
+    const [wx, wz] = [-way.dz * side, way.dx * side];
+    const wall = ground.front(way.x, way.z, wx, wz, 13);
+    if (!wall || wall.lot.face !== 'templeWall') continue;
+    const [x, z] = [way.x + wx * (wall.far + 1.5), way.z + wz * (wall.far + 1.5)];
+    if (ground.clear(x, z, 0.4) && ground.stand(x, z, facing(-wx, -wz), over('pine', k))) return;
+  }
+}
+
+/** Banners along the bend, green with an undyed band, as the temples hang them: they go by like the posts of a railing. And over the wall across from every other one of them a pine. */
 function* layBend(ground: StreetGround): Steps<void> {
   const road = ground.road('Temple Street');
   const end = ground.long(road) - 30;
-  for (let at = 150, side = 1; at < end; at += 24, side = -side) {
+  for (let at = 150, side = 1, k = 0; at < end; at += 24, side = -side, k++) {
     yield;
+    // (Three on this side and three on that.)
+    if (k % 2 === 0) leanOver(ground, road, 's', at + 11, k % 12 < 6 ? 1 : -1, k);
     const way = ground.on(road, 's', at);
     // (None before the festival and the pagoda's court, which are open to the street, and none in a lane's mouth.)
     if (!way || ground.meets(road, way.x, way.z, 9)) continue;
@@ -79,14 +95,7 @@ function* layHorseStreet(ground: StreetGround): Steps<void> {
     if (k % 4 === 2) ground.stand(...at(wall.far - 0.75), facing(-wx, -wz), TALL_LANTERN);
     else ground.stand(...at(Math.min(wall.far - 0.4, road.width / 2 - 0.2)), facing(-way.dx, -way.dz) + (side < 0 ? 0 : Math.PI), mark(MOSS, UNDYED, 5));
     // (Behind the other wall, where the yard is free.)
-    if (k % 4 !== 1) continue;
-    for (const more of [0, 4, -4, 7]) {
-      const place = ground.on(road, 'z', z + more);
-      const other = place && ground.front(place.x, place.z, -wx, -wz, 13);
-      if (!other || other.lot.face !== 'templeWall') continue;
-      const [x, zz] = [place.x - wx * (other.far + 1.5), place.z - wz * (other.far + 1.5)];
-      if (ground.clear(x, zz, 0.4) && ground.stand(x, zz, facing(wx, wz), over('pine', k))) break;
-    }
+    if (k % 4 === 1) leanOver(ground, road, 'z', z, -side, k);
   }
 }
 
@@ -156,16 +165,18 @@ const HOUSES: Told[] = [
 ];
 const stories: Stories = { temple: { fronts: { templeGate: [[1, GATE]], plain: HOUSES, shop: HOUSES } } };
 
+const GROUND: Box[] = [[-720, -1720, -200, -1400], [-200, -1720, 200, -1360], [200, -1720, 400, -1280], [400, -1720, 760, -1360]];
 export const temples: District = {
   name: 'temples',
   title: 'The temple quarter, the festival ground, cherry hill, the gold pavilion, the north end of Willow Boulevard',
-  ground: [[-720, -1720, -200, -1400], [-200, -1720, 200, -1360], [200, -1720, 400, -1280], [400, -1720, 760, -1360]],
+  ground: GROUND,
   // (Its other quarters, the inns on Willow Boulevard and the craftsmen at Moss Lane's south end, have what they have everywhere.)
   stories,
   *lay(ground) {
     yield* layFestival(ground);
     yield* layLanes(ground);
     yield* layBend(ground);
+    yield* layMoatSide(ground, GROUND);
     yield* layHorseStreet(ground);
     layView(ground);
     layEnds(ground);

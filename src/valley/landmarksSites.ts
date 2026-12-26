@@ -90,11 +90,15 @@ const STANDING: Array<[string, number, number, number, number, number, string?]>
   ['moat_front', 5, -765, 0, 52, 5.5],
   ['wall_tower', -76, -834.5, -17, 7, 6.5],
   ['wall_tower', 50, -828, 11, 7, 6.5],
-  // Two gaps in the row on the water's side of Outer moat street, and across the water from each a tower to look at.
+  // Four gaps in the row on the water's side of Outer moat street, and across the water from each a tower to look at.
   ['moat_view', -292.3, -1210, -114, 40, 6],
   ['wall_tower', -222.6, -1208.5, -120, 7, 6.5],
   ['moat_view', 300.7, -970.6, 70, 40, 6],
   ['wall_tower', 227, -959.3, 62, 7, 6.5],
+  ['moat_view', 224.3, -851.8, 44.5, 26, 6],
+  ['wall_tower', 152.5, -873.7, 36.5, 7, 6.5],
+  ['moat_view', 266.6, -1257, 123.6, 26, 6],
+  ['wall_tower', 231, -1190.6, 115.6, 7, 6.5],
   ['fishers', 80, -393, 0, 9, 7],
   // At the ends of the post town's streets and roads (landmarksPost.ts): the wards' watch towers on the roofs of houses that
   // stand there anyway, the mill in the middle of the river road, the barges under its bank, and two that stand by the sea.
