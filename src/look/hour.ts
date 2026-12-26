@@ -71,9 +71,10 @@ interface Time {
   air: { from: number; over: number; most: number; high: number };
   /** Mist on the low ground. */
   mist: number;
-  /** How much of the sun's colour the air has on the sun's side, and how much light runs along an edge turned to the sun. */
+  /** How much of the sun's colour the air has on the sun's side, and how much light runs along an edge turned to the sun, and its colour. */
   warm: number;
   rim: number;
+  edge: number;
   /** How the finished picture is developed (grade.ts). */
   look: Look;
 }
@@ -85,6 +86,7 @@ const TIME: Record<'day' | 'evening' | 'night', Time> = {
     mist: 0,
     warm: 0.45,
     rim: 0.3,
+    edge: 0xffd9a4,
     // (No glow: laid side by side by day, nobody could have told which of the two had it, and it is ten more things to draw.)
     look: { dark: [0.012, 0.012, 0.04], light: [1.03, 1.01, 0.96], colour: 1.16, contrast: 0.16, corners: 0.2, glow: 0 },
   },
@@ -95,6 +97,7 @@ const TIME: Record<'day' | 'evening' | 'night', Time> = {
     mist: 0.55,
     warm: 1,
     rim: 1,
+    edge: 0xffb060,
     look: EVENING_GOLD,
   },
   night: {
@@ -104,6 +107,7 @@ const TIME: Record<'day' | 'evening' | 'night', Time> = {
     mist: 0.385,
     warm: 1,
     rim: 1,
+    edge: 0x7fa0f0,
     // (Blue in the dark, the lamps left warm, more colour than the day has, and a glow round every light.)
     look: { dark: [0.008, 0.016, 0.055], light: [1.05, 1.0, 0.93], colour: 1.24, contrast: 0.3, corners: 0.3, glow: 1.3, shafts: 1, night: 0.72 },
   },
@@ -185,7 +189,9 @@ export class Hours {
     airUniforms.uSunWay.value.copy(way);
     airUniforms.uMoonWay.value.copy(MOON);
     // (The light along an edge is the sun's gold until the sun is gone, and then the moon's silver.)
-    airUniforms.uSunEdge.value.set(n < 0.5 ? 0xffb060 : 0x7fa0f0).multiplyScalar(n > 0 ? lit : 1);
+    airUniforms.uSunEdge.value.set(TIME.day.edge).lerp(late.set(TIME.evening.edge), t);
+    if (n >= 0.5) airUniforms.uSunEdge.value.set(TIME.night.edge);
+    airUniforms.uSunEdge.value.multiplyScalar(n > 0 ? lit : 1);
     this.daylight.turn(way);
     mix('sun', this.daylight.sun.color);
     this.daylight.sun.intensity = (n < 0.5 ? between('sunPower') : NIGHT.sunPower) * lit;

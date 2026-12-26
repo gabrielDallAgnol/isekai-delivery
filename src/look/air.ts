@@ -4,8 +4,8 @@ import * as THREE from 'three';
  * The air, and what the hour of the day does to everything drawn: one set of numbers that every material reads, so
  * the sky, the fog, the light along an edge and the lamps all change together (hour.ts sets them).
  *
- * `uGolden` is how far the day has gone toward evening. At 0 every formula here gives back exactly what was drawn
- * before there was an evening.
+ * `uGolden` is how far the day has gone toward evening. Until an hour is set (a lab that has none) there is no air here
+ * but the far one, no light along the edges, and walls take no shadows.
  */
 export const airUniforms = {
   /** The way to the sun, in the world. */

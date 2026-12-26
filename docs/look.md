@@ -35,3 +35,17 @@ Six work at the same time. What one changes in another's file is told, not done.
 - The way out of the garage gets no slower, and what is made for it is made in small steps (`src/valley/pace.ts`).
 - Day, evening, night and the four seasons must all still look right. Evening is what the owner has liked best so far: it may gain and must not lose.
 - Judge by the pictures of `scripts/runs/valley_look.js`, set beside those from before, small as on a phone first and large afterwards.
+
+## The light, as it is now
+
+Every number of a day, an evening and a night stands in two tables at the head of `src/look/hour.ts`: `LIGHT` for what changes with the season too, `TIME` for the rest.
+
+| What | How | Where |
+|---|---|---|
+| The day's sun | 38 degrees up in the north west (50 degrees off north), so that it falls across the streets that run north and south and across those that run east and west: these two are what most of the valley's metres of road are. | `DAY_SUN`, `daylight.ts` |
+| Three tones | Light, half and shade on whatever is in the cel paint, each running softly into the next. In shade a face has almost none of the sun, so its colour is the sky's blue from above and the ground's warmth from below. | `bands`, `toon.ts` |
+| Walls take shadows by day | Only the side that has the sun looks for them. The eaves' shade drawn on the walls is kept: on the sunny side it lies where the real one falls. | `LOW_SUN`, `toon.ts` |
+| Soft shadow edges | Four looks at fixed places in place of three.js's five thrown about at random: smoother, cheaper, and no grain that crawls. They fade out over the outer half of the ground that has shadows. | `softShadows`, `daylight.ts` |
+| Air in steps | From 40 m on it takes a thing's contrast and turns it to the colour of the sky's foot, fast at first and ever more slowly, less the higher up. | `uAir`, `air.ts` |
+| Clouds | Heaps with round tops, a level foot, a lit and a shaded side, painted once by the graphics chip into one small picture. For each dot of the sky that is two looks at a picture where it was four layers of noise, worked out anew each time. | `paintClouds`, `sky.ts` |
+| Development | Shade is lifted a little toward blue, whites stay white. No glow by day: side by side nobody could tell which picture had it. No shade in creases worked out from the depth: the depth is thrown away before the picture is copied, and keeping it costs a phone more than the picture itself. | `grade.ts` |

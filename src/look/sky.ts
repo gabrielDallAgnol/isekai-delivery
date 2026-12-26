@@ -83,7 +83,8 @@ vec3 skyAt(vec3 d) {
     c += dressed * star * (0.55 + 0.6 * big) * smoothstep(0.03, 0.3, d.y) * mix(vec3(0.78, 0.86, 1.0), vec3(1.0, 0.9, 0.74), step(0.86, has));
   }
   // Two tones, as a painter lays them: the side that has the sun, and the side that has none, with one soft edge between.
-  float sunward = dot(vec2(-uSunWay.z, uSunWay.x), vec2(d.x, -d.z)) > 0.0 ? -1.0 : 1.0;
+  // (1 where the sun stands far to the right of it, -1 far to the left.)
+  float sunward = clamp(2.5 * dot(normalize(uSunWay.xz + vec2(1e-5)), normalize(vec2(-d.z, d.x) + vec2(1e-5))), -1.0, 1.0);
   float turned = (heap.g - 0.5) * 1.6 + (heap.b - 0.5) * 1.3 * sunward * (1.0 - 0.6 * pow(toward, 3.0)) + 0.16 * fray;
   float bright = smoothstep(-0.30, 0.02, turned);
   vec3 cloud = mix(uCloudShade, uCloud, bright);
@@ -167,7 +168,7 @@ void main() {
 let clouds: THREE.WebGLRenderTarget | null = null;
 /**
  * The clouds, painted by the graphics chip into a small picture, once: heaps with round tops and a level foot, each place
- * told how it is turned to the light. Sixteen looks at a noise for every dot of the sky, as it was before, cost far more
+ * told how it is turned to the light. Four layers of noise worked out for every dot of the sky, as it was before, cost more
  * and gave only smears. (Whoever draws asks for it before each picture; it costs nothing from the second time on.)
  */
 export function paintClouds(renderer: THREE.WebGLRenderer): void {
