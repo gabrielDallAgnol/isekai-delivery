@@ -115,7 +115,8 @@ function boxesUp(b: TownBuilder, at: THREE.Matrix4, rows: number[]): void {
 function bowlRack(b: TownBuilder, at: THREE.Matrix4, wide: number): void {
   b.things.part('fence', at, wide, 1.7, 3);
   b.things.part('pails', at);
-  for (const s of [-1, 1]) b.add(block(0.1, 2, 0.62, (s * wide) / 2), TIMBER(b), at, LINE);
+  // (Two posts at either end, not a board: from a car it is seen from its end, and that has to be red as well.)
+  for (const s of [-1, 1]) for (const z of [-0.27, 0.27]) b.add(block(0.09, 2, 0.09, (s * wide) / 2, 0, z), TIMBER(b), at, LINE);
   const each = Math.round(wide / 0.55);
   [0.42, 1.02, 1.62].forEach((y, k) => {
     b.add(block(wide, 0.06, 0.6, 0, y), TIMBER(b), at, LINE);
@@ -193,7 +194,7 @@ export const cakes = (wide = 2.6): Stood[] => [{ make: (b, at) => cakeRack(b, at
 export const hanks = (wide: number, from = 0): Stood[] => [{ make: (b, at) => silkRack(b, at, wide, from), weighs: 90 + 145 * wide, feet: line(wide / 2 - 0.1, 0.4) }];
 export const trays = (many: number): Stood[] => [{ make: (b, at) => cocoons(b, at, many), weighs: 150 * many, feet: line(0.5 * many - 0.4, 0.45) }];
 export const boxes = (rows: number[]): Stood[] => [{ make: (b, at) => boxesUp(b, at, rows), weighs: 60 * rows.reduce((a, n) => a + n), feet: line(0.43 * rows[0] - 0.43, 0.43) }];
-export const bowls = (wide = 2.4): Stood[] => [{ make: (b, at) => bowlRack(b, at, wide), weighs: 400, feet: line(wide / 2 - 0.35, 0.4) }];
+export const bowls = (wide = 2.4): Stood[] => [{ make: (b, at) => bowlRack(b, at, wide), weighs: 430, feet: line(wide / 2 - 0.35, 0.4) }];
 export const thread = (rows: number[]): Stood[] => [{ make: (b, at) => bobbins(b, at, rows), weighs: 130 * rows.reduce((a, n) => a + n), feet: line(0.42 * rows[0] - 0.42, 0.42) }];
 export const dips: Stood[] = [{ make: vats, weighs: 300, feet: line(0.9, 0.45) }];
 export const clay = (highs: number[]): Stood[] => [{ make: (b, at) => jars(b, at, highs), weighs: 105 * highs.length, feet: line(0.36 * highs.reduce((a, n) => a + n) - 0.4, 0.42) }];
