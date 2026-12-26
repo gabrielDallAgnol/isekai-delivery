@@ -409,7 +409,7 @@ export async function openValley(asks: ValleyWants) {
   const jobs = makeJobs({ land, lots: lotsOf(land), drive, scene, camera: chase.camera, base, light, car: car.group, page, cargo: asks.cargo, hand: asks.hand, paid: (sum, job, mark, worth) => (asks.paid?.(sum, job, mark, worth), relabel()), mark: (at) => map.mark(at), evening: (on) => ((evening = on), relabel()), go, mend: () => parts.forEach((part) => part.mend?.()), home: !!asks.home, hidden: () => found.all.filter(({ title }) => !found.has(title)).length, round: asks.round, showSlide: (on) => input.light(on ? 'HANDBRAKE' : null), slides: () => `To slide: steer into a bend and ${wantsTouch() ? 'flick the right thumb to HAND BRAKE' : hasPad() ? 'tap A' : 'tap Space'}.` });
   dress?.onBroke.push((what) => jobs.broke(what));
   pace.who = 'the roads to drive well';
-  const courses = await makeCourses({ land, drive, car, obstacles, page, camera: chase.camera, pace, go, place: (title, under) => jobs.place(title, under), coins: asks.coins && ((sum, from) => (asks.coins!(sum, from), relabel())) });
+  const courses = await makeCourses({ land, drive, car, obstacles, page, camera: chase.camera, pace, go, place: (title, under) => jobs.place(title, under), follow: (way) => map.follow(way), coins: asks.coins && ((sum, from) => (asks.coins!(sum, from), relabel())) });
   scene.add(courses.object);
   map.roads(courses.list);
 
@@ -639,8 +639,8 @@ export async function openValley(asks: ValleyWants) {
     }
     // (Behind the large map the valley waits: nothing moves there and nothing is drawn.)
     if (map.open) return map.update(dt);
-    // (While the paper of a road is up, what puts him back puts him back to its start.)
-    if (read.reset && !(courses.paper && courses.again())) back();
+    // (A gamepad has no button left for "again": while the paper of a road is up, the one that puts him back takes him to its start. The paper says so. On keys that is T.)
+    if (read.reset && !(courses.paper && hasPad() && courses.again())) back();
     if (!wantsTouch() && how !== howTo()) saysAnew();
     if (hint && !jobs.open && ((hinted += dt) > HINT || (read.throttle > 0.3 && (pressed += dt) > FOUND_IT))) hint.remove(), (hint = null), jobs.teach('');
     // (All steps of a frame are equally long. What was left over used to be a step by itself, and as short as chance had it:

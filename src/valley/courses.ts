@@ -39,6 +39,8 @@ export interface CoursesAsks {
   go(x: number, z: number, heading: number): void;
   /** A place's name, quietly; and a few words for a moment. */
   place(title: string, under: string): void;
+  /** The road he is on, for the small map; null when he no longer is. */
+  follow(way: { x: ArrayLike<number>; z: ArrayLike<number> } | null): void;
   /** Marks had for the first time are worth this much, if there is a tin. */
   coins?(sum: number, from: string): void;
 }
@@ -89,6 +91,8 @@ export async function makeCourses(asks: CoursesAsks) {
   let looked = Infinity;
   let wrote = 0;
   let homeAt = -1;
+  /** How far the ghost is in its run, seconds. */
+  let ghosts = 0;
   /** The ghost stands at the lanterns ahead of him. */
   let waits = false;
   const was = { x: drive.x, z: drive.z, known: false };
@@ -102,10 +106,10 @@ export async function makeCourses(asks: CoursesAsks) {
     const runs = course && ghostIs !== 'off' ? kept.of(course.def.name)?.runs : null;
     ghost.take(unpacked(runs?.[ghostIs as Way] ?? null) ?? unpacked(runs?.clock ?? runs?.slide ?? null), course);
   };
+  const over = () => ((run = null), paper.line(false), asks.follow(null));
   const leave = (word = '') => {
     if (!run) return;
-    run = null;
-    paper.line(false);
+    over();
     if (word) asks.place(word, 'It counts again from the lanterns.');
   };
   const begin = (course: Course, late: number) => {
@@ -116,6 +120,7 @@ export async function makeCourses(asks: CoursesAsks) {
     entered = drive.going;
     shines = { gate: ends.get(course)!.from, left: 1 };
     paper.line(true);
+    asks.follow(course);
     if (paper.open && homeAt !== COURSES.indexOf(course.def)) paper.shut();
     const mine = kept.of(course.def.name);
     const next = (way: Way) => {
@@ -124,7 +129,8 @@ export async function makeCourses(asks: CoursesAsks) {
     };
     const [clock, slide] = [next('clock'), next('slide')];
     const under = [clock && time(clock), slide && `${points(slide)} by sliding`].filter(Boolean).join(', or ');
-    asks.place(course.def.title, under ? `For the next mark: ${under}` : `Your best: ${time(mine!.clock!)} and ${points(mine!.slide ?? 0)}`);
+    // (Whoever comes upon it for the first time is told what this is.)
+    asks.place(course.def.title, !COURSES.some(({ name }) => kept.of(name)) ? 'From here to the next two tall lanterns, against the clock. Slides count, too.' : under ? `For the next mark: ${under}` : `Your best: ${time(mine!.clock!)} and ${points(mine!.slide ?? 0)}`);
   };
   const home = (done: Run) => {
     const { def } = done.course;
@@ -137,8 +143,7 @@ export async function makeCourses(asks: CoursesAsks) {
     paper.home({ def, seconds: done.seconds, points: done.slide.total, marks, was, better, pays, tin: !!asks.coins }, wantsTouch() ? '' : hasPad() ? ' (Y)' : ' (T)');
     // (He has a better ghost now, for the next time.)
     if (better.clock || better.slide) shown = null;
-    run = null;
-    paper.line(false);
+    over();
   };
 
   /** Back to the start, rolling: the car stands before the lanterns when the page is drawn next. */
@@ -245,7 +250,8 @@ export async function makeCourses(asks: CoursesAsks) {
       }
       paper.update(dt);
       lights.update(dt, drive.x, drive.z, evening, lit);
-      ghost.update(dt, run ? run.seconds : 0, ghostIs !== 'off' && !busy() && (!!run || waits), asks.camera.position);
+      ghosts = run ? run.seconds : waits ? 0 : ghosts + dt;
+      ghost.update(dt, ghosts, ghostIs !== 'off' && !busy() && (!!run || waits), asks.camera.position);
     },
     again,
     /** The page is the garage's again. */

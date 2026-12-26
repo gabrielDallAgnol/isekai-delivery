@@ -235,6 +235,8 @@ export function makeLights(land: ValleyLand, gates: Gate[], obstacles: Obstacles
         since = 0;
         Object.assign(was, { x, z });
         const now = gates.map((_, i) => i).filter((i) => Math.hypot(gates[i].x - x, gates[i].z - z) < SEEN);
+        // (Their shadow is asked for only where it falls on the ground one drives on.)
+        poles.castShadow = now.some((i) => Math.hypot(gates[i].x - x, gates[i].z - z) < 80);
         if (now.join() !== near.join() || poles.count !== now.length * 2) {
           near = now;
           near.forEach((i, k) => set[i].forEach(({ to }, side) => (poles.setMatrixAt(k * 2 + side, to), light.setMatrixAt(k * 2 + side, to))));

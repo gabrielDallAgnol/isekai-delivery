@@ -57,7 +57,8 @@ const CSS = `
 #vr-paper .row em { grid-column:2 / 4; font-style:normal; font-size:12.5px; line-height:1.2; } #vr-paper .row em.new { color:var(--red); font-weight:900; }
 #vr-paper .pay { margin:5px 0 0; font-size:13px; line-height:1.25; font-weight:900; }
 .vj #vr-paper .main, #vr-paper .main { pointer-events:auto; display:block; width:100%; min-height:44px; margin-top:8px; font-size:16px; }
-@media (max-width:700px) { #vr-line { gap:7px; padding-left:10px; } #vr-line b { font-size:17px; } #vr-line .o { min-width:5.6em; padding:3px 6px 4px; font-size:13px; } #vr-line .d { min-width:2.7em; font-size:13px; } #vr-line svg.s { display:none; } }
+@media (max-width:700px) { #vr-line { gap:7px; padding-left:10px; } #vr-line b { font-size:17px; } #vr-line .o { min-width:5.6em; padding:3px 6px 4px; font-size:13px; } #vr-line .d { min-width:2.7em; font-size:13px; } #vr-line .p b { min-width:0; } }
+@media (max-height:400px) and (min-aspect-ratio:1/1) { #vr-paper { width:232px; padding:6px 10px 8px; } #vr-paper h2 { font-size:14px; margin-bottom:2px; } #vr-paper .row { padding:0; } #vr-paper .row b { font-size:17px; } #vr-paper .row em { font-size:12px; line-height:1.1; } #vr-paper .pay { margin-top:3px; font-size:12px; line-height:1.15; } #vr-paper .main { margin-top:5px; } }
 @media (max-aspect-ratio:1/1) { #vr-paper { left:50%; margin-left:max(-123px, calc(-50vw + 8px)); top:calc(max(140px, var(--bar, 0px)) + 52px); } }
 @media (min-height:940px) and (min-width:1500px) and (pointer:fine) { #vr-paper, #vr-line { zoom:1.2; } }
 #v-map .roads { margin-top:8px; } #v-map .list .roads button { width:100%; } #v-map .list div.roads > div { gap:4px; margin-top:4px; } #v-map .list div.roads:not(.open) > div { display:none; }
@@ -130,7 +131,7 @@ export function makePaper(page: HTMLElement, again: () => void): RoadPaper {
       const row = (way: Way, figure: string, had: string | null, next: string | null) => {
         const what = way === 'clock' ? 'the clock' : 'the slide';
         // (What there is to beat: his own best, and when this is it, the next mark.)
-        const under = better[way] ? [had ? `Your best. It was ${had}` : '', next && `${next} for the next mark`].filter(Boolean).join('. ') || 'Your best, and every mark' : `Best ${had}${next && marks[way] > 0 ? `, ${next} for the next mark` : ''}`;
+        const under = better[way] ? [had ? `Your best. It was ${had}` : '', next && `${next} for the next mark`].filter(Boolean).join('. ') || 'Your best, and all three marks' : [had && `Best ${had}`, next && `${next} for the next mark`].filter(Boolean).join(', ');
         return `<div class="row">${SIGNS[way]}<b>${figure}</b>${pips(3 - marks[way], what)}<em class="${better[way] && had ? 'new' : ''}">${under}</em></div>`;
       };
       const next = (way: Way) => (marks[way] > 0 ? (way === 'clock' ? time(def.clock[marks.clock - 1]) : points(def.slide[marks.slide - 1])) : null);

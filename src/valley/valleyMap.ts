@@ -38,6 +38,7 @@ export interface Marked {
   /** The way there is shown: with the load in hand, or to the one he means to fetch. */
   way?: boolean;
 }
+type Way = { x: ArrayLike<number>; z: ArrayLike<number> };
 export interface ValleyMap {
   /** The small map in the corner. */
   el: HTMLElement;
@@ -49,6 +50,8 @@ export interface ValleyMap {
   update(dt: number): void;
   /** The roads to drive well (courses.ts) have a list of their own, over all others. */
   roads(list: Courses['list']): void;
+  /** The road he is on now of those, to be shown on the small map: in the streets nobody else says where it turns. */
+  follow(way: Way | null): void;
 }
 
 /**
@@ -260,7 +263,8 @@ export function makeValleyMap({ land, drive, go, painted = atOnce(paintingMap(la
   /** The place that is shown, if one is. */
   let marked: Marked | null = null;
   /** The place he has marked himself, on a road: until he is there, or takes it off. */
-  let aim: { x: number; z: number; title: string; heading?: number; way?: { x: ArrayLike<number>; z: ArrayLike<number> } } | null = null;
+  let aim: { x: number; z: number; title: string; heading?: number; way?: Way } | null = null;
+  let follows: Way | null = null;
   let roads = null as ReturnType<Courses['list']> | null;
   let anew = false;
   const last = { x: Infinity, z: 0, turn: 0, reach: 0 };
@@ -289,20 +293,32 @@ export function makeValleyMap({ land, drive, go, painted = atOnce(paintingMap(la
     onRim(pin, aim);
     if (Math.hypot(aim.x - drive.x, aim.z - drive.z) < ARRIVED) there?.(aim.title), aimAt(null);
   };
-  /** The way to where the load goes, or else to his own mark. */
+  /** What of a road lies near the car, every other of its points. */
+  const traceNear = ({ x, z }: Way): boolean => {
+    pen.beginPath();
+    let on = false;
+    let any = false;
+    for (let i = 0; i < x.length; i += 2) {
+      const near = Math.abs(x[i] - drive.x) < reach * 1.5 && Math.abs(z[i] - drive.z) < reach * 1.5;
+      if (near) on ? pen.lineTo(x[i], z[i]) : pen.moveTo(x[i], z[i]), (any = true);
+      on = near;
+    }
+    return any;
+  };
+  /** The road that he is driving for its marks, or the way to where the load goes, or else to his own mark. */
   const drawOver = (mid: number, metre: number) => {
     if (drawnOver) pen.setTransform(1, 0, 0, 1, 0, 0), pen.clearRect(0, 0, over.width, over.height);
     drawnOver = false;
-    if (!line.shows) return;
+    if (!line.shows && !follows) return;
     const sharp = over.width / size;
     const [cos, sin] = [Math.cos(turn) * metre * sharp, Math.sin(turn) * metre * sharp];
     const [cx, cy] = [mid * sharp, (mid + mid * LOW) * sharp];
     pen.setTransform(cos, sin, -sin, cos, cx - drive.x * cos + drive.z * sin, cy - drive.x * sin - drive.z * cos);
-    if (!line.trace(pen, reach * 1.45)) return;
+    if (follows ? !traceNear(follows) : !line.trace(pen, reach * 1.45)) return;
     drawnOver = true;
     pen.lineJoin = pen.lineCap = 'round';
     // (The highway is painted much like a load that waits: so the way to one has a dark edge, as its mark has.)
-    for (const [wide, colour] of [[6, marked?.way && marked.waits ? INK : '#fffaf0'], [3.4, marked?.way ? (marked.waits ? WAITS_PAINT : GOAL_PAINT) : AIM_PAINT]] as const) {
+    for (const [wide, colour] of [[6, marked?.way && marked.waits ? INK : '#fffaf0'], [3.4, follows ? '#c8412f' : marked?.way ? (marked.waits ? WAITS_PAINT : GOAL_PAINT) : AIM_PAINT]] as const) {
       pen.lineWidth = wide / metre;
       pen.strokeStyle = colour;
       pen.stroke();
@@ -829,6 +845,7 @@ export function makeValleyMap({ land, drive, go, painted = atOnce(paintingMap(la
       });
       list.prepend(roads.el);
     },
+    follow: (way) => ((follows = way), void (anew = true)),
     update(dt) {
       if (!open) return slide(dt);
       measure();

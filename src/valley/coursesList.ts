@@ -61,7 +61,7 @@ export const COURSES: CourseDef[] = [
   {
     name: 'cloud', title: 'The cloud road', says: 'Hairpins above the clouds, and then down to the lake as fast as you dare.',
     along: [['The cloud road', [-1206, -1600], [-1400, -889]]],
-    clock: [40, 45, 56], slide: [2100, 1600, 800],
+    clock: [40, 45, 56], slide: [2000, 1600, 800],
   },
   {
     name: 'mountain', title: 'Round the white mountain', says: 'All the way round it: the moor, the snow, the old lava and the lake.',
@@ -69,7 +69,6 @@ export const COURSES: CourseDef[] = [
     round: true, clock: [133, 150, 188], slide: [5600, 2600, 1000],
   },
 ];
-export const courseNamed = (name: string): CourseDef | undefined => COURSES.find((c) => c.name === name);
 
-/** What a mark is worth that is had for the first time, yen, the best first: more for the slide, which is the harder of the two. All eight roads together come to some eight good deliveries; had once, a mark pays nothing again. */
+/** What a mark is worth that is had for the first time, yen, the best first: more for the slide, which is the harder of the two. All of them on all eight roads come to ¥96,000, which is two or three good deliveries; had once, a mark pays nothing again. */
 export const PAYS: Record<'clock' | 'slide', Three> = { clock: [2000, 1200, 800], slide: [4000, 2500, 1500] };
