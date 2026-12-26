@@ -34,6 +34,8 @@ export interface OpenDaylight extends Daylight {
   sky: THREE.HemisphereLight;
   /** Move the sun: the way to it, one unit long. */
   turn(way: THREE.Vector3): void;
+  /** Shadows on more or on less of the ground, and in a finer or a coarser picture: `reach` and `mapSize` as addDaylight takes them. */
+  shape(reach: number, mapSize: number): void;
 }
 
 /**
@@ -60,7 +62,7 @@ export function addDaylight(scene: THREE.Scene, reach: number, mapSize: number):
   // the shadow picture's own two axes, which lie across and up the sun's view and not along the world's x and z.
   const way = TOWARD_SUN.clone();
   const back = new THREE.Vector3();
-  const step = (reach * 2) / mapSize;
+  let step = (reach * 2) / mapSize;
   const across = new THREE.Vector3();
   const up = new THREE.Vector3();
   const turn = (to: THREE.Vector3) => {
@@ -70,6 +72,22 @@ export function addDaylight(scene: THREE.Scene, reach: number, mapSize: number):
     up.copy(way).cross(across).normalize();
   };
   turn(TOWARD_SUN);
+  const shape = (to: number, side: number) => {
+    if (to === reach && side === mapSize) return;
+    if (side !== mapSize) {
+      sun.shadow.mapSize.set(side, side);
+      // (A new picture of that size is made when the next frame is drawn.)
+      sun.shadow.map?.dispose();
+      sun.shadow.map = null;
+    }
+    (reach = to), (mapSize = side);
+    eye.far = far + reach * 2;
+    eye.left = eye.bottom = -reach;
+    eye.right = eye.top = reach;
+    eye.updateProjectionMatrix();
+    step = (reach * 2) / mapSize;
+    turn(way.clone());
+  };
   const at = new THREE.Vector3();
   const follow = (x: number, z: number, y = 0) => {
     at.set(x, y, z);
@@ -82,5 +100,5 @@ export function addDaylight(scene: THREE.Scene, reach: number, mapSize: number):
     sun.target.updateMatrixWorld();
   };
   follow(0, 0);
-  return { sun, sky, turn, follow };
+  return { sun, sky, turn, follow, shape };
 }

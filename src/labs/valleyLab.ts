@@ -4,6 +4,7 @@ import { chosenHandling, chosenSpins } from '../car/handling';
 import { Input, isLight } from '../input';
 import { developPicture } from '../look/daylight';
 import { isSeason } from '../look/season';
+import { watchPad } from '../pad';
 import { Pace } from '../valley/pace';
 import { openValley } from '../valley/valley';
 
@@ -68,6 +69,7 @@ export async function startValleyLab(asks: URLSearchParams): Promise<void> {
   renderer.domElement.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;display:block';
   document.body.appendChild(renderer.domElement);
   const input = new Input(renderer.domElement);
+  watchPad();
 
   // (`&pace`: as it is made behind the garage.)
   const pace = new Pace(asks.has('pace'));

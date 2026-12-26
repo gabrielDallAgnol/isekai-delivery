@@ -174,6 +174,16 @@ Jobs between districts, the watch in each, discoveries, and the map screen with 
 
 The phone's triangles and things drawn are a little more than today's. All of these are guesses until the readout has been on the owner's phone, and are set again then.
 
+## On a computer
+
+A computer sees further than a phone: the sun's shadows, trees as shapes, the things at the doors, the small pieces of the houses. How far is written in `src/valley/more.ts`, in four steps from all there is down to a phone's own numbers. `src/valley/steady.ts` goes down them when frames stay slow, always the things first and the picture's sharpness after them. A step is given back after a minute of quick frames, and if it is too much again it stays away until the page is next opened (`node --experimental-strip-types src/valley/steady.check.mjs` checks this with made-up machines). A phone reads none of it. Limits for a whole frame: 1,200,000 triangles and 450 calls.
+
+| Keys | Garage | Road |
+|---|---|---|
+| Arrows, Enter, Esc | Choose, take, one step back | Drive; on the map move it, mark the middle, close it; in the job list choose, take, close |
+| J, M | The job board | The jobs, the map (+ and - go nearer and further) |
+| Gamepad | Cross, A, B; the menu button is the job board | The same, and the button beside it is the map (`src/pad.ts`) |
+
 ## What could go wrong
 
 - **The phone does not manage even today's town.** Then the three grades of tree come first and the numbers above fall. It is why the readout is in step 1.

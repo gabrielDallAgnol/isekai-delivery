@@ -1,6 +1,7 @@
 import type { Art, IconName } from './art';
 import { OLD_TOWN, WORK } from './work';
 import { STANCE, STANCE_NAMES, STANDS, isFree, optionsOf, type LookName, type StanceName, type Wears } from '../car/wardrobe';
+import { wantsTouch } from '../input';
 import { Computer, COMPUTER_CSS } from './computer';
 import type { AppName } from './computer';
 import { DECOR, fits as canGo, fittedFrom, HEAT, KINDS, kindNamed, TROUBLE_DOCKS, yen, type Decor, type DecorName, type Job, type KindName } from './goods';
@@ -78,6 +79,9 @@ export interface RoadView {
 /** A picture with nothing in it, until there is one. */
 const NOTHING = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 
+/** Said on the page with the three ways in, and nowhere else. */
+const KEYS_SAID = '<span class="keys">Arrow keys choose, Enter takes it, Esc goes back, J is the job board</span>';
+
 /** Minutes and seconds, as a clock shows them. */
 export const clock = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 /** What a job pays and for what, in a line or two: on the job board before it is taken, and on an errand's card. */
@@ -93,6 +97,8 @@ const CSS = `
 .g { --ink:#fbeed3; --soft:#cdb893; --red:#e4553c; --night:#1a120e; --paper:rgba(26,18,14,.93); --line:1.5px solid rgba(251,238,211,.24); --sign:"Dela Gothic One","Arial Black",sans-serif; font:500 15px/1.35 "Zen Maru Gothic","Hiragino Maru Gothic ProN",ui-rounded,ui-sans-serif,system-ui,sans-serif; color:var(--ink); }
 .g button { font:inherit; color:inherit; border:0; background:none; padding:0; margin:0; cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
 .g button:focus-visible { outline:3px solid #f2b13c; outline-offset:2px; }
+/* (In a row that slides an edge outside the button would be cut off.) */
+#g-bar .row button:focus-visible, .g .tabs button:focus-visible, #g-pc .list button:focus-visible { outline-offset:-3px; }
 .g button:disabled { cursor:default; }
 .g b { font-weight:900; }
 .g .num { font-variant-numeric:tabular-nums; }
@@ -115,6 +121,10 @@ const CSS = `
 #g-bar .far-to img { filter:drop-shadow(0 2px 3px rgba(12,7,5,.6)); height:34px; max-width:52px; object-fit:contain; } #g-bar .far-to .wide { max-width:62px; }
 #g-bar .head > .main { flex:none; width:auto; min-width:128px; margin-left:auto; }
 #g-bar.far .main { font-size:19px; min-width:138px; }
+#g-bar .keys { flex:1; align-self:flex-end; margin:0 24px 5px; font-size:13px; line-height:1.3; color:var(--soft); text-align:center; }
+@media (max-width:899px) { #g-bar .keys { display:none; } }
+/* A large window is looked at from further away than a phone is. (The pins stand where the things are, so of them only the words grow.) */
+@media (min-height:940px) and (min-width:1500px) and (pointer:fine) { #g-bar, #g-money, #g-hint, #g-sheet, #g-stay, #g-pc .win { zoom:1.25; } #g-toast { font-size:20px; } .g #g-pins .name { font-size:15px; } .g #g-pins .word { font-size:17px; } }
 #g-bar .back { flex:none; width:44px; height:52px; position:relative; } #g-bar .back::before { content:""; position:absolute; left:18px; top:19px; width:11px; height:11px; border-left:3px solid var(--ink); border-bottom:3px solid var(--ink); transform:rotate(45deg); }
 #g-bar .what { flex:0 1 auto; min-width:0; } #g-bar .what h2 { white-space:nowrap; } #g-bar .what p { margin:1px 0 0; font-size:13px; line-height:1.2; color:var(--soft); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } #g-bar .what p b { color:var(--ink); }
 /* Words to turn between: the chosen one is underlined in red. */
@@ -473,7 +483,7 @@ export class Ui {
     if (!s.panel) {
       const job = WORK.find((j) => j.name === save.job);
       const to = (act: string, words: string, icon: string, wide = '') => `<button class="far-to" data-act="open" data-with="${act}"><span>${this.icon(icon).replace('<img', `<img class="${wide}"`)}</span>${words}</button>`;
-      return ['far', `<div class="head">${to('computer', 'Computer', 'jobs')}${to('car', 'Car', 'car', 'wide')}${to('room', 'Garage', 'room')}<button class="main" data-act="out">Drive<small>${lines.length ? `${lines.length} not paid for` : job ? job.load || job.title : 'No load'}</small></button></div>`];
+      return ['far', `<div class="head">${to('computer', 'Computer', 'jobs')}${to('car', 'Car', 'car', 'wide')}${to('room', 'Garage', 'room')}${wantsTouch() ? '' : KEYS_SAID}<button class="main" data-act="out">Drive<small>${lines.length ? `${lines.length} not paid for` : job ? job.load || job.title : 'No load'}</small></button></div>`];
     }
     const back = '<button class="back" data-act="back" aria-label="Back"></button>';
     const tabs = (list: Array<[string, string, string]>, on: string, cls = '') => (list.length > 1 ? `<div class="tabs ${cls}">${list.map(([act, name, title]) => `<button class="${name === on ? 'on' : ''}" data-act="${act}" data-with="${name}" aria-pressed="${name === on}">${title}</button>`).join('')}</div>` : '');

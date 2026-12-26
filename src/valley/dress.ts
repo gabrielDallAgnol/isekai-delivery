@@ -16,6 +16,7 @@ import { screenOf } from './dressHouses';
 import type { Broke, DressItem, DressPart } from './dressing';
 import { DressKit, sheetsOf, type Joined } from './dressKit';
 import { lotsSoon, type Lot } from './housesPlan';
+import { more, MOST } from './more';
 import { isBehind, type ValleyAsks, type ValleyEye } from './part';
 import { valleyKit } from './wallKit';
 
@@ -50,7 +51,7 @@ const CELL = GRID;
 /** How far most items reach out of the cell their middle is in. (A rope of lanterns reaches further, and is let come a little later.) */
 const SPILLS = 4;
 /** From how far things are there in full, and from how far they begin to come. */
-const SEEN = { light: { from: 90, to: 112 }, full: { from: 140, to: 170 } };
+const SEEN = { from: 90, to: 112 };
 /** A cell is kept until it is this much further off than where it would be begun. */
 const KEEPS = 28;
 /** How long ahead of the car a cell is begun, seconds, and how much sooner in any case, metres. */
@@ -73,6 +74,8 @@ const NONE: Cell[] = [];
 const FEW = 4;
 /** Shadows are asked for only from cells this near: the sun's picture reaches no further. */
 const SHADES = 60;
+/** On a computer this much further than half the width of that picture, for its corners. */
+const CORNERS = 14;
 /** How long a cell that is late takes to come, seconds. */
 const LATE = 0.5;
 /** How many pools of light there can be at once, and how far off they are lit. */
@@ -145,7 +148,9 @@ export interface Dress extends DressPart {
 export async function makeDress({ land, base, light, obstacles, pace }: ValleyAsks): Promise<Dress> {
   const kit = await valleyKit(base, light, pace);
   const lots = await lotsSoon(land, pace);
-  const seen = light ? SEEN.light : SEEN.full;
+  // (On a phone it stays so. A computer sees further, and how far changes with how fast it draws: more.ts.)
+  const seen = light ? { ...SEEN } : { ...more().dress };
+  let shades = SHADES;
   const maker = new DressKit(kit, await inPieces(sheetsOf(kit, light), pace), seen);
   if (pace.due) await pace.rest();
   const object = new THREE.Group();
@@ -235,7 +240,7 @@ export async function makeDress({ land, base, light, obstacles, pace }: ValleyAs
     return screen;
   };
   const up = new Set<Cell>();
-  const rows = new RowsHide(seen.to);
+  const rows = new RowsHide(light ? seen.to : MOST.dress.to);
   await inPieces(rows.take(lots), pace);
   const roomOf = (cell: Cell): THREE.Box3 => {
     if (cell.up) return cell.up.box;
@@ -453,7 +458,7 @@ export async function makeDress({ land, base, light, obstacles, pace }: ValleyAs
       if (moved || cell.up!.fresh) (cell.hidden = far < seen.to && behindRows(cell.up!)), (cell.up!.fresh = false);
       const sees = far < seen.to && !cell.hidden && view.intersectsBox(box);
       // (What throws a shadow from behind a row of houses throws it on the row.)
-      solid.castShadow = joined.casts > 0 && far < SHADES && !cell.hidden;
+      solid.castShadow = joined.casts > 0 && far < shades && !cell.hidden;
       solid.visible = sees || solid.castShadow;
       // (One that is there for its shadow alone has nothing of itself drawn.)
       joined.solid.setDrawRange(0, sees ? Infinity : -1);
@@ -474,6 +479,12 @@ export async function makeDress({ land, base, light, obstacles, pace }: ValleyAs
     name: 'dress',
     object,
     update(eye, dt, spare) {
+      if (!light) {
+        const { dress, shade } = more();
+        Object.assign(seen, dress);
+        maker.rimAt(seen.from, seen.to);
+        shades = shade.ahead + shade.reach + CORNERS;
+      }
       const began = performance.now();
       const left = () => spare - (performance.now() - began);
       const moved = rows.look(eye.x, eye.y, eye.z);

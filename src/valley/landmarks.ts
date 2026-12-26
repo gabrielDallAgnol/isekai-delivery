@@ -60,7 +60,7 @@ interface Group {
 export async function makeLandmarks({ land, light, obstacles, pace }: ValleyAsks): Promise<ValleyPart> {
   const object = new THREE.Group();
   object.name = 'Landmarks';
-  const material = kitMaterial();
+  const material = kitMaterial(0, !light);
   const ground = land.height;
   const groups: Group[] = [];
   const more = light ? 1 : FURTHER;

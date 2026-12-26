@@ -8,6 +8,8 @@ import { dress } from '../car/looks';
 import { OPENS, type Opens } from '../car/panels';
 import { aMoment, type Steps } from '../steps';
 import { PaintedScene } from './house/paintedScene';
+import { garageKeys } from '../garage/keys';
+import { watchPad } from '../pad';
 import { cutSheet, loadArt, roomOn } from '../garage/art';
 import { findPrice, isApp, isWall, newFinds, WALLS } from '../garage/computer';
 import { GAMES, type GameName } from '../garage/games';
@@ -184,7 +186,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     if (mode === 'leaving' && !OLD_TOWN) return way!.ready ? '' : 'The road is being cleared';
     if (mode === 'leaving') return home.ready || home.driving ? (wantsTouch() ? 'Door is up. Hold GAS, and out.' : 'Door is up. Hold the up arrow, and out.') : 'Turning her round';
     if (mode === 'road' || save.job || s.panel) return '';
-    return save.trips ? '' : 'There is work on the computer. Tap Computer.';
+    return save.trips ? '' : wantsTouch() ? 'There is work on the computer. Tap Computer.' : 'There is work on the computer.';
   };
   /** The receipt was opened from the room, and not from the car. */
   let fromRoom = false;
@@ -745,6 +747,9 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     keep();
   };
   const ui = new Ui(art, (what, with_) => void act(what, with_), (down) => (holding = down), photo);
+  // (Without a mouse: the keys, and a gamepad's buttons.)
+  garageKeys({ page: ui.page, act: (what, with_) => void act(what, with_), now: () => (ui.computer.playing || busy ? 'none' : mode === 'home' ? 'home' : mode === 'leaving' ? 'leaving' : s.panel ? 'sheet' : 'none') });
+  watchPad();
   if (art.room) ui.setIcon('jobs', computerFrom(art.room));
   const lantern = () => art.decor.has('lantern') && ui.setIcon('room', art.decor.get('lantern')!);
   lantern();

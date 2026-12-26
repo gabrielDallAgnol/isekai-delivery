@@ -169,8 +169,9 @@ export class DressKit implements Maker {
   constructor(
     kit: ValleyKit,
     private pictures: THREE.DataArrayTexture,
-    private rim: Rim
+    rim: Rim
   ) {
+    this.rimAt(rim.from, rim.to);
     this.kit = kit.walls;
     this.plaster = kit.plaster;
     this.paint = this.paintOf(null);
@@ -458,10 +459,16 @@ export class DressKit implements Maker {
 
   // ---- The one paint.
 
+  /** From where to where things come in dot by dot: all paints have the same one. */
+  private rimNow = { value: new THREE.Vector2() };
+  rimAt(from: number, to: number): void {
+    this.rimNow.value.set(from, to);
+  }
+
   private paintOf(come: { value: number } | null): THREE.Material {
     const paint = toonMaterial({});
     const first = paint.onBeforeCompile;
-    const uniforms = { uTable: this.table, uTurnsTo: this.turns, uSheets: { value: this.pictures }, uSkyHigh: skyUniforms.uSkyHigh, uRim: { value: new THREE.Vector2(this.rim.from, this.rim.to) }, ...(come ? { uCome: come } : {}) };
+    const uniforms = { uTable: this.table, uTurnsTo: this.turns, uSheets: { value: this.pictures }, uSkyHigh: skyUniforms.uSkyHigh, uRim: this.rimNow, ...(come ? { uCome: come } : {}) };
     paint.onBeforeCompile = (shader, renderer) => {
       first.call(paint, shader, renderer);
       Object.assign(shader.uniforms, uniforms);

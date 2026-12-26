@@ -5,6 +5,7 @@ import { helped } from './helper';
 import { houseBlocks, SQUARE, type HouseBlock } from './housesBlocks';
 import { Hidden } from './housesHidden';
 import { lotsSoon, type Lot } from './housesPlan';
+import { more } from './more';
 import type { Obstacles, ValleyAsks, ValleyEye, ValleyPart } from './part';
 import { inPieces, type Steps } from '../steps';
 
@@ -28,7 +29,7 @@ import { inPieces, type Steps } from '../steps';
  * street, half of the houses three would draw stand beside the picture or behind the eye.
  */
 /** A square's small pieces are drawn when the eye is this near to it, and until it is this far, metres. */
-const NEAR = { light: [230, 260], full: [380, 420] };
+const NEAR = [230, 260];
 /** The eye has to have gone this far before anything is looked at again. */
 const STIR = 12;
 
@@ -78,12 +79,12 @@ export async function makeHouses({ land, base, light, obstacles, pace }: ValleyA
   if (!made) await inPieces(houseBlocks(lots, stand), pace);
 
   // ---- Which squares are near.
-  const [come, go] = light ? NEAR.light : NEAR.full;
-  let [lastX, lastY, lastZ] = [NaN, NaN, NaN];
+  let [lastX, lastY, lastZ, lastGo] = [NaN, NaN, NaN, NaN];
   const update = (eye: ValleyEye): boolean => {
     hidden.update(eye);
-    if (Math.abs(eye.x - lastX) + Math.abs(eye.z - lastZ) + Math.abs(eye.y - lastY) < STIR) return false;
-    (lastX = eye.x), (lastY = eye.y), (lastZ = eye.z);
+    const [come, go] = light ? NEAR : more().houses;
+    if (Math.abs(eye.x - lastX) + Math.abs(eye.z - lastZ) + Math.abs(eye.y - lastY) < STIR && go === lastGo) return false;
+    (lastX = eye.x), (lastY = eye.y), (lastZ = eye.z), (lastGo = go);
     for (const block of blocks) {
       let changed = false;
       for (const square of block.squares) {

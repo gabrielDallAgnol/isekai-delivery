@@ -79,6 +79,9 @@ const NEAREST = 1.6;
 const PICTURES = 0.13;
 /** So near to a sight or a place that was found, pixels, and it is that which was tapped, and not the road beside it. */
 const A_FINGER = 20;
+/** The ways the arrow keys move the large map, and by how much for each press, the page's pixels. */
+const PANS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+const PAN = 60;
 /** Within so many metres of the place he has marked he is there. */
 const ARRIVED = 26;
 /** A finger that moved less than this has tapped, pixels. */
@@ -163,7 +166,8 @@ const CSS = `
 #v-map .wait { position:absolute; left:50%; bottom:14px; transform:translateX(-50%); max-width:calc(100% - 24px); padding:8px 15px; border-radius:8px; background:${INK}; color:#fff1d6; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; pointer-events:none; }
 #v-map .wait:empty { display:none; }
 #v-map .ask { position:absolute; left:50%; bottom:14px; transform:translateX(-50%); width:max-content; max-width:calc(100% - 24px); box-sizing:border-box; padding:11px 14px 13px; border-radius:10px; background:${INK}; color:#fff1d6; font-size:15px; font-weight:600; text-align:center; }
-#v-map .ask[hidden] { display:none; }
+#v-map .ask[hidden], #v-map .cross[hidden] { display:none; }
+#v-map .cross { position:absolute; left:50%; top:50%; width:30px; height:30px; margin:-15px 0 0 -15px; pointer-events:none; background:linear-gradient(${INK},${INK}) center/3px 100% no-repeat,linear-gradient(${INK},${INK}) center/100% 3px no-repeat; }
 #v-map .ask div { display:flex; gap:10px; margin-top:9px; }
 #v-map .ask button { flex:1; min-height:46px; padding:0 16px; border-radius:8px; background:#c8412f; color:#fff; font-weight:700; white-space:nowrap; }
 #v-map .aim { position:absolute; left:50%; bottom:12px; transform:translateX(-50%); width:max-content; max-width:calc(100% - 20px); box-sizing:border-box; padding:8px 8px 8px 14px; border-radius:10px; background:${INK}; color:#fff1d6; display:flex; align-items:center; gap:8px; } #v-map .aim[hidden] { display:none; }
@@ -226,7 +230,7 @@ export function makeValleyMap({ land, drive, go, painted = atOnce(paintingMap(la
     if (now === seat) return;
     seat = now;
     const sideways = innerWidth > innerHeight;
-    size = Math.round(innerWidth > 1100 && innerHeight > 560 ? 176 : sideways ? Math.min(132, Math.max(84, innerHeight - 214)) : 124);
+    size = Math.round(innerWidth >= 1500 && innerHeight >= 940 ? 216 : innerWidth > 1100 && innerHeight > 560 ? 176 : sideways ? Math.min(132, Math.max(84, innerHeight - 214)) : 124);
     el.style.width = el.style.height = `${size}px`;
     arrow.style.left = `${size / 2 - 10}px`;
     arrow.style.top = `${size / 2 + (size / 2) * LOW - 10}px`;
@@ -313,6 +317,11 @@ export function makeValleyMap({ land, drive, go, painted = atOnce(paintingMap(la
   }
   document.body.appendChild(big);
 
+  /** The keys move the map under a cross in its middle, until something has been marked with it. */
+  const cross = Object.assign(document.createElement('i'), { className: 'cross', hidden: true });
+  field.append(cross);
+  let panned = false;
+
   let open = false;
   let stale = true;
   /** What is in the middle, and the page's pixels to a metre. 0: not looked at yet. */
@@ -383,7 +392,8 @@ export function makeValleyMap({ land, drive, go, painted = atOnce(paintingMap(la
     open = desk.map = on;
     big.classList.toggle('open', on);
     asked = null;
-    ask.hidden = true;
+    ask.hidden = cross.hidden = true;
+    panned = false;
     if (!on) return fingers.clear();
     says.textContent = whereIs();
     if (found) tally.innerHTML = DISTRICTS.map((d) => [d.title, ...found.of(d.name)] as const).map(([title, have, all]) => `<b>${title}</b><span>${have === all ? 'all found' : `${all - have} left`}</span>`).join('');
@@ -440,9 +450,33 @@ export function makeValleyMap({ land, drive, go, painted = atOnce(paintingMap(la
     }
   });
   addEventListener('keydown', (e) => {
-    if (e.target instanceof HTMLTextAreaElement || e.repeat || desk.away) return;
-    if (e.code === 'KeyM') show(!open);
-    else if (e.code === 'Escape' && open) show(false);
+    if (e.target instanceof HTMLTextAreaElement || desk.away || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.code === 'KeyM' && !e.repeat) return show(!open);
+    if (!open || going) return;
+    const by = PANS[e.code];
+    if (asked) {
+      // (The question has two answers: the keys go from one to the other, and Esc is the one by which nothing is lost.)
+      const [keep, leave] = ['keep', 'leave'].map((does) => ask.querySelector<HTMLElement>(`[data-do=${does}]`)!);
+      if (e.code === 'Escape') keep.click();
+      else if (by) (document.activeElement === keep ? leave : keep).focus();
+      else if (e.code === 'Enter' && !e.repeat) (document.activeElement === leave ? leave : keep).click();
+      else return;
+    } else if (by) {
+      look(eye.x + (by[0] * PAN) / eye.scale, eye.z + (by[1] * PAN) / eye.scale, eye.scale);
+      panned = true;
+      cross.hidden = false;
+    } else if (['+', '=', 'Equal'].includes(e.key)) nearer(1.25);
+    else if (['-', 'Minus'].includes(e.key)) nearer(1 / 1.25);
+    else if (e.repeat) return;
+    else if (e.code === 'Escape') show(false);
+    else if (e.code === 'Enter') {
+      // (One of the page's own buttons that is marked is pressed by the page itself.)
+      if (e.isTrusted && big.contains(document.activeElement)) return;
+      // First the place under the cross is marked, and then, if he means it, he is there.
+      if (panned) choose(page.w / 2, page.h / 2);
+      else about.querySelector<HTMLElement>('[data-do=now]')!.click();
+    } else return;
+    e.preventDefault();
   });
   el.onclick = () => (show(true), el.blur());
 
@@ -484,7 +518,13 @@ export function makeValleyMap({ land, drive, go, painted = atOnce(paintingMap(la
     const was = fingers.get(e.pointerId);
     fingers.delete(e.pointerId);
     if (e.type !== 'pointerup' || !was || fingers.size || moved > A_TAP) return;
-    const [x, z] = [eye.x + (was.x - page.w / 2) / eye.scale, eye.z + (was.y - page.h / 2) / eye.scale];
+    choose(was.x, was.y);
+  };
+  /** The place at this point of the page is his mark. */
+  const choose = (px: number, py: number) => {
+    panned = false;
+    cross.hidden = true;
+    const [x, z] = [eye.x + (px - page.w / 2) / eye.scale, eye.z + (py - page.h / 2) / eye.scale];
     if (going || asked) return;
     // (A sight or a place he knows, if he meant one; else the road.)
     let what: { title: string; x: number; z: number } | null = null;

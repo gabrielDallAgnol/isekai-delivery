@@ -16,6 +16,7 @@ import { seasonNow, SEASONS, turnTo, type Season } from '../look/season';
 import { READY } from '../look/readyArt';
 import { addSky, AIR } from '../look/sky';
 import { yen } from '../garage/goods';
+import { hasPad } from '../pad';
 import { swayTrees } from '../look/trees';
 import { inPieces } from '../steps';
 import { SIGHTS, VIEWS } from '../map/valley';
@@ -28,6 +29,7 @@ import { makeJobs } from './jobs';
 import { desk } from './jobsDesk';
 import { HAND_OVER } from './jobsPlace';
 import type { ValleyJob } from './jobsList';
+import { ALL, comeMore, keepMore, more as drawn, moreBefore, moreStep, setMore } from './more';
 import { PIECE, type Pace } from './pace';
 import { Obstacles, type MakePart, type ValleyEye, type ValleyPart } from './part';
 import { makeReadout } from './readout';
@@ -154,12 +156,20 @@ export async function openValley(asks: ValleyWants) {
   pace.fresh();
   if (pace.limited) await pace.rest();
   const grade = new Grade();
+  if (!light) setMore(moreBefore(), true);
   const scene = new THREE.Scene();
   const fog = new THREE.Fog(AIR, AIR_FROM, AIR_TO);
   scene.fog = fog;
   // (The sky and the far mountains are drawn after the ground, which hides most of them, and before the water.)
   const sky = addSky(scene, 1.5);
-  const daylight = addDaylight(scene, light ? 34 : 46, light ? 1024 : 2048);
+  const daylight = addDaylight(scene, light ? 34 : drawn().shade.reach, light ? 1024 : drawn().shade.side);
+  /** The sun's shadows where they are wanted: round the car, and on a computer further out before it than behind. */
+  const shades = () => {
+    if (light) return daylight.follow(drive.x, drive.z, drive.y);
+    const { reach, side, ahead } = drawn().shade;
+    daylight.shape(reach, side);
+    daylight.follow(drive.x + eye.dx * ahead, drive.z + eye.dz * ahead, drive.y);
+  };
   const hours = new Hours(daylight, grade, fog);
   let hour = asks.evening ? 1 : 0;
   let evening = hour > 0;
@@ -349,7 +359,7 @@ export async function openValley(asks: ValleyWants) {
   // (The garage is drawn finer than the road: the picture stands still there.)
   const garage = renderer.getPixelRatio();
   renderer.setPixelRatio(Math.min(garage, light ? 1.5 : 2));
-  const steady = makeSteady(renderer, light);
+  const steady = makeSteady(renderer, light, light ? undefined : { now: moreStep(), all: ALL });
   if (garage !== renderer.getPixelRatio()) renderer.setPixelRatio(garage);
   const labels: Array<() => void> = [];
   /** Every button's words, as things stand: a job changes the hour, too, and a run file the season. */
@@ -435,6 +445,14 @@ export async function openValley(asks: ValleyWants) {
     labels.push(() => (tin.textContent = asks.purse!()));
     bar.appendChild(tin);
   }
+  // (With keys or a gamepad: what drives, for whoever looks for it again. A phone's thumbs have it before their eyes.)
+  const howTo = () => (hasPad() ? 'Left stick and triggers drive, A is the handbrake. The two small buttons are the map and the jobs, Y puts you back on the road.' : 'Arrow keys drive, Space is the handbrake. M is the map, J the jobs, R puts you back on the road.');
+  if (!wantsTouch()) {
+    const says = document.createElement('div');
+    says.style.cssText = 'flex:0 0 min(460px,60vw);padding:7px 12px;border-radius:8px;background:rgba(16,18,26,.72);color:#efe7d6;font-weight:500;font-size:13px;line-height:1.35;pointer-events:none;box-sizing:border-box';
+    labels.push(() => ((says.textContent = howTo()), (says.style.display = more ? '' : 'none')));
+    bar.appendChild(says);
+  }
   // (However many rows of buttons there are, the job's line stands under the last one, and on a narrow page the figures
   // under that line.)
   labels.push(() => {
@@ -448,8 +466,10 @@ export async function openValley(asks: ValleyWants) {
 
   // ---- How to drive, said once, until the first turn of the wheel or for a moment: high up, clear of the pedals and of the dial.
   let hint: HTMLElement | null = document.createElement('div');
-  hint.textContent = wantsTouch() ? 'Left thumb steers. GAS is on the right.' : 'Arrow keys to drive, M for the map, R to be put back on the road.';
+  hint.textContent = wantsTouch() ? 'Left thumb steers. GAS is on the right.' : howTo();
   hint.style.cssText = 'position:fixed;left:50%;top:max(40%, 170px);transform:translateX(-50%);width:max-content;max-width:min(330px, 60vw);box-sizing:border-box;padding:8px 14px;border-radius:8px;background:rgba(16,18,26,.72);color:#efe7d6;font:14px/1.35 ui-sans-serif,system-ui,sans-serif;text-align:center;pointer-events:none;z-index:4';
+  // (With no thumbs on the page its left corner is free: there the words lie over nothing one looks at.)
+  if (!wantsTouch()) Object.assign(hint.style, { left: '14px', top: 'auto', bottom: '14px', transform: 'none', textAlign: 'left', maxWidth: 'min(330px, 28vw)' });
   page.appendChild(hint);
   let hinted = 0;
 
@@ -589,6 +609,7 @@ export async function openValley(asks: ValleyWants) {
     look();
     // (The time there is for building is for all the parts together: each is given what those before it have left, and
     // another one is first in every frame. One that is given nothing still does one small step of what it has begun.)
+    if (!light) comeMore(dt);
     building = false;
     let rest = spare;
     eye.frontOnly = sinceGate < AT_FIRST;
@@ -602,7 +623,7 @@ export async function openValley(asks: ValleyWants) {
       rest -= work[part.name];
     }
     sky.update(dt, chase.camera);
-    daylight.follow(drive.x, drive.z, drive.y);
+    shades();
     dial.show(drive);
     map.update(dt);
     if (asks.home && !jobs.open && jobs.state().phase !== 'done' && atHome()) asks.home();
@@ -612,7 +633,10 @@ export async function openValley(asks: ValleyWants) {
   /** One frame of the page's own clock: drawn, less finely if those before it were slow, and measured. */
   const tick = (between: number, read?: DriveInput) => {
     // (Before it is drawn, not after: a picture whose size changes is empty until the next one, and one black frame is seen.)
-    if (!map.open && steady.frame(between)) renderer.setSize(innerWidth, innerHeight, false);
+    if (!map.open && steady.frame(between)) {
+      renderer.setSize(innerWidth, innerHeight, false);
+      if (!light && steady.more !== moreStep()) setMore(steady.more), keepMore();
+    }
     const from = performance.now();
     frame(Math.min(0.05, Math.max(0, between / 1000)), true, read);
     if (map.open) return;
@@ -668,6 +692,8 @@ export async function openValley(asks: ValleyWants) {
       settle();
     },
     above: (on: boolean) => (chase.above = on),
+    /** Another step of what a computer shows more than a phone (more.ts), at once: for pictures and for what they cost. */
+    more: (step: number) => light || setMore(step, true),
     hour: (t: number) => {
       evening = t >= 0.5;
       relabel();
