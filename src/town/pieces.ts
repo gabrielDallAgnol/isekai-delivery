@@ -65,9 +65,10 @@ export const CREST = 17;
 export const SIGN = 25;
 const SKINS = 29;
 
-/** Which cloth a dye is. */
+/** Which cloth a dye is. (One that is none of the four: a faded blue is indigo's, and undyed cloth is as pale as paper. It came down blue before.) */
 export function clothOf(dye: number): number {
-  return CLOTH + Math.max(0, DYES.indexOf(dye));
+  const at = DYES.indexOf(dye);
+  return at >= 0 ? CLOTH + at : (dye & 255) > dye >> 16 ? CLOTH : PAPER;
 }
 
 interface Mould {

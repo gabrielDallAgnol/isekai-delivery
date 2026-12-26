@@ -224,7 +224,8 @@ export function wreck(pieces: Pieces, part: Part, blow: Blow | null, dice: () =>
       const [wide, drop, dye, ring] = n;
       const strips = Math.max(2, Math.round(wide / 0.85));
       const each = wide / strips;
-      const crest = CREST + (ring ? 4 : 0) + Math.max(0, DYES.indexOf(dye));
+      // (Only the four dyes of the shops have a crest on them. Undyed cloth and paper came down as blue shop curtains before.)
+      const crest = DYES.includes(dye) ? CREST + (ring ? 4 : 0) + DYES.indexOf(dye) : clothOf(dye);
       // (Thrown well out, for cloth: so that it comes down on whatever else is coming down, and is seen.)
       mood(4.4, 2.4, hit ? 0.3 : 0, 3, 26, 0.8);
       middle.set(0, 0, -2).applyMatrix4(at);

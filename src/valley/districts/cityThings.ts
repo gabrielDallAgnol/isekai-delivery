@@ -72,12 +72,12 @@ function paperWall(b: TownBuilder, at: THREE.Matrix4, wide: number): void {
 const screens = (wide: number): Stood[] => [{ make: (b, at) => paperWall(b, at, wide), weighs: 190, feet: Array.from({ length: 4 }, (_, i) => [((i + 0.5) / 4 - 0.5) * wide, 0, 0.4]) }];
 
 /**
- * What reaches half across Paper Street, which is nine metres wide, from its left edge to half a metre short of the middle. What
- * is heavy stands against the houses and what is of paper at the end of it: so the quickest line clips the paper.
+ * What reaches half across Paper Street, which is nine metres wide, from its left edge to a metre short of the middle. What
+ * is heavy stands against the houses and what is of paper at the end of it: so whoever drifts off the middle clips the paper.
  */
 export const LANTERN_MEN: Reach = [...put(greatLanterns, -2.3), ...put(mark(PERSIMMON, UNDYED), -4.5, -0.6)];
 export const UMBRELLA_MEN: Reach = [...put(rackOfUmbrellas, -2.25, 0.2), ...put(mark(MOSS, UNDYED), -4.4, -0.5)];
-export const SCREEN_MEN: Reach = [...put(screens(3.5), -2.35, 0.3), ...put(screens(3.1), -2.6, -1.6)];
+export const SCREEN_MEN: Reach = [...put(screens(3.5), -2.85, 0.3), ...put(screens(3.1), -3.05, -1.6)];
 
 /** A line of open umbrellas over the street, every one a dye, hung by their points: many such lines one behind the other are a roof, and the street under it is in the shade (about 60 each). */
 export const UMBRELLAS: Over = {
