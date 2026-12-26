@@ -3,27 +3,11 @@ import type { TownBuilder } from '../town/builder';
 import { MADDER, within } from '../town/props';
 import { bar, block, BOLD, DARK, disc, dyed, heap, lend, lid, LINE, PALE, ROPE, round, sheet, slight, STONE, tiled, TIMBER, turned, WOOD } from './dressStreetShapes';
 import { gable, lampion } from './dressStreetThings';
+import { Crown, NEEDLES } from './greens';
 
 /**
  * The few large things that only a square or a river bank has: what one steers by. Made as dressStreetThings.ts says.
  */
-
-/** A pad of pine needles: a flat clump, uneven at its edge, lit as one round thing: bright where the sky is on it, and a deep cool green below. */
-function needles(b: TownBuilder, at: THREE.Matrix4, x: number, y: number, z: number, wide: number, high: number, seed: number): void {
-  const geo = lend('needles', () => new THREE.SphereGeometry(1, 11, 5).setAttribute('tint', new THREE.BufferAttribute(new Float32Array(3 * 72), 3)));
-  const [p, tint] = [geo.getAttribute('position'), geo.getAttribute('tint')];
-  for (let i = 0; i < p.count; i++) {
-    // (The first and last corner of each ring are one place, and must be moved alike.)
-    const turn = Math.atan2(p.getZ(i), p.getX(i));
-    const out = 1 + 0.15 * Math.sin(turn * 3 + seed) + 0.1 * Math.sin(turn * 5 + seed * 2.3);
-    const up = Math.max(-0.55, p.getY(i));
-    const clump = 0.09 * Math.sin(turn * 4 + seed * 3.1 + up * 5);
-    const light = THREE.MathUtils.clamp(0.62 + 0.5 * up + clump, 0.36, 1);
-    tint.setXYZ(i, light * light, light, 0.3 + 0.55 * light);
-    p.setXYZ(i, p.getX(i) * out * wide + x, up * high * (1 + clump) + y, p.getZ(i) * out * wide + z);
-  }
-  b.add(geo, b.flat(0x86a64e, 0.05, 0.1), at, 0.035);
-}
 
 /** A great pine that has stood in its square for two hundred years: a leaning trunk, needles in broad pads, props under its longest arm (about 1000). */
 export function greatPine(b: TownBuilder, at: THREE.Matrix4): void {
@@ -36,13 +20,9 @@ export function greatPine(b: TownBuilder, at: THREE.Matrix4): void {
   limb([-0.1, 4.4, -0.1], [-3.3, 5.6, -0.8], 0.34, 0.14, LINE);
   limb([0.0, 4.1, 0], [0.5, 5.4, 2.9], 0.26, 0.12, LINE);
   limb([-0.2, 5.4, -0.2], [1.2, 6.4, -2.4], 0.24, 0.1, LINE);
-  needles(b, at, 4.2, 4.6, 0.9, 1.9, 0.72, 1);
-  needles(b, at, 2.3, 5.4, 0.2, 1.7, 0.66, 2);
-  needles(b, at, -3.4, 5.95, -0.8, 2.1, 0.78, 3);
-  needles(b, at, 0.6, 5.85, 2.9, 1.8, 0.7, 4);
-  needles(b, at, 1.2, 6.9, -2.3, 1.7, 0.7, 5);
-  needles(b, at, -0.9, 7.5, 0.4, 1.9, 0.75, 6);
-  needles(b, at, 0.4, 8.5, 0, 1.55, 0.8, 7);
+  const crown = new Crown(b, at, NEEDLES, [0.4, 0]);
+  for (const [i, [x, y, z, wide, high]] of [[4.2, 4.6, 0.9, 1.9, 0.72], [2.3, 5.4, 0.2, 1.7, 0.66], [-3.4, 5.95, -0.8, 2.1, 0.78], [0.6, 5.85, 2.9, 1.8, 0.7], [1.2, 6.9, -2.3, 1.7, 0.7], [-0.9, 7.5, 0.4, 1.9, 0.75], [0.4, 8.5, 0, 1.55, 0.8]].entries()) crown.cloud(x, y, z, wide, high, i, 0.94 + 0.03 * i);
+  crown.done();
   b.add(bar([3.6, 0, 1.0], [3.6, 4.0, 0.85], 0.13, 5), WOOD(b), at, LINE);
   b.add(bar([3.2, 4.05, 0.85], [4.0, 4.05, 0.85], 0.12, 4), WOOD(b), at);
   for (const y of [1.15, 1.32]) slight(b, round(0.47, 0.49, 0.1, 6, y).translate(y * 0.19, 0, 0), ROPE(b), at);
@@ -58,9 +38,7 @@ export function tubPine(b: TownBuilder, at: THREE.Matrix4): void {
   b.add(lid(0.5, 8, 0.52), DARK(b), at, 0, false);
   b.add(bar([0, 0.5, 0], [0.22, 1.7, 0.05], 0.17, 5, 0.12), TIMBER(b), at, LINE);
   b.add(bar([0.22, 1.68, 0.05], [-0.05, 3.0, 0], 0.12, 5, 0.06), TIMBER(b), at, LINE);
-  needles(b, at, 0.75, 1.75, 0.15, 0.72, 0.34, 1);
-  needles(b, at, -0.35, 2.35, -0.1, 0.7, 0.34, 4);
-  needles(b, at, 0.05, 3.05, 0, 0.62, 0.4, 6);
+  new Crown(b, at, NEEDLES).cloud(0.72, 1.75, 0.15, 0.86, 0.5, 1, 1.08, 6).cloud(-0.36, 2.42, -0.1, 0.86, 0.52, 4, 1.12, 6).cloud(0.05, 3.12, 0, 0.78, 0.6, 6, 1.2, 6).done();
 }
 
 /** A round bed of stones, raised a hand, with gravel in it: what a great tree or a tower stands in (about 130). */

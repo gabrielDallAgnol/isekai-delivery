@@ -4,6 +4,7 @@ import { INDIGO, MADDER, MOSS, PERSIMMON, within, type Circle } from '../../town
 import { bar, block, DARK, disc, dyed, heap, lid, LINE, lit, PALE, ROPE, round, sheet, slight, STONE, STRAW, TIMBER, turned, WOOD } from '../dressStreetShapes';
 import { lampion } from '../dressStreetThings';
 import type { Stood } from '../dressStreetGround';
+import { Crown, NEEDLES } from '../greens';
 
 /**
  * What only the temple quarter has: the things its lanes are named for, and the poles of the festival.
@@ -15,7 +16,6 @@ import type { Stood } from '../dressStreetGround';
 
 const BRONZE = (b: TownBuilder) => b.flat(0x8f7a45, 0.05, 0.1);
 const MOSSY = (b: TownBuilder) => b.flat(0x5f7a3a, 0.05, 0.1);
-const NEEDLES = (b: TownBuilder) => b.flat(0x3d6138, 0.05);
 const COPPER = (b: TownBuilder) => b.flat(0x5e9382, 0.05, 0.1);
 
 /** A small roof of two slopes along x, its eaves at `eave` (30). */
@@ -97,7 +97,7 @@ const mossStone = (size: number) => (b: TownBuilder, at: THREE.Matrix4): void =>
   b.add(round(0.6 * s, 0.64 * s, 0.13, 6, 0.74 * s), ROPE(b), at, LINE);
   for (const x of [-0.2, 0.2]) slight(b, sheet(0.15, 0.34, x * s, 0.76 * s, 0.63 * s), PALE(b), at);
   b.add(bar([0.78 * s, 0, -0.1], [0.92 * s, 0.75 * s, 0], 0.1), TIMBER(b), at);
-  for (const [x, y, r] of [[0.95, 0.62, 0.42], [0.8, 0.98, 0.3]]) b.add(heap(r * s, 0.3 * s, 7, y * s).translate(x * s, 0, 0), NEEDLES(b), at, LINE);
+  new Crown(b, at, NEEDLES, [0.8 * s, 0]).cloud(0.97 * s, 0.7 * s, 0, 0.46 * s, 0.26 * s, size, 0.96, 4).cloud(0.8 * s, 1.08 * s, 0, 0.36 * s, 0.26 * s, size + 3, 1.05, 4).done();
 };
 
 const solid = (make: Stood['make'], weighs: number, feet: Stood['feet']): Stood[] => [{ make, weighs, feet }];

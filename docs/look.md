@@ -35,13 +35,13 @@ At speed one saw shadows begin ahead of the car and trees change their shape. Wh
 | What was seen | Now |
 |---|---|
 | All shadows ended 34 m from the car, in a line that ran ahead of it over the road | A second, wide and coarse picture of the shadows of all that is large and stands still (`src/look/wideShade.ts`): 165 m to each side, drawn again only when the car has gone 22 m or the sun has turned. The fine shadows pass into it over ten metres |
-| A tree became a card from one frame to the next, 47 to 88 m off, and stands of trees grew and sank | The two share the picture's dots over some thirty metres (`src/valley/woodsSwap.ts`). Never seen through, and only the trees that are changing just now are drawn so |
+| A tree became a card from one frame to the next, 45 to 85 m off, and stands of trees grew and sank | Over some thirty metres its card, which is laid behind it, comes forward through the crown while the boughs go by leaves and dots; a trunk grows thin before the card's, which stands in the same place (`src/valley/woodsSwap.ts`). Between a card and its stand, 230 m off, it goes by dots |
 | A tree's shadow changed with it: under the evening sun up to 18% of the picture in one frame | A tree's shadow is its card's, turned to the sun, near and far |
 | Evening shadows went out while their tree was still there, behind the sun's eye | The sun's eye stands 170 m back (`BACK` in `src/look/daylight.ts`) |
 
 Whatever is large and throws a shadow says `mesh.layers.enable(WIDE)`. The fine shadows must not fade by themselves at their rim, or a bright ring lies between the two. There may be no third light with a shadow in the valley.
 
-`scripts/runs/valley_steady.js` finds such changes: the same camera, once with what was chosen for the frame before and once with what is chosen now. More than 0.3% of the picture in one step at 200 km/h is a change that is seen; there should be none.
+`scripts/runs/valley_steady.js` finds such changes: the same camera, once with what was chosen for the frame before and once with what is chosen now. More than 0.3% of the picture in one step at 200 km/h is a change that is seen; there should be none. (By this count the thick woods of the ring are at 0.6% since every crown is made of lit leaves: single dots strewn over two or three trees, and no patch of them together. Look at the picture `&shots` keeps before trusting the number either way.)
 
 ## Rules
 
@@ -50,6 +50,11 @@ Whatever is large and throws a shadow says `mesh.layers.enable(WIDE)`. The fine 
 - The way out of the garage gets no slower, and what is made for it is made in small steps (`src/valley/pace.ts`).
 - Day, evening, night and the four seasons must all still look right. Evening is what the owner has liked best so far: it may gain and must not lose.
 - Judge by the pictures of `scripts/runs/valley_look.js`, set beside those from before, small as on a phone first and large afterwards.
+
+## What is green
+
+- **Trees near the eye** are a dark heart, a trunk and painted boughs (`woodsKinds.ts`, `woodsBoughs.ts`), in two draws: first all that is solid, then the boughs, nearest first. Each bough is cut out along four corners that fit its picture, each card along the outline of its tree (`outlineOf` in `woodsCards.ts`), so that the chip tries few dots for nothing. Boughs that look away from the eye are left out.
+- **Every other green thing** (a pine in a tub, over a wall or in a square, a willow, an arbour, a cedar ball) has boughs of the same pictures: `src/valley/greens.ts`. At the doors and in the streets: `new Crown(b, at, NEEDLES).cloud(x, y, z, wide, high, seed)....done()`, as `tubPine` in `dressStreetSquares.ts` does; it breaks with the thing it was begun in. On a landmark: `k.pad(C.pine, C.pineDark, ...)`, which gives a dark heart with boughs round it, and the plain pad on the version for far off. All of them together are one call.
 
 ## The light, as it is now
 

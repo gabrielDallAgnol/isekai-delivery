@@ -37,7 +37,8 @@ export function lineOf(road: ValleyRoad, from: number, to: number, every: number
 
 // ---- The two cedars.
 
-const OLD_BARK = paint(0x6b4436);
+/** The brown of the cedars of the woods. */
+const OLD_BARK = paint(0x6a5548);
 
 /** The foot of a cedar older than the road, and a girdle of rope with paper round it. The tree on it is the woods' own (CEDARS). */
 function oldCedar(k: Kit, x: number, own: number): void {
@@ -46,6 +47,8 @@ function oldCedar(k: Kit, x: number, own: number): void {
   // The trunk, with roots that stand out from it, over the thin one that a tree of the woods has.
   k.rod(OLD_BARK, thick * 1.2, thick * 0.92, 3, x, y - 0.6, 0, 9, false);
   k.rod(OLD_BARK, thick * 0.92, thick * 0.7, 8, x, y + 2.4, 0, 9, false, 0, 0, 0.92);
+  // (And on up into the crown, thinner and in its shade, so that it is one trunk as far as it can be seen.)
+  k.rod(OLD_BARK, thick * 0.7, thick * 0.4, 6.5, x, y + 10.4, 0, 9, false, 0, 0, 0.62);
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2 + own;
     const [rx, rz] = [Math.sin(a), Math.cos(a)];

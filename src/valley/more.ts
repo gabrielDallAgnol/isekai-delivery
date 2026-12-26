@@ -24,7 +24,7 @@ export interface More {
 
 /** From what a phone draws to all there is. The one before the last is what every computer drew at first. */
 export const STEPS: readonly More[] = [
-  { shade: { reach: 34, side: 1024, ahead: 0 }, trees: { shape: 78, cards: 300, reach: 1 }, dress: { from: 90, to: 112 }, houses: [230, 260] },
+  { shade: { reach: 34, side: 1024, ahead: 0 }, trees: { shape: 74, cards: 300, reach: 1 }, dress: { from: 90, to: 112 }, houses: [230, 260] },
   { shade: { reach: 46, side: 2048, ahead: 0 }, trees: { shape: 125, cards: 430, reach: 1.45 }, dress: { from: 140, to: 170 }, houses: [380, 420] },
   { shade: { reach: 46, side: 2048, ahead: 14 }, trees: { shape: 165, cards: 560, reach: 1.7 }, dress: { from: 200, to: 240 }, houses: [560, 610] },
   { shade: { reach: 88, side: 4096, ahead: 46 }, trees: { shape: 210, cards: 680, reach: 2 }, dress: { from: 250, to: 290 }, houses: [720, 780] },

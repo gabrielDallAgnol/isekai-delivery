@@ -1,16 +1,17 @@
 import * as THREE from 'three';
 import { isBehind, type ValleyAsks, type ValleyEye, type ValleyPart } from './part';
+import { greens } from './greens';
 import { helped } from './helper';
 import { more } from './more';
 import { drawCards, GRASSES, placeGrass, sheetPicture, strokesPicture } from './woodsCards';
-import { cardShape, makeFar, manyCards, standsOf } from './woodsFar';
+import { cardShape, makeFar, manyCards, standsOf, TREE_ROWS } from './woodsFar';
 import { airUniforms } from '../look/air';
 import type { Load } from '../town/breaking';
 import type { Thing } from '../town/things';
 import { BAMBOO, bareTree, buildKinds, BUSH, FENCE, FENCE_LONG, KINDS, MILE, PLUME, POST, RICE, ROCK, STONE, SWATHE, TEA, TREES, TUFT } from './woodsKinds';
 import { BARKS, cardMaterial, LOSES_LEAVES, nearMaterial, turnLeaves, woodsUniforms } from './woodsLook';
 import { PATCHES, SQUARE, STRIDE, WoodsPlan, type Stood } from './woodsPlan';
-import { cardShade, crossesFrom, throwsShade } from './woodsSwap';
+import { cardShade, throwsShade } from './woodsSwap';
 import { atPace, type Steps } from './woodsSteps';
 
 /**
@@ -20,7 +21,7 @@ import { atPace, type Steps } from './woodsSteps';
  *   1. shapes: every tree near the eye, the grass, bushes, stones, stakes, fences, rice and tea. One mesh for each kind,
  *      drawn many times over; which ones are in it is chosen again every few metres, from in front of the eye only.
  *   2. cards: the same trees further off, one mesh for each square of ground. A tree is a shape up to a distance that is
- *      its own, and on the last part of the way there its card comes before it, dot by dot (woodsSwap.ts).
+ *      its own, and on the last part of the way there its card comes forward through it (woodsSwap.ts).
  *   3. stands of trees as one card, for the whole valley (woodsFar.ts).
  *
  * WHAT STANDS WHERE is worked out for a square of ground when the eye comes near (woodsPlan.ts), a little in each frame,
@@ -39,7 +40,7 @@ interface Settings {
   /** How far the sun's fine shadows reach round the eye. */
   shade: number;
 }
-const PHONE: Settings = { shape: 78, cards: 300, thick: 1, reach: 1, shade: 62 };
+const PHONE: Settings = { shape: 74, cards: 300, thick: 1, reach: 1, shade: 62 };
 /** A computer's, but for what changes with how fast it draws (more.ts). */
 const DESK = { thick: 1.7, most: 2.4, trees: 4 };
 /** How much further than half the width of the ground with shadows something can stand and still throw one on it. */
@@ -84,15 +85,18 @@ interface Square {
 /** One kind of shape near by. */
 interface Near {
   kind: number;
+  /** Of a tree this is what is solid of it, and its boughs are drawn after everything solid there is: whatever stands before them, they are never painted behind it. */
   mesh: THREE.InstancedMesh;
+  boughs: THREE.InstancedMesh | null;
   reach: number;
   /** The same for its paint, which lets the small ones shrink away there. */
   look: { value: number };
   /** Those at the front of the list that can throw a shadow into the picture. */
   shaded: number;
-  leafy: THREE.BufferGeometry;
-  bare: THREE.BufferGeometry;
-  /** If it is the list of those that are just changing into their cards: how far off each ends as a shape (woodsSwap.ts). */
+  /** Its shape with leaves, and what stands there in winter: what is solid, and the boughs. */
+  leafy: THREE.BufferGeometry[];
+  bare: THREE.BufferGeometry[];
+  /** How far off each tree ends as a shape (woodsSwap.ts). */
   ends: THREE.InstancedBufferAttribute | null;
 }
 
@@ -124,41 +128,61 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
   // ---- The shapes, their pictures and their paint.
   const shapes = await atPace(pace, buildKinds());
   const bare = bareTree();
-  const { marks, sheet: drawn } = (await helped('cards', pace)) ?? (await atPace(pace, drawCards(shapes, BARKS)));
+  const { marks, sheet: drawn, outlines } = (await helped('cards', pace)) ?? (await atPace(pace, drawCards(shapes, BARKS)));
   const picture = strokesPicture(marks);
   const sheet = sheetPicture(drawn);
-  const card = cardShape();
+  woodsUniforms.uEdges.value.forEach((row, k) => row.fromArray(outlines, k * 3));
+  const card = cardShape(TREE_ROWS);
   const cardLook = cardMaterial(sheet, true);
   const stands = (await helped('stands', pace)) ?? (await atPace(pace, standsOf(plan)));
   const cardShades = cardShade(sheet, true);
-  const far = await atPace(pace, makeFar(land, stands, card, cardMaterial(sheet, false), cardShade(sheet, false)));
+  const far = await atPace(pace, makeFar(land, stands, cardMaterial(sheet, false), cardShade(sheet, false)));
   for (const kind of GRASSES) placeGrass(shapes[kind], kind);
   object.add(far.group);
+  // (And the boughs of whatever is green and is no tree of the woods: they are of the same picture.)
+  const others = greens.make(picture);
+  object.add(others.mesh);
 
   /** Up to where a kind is drawn as a shape at all. */
   const reachOf = (kind: number) => (kind < TREES.length ? set.shape * 1.13 : REACH[kind][0] * set.reach);
-  const nearOf = (name: string, kind: number, crossing = false): Near => {
+  const nearOf = (name: string, kind: number): Near => {
     const tree = kind < TREES.length;
     const most = Math.round((tree ? TREES_MOST : REACH[kind][1]) * (light ? 1 : tree ? DESK.trees : DESK.most));
     const reach = reachOf(kind);
     const look = { value: tree ? 0 : reach };
-    const ends = crossing ? new THREE.InstancedBufferAttribute(new Float32Array(most), 1).setUsage(THREE.DynamicDrawUsage) : null;
+    const ends = tree ? new THREE.InstancedBufferAttribute(new Float32Array(most), 1).setUsage(THREE.DynamicDrawUsage) : null;
     // (The same corners, and with them one number for each tree.)
-    const [leafy, without] = [shapes[kind], bare].map((shape) => {
-      if (!ends) return shape;
-      const own = new THREE.BufferGeometry();
-      for (const part of Object.keys(shape.attributes)) own.setAttribute(part, shape.attributes[part]);
-      own.setIndex(shape.index);
-      return own.setAttribute('swapFar', ends);
-    });
-    const mesh = new THREE.InstancedMesh(leafy, nearMaterial({ kind, marks: picture, sheet, sway: tree ? 0.0012 : (SWAY[kind] ?? 0), reach: look, crossing }), most);
+    const partsOf = (shape: THREE.BufferGeometry): THREE.BufferGeometry[] => {
+      if (!ends) return [shape];
+      const { solid } = shape.userData as { solid: number };
+      return [[0, solid], [solid, shape.index!.count - solid]].map(([from, many]) => {
+        const own = new THREE.BufferGeometry();
+        for (const part of Object.keys(shape.attributes)) own.setAttribute(part, shape.attributes[part]);
+        own.setIndex(shape.index);
+        own.setDrawRange(from, many);
+        return own.setAttribute('swapFar', ends);
+      });
+    };
+    const [leafy, without] = [partsOf(shapes[kind]), partsOf(bare)];
+    const paint = { kind, marks: picture, sheet, sway: tree ? 0.0012 : (SWAY[kind] ?? 0), reach: look };
+    const mesh = new THREE.InstancedMesh(leafy[0], nearMaterial(tree ? { ...paint, part: 'solid' } : paint), most);
+    let boughs: THREE.InstancedMesh | null = null;
+    if (tree) {
+      boughs = new THREE.InstancedMesh(leafy[1], nearMaterial({ ...paint, part: 'boughs' }), 0);
+      boughs.instanceMatrix = mesh.instanceMatrix;
+      boughs.name = `${name} boughs`;
+      boughs.visible = false;
+      boughs.renderOrder = 0.6;
+      object.add(boughs);
+    } else if ((GRASSES as readonly number[]).includes(kind)) mesh.renderOrder = 0.5;
     mesh.name = name;
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.count = 0;
     mesh.visible = false;
     mesh.boundingSphere = new THREE.Sphere();
+    if (boughs) boughs.boundingSphere = mesh.boundingSphere;
     mesh.receiveShadow = kind === ROCK || kind === TEA;
-    const one: Near = { kind, mesh, reach, look, shaded: 0, leafy, bare: without, ends };
+    const one: Near = { kind, mesh, boughs, reach, look, shaded: 0, leafy, bare: without, ends };
     // (Only what is near enough to the car to throw a shadow is drawn for the shadows: they are the first in the list. A tree's is thrown by its card: woodsSwap.ts.)
     mesh.castShadow = kind === BUSH || kind === ROCK || kind === FENCE || kind === POST;
     if (mesh.castShadow) {
@@ -174,10 +198,6 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
     near.push(nearOf(name, kind));
     if (pace.due) await pace.rest();
   }
-
-  /** Of each kind of tree those that are just changing into their cards. */
-  const crossers: Near[] = [];
-  for (const kind of TREES.keys()) crossers.push(nearOf(`${KINDS[kind]} crossing`, kind, true));
 
   // ---- Squares of ground, coming and going.
   const squares = new Map<number, Square>();
@@ -417,7 +437,6 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
   const choose = (one: Near, eye: THREE.Vector3): void => {
     const { mesh, kind } = one;
     const tree = kind < TREES.length;
-    const crossing = !!one.ends;
     const long = LONG.has(kind);
     const out = mesh.instanceMatrix.array as Float32Array;
     const most = mesh.instanceMatrix.count;
@@ -451,16 +470,13 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
         const z = list[i + 2];
         const tall = list[i + 6];
         if (!tall) continue;
-        if (tree) {
-          least = shapeOf(kind, list[i + 4]);
-          if (!crossing) least = crossesFrom(least);
-        }
+        if (tree) least = shapeOf(kind, list[i + 4]);
         if (!whole) {
           const dx = x - eye.x;
           const dy = y - eye.y;
           const dz = z - eye.z;
           const off = dx * dx + dz * dz + (tree ? dy * dy : 0);
-          if (off >= least * least || (crossing && off < crossesFrom(least) ** 2)) continue;
+          if (off >= least * least) continue;
         }
         const ax = list[i + 3];
         const az = list[i + 5];
@@ -469,7 +485,7 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
         // Its depth is square to its length: as much as its width, but for the long things, which are always as deep.
         const deep = long ? 1 / (Math.sqrt(ax * ax + az * az) || 1) : 1;
         const o = n * 16;
-        if (crossing) one.ends!.array[n] = least;
+        if (one.ends) one.ends.array[n] = least;
         (out[o] = ax), (out[o + 1] = ay), (out[o + 2] = az), (out[o + 3] = 0);
         (out[o + 4] = 0), (out[o + 5] = tall), (out[o + 6] = 0), (out[o + 7] = 0);
         (out[o + 8] = -az * deep), (out[o + 9] = 0), (out[o + 10] = ax * deep), (out[o + 11] = 0);
@@ -482,6 +498,7 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
     if (one.shaded < 0) one.shaded = n;
     mesh.count = n;
     mesh.visible = n > 0;
+    if (one.boughs) (one.boughs.count = n), (one.boughs.visible = n > 0);
     if (!n) return;
     mesh.instanceMatrix.clearUpdateRanges();
     mesh.instanceMatrix.addUpdateRange(0, n * 16);
@@ -505,7 +522,7 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
     if (turnOf >= near.length && (moved > 5 || turned < 0.985 || half > chosen.half + 0.12 || sun.way.dot(airUniforms.uSunWay.value) < SAME_SUN || chosen.made !== made || chosen.shape !== set.shape)) {
       if (chosen.shape !== set.shape) {
         // (The shapes, their paint and the cards have to agree on how far, so it is changed for all of them here.)
-        for (const one of [...near, ...crossers]) {
+        for (const one of near) {
           one.reach = reachOf(one.kind);
           if (one.kind >= TREES.length) one.look.value = one.reach;
         }
@@ -517,7 +534,7 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
       smallAt.copy(chosenAt);
       gather(eye, half);
       lookAtSun(eye, half);
-      for (let k = 0; k < TREES.length; k++) choose(near[k], chosenAt), choose(crossers[k], chosenAt);
+      for (let k = 0; k < TREES.length; k++) choose(near[k], chosenAt);
       turnOf = TREES.length;
     }
     for (let go = 0; turnOf < near.length && (all || go < 4); go++) choose(near[turnOf++], smallAt);
@@ -530,7 +547,12 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
 
   const undress = (): void => {
     const without = woodsUniforms.uBare.value > 0.5;
-    for (const one of [...near, ...crossers]) if (LOSES_LEAVES.has(one.kind)) one.mesh.geometry = without ? one.bare : one.leafy;
+    for (const one of near) {
+      if (!LOSES_LEAVES.has(one.kind)) continue;
+      const [solid, boughs] = without ? one.bare : one.leafy;
+      one.mesh.geometry = solid;
+      if (one.boughs) one.boughs.geometry = boughs;
+    }
   };
   undress();
 
@@ -548,6 +570,7 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
         if (set.cards > kept) missing = true;
       }
       far.update(eye);
+      others.update(eye);
       const all = spare === Infinity;
       const coming = come(eye, all ? (eye.fewSteps ? 0 : Infinity) : performance.now() + spare * 0.6);
       choosing(eye, all);
@@ -569,8 +592,8 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
         for (const list of square.stood.things) bytes += list?.byteLength ?? 0;
         if (square.cards) bytes += (square.cards.geometry as THREE.InstancedBufferGeometry).instanceCount * 28;
       }
-      for (const one of [...near, ...crossers]) bytes += one.mesh.instanceMatrix.array.byteLength;
-      return { squares: squares.size, made, trees, kB: Math.round(bytes / 1024), stands: far.stands, ...Object.fromEntries([...near, ...crossers].map((one) => [one.mesh.name, one.mesh.count])) };
+      for (const one of near) bytes += one.mesh.instanceMatrix.array.byteLength;
+      return { squares: squares.size, made, trees, kB: Math.round(bytes / 1024), stands: far.stands, greens: others.many(), ...Object.fromEntries(near.map((one) => [one.mesh.name, one.mesh.count])) };
     },
   };
 }

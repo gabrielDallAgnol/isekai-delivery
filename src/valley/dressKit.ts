@@ -9,6 +9,7 @@ import { LIT_PAPER, type Lamp } from '../town/lights';
 import { Things, type Thing } from '../town/things';
 import { layFeet, SOFT_FRAGMENT, SOFT_VERTEX, type Poured } from './dressFoot';
 import type { Maker } from './dressing';
+import type { Clump } from './greens';
 import type { ValleyKit } from './wallKit';
 
 /**
@@ -132,6 +133,8 @@ function bytesOf(colour: THREE.Color): [number, number, number] {
 export class DressKit implements Maker {
   things = new Things();
   lamps: Lamp[] = [];
+  /** The boughs of what is green: they are drawn with all others of the valley (greens.ts). */
+  greens: Clump[] = [];
   readonly kit;
   readonly plaster: number;
   /** The paint of all solid things, and the line's. */
@@ -467,6 +470,7 @@ export class DressKit implements Maker {
     this.thickest = this.thinnest = 0;
     this.things = new Things();
     this.lamps = [];
+    this.greens = [];
   }
 
   /**

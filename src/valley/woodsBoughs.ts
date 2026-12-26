@@ -49,20 +49,21 @@ export const BOUGH = {
 } as const;
 export type BoughName = keyof typeof BOUGH;
 /**
- * What of its place each bough really fills, from its lower left to its upper right. Only that much of it is drawn: a phone
- * looks at every dot of a picture, the empty ones too. (Whoever paints one anew looks here whether it still fits.)
+ * The outline of each bough on its place: the four corners, going round from the lower left, of the smallest shape of four
+ * sides that holds it. Only that much of it is drawn: a phone looks at every dot of a picture, the empty ones too. (Whoever
+ * paints one anew looks here whether it still fits.)
  */
-export const FILLS: Partial<Record<BoughName, readonly [number, number, number, number]>> = {
-  cedarA: [2, 8, 126, 120],
-  cedarB: [2, 8, 126, 120],
-  broadA: [2, 15, 121, 118],
-  broadB: [4, 11, 121, 118],
-  maple: [7, 21, 124, 107],
-  cherry: [9, 20, 118, 116],
-  pine: [11, 26, 242, 95],
-  bamboo: [2, 11, 126, 105],
-  twigs: [2, 9, 126, 117],
-  willow: [2, 15, 125, 248],
+export const FILLS: Partial<Record<BoughName, readonly [number, number, number, number, number, number, number, number]>> = {
+  cedarA: [2, 2, 126, 2, 109, 126, 2, 101],
+  cedarB: [2, 2, 126, 2, 125, 117, 2, 117],
+  broadA: [2, 24, 120, 10, 120, 118, 2, 118],
+  broadB: [2, 9, 123, 15, 110, 123, 9, 112],
+  maple: [7, 9, 124, 35, 124, 107, 7, 107],
+  cherry: [5, 18, 116, 23, 118, 116, 14, 116],
+  pine: [2, 26, 241, 31, 241, 100, 32, 86],
+  bamboo: [2, 24, 125, 2, 125, 104, 2, 104],
+  twigs: [2, 10, 126, 10, 126, 125, 2, 102],
+  willow: [2, 15, 125, 15, 125, 243, 6, 250],
 };
 
 /** One picture and its smaller copies. */
@@ -184,29 +185,35 @@ function* head(brush: Brush, seed: number, lobes: Array<[number, number, number]
   }
 }
 
-/** A cedar's spray: drooping fingers hung with short needles, one over the other, dark where they are hidden and light at their ends. */
+/**
+ * A cedar's spray: a firm tuft like a small steep roof, close-set fronds one over the other from the eaves up to the ridge.
+ * Each goes down and outward and ends in a point; hanging long and loose they made a willow of the tree.
+ */
 function* cedarSpray(brush: Brush, seed: number): Steps {
-  const MANY = 20;
+  const MANY = 46;
   for (let k = 0; k < MANY; k++) {
     const own = (n: number) => chance(seed, k, n);
-    const layer = Math.floor(k / 5);
-    // (Each finger leaves the bough high up and hangs outward: the lowest and widest are laid first, the highest last.)
-    const side = ((k % 5) - 2) / 2 + (layer % 2 ? 0.25 : 0) * (k % 5 < 4 ? 1 : -4) * 0.8 + 0.2 * (own(1) - 0.5);
-    const [x0, y0] = [64 + side * (20 - 2 * layer), 52 + layer * 15 + 5 * own(2)];
-    const [ex, ey] = [side * (38 - 5 * layer) + 6 * (own(3) - 0.5), -24 - 12 * (1 - Math.abs(side)) - 8 * own(4)];
-    for (let i = 0; i < 15; i++) {
-      const t = (i + 0.5) / 15;
-      const [x, y] = [x0 + ex * t, y0 + ey * t * t + 9 * t * (1 - t)];
-      const down = Math.atan2(2 * ey * t + 9 * (1 - 2 * t), ex);
-      for (const s of [1, -1]) {
-        const n = (m: number) => chance(seed * 64 + k, i * 2 + (s > 0 ? 1 : 0), m);
-        const long = (10 - 4 * t) * (0.8 + 0.4 * n(1));
-        const way = down + s * (0.8 - 0.35 * t) + 0.25 * (n(2) - 0.5);
-        const tone = (0.36 + 0.13 * layer + 0.42 * t * t + (Math.sin(way) > -0.3 ? 0.1 : 0)) * (0.88 + 0.24 * n(3));
-        brush.leaf(x + Math.cos(way) * long * 0.6, y + Math.sin(way) * long * 0.6, long, 2.7, way, tone, 0.45 + 0.3 * (n(4) - 0.5) + 0.1 * layer, 'leaf', 0.24);
+    // (From the eaves, which are wide and dark, up to the ridge, narrow and light; from side to side in no order one sees.)
+    const t = k / (MANY - 1);
+    const half = 45 - 36 * t;
+    const side = (((k * 0.618) % 1) * 2 - 1) * (0.92 + 0.16 * own(1));
+    const [x0, y0] = [64 + side * half, 33 + 80 * t - 5 * side * side + 7 * (own(2) - 0.5)];
+    const [out, long] = [side * 0.72 + 0.34 * (own(3) - 0.5), (27 - 7 * t) * (0.85 + 0.3 * own(4))];
+    const way = -Math.PI / 2 + out;
+    const STEPS = 8;
+    for (let i = 0; i < STEPS; i++) {
+      const s = i / (STEPS - 1);
+      // (It lifts a little again toward its end.)
+      const a = way + 0.42 * out * s * s;
+      const [x, y] = [x0 + Math.cos(a) * long * s, y0 + Math.sin(a) * long * s];
+      const wide = 11 - 6.5 * s;
+      const tone = (0.36 + 0.4 * t + 0.36 * s * s) * (0.88 + 0.24 * own(5));
+      for (const turned of i === STEPS - 1 ? [0] : [1, -1]) {
+        const turn = a + turned * (0.66 - 0.28 * s);
+        brush.leaf(x + Math.cos(turn) * wide * 0.45, y + Math.sin(turn) * wide * 0.45, wide * 0.78, 2.9, turn, tone * (turned * (out || 1) > 0 ? 1.12 : 0.9), 0.4 + 0.2 * t + 0.26 * (own(6) - 0.5), 'leaf', 0.24);
       }
-      if (i % 3 === 2) yield;
     }
+    if (k % 2) yield;
   }
 }
 

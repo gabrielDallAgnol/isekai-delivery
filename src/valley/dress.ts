@@ -16,6 +16,7 @@ import { RowsHide } from './dressHidden';
 import { screenOf } from './dressHouses';
 import type { Broke, DressItem, DressPart } from './dressing';
 import { DressKit, sheetsOf, type Joined } from './dressKit';
+import { greens, type Clump } from './greens';
 import { lotsSoon, type Lot } from './housesPlan';
 import { more, MOST } from './more';
 import { isBehind, type ValleyAsks, type ValleyEye } from './part';
@@ -140,6 +141,8 @@ interface Standing {
   tall: Array<{ thing: Thing; block: Block }>;
   /** How much of it has come, if it was late; and the paint that says so. */
   late: { come: { value: number }; paint: THREE.Material } | null;
+  /** The boughs of what is green in it. */
+  greens: Clump[];
 }
 
 export interface Dress extends DressPart {
@@ -154,6 +157,7 @@ export async function makeDress({ land, base, light, obstacles, pace }: ValleyAs
   const seen = light ? { ...SEEN } : { ...more().dress };
   let shades = SHADES;
   const maker = new DressKit(kit, await inPieces(sheetsOf(kit, light), pace), seen);
+  greens.rimAt(seen.from, seen.to);
   if (pace.due) await pace.rest();
   const object = new THREE.Group();
   object.name = 'Dress';
@@ -354,7 +358,8 @@ export async function makeDress({ land, base, light, obstacles, pace }: ValleyAs
     const load: Load = { things, screens: cell.screens, x, z, reach: Math.max(0, ...[...things, ...cell.screens].map((each) => Math.hypot(each.x - x, each.z - z))) };
     breaking?.take(load);
     for (const ring of rings) obstacles.post(ring);
-    const standing: Standing = { solid: mesh, ink, joined, box, rooms, fresh: true, load, from, rings: [...rings], pools, tall: things.flatMap((thing) => scaffoldIn(thing, things) ?? []), late: null };
+    const standing: Standing = { solid: mesh, ink, joined, box, rooms, fresh: true, load, from, rings: [...rings], pools, tall: things.flatMap((thing) => scaffoldIn(thing, things) ?? []), late: null, greens: maker.greens };
+    greens.plant(standing.greens, () => !cell.hidden && !standing.late, true);
     cell.up = standing;
     up.add(cell);
     poolsStale = true;
@@ -376,6 +381,7 @@ export async function makeDress({ land, base, light, obstacles, pace }: ValleyAs
     if (ink) object.remove(ink);
     joined.solid.dispose();
     joined.ink?.dispose();
+    greens.clear(cell.up!.greens);
     breaking?.drop(load);
     obstacles.clearPosts(rings);
     if (late) lates.push(late);
@@ -485,6 +491,7 @@ export async function makeDress({ land, base, light, obstacles, pace }: ValleyAs
         const { dress, shade } = more();
         Object.assign(seen, dress);
         maker.rimAt(seen.from, seen.to);
+        greens.rimAt(seen.from, seen.to);
         shades = shade.ahead + shade.reach + CORNERS;
       }
       const began = performance.now();
