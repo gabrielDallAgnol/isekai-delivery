@@ -1,4 +1,5 @@
 import { replaceAll, setAside, allKept, type Kept } from '../safe';
+import { wantsTouch } from '../input';
 import { yen } from './goods';
 import { codeOf, holds, readCode, when } from './saveCode';
 import type { Card, Paper } from './settings';
@@ -39,14 +40,15 @@ export async function copyCode({ el, say }: Card): Promise<void> {
 
 const thisPhone = (): string => {
   const [has, here] = [holds(found!.kept), holds(allKept())];
-  const row = (title: string, read: (h: typeof has) => string | number) => `<tr><td>${title}</td><td>${read(has)}</td><td>${read(here)}</td></tr>`;
-  return `<table class="held"><tr><th></th><th>${found!.back ? 'Before' : 'In the code'}</th><th>Here now</th></tr>${row('Money', (h) => yen(h.money))}${row('Loads brought home', (h) => h.loads)}${row('Different deliveries', (h) => h.jobs)}${row('Parts for the car', (h) => h.parts)}${row('Things for the garage', (h) => h.things)}${row('Places found', (h) => h.found)}</table>`;
+  // (What there is none of on either side is left out: on a phone held sideways the paper is low.)
+  const row = (title: string, read: (h: typeof has) => string | number) => (!read(has) && !read(here) ? '' : `<tr><td>${title}</td><td>${read(has)}</td><td>${read(here)}</td></tr>`);
+  return `<table class="held"><tr><th></th><th>${found!.back ? 'Before' : 'In the code'}</th><th>Here now</th></tr>${row('Money', (h) => yen(h.money))}${row('Loads brought home', (h) => h.loads)}${row('Different deliveries', (h) => h.jobs)}${row('Parts for the car', (h) => h.parts)}${row('Things for the garage', (h) => h.things)}${row('Places found', (h) => h.found)}${row('Marks on the timed roads', (h) => h.marks)}</table>`;
 };
 
 export const savePaper: Paper = {
   title: () => (found ? (found.back ? 'The one from before' : 'In this code') : 'Save code'),
   html() {
-    if (found) return `<p class="set-says">${found.back ? 'As it was' : 'Made'} ${when(found.kept.at)}.</p>${thisPhone()}<p class="set-says" style="margin-top:10px">What is here now is set aside. You can change back on this page.</p>`;
+    if (found) return `<p class="set-says">${found.back ? 'As it was' : 'Made'} ${when(found.kept.at)}. What is here now is set aside, and you can change back.</p>${thisPhone()}`;
     const before = setAside();
     return `<h3>Take it with you</h3><p class="set-says">This text is all that you have done and own. Send it to yourself.</p>
       <textarea id="g-code" readonly aria-label="Your save code">${(code ||= codeOf())}</textarea>
@@ -85,7 +87,7 @@ export const savePaper: Paper = {
         return look(text);
       } catch {
         given?.focus();
-        return say('Hold a finger on the box, and paste');
+        return say(wantsTouch() ? 'Hold a finger on the box, and paste' : 'Paste it into the box yourself');
       }
     }
     if (what === 'before') {

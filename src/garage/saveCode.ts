@@ -82,6 +82,7 @@ export interface Holds {
   parts: number;
   things: number;
   found: number;
+  marks: number;
 }
 /** What a save comes to, in the few numbers a player knows his by. */
 export function holds({ kept }: Kept): Holds {
@@ -89,6 +90,9 @@ export function holds({ kept }: Kept): Holds {
   const save = readSave(read(KEY) ?? {});
   const bests = (read('isekai-valley-jobs') ?? {}) as Record<string, unknown>;
   const found = read('isekai-valley-found');
+  // (Three for the time and three for the slide on each of the valley's timed roads: valley/coursesKept.ts.)
+  const roads = Object.values((read('isekai-valley-roads') ?? {}) as Record<string, { got?: Record<string, unknown> } | null>);
+  const marks = roads.flatMap((road) => [road?.got?.clock, road?.got?.slide]).reduce((sum: number, n) => sum + (Number.isInteger(n) ? Math.min(3, Math.max(0, n as number)) : 0), 0);
   return {
     money: save.money + (save.owed?.pay ?? 0),
     loads: save.trips,
@@ -96,6 +100,7 @@ export function holds({ kept }: Kept): Holds {
     parts: Object.values(save.cars).reduce((sum, car) => sum + Object.values(car?.bought ?? {}).reduce((a, b) => a + (b ?? 0), 0), 0),
     things: save.decor.length,
     found: Array.isArray(found) ? found.length : 0,
+    marks,
   };
 }
 /** When it was, as one says it: on this phone's clock. */
