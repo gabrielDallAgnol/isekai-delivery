@@ -16,11 +16,24 @@ export type Slot = 'room' | SheetName;
 export const SLOTS: Slot[] = ['room', 'wheels', 'wheels_2', 'parts', 'nitro', 'icons', 'frames', 'apps', ...DECOR_SHEETS];
 export type IconName = (typeof ICONS)[number];
 
+/**
+ * The room's picture, for whoever takes something from it. It is nine million dots, 36 MB, and the page keeps them once at
+ * most: as a canvas (the owner's own file, or the stand-in), or only until they are with the graphics chip (`chip`, upside
+ * down as the chip wants it), and from then on not at all.
+ */
+export interface RoomPicture {
+  readonly width: number;
+  readonly height: number;
+  readonly canvas: HTMLCanvasElement | null;
+  readonly chip: ImageBitmap | null;
+  /** All of it, drawn so large at that place. Not after `chip` has been closed. */
+  onto(g: CanvasRenderingContext2D, x: number, y: number, wide: number, high: number): void;
+  /** The same as `chip` once more: for a graphics chip that has lost it. */
+  again(): Promise<ImageBitmap>;
+}
 export interface Art {
   /** The room as painted, or null: then the stand-in is drawn. */
-  room: HTMLCanvasElement | null;
-  /** The same for the graphics chip, if it could be had. */
-  roomForChip: ImageBitmap | null;
+  room: RoomPicture | null;
   wheels: Map<string, HTMLCanvasElement>;
   parts: Map<KindName, HTMLCanvasElement>;
   /** Every decoration that there is a picture of. */
@@ -94,26 +107,55 @@ async function cutBefore({ file, says, pieces }: CutBefore, at: string, priority
   const all = await readyPicture(file, at, priority);
   const cut = pieces.map(([name, x, y, wide, high]): [string, HTMLCanvasElement] => {
     const out = blank(wide, high);
-    out.getContext('2d')!.drawImage(all, x, y, wide, high, 0, 0, wide, high);
+    // (Many are read back when they are put into the picture: dressing.ts.)
+    out.getContext('2d', { willReadFrequently: true })!.drawImage(all, x, y, wide, high, 0, 0, wide, high);
     return [name, out];
   });
   all.close();
   return { says, pieces: cut };
 }
+/** A room that lies on a canvas. */
+export const roomOn = (canvas: HTMLCanvasElement): RoomPicture => ({
+  width: canvas.width,
+  height: canvas.height,
+  canvas,
+  chip: null,
+  onto: (g, x, y, wide, high) => g.drawImage(canvas, x, y, wide, high),
+  again: () => createImageBitmap(canvas, FOR_CHIP),
+});
+const FOR_CHIP: ImageBitmapOptions = { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
 /**
- * The room as painted. And once more as the graphics chip wants it, upside down and with nothing left to be worked out: nine
- * million dots taken from a canvas held up the page's first picture by a fifth of a second and more.
+ * The room as painted: as the graphics chip wants it, upside down and with nothing left to be worked out, and laid on no
+ * canvas at all. (From a canvas it held up the page's first picture by a fifth of a second and more, and the canvas itself
+ * was 36 MB for as long as the page was open.) `canvas`: it is wanted as one all the same.
  */
-async function roomPainted(at: string): Promise<{ room: HTMLCanvasElement | null; chip: ImageBitmap | null }> {
-  if (READY)
+async function roomPainted(at: string, canvas: boolean): Promise<RoomPicture | null> {
+  if (READY && !canvas)
     try {
       const file = await readyFile(READY.room, at);
-      const chip = createImageBitmap(file, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }).catch(() => null);
-      return { room: onCanvas(await createImageBitmap(file)), chip: await chip };
+      const again = () => createImageBitmap(file, FOR_CHIP);
+      const chip = await again();
+      const { width, height } = chip;
+      const shape = PICTURE.width / PICTURE.height;
+      // (An image model gives the shape it has nearest to the guide's. As the chip lays it out over the guide's own shape,
+      // that is undone by itself: the picture need only say that it has it. One that is quite another goes on a canvas.)
+      if (Math.abs(width / height / shape - 1) <= 0.02)
+        return {
+          width: Math.round(height * shape), height, canvas: null, chip, again,
+          onto(g, x, y, wide, high) {
+            g.save();
+            g.translate(x, y + high);
+            g.scale(1, -1);
+            g.drawImage(chip, 0, 0, wide, high);
+            g.restore();
+          },
+        };
+      chip.close();
     } catch (error) {
       console.warn(error);
     }
-  return { room: await find('room', at), chip: null };
+  const found = await find('room', at);
+  return found && roomOn(found);
 }
 
 /** The same as a helper sends it (valley/helper.ts): cutting takes a phone some seconds in all, and is done beside the page. */
@@ -125,9 +167,10 @@ export interface CutSent {
 /**
  * Everything ready to use. `given` are pictures dropped on the page, which go before those in the folder. `wanted` are the
  * things that are seen as soon as the garage is (the rim he drives on, whatever hangs on his walls): only the sheets that
- * have one of them are waited for, and the shop's others come while he looks round (`rest`).
+ * have one of them are waited for, and the shop's others come while he looks round (`rest`). `framed` is told of the page's
+ * own plates as soon as they are there, which is long before the room is; `canvas`: the room is wanted as a canvas.
  */
-export async function loadArt(given: Partial<Record<Slot, HTMLCanvasElement>> = {}, wanted: ReadonlySet<string> | null = null): Promise<Art> {
+export async function loadArt(given: Partial<Record<Slot, HTMLCanvasElement>> = {}, wanted: ReadonlySet<string> | null = null, { framed, canvas = false }: { framed?(frames: Art['frames']): void; canvas?: boolean } = {}): Promise<Art> {
   const at = import.meta.env.BASE_URL;
   const says = {} as Art['says'];
   const cut = async <T extends string>(slot: SheetName, priority?: RequestPriority): Promise<Array<[T, HTMLCanvasElement]>> => {
@@ -157,22 +200,27 @@ export async function loadArt(given: Partial<Record<Slot, HTMLCanvasElement>> = 
         if (into === decor) known.add(name as DecorName);
       }
     });
-  const [{ room: painted, chip }, parts, nitro, icons, frames, apps] = await Promise.all([given.room ? { room: given.room, chip: null } : roomPainted(at), cut<KindName>('parts'), cut('nitro'), cut<IconName>('icons'), cut('frames'), cut('apps'), ...first.map((one) => bring(one))]);
-  // An image model gives the shape it has nearest to the guide's, and squeezes the picture a little to fit: that is undone.
+  const plates = cut('frames').then((pieces) => {
+    const frames = new Map(pieces);
+    framed?.(frames);
+    return frames;
+  });
+  const [painted, parts, nitro, icons, frames, apps] = await Promise.all([given.room ? roomOn(given.room) : roomPainted(at, canvas), cut<KindName>('parts'), cut('nitro'), cut<IconName>('icons'), plates, cut('apps'), ...first.map((one) => bring(one))]);
+  // An image model gives the shape it has nearest to the guide's, and squeezes the picture a little to fit: that is undone here, too.
   const shape = PICTURE.width / PICTURE.height;
   const wide = painted ? painted.width / painted.height / shape : 1;
   let room = painted;
-  if (painted && Math.abs(wide - 1) <= 0.02 && wide !== 1) {
-    room = blank(painted.height * shape, painted.height);
-    room.getContext('2d')!.drawImage(painted, 0, 0, room.width, room.height);
+  if (painted?.canvas && Math.abs(wide - 1) <= 0.02 && wide !== 1) {
+    const right = blank(painted.height * shape, painted.height);
+    painted.onto(right.getContext('2d')!, 0, 0, right.width, right.height);
+    room = roomOn(right);
   }
   says.room = !room ? 'stand-in' : Math.abs(wide - 1) > 0.02 ? 'drawn, but not 4 to 3: the car will not sit right in it' : 'drawn';
   return {
     room,
-    roomForChip: room === painted ? chip : null,
     wheels,
     icons: new Map(icons),
-    frames: new Map(frames),
+    frames,
     apps: new Map(apps),
     parts: new Map(parts).set('nitro', nitro[0]?.[1] ?? small(bottle())),
     decor,
@@ -184,7 +232,7 @@ export async function loadArt(given: Partial<Record<Slot, HTMLCanvasElement>> = 
 /** A picture a helper sent, as a canvas like any other. */
 function unpacked(piece: ImageBitmap): HTMLCanvasElement {
   const out = blank(piece.width, piece.height);
-  out.getContext('2d')!.drawImage(piece, 0, 0);
+  out.getContext('2d', { willReadFrequently: true })!.drawImage(piece, 0, 0);
   piece.close();
   return out;
 }

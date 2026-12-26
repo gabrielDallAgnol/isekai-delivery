@@ -360,7 +360,12 @@ export async function openValley(asks: ValleyWants) {
   await say('the paint');
   // (Of the car only what is seen of it on the road: the rest of it stays in the garage.)
   pace.who = 'the car for the road';
-  if (car.road) await inPieces(car.road.make(), pace);
+  if (car.road) {
+    await car.road.ahead();
+    pace.fresh();
+    if (pace.limited) await pace.rest();
+    await inPieces(car.road.make(), pace);
+  }
   await makeReady({ renderer, scene, camera: chase.camera, car: car.road?.show() ?? car.group, pace, other: asks.door, evening: (on, then) => {
     // (The air is one for the whole page, so it is put back before the garage is drawn.)
     hours.set(on);

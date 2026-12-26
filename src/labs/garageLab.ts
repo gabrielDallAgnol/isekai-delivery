@@ -6,11 +6,12 @@ import { chosenHandling, chosenSpins, setHandling, type Handling } from '../car/
 import { LabDrive, STOCK } from '../car/labDrive';
 import { dress } from '../car/looks';
 import { OPENS, type Opens } from '../car/panels';
-import type { Steps } from '../steps';
-import { cutSheet, loadArt } from '../garage/art';
+import { aMoment, type Steps } from '../steps';
+import { PaintedScene } from './house/paintedScene';
+import { cutSheet, loadArt, roomOn } from '../garage/art';
 import { findPrice, isApp, isWall, newFinds, WALLS } from '../garage/computer';
 import { GAMES, type GameName } from '../garage/games';
-import { computerFrom } from '../garage/skin';
+import { computerFrom, layOutSkin } from '../garage/skin';
 import { BARE as carBare, LEVEL, LOOK_NAMES, LOOKS, STANCE, STANDS, type LookName, type StanceName, type Wears } from '../car/wardrobe';
 import { ERRANDS, errandJob, type Errand } from '../garage/errands';
 import { faceOf } from '../garage/faces';
@@ -72,14 +73,28 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
   let save: Save = asks.has('fresh') ? fresh() : readSave();
   // (What hangs on the walls, what is still to be given to him, and the rims he drives on are waited for. The shop's other pictures are not.)
   const seenAtOnce = new Set<string>([...Object.values(save.hung), ...(save.owed?.gifts ?? []), save.cars[save.car]!.wears.wheel]);
-  const arriving = Promise.all([loadArt({}, seenAtOnce), loadCar(import.meta.env.BASE_URL, asks.get('car'))]);
+  const pictures = loadArt({}, seenAtOnce, { framed: layOutSkin, canvas: OLD_TOWN });
+  pictures.catch(() => {});
+  const coming = loadCar(import.meta.env.BASE_URL, asks.get('car'));
   if (!OLD_TOWN) askForValley();
-  const [art, car] = await arriving;
-  let shopThere = !art.rest;
+  // The garage's own pictures are some megabytes. Until they are here the page has nothing to wait for but them: so all
+  // that does not need one is done now, a piece at a time, and the graphics chip has the shaders to make meanwhile.
+  const car = await coming;
+  await aMoment();
   const looks = dress(car, save.car, true);
+  await aMoment();
   const load = new Load(looks);
-  const room = art.room ?? garageView(renderer, false, !light);
-  const home = new Home(art, room, car, looks, light ? 1024 : 2048);
+  // (He will drive it: what takes longest about the car for the road is begun now, beside the page.)
+  void car.road?.ahead();
+  await aMoment();
+  const painted = new PaintedScene(light ? 1024 : 2048, true);
+  painted.scene.add(car.group);
+  renderer.compile(painted.scene, painted.camera);
+  const art = await pictures;
+  let shopThere = !art.rest;
+  const room = art.room ?? roomOn(garageView(renderer, false, !light));
+  const home = new Home(art, room, car, looks, painted, renderer);
+  await aMoment();
   const studio = new Studio(renderer);
   let road: Road | null = null;
 
@@ -262,7 +277,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     try {
       const { Road } = await import('../garage/road');
       road = await Road.build(car, looks, load, { light, easy: s.easy, people: asks.has('people') ? Number(asks.get('people')) : null, standIns: asks.has('standins'), errands: save.errands });
-      road.setWithin(room);
+      road.setWithin(room.canvas!);
       road.resize();
       ui.say('', false, 0.01);
     } catch (error) {
@@ -983,8 +998,9 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
   };
 
   wear();
-  home.painted.scene.add(car.group);
   grade.set(INDOORS, INDOORS, 0);
+  await aMoment();
+  for (const _ of home.furnishing(mine().fitted, save.hung, renderer)) await aMoment();
   frame(0);
   // (Money earned and not brought home before the page was shut is waiting on the bench.)
   if (save.owed) payday();
@@ -1005,10 +1021,17 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
   // all at once, as he drives out, it would be a third of a second in which nothing moves.
   let laid: Steps<void> | null = null;
   let look = 0;
+  /** What takes longest of it is worked out beside the page first. */
+  let ahead: 'not asked' | 'coming' | 'there' = 'not asked';
   const lay = (now: number) => {
     if (!car.road || !way!.ready || OPENS.some((name) => looks.panels?.want[name])) return;
     if (!laid) {
-      if (now < look) return;
+      if (now < look || ahead === 'coming') return;
+      if (ahead === 'not asked') {
+        ahead = 'coming';
+        return void car.road.ahead().finally(() => (ahead = 'there'));
+      }
+      ahead = 'not asked';
       laid = car.road.make();
     }
     const until = performance.now() + (mode === 'leaving' ? 6 : 2.5);

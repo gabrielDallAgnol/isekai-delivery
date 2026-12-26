@@ -3,6 +3,7 @@ import type { Steps } from '../../steps';
 import { addInk, inkMaterial, toonMaterial } from '../../look/toon';
 import { lineMaterial, TOUGE_LINE, tougeMade } from '../touge';
 import { bodyOf, fixed, lampAt, OWN, PIECES, popUp, RISE, roomFor, type Piece, type Pieces, type Slot } from './coupe';
+import type { Beside } from '../thinBeside';
 import { CHOICES } from './kits';
 import { Sheet, type Lighter } from './sheet';
 
@@ -33,6 +34,10 @@ export interface Made {
   piece(name: Piece, then: (geometry: THREE.BufferGeometry, edges: THREE.BufferGeometry) => void): THREE.Mesh;
   /** Work out what `lighter` will be asked for, a little at a time. Nothing to do if that has been done. */
   lighten(): Steps<void>;
+  /** The same, beside the page (thinBeside.ts): for whoever knows early that the car will be driven. */
+  lightenBeside(beside: Beside): Promise<void>;
+  /** Is this shape the car's own, so that `lighter` has an answer for it? */
+  isOwn(shape: THREE.BufferGeometry): boolean;
   /** The faces of the whole car or of a piece of it as it is driven, over the corners of that shape; or nothing, if it is not the car's own (sheet.ts). */
   lighter(shape: THREE.BufferGeometry): Lighter | undefined;
 }
@@ -161,6 +166,10 @@ export function makeCoupe(): Made {
           yield* each[piece].lighten();
         }
     },
+    async lightenBeside(beside) {
+      await Promise.all(worn.flatMap((each) => PIECES.map((piece) => each[piece].lightenBeside(beside))));
+    },
+    isOwn: (shape) => shown.some(({ mesh, line }) => mesh.geometry === shape || line.geometry === shape),
     lighter(shape) {
       const which = shown.find(({ mesh, line }) => mesh.geometry === shape || line.geometry === shape);
       if (!which) return undefined;
