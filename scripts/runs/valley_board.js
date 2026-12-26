@@ -260,7 +260,7 @@ for (const { key, about } of ALL.filter((each) => LEGS[each.key])) {
   if (kind === 'level') check(leg[3] >= 0.9, `${key}: whoever minds it has ${leg[3]} of it left`);
   if (kind === 'slides') check(a >= 3, `${key}: there are only ${a} slides in it`);
   if (kind === 'wreck') check(a >= 25 && c >= 5, `${key}: there is only ${a} to be brought down`);
-  if (job.kind !== 'trouble') check(leg[1] > 450 && (job.bell ?? job.marks[2]) < 300, `${key}: ${leg[1]} m, ${job.bell ?? job.marks[2]} s`);
+  if (job.kind !== 'trouble') check(leg[1] > 450 && (job.bell ?? job.marks[2]) < (about.rare ? 420 : 300), `${key}: ${leg[1]} m, ${job.bell ?? job.marks[2]} s`);
 }
 lines.push(`by the minute, out of the gate and home again: the eleven ¥${Math.round(low)} to ¥${Math.round(high)}, the day's ¥${Math.round(Math.min(...rates))} to ¥${Math.round(Math.max(...rates))} (a rare one a third more)`);
 
@@ -325,6 +325,8 @@ const some = (n) => Object.fromEntries(VALLEY_JOBS.slice(0, n).map(({ name }) =>
 const paper = () => document.querySelector('#vj-cards').textContent.replace(/\s+/g, ' ');
 /** Taken, set out, put down in the ring (at the first door before it, if there is one), and its paper read. */
 const bring = (name) => {
+  // (Where the last one was handed in another may lie, and then the list is open already.)
+  jobs.show(false);
   jobs.begin(name);
   frames(3);
   const { from, to, first } = jobs.state().places[name];
@@ -391,6 +393,7 @@ check(/paid before/.test(bring(again).text) && bests()[again].paid >= paid && no
 // Midnight on the road: what is on the roof is still yesterday's, and the list has the new day's five.
 keep(some(11));
 const late = five.find((name) => name !== slid);
+jobs.show(false);
 jobs.begin(late);
 frames(5);
 ahead += 864e5;
@@ -470,12 +473,16 @@ if (N) {
   for (const { name, about } of those) {
     const kind = about.sort === 'doors' ? about.by : about.sort;
     const job = valleyJob(name);
-    for (const [by, least] of kind === 'clock' ? [['quick', 0], ['steady', 1], ['careful', 2]] : [[DRIVERS[kind][0], kind === 'wreck' ? 1 : 0]]) {
+    let best = 3;
+    for (const [by, least] of kind === 'clock' ? [['quick', 0], ['steady', 1], ['careful', 2]] : kind === 'slides' || kind === 'wreck' ? DRIVERS[kind].map((by) => [by, 3]) : [[DRIVERS[kind][0], 0]]) {
       const run = deliver(name, by);
       const mark = !run.done ? 3 : job.kind === 'clock' ? [0, 1, 2].find((k) => run.seconds <= job.marks[k]) ?? 3 : job.kind === 'careful' ? (run.whole >= job.marks[0] && run.seconds <= job.bell ? 0 : [1, 2].find((k) => run.whole >= job.marks[k]) ?? 3) : [0, 1, 2].find((k) => (job.kind === 'sideways' ? run.slides : run.down) >= job.marks[k]) ?? 3;
       lines.push(`${name}, ${by}: ${run.done ? '' : `NOT FINISHED ${run.why}, `}${run.seconds} s, ${Math.round(run.whole * 100)}%, ${run.slides} slides, ${run.down} down; ${3 - mark} of 3 marks (${job.marks.join(' / ')}${job.bell ? `, bell ${job.bell}` : ''})`);
       check(mark <= least, `${name}: ${by} should have ${3 - least} of its marks`);
+      if (mark < best) best = mark;
     }
+    // (Sideways and with trouble the ways of doing it differ, and one of them has to come to all three.)
+    check(best === 0, `${name}: nobody has all three of its marks`);
   }
 }
 globalThis.Date = RealDate;

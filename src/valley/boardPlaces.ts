@@ -71,7 +71,6 @@ export const PLACES = {
   fishhall: at('harbour', HARBOUR, 'the fish hall', 554, -616, 'the fish hall', 'They shout at the fish hall. It is not about you.'),
   quaystore: at('harbour', HARBOUR, 'the store on Quay Street', 939, -1146, 'Quay Street', 'The store on Quay Street has room for it. It has had a lot of room lately.'),
   fanisland: at('harbour', HARBOUR, 'the house on Fan Island', 1184, -1060, 'Fan Island', 'From Fan Island one can see the whole bridge, and who is late on it.'),
-  sails: at('harbour', HARBOUR, 'the sailmaker', 700, -858, 'the sailmaker', 'The sailmaker has a gap between two sails and a nap.'),
   anchors: at('harbour', HARBOUR, 'the anchor smith', 650, -945, 'the anchor smith', 'The anchor smith will take it from you with one hand. Let go in time.'),
   sake: at('harbour', HARBOUR, 'the sake brewer', 505, -960, 'the sake brewer', 'The sake brewer will offer you a cup. You are driving.'),
   barrels: at('harbour', HARBOUR, 'the barrel maker', 600, -1010, 'the barrel maker', 'The barrel maker will ask why it did not come in a barrel.'),

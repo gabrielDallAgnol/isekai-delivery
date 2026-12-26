@@ -55,8 +55,8 @@ function asked(sort: Sort, by: 'whole' | 'clock' | undefined, leg: number[]): { 
   // (Whoever minds the load: his time. What was left of it is there to be looked at, and is asked for by the run.)
   if (kind === 'whole') return { marks: [0.94, 0.8, 0.5], seconds: a, bell: Math.ceil(a * BELL) };
   if (kind === 'level') return { marks: [0.9, 0.75, 0.5], seconds: a, bell: Math.ceil(a * BELL) };
-  // (Slides, never more than five for the best mark; and the seconds, without what he needed to come off a wall.)
-  const best = Math.min(5, a);
+  // (Slides: never more than five for the best mark, nor closer together than one in 230 m, for whoever likes to go round a corner in between. And the seconds, without what he needed to come off a wall.)
+  const best = Math.min(5, a, Math.max(3, Math.floor(leg[1] / 230)));
   if (kind === 'slides') return { marks: [best, Math.ceil(best / 2), 1], seconds: Math.min(b, leg[1] / 15 + 6) };
   // (What the greediest of three brings down who all look for it, and the seconds he had. It is luck, too, what a cart takes with it: so the best mark is two thirds of that, and never more than a hundred.)
   const down = Math.min(100, a * 0.66);
@@ -85,9 +85,10 @@ function makeJob(name: BoardName): ValleyJob | undefined {
   const { marks, seconds, bell } = asked(sort, by, leg);
   const kind = KIND[sort === 'doors' ? by! : sort];
   const worth = nearest((((TRIPS[way.split('>')[0]]?.[0] ?? 30) + (counts ? about.bell! * 0.85 : seconds) + (TRIPS[way.split('>').at(-1)!]?.[1] ?? 30) + AT_A_DOOR * stops.length) / 60) * A_MINUTE * (rare ? RARE : 1), 1000);
-  const most = kind === 'sideways' ? marks[0] + 2 : undefined;
+  // (Sideways, what it is worth is had with the slides of the best mark; one more is paid for besides.)
+  const most = kind === 'sideways' ? marks[0] + 1 : undefined;
   const arriving = worth >= 30000 ? 5000 : 4000;
-  const slide = most ? nearest((worth - arriving) / most, 500) : 0;
+  const slide = most ? nearest((worth - arriving) / marks[0], 500) : 0;
   const middle = stops.length > 2 ? stops[1]! : null;
   const turn = (leg[0] * Math.PI) / 180;
   return {
