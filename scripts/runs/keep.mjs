@@ -287,6 +287,19 @@ if (wants('offline')) {
   const has = await inStore(page);
   says(`${has.length} files are kept`);
   is(has.length > 60, 'too few files are kept');
+  // Whether a phone's browser would offer it for the home screen; and the full screen, from the switch in the settings.
+  const looks = await context.newCDPSession(page);
+  const { errors, data } = await looks.send('Page.getAppManifest');
+  is(!errors.length && data, `the manifest: ${JSON.stringify(errors)}`);
+  const { installabilityErrors } = await looks.send('Page.getInstallabilityErrors');
+  // (The window of a run is one that keeps nothing, and that alone is in its way.)
+  const others = installabilityErrors.map(({ errorId }) => errorId).filter((id) => id !== 'in-incognito');
+  is(!others.length, `it could not be put on the home screen: ${others}`);
+  await page.evaluate(() => (__LAB__.manual = true, __LAB__.act('open', 'settings')));
+  await page.locator('[data-with="row:full"]').click();
+  await page.waitForFunction(() => document.fullscreenElement && document.querySelector('[data-with="row:full"]')?.getAttribute('aria-checked') === 'true', null, { timeout: 5000 }).catch(() => is(false, 'the full screen does not come from its switch'));
+  await page.locator('[data-with="row:full"]').click();
+  await page.waitForFunction(() => !document.fullscreenElement && document.querySelector('[data-with="row:full"]')?.getAttribute('aria-checked') === 'false', null, { timeout: 5000 }).catch(() => is(false, 'the full screen does not go from its switch'));
   // (What the browser itself has kept for ten minutes must not be what helps: it is thrown away.)
   const line = await context.newCDPSession(page);
   await line.send('Network.clearBrowserCache');
