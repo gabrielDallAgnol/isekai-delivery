@@ -78,11 +78,15 @@ export interface PaddyWater {
 export interface PaddyBank {
   /** From place to place along it, the lower ground on its right. */
   line: Array<readonly [x: number, z: number]>;
-  /** The height of its crown, and of the water that it holds. */
-  crown: number;
+  /** The height of its crown, a little over the water that it holds: at each place of the line. */
+  crowns: number[];
   /** The outermost, which stops a car; the others are only seen. */
   outer: boolean;
+  /** Where one that is not the outermost runs out into that: which way the outermost goes there, at its first place and at its last. */
+  ends?: [Along | null, Along | null];
 }
+/** A direction over the ground, one metre long. */
+export type Along = readonly [dx: number, dz: number];
 export interface Paddies {
   water: PaddyWater[];
   banks: PaddyBank[];
@@ -95,6 +99,9 @@ const bandAt = (h: number) => Math.floor((h - FROM) / LIFT);
 /** The water lies a little over the ground at its upper edge, and a bank's crown so much over the water. */
 export const OVER = 0.05;
 const surface = (band: number) => levelOf(band + 1) + OVER;
+/** A bank's crown over its water, and over how many metres the outermost goes down from one level to the next. */
+const CROWN = 0.13;
+const SLOPE = 2;
 
 const dice = (a: number, b: number, k: number): number => {
   let h = (Math.imul(a, 374761393) ^ Math.imul(b, 668265263) ^ Math.imul(k + 7, 1442695041)) | 0;
@@ -152,13 +159,14 @@ export function* paddiesIn(land: ValleyLand, x0: number, z0: number): Generator<
   const out: Paddies = { water: [], banks: [], ridges: [] };
   if (!spots.some((spot) => spot.m > 0)) return out;
   /** Pieces of bank before they are joined: by the band whose water they hold, and whether they are the outermost. */
-  const pieces = new Map<string, Array<[Spot, Spot]>>();
+  const pieces = new Map<string, Array<[Spot, Spot, number]>>();
   const piece = (band: number, outer: boolean, a: Spot, b: Spot, lowX: number, lowZ: number) => {
     if (Math.hypot(a.x - b.x, a.z - b.z) < 1e-3) return;
-    const key = `${band} ${outer ? 1 : 0}`;
+    // (The outermost is one from end to end, whatever level it holds: it goes down with the hill and has no gaps.)
+    const key = outer ? 'outer' : `${band}`;
     // (The lower ground on the right of whoever goes from the first to the second.)
     const right = (b.x - a.x) * lowZ - (b.z - a.z) * lowX > 0;
-    (pieces.get(key) ?? pieces.set(key, []).get(key)!).push(right ? [a, b] : [b, a]);
+    (pieces.get(key) ?? pieces.set(key, []).get(key)!).push(right ? [a, b, band] : [b, a, band]);
   };
   /** The cells that lie wholly in one level of water: which field each is of, or NONE. */
   const whole = new Int32Array(n * n).fill(NONE);
@@ -230,9 +238,17 @@ export function* paddiesIn(land: ValleyLand, x0: number, z0: number): Generator<
     }
   yield;
   // The pieces of bank, joined end to end.
+  const name = (s: Spot) => `${Math.round(s.x * 50)} ${Math.round(s.z * 50)}`;
+  /** Which way the outermost bank goes on from each of its places. */
+  const ways = new Map<string, Along>();
+  for (const [a, b] of pieces.get('outer') ?? []) {
+    const long = Math.hypot(b.x - a.x, b.z - a.z);
+    const way: Along = [(b.x - a.x) / long, (b.z - a.z) / long];
+    ways.set(name(a), way);
+    if (!ways.has(name(b))) ways.set(name(b), way);
+  }
   for (const [key, those] of pieces) {
-    const [band, outer] = key.split(' ').map(Number);
-    const name = (s: Spot) => `${Math.round(s.x * 50)} ${Math.round(s.z * 50)}`;
+    const outer = key === 'outer';
     const from = new Map<string, number>();
     const into = new Set<string>();
     those.forEach(([a, b], k) => (from.set(name(a), k), into.add(name(b))));
@@ -242,8 +258,34 @@ export function* paddiesIn(land: ValleyLand, x0: number, z0: number): Generator<
       for (let k = 0; k < those.length; k++) {
         if (used[k] || (open && into.has(name(those[k][0])))) continue;
         const line: Array<readonly [number, number]> = [[those[k][0].x, those[k][0].z]];
-        for (let on: number | undefined = k; on !== undefined && !used[on]; on = from.get(name(those[on][1]))) (used[on] = 1), line.push([those[on][1].x, those[on][1].z]);
-        out.banks.push({ line, crown: surface(band) + 0.13, outer: outer === 1 });
+        const crowns: number[] = [];
+        let last = those[k][1];
+        for (let on: number | undefined = k; on !== undefined && !used[on]; on = from.get(name(last))) {
+          const [a, b, band] = those[on];
+          used[on] = 1;
+          last = b;
+          const crown = surface(band) + CROWN;
+          const was = crowns[crowns.length - 1];
+          if (was === undefined) crowns.push(crown);
+          else if (Math.abs(was - crown) > 0.01) {
+            // Where the level changes it goes down in a short slope, on the lower side of the place: what lies above is held to the very end.
+            const long = Math.hypot(b.x - a.x, b.z - a.z);
+            if (was > crown) {
+              const t = Math.min(0.5, SLOPE / long);
+              line.push([a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t]);
+              crowns.push(crown);
+            } else {
+              const [px, pz] = line[line.length - 2];
+              const t = Math.min(0.5, SLOPE / (Math.hypot(a.x - px, a.z - pz) || 1));
+              line.splice(line.length - 1, 0, [a.x + (px - a.x) * t, a.z + (pz - a.z) * t]);
+              crowns[crowns.length - 1] = was;
+              crowns.push(crown);
+            }
+          }
+          line.push([b.x, b.z]);
+          crowns.push(crown);
+        }
+        out.banks.push({ line, crowns, outer, ends: outer ? undefined : [ways.get(name(those[k][0])) ?? null, ways.get(name(last)) ?? null] });
       }
     yield;
   }

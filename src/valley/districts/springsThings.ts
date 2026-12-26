@@ -5,7 +5,7 @@ import { sandals, sawhorse, tubStack } from '../dressHousesKinds';
 import { WEIGHS, type Front } from '../dressHousesFront';
 import type { Stood } from '../dressStreetGround';
 import { put, type Reach } from '../dressStreetGroups';
-import { bar, block, dyed, heap, LINE, PALE, ROPE, round, sheet, slight, STRAW, TIMBER, turned, WOOD } from '../dressStreetShapes';
+import { bar, block, dyed, heap, lend, LINE, PALE, ROPE, round, sheet, slight, STRAW, TIMBER, turned, WOOD } from '../dressStreetShapes';
 import { lumber } from '../dressStreetThings';
 
 /**
@@ -185,17 +185,36 @@ export const sawyers: Stood[] = [
   { make: (b, at) => b.add(heap(0.8, 0.35, 8), PALE(b), at), x: 1.9, z: -0.6, weighs: 8, feet: [[0, 0, 0.5]], slight: true },
 ];
 
-/** Snow that has lain since the winter, in the shade of the slope: one long low mound and two small ones (about 150). A car goes through it. */
+/** A patch of snow as it melts: low, and thin in one place while it still reaches out in the next. One of three, 1 across and 1 high. */
+const melting = (own: number): THREE.BufferGeometry =>
+  lend(`melting ${own}`, () => {
+    const geo = new THREE.LatheGeometry([[1, -0.25], [0.8, 0.36], [0.55, 0.72], [0.28, 0.94], [0, 1]].map(([r, up]) => new THREE.Vector2(r, up)), 17);
+    const at = geo.getAttribute('position');
+    for (let i = 0; i < at.count; i++) {
+      const [x, z] = [at.getX(i), at.getZ(i)];
+      const a = Math.atan2(x, z);
+      const far = Math.hypot(x, z);
+      const reach = 1 + far * (0.17 * Math.sin(a * 3 + own * 2.1) + 0.13 * Math.sin(a * 5 - own * 1.3) + 0.08 * Math.sin(a * 2 + own));
+      at.setXYZ(i, x * reach, at.getY(i) * (1 + 0.16 * far * Math.sin(a * 4 + own * 3)), z * reach);
+    }
+    geo.computeVertexNormals();
+    return geo;
+  });
+/** The rim of old snow: what the wheels and the wind have thrown on it. */
+const GRIMY = (b: TownBuilder) => b.flat(0xa9a59d, 0.05);
+
+/** Snow that has lain since the winter, in the shade of the slope: a low patch and two small ones, grey where they melt into the grass (about 800). A car goes through it. */
 export const oldSnow = (size: number): Stood[] =>
-  ([[0, 0, 1.75, 0.8], [1.75, 0.3, 1.05, 0.46], [-1.6, 0.15, 1.2, 0.58]] as const).map(([x, z, r, high], i) => ({
+  ([[0, 0, 1.8, 0.3], [2, 0.35, 0.95, 0.17], [-1.75, 0.2, 1.15, 0.21]] as const).map(([x, z, r, high], i) => ({
     x: x * size,
     z: z * size,
-    turn: i * 0.4,
+    turn: i * 1.7 + size * 5,
     make: (b: TownBuilder, at: At) => {
-      const place = at.clone().multiply(new THREE.Matrix4().makeScale(r * size, high * size, r * size * 0.6));
-      b.add(turned([[1, -0.1], [0.93, 0.3], [0.7, 0.72], [0.36, 0.94], [0, 1]], 8), SNOW(b), place);
+      const place = (wide: number, tall: number) => at.clone().multiply(new THREE.Matrix4().makeScale(r * size * wide, high * size * tall, r * size * wide * 0.72));
+      b.add(melting(i), GRIMY(b), place(1.12, 0.62));
+      b.add(melting(i), SNOW(b), place(1, 1));
     },
-    weighs: 64,
+    weighs: 272,
     feet: [[0, 0, r * size * 0.5]],
     slight: true,
   }));

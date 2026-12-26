@@ -62,6 +62,15 @@ export function lookout(k: Kit, site: Lookout, land: ValleyLand): void {
     const flat = Math.abs(more[1] - l[1]) < 2.5 && offRoad(land, ...k.world(more[0], more[2])) > 5;
     if (flat) k.within(more[0], more[1], more[2], -s * QUARTER, () => (teaHouse(k, 3.4, 2.3, site.title === 'The Cloud Terrace' ? BARK : THATCH), parasol(k, 4.8, 1.8)));
     if (site.title === 'Pilgrims\' Ridge') k.within(-s * 10.5, k.floor(-s * 10.5, 5), 5, 0, () => k.shrineGate(1.9, 4.6, 0.22, 7));
+    // The pilgrims' way goes on down the hill from its gate, between two rows of old lanterns: they lead the eye over the empty hollow to the castle, and are lit at dusk.
+    if (site.title === 'Pilgrims\' Ridge')
+      for (let i = 0; i < 9; i++) {
+        const [on, bend] = [15 + i * 7.5, -s * 10.5 * (1 - i / 5) ** 2 * (i < 5 ? 1 : 0) + s * 0.16 * i * i];
+        for (const side of [1, -1]) {
+          const [x, z] = [bend + side * 2.4, on + side * 0.8];
+          if (offRoad(land, ...k.world(x, z)) > 3) k.stoneLantern(x, k.floor(x, z) - 0.15, z, 2.5 + 0.5 * chance(i, side));
+        }
+      }
   }
 }
 

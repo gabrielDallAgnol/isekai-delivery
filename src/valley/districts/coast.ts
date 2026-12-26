@@ -4,7 +4,7 @@ import { barrels, lamps, wood, WEIGHS, type QuarterStories, type Story, type Tol
 import { longCloths } from '../dressHousesKinds';
 import type { StreetGround } from '../dressStreetGround';
 import { bales, basketPile, cart, fish, mark, put, stack, trunks, type Reach } from '../dressStreetGroups';
-import { hang, layRow, reach, type Piece, type RowStreet } from '../dressStreetRows';
+import { hang, layRow, layWayside, reach, type Piece, type RowStreet } from '../dressStreetRows';
 import { fishRack, UNDYED } from '../dressStreetThings';
 import { eaveSquid, lampOnCane, netRack, oars, saltPile, SQUID_LINES, squidRack, tubs } from './coastThings';
 import type { District } from './district';
@@ -119,6 +119,11 @@ function layRiverRoad(ground: StreetGround): void {
   }
 }
 
+/** The south of the great ring before the dunes, twenty seconds of trees: straw, timber and, nearer to the sea, what the fishers bring. */
+function* layRing(ground: StreetGround): Steps<void> {
+  yield* layWayside(ground, { name: 'The valley ring', from: 3580, to: 4330, every: 125, pieces: [[stack(1.25, 2.9), 1.2], [trunks, 0.9], [bales([4, 3, 2]), 0.6], [netRack, 0.6], [basketPile([3, 2, 1]), 0.5], [squidRack, 0.6]] });
+}
+
 export const coast: District = {
   name: 'coast',
   title: 'The cove, the boat houses, the sea gate, the bay, the headland, the dunes, the far fields, the east highway',
@@ -129,5 +134,6 @@ export const coast: District = {
     layRiverRoad(ground);
     yield;
     yield* layCove(ground);
+    yield* layRing(ground);
   },
 };

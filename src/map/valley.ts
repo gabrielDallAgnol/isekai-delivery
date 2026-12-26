@@ -267,9 +267,9 @@ export const HIDES: Array<Spot & { name: HideName; title: string }> = [
 /** Places to stop and look: where one stands, and what is looked at. */
 export const VIEWS: Array<Spot & { title: string; to: Spot; says: string }> = [
   { title: 'Mirror Lake', x: -1960, z: -892, to: { x: -1945, z: -1600 }, says: 'The whole white mountain, and again upside down in the water.' },
-  { title: 'The Cloud Terrace', x: -1391, z: -1449, to: { x: 0, z: -1080 }, says: 'Above the mist: the city, the castle and the sea behind it.' },
+  { title: 'The Cloud Terrace', x: -1391, z: -1449, to: { x: 0, z: -1080 }, says: 'The city and the castle far below, no larger than toys.' },
   { title: 'The Moor Stone', x: -32, z: -2099, to: { x: 0, z: -1080 }, says: 'Nothing for a mile, and then every roof of Akeboshi at once.' },
-  { title: 'Pilgrims\' Ridge', x: -1570, z: 710, to: { x: 0, z: 0 }, says: 'Fields to the horizon, with the post town in the middle of them.' },
+  { title: 'Pilgrims\' Ridge', x: -1570, z: 710, to: { x: 0, z: 0 }, says: 'Lanterns down the hill for the pilgrims, and at the far side of the valley a white dot, which is the castle.' },
   { title: 'Maple Saddle', x: -142, z: 1425, to: { x: 0, z: -400 }, says: 'Straight up the valley, from the red gate to the castle.' },
   { title: 'Cape Lantern', x: 1488, z: 880, to: { x: 1568, z: 905 }, says: 'The two rocks, and the sun coming up between them.' },
 ];

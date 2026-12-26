@@ -235,6 +235,8 @@ function canalLamps(land: ValleyLand): Site[] {
 }
 
 /** Everything that stands somewhere, but the bridges and the tunnel of gates. */
+/** How high the mile mounds are, metres: the old trees on them are the woods' own (woodsPlan.ts). */
+export const MOUND = 3.2;
 export function landmarkSites(land: ValleyLand): Site[] {
   return [
     ...STANDING.map(([name, x, z, turn, halfW, halfD, moved]): Site => ({ name, x, y: land.height(x, z), z, turn: deg(turn), halfW, halfD, moved })),

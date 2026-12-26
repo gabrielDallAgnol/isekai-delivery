@@ -128,9 +128,13 @@ function* reaches(ground: StreetGround, name: string, all: Array<[x: number, z: 
   }
 }
 
+const FETCHED: Piece[] = [[trunks, 0.9], [strawLoad, 0.9], [sacks([4, 3, 2]), 0.5], [stack(1.2, 2.9), 1.1], [bundle(3.6), 0.6]];
+
 function* layLongRoads(ground: StreetGround): Steps<void> {
   // The south of the great ring, forty-eight seconds through the woods: what the woodcutters and the charcoal burners bring to the road.
   yield* reaches(ground, 'The valley ring', [[-841, 1172, 1, FELLED], [-612, 1282, -1, BURNT], [-105, 1266, 1, STRAW], [110, 1270, -1, FELLED], [270, 1303, 1, BURNT]]);
+  // Before that, from the last bridge to the cedars, and after it: the same people's loads at the edge, ready to be fetched.
+  yield* layWayside(ground, { name: 'The valley ring', from: 1500, to: 2230, every: 125, pieces: FETCHED });
   // Between the fields south of the city: the rice hangs at the road, where the wind goes.
   yield* reaches(ground, 'The west fields road', [[-440, 260, -1, REAPED_LOW], [-440, 440, 1, REAPED], [-440, 530, -1, REAPED_LOW]]);
   yield* reaches(ground, 'The river road', [[-490, -345, 1, CUT], [-580, -345, -1, RAFTED]]);

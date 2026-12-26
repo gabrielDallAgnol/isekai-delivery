@@ -23,7 +23,7 @@ const INDIGO = paint(0x34508f);
 const SALT = paint(0xf3f1ea);
 const DRIFT = paint(0x9a8c78, 251 / 255);
 const DRIFT_DARK = paint(0x6f6355, 251 / 255);
-const NET = paint(0x5b5a4c);
+const NET = paint(0x8d8467);
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
@@ -69,24 +69,24 @@ export function seaGate(k: Kit, far: boolean, site: Site): void {
 const STAKES = 40;
 const LIGHTS = 48;
 
-/** A net on poles, `long` metres of it along x: a few cords each way, for seeing the sea through. */
-function hungNet(k: Kit, a: Point, b: Point, drop: number, sag: number, cols = 6, rows = 3): void {
-  const at = (t: number, down: number): Point => [mix(a[0], b[0], t), mix(a[1], b[1], t) - sag * 4 * t * (1 - t) * (1 - 0.4 * down) - drop * down, mix(a[2], b[2], t)];
-  const thin = 0.045;
+/** A net on poles, `long` metres of it along x: a rope that hangs between them, and from it thin cords slantwise both ways, or it would be a railing. */
+function hungNet(k: Kit, a: Point, b: Point, drop: number, sag: number, cols = 6): void {
+  const at = (t: number, down: number): Point => [mix(a[0], b[0], t), mix(a[1], b[1], t) - sag * 4 * t * (1 - t) * (1 - 0.25 * down) - drop * down, mix(a[2], b[2], t)];
+  const cord = (p: Point, q: Point, w: number) => k.sheet([p[0], p[1] - w, p[2]], [q[0], q[1] - w, q[2]], [q[0], q[1] + w, q[2]], [p[0], p[1] + w, p[2]], NET);
   k.plain(() => {
-    for (let j = 0; j <= rows; j++)
-      for (let i = 0; i < cols; i++) {
-        const [p, q] = [at(i / cols, j / rows), at((i + 1) / cols, j / rows)];
-        const w = j ? thin : thin * 1.8;
-        k.sheet([p[0], p[1] - w, p[2]], [q[0], q[1] - w, q[2]], [q[0], q[1] + w, q[2]], [p[0], p[1] + w, p[2]], NET);
+    for (const down of [0, 1]) for (let i = 0; i < cols; i++) cord(at(i / cols, down), at((i + 1) / cols, down), down ? 0.03 : 0.05);
+    // (Each goes on from one side of the net to the other or to its foot; the holes are a little higher than they are wide.)
+    const lean = Math.min(0.9, (0.75 * drop) / (Math.hypot(b[0] - a[0], b[2] - a[2]) || 1));
+    const step = 1 / (cols + 2);
+    for (const s of [1, -1])
+      for (let t = -lean + step * 0.5; t < 1; t += step) {
+        const [d0, d1] = [Math.max(0, -t / lean), Math.min(1, (1 - t) / lean)];
+        if (d1 - d0 < 0.06) continue;
+        const on = (d: number): Point => at(s > 0 ? t + lean * d : 1 - t - lean * d, d);
+        const half = (d0 + d1) / 2;
+        cord(on(d0), on(half), 0.026);
+        cord(on(half), on(d1), 0.026);
       }
-    for (let i = 0; i <= cols * 2; i++) {
-      const [p, q] = [at(i / cols / 2, 0), at(i / cols / 2, 1)];
-      const [dx, dz] = [b[0] - a[0], b[2] - a[2]];
-      const long = Math.hypot(dx, dz) || 1;
-      const [ux, uz] = [(dx / long) * thin * 0.7, (dz / long) * thin * 0.7];
-      k.sheet([q[0] - ux, q[1], q[2] - uz], [q[0] + ux, q[1], q[2] + uz], [p[0] + ux, p[1], p[2] + uz], [p[0] - ux, p[1], p[2] - uz], NET);
-    }
   });
 }
 
@@ -97,8 +97,8 @@ function stakes(k: Kit, up: number, seed: number, cloth: Paint | null, lamp: boo
   for (const i of [-1, 0, 1]) {
     k.rod(i ? DRIFT : DRIFT_DARK, 0.15, 0.09, tops[i + 1] + 2.2, i * step, -2.2, 0, 5, true, 0.5 * (chance(seed, i, 2) - 0.5), 0.5 * (chance(seed, i, 3) - 0.5));
   }
-  hungNet(k, [-step, tops[0] - 0.5, 0], [0, tops[1] - 0.4, 0], up * 0.52, 0.5, 5);
-  hungNet(k, [0, tops[1] - 0.4, 0], [step, tops[2] - 0.5, 0], up * 0.52, 0.5, 5);
+  hungNet(k, [-step, tops[0] - 0.5, 0], [0, tops[1] - 0.4, 0], up * 0.52, 0.75, 5);
+  hungNet(k, [0, tops[1] - 0.4, 0], [step, tops[2] - 0.5, 0], up * 0.52, 0.75, 5);
   // A strip of dyed cloth says whose they are.
   if (cloth) k.sheet([-step - 0.05, tops[0] - 2.3, 0], [-step - 0.85, tops[0] - 2, 0.2], [-step - 0.85, tops[0] - 0.1, 0.1], [-step - 0.05, tops[0] - 0.05, 0], cloth);
   if (lamp) {
@@ -473,7 +473,7 @@ export function* seaCave(k: Kit): Generator<void> {
   k.rope([-4.7, y + 4.4, 11.6], [4.7, y + 4.4, 11.6], 0.7, 0.42, 5);
   for (const s of [1, -1]) k.stoneLantern(s * 5.9, k.floor(s * 5.9, 15.4) - 0.1, 15.4, 2.6);
   for (const z of [5.5, -1, -7]) k.paperLantern(z > 0 ? -2.2 : 2.2, floorAt(z) + 3, z, 0.36, 1, 8);
-  for (const s of [1, -1]) k.stopBox(s * (half + 2.4), 0, 2.4, long / 2, 0, true);
+  for (const s of [1, -1]) k.stopBox(s * (half + 4), 0, 4, long / 2, 0, true);
 }
 
 /** Two rocks in the sea, tied to each other with a rope of straw: large enough to look over the brow of the headland at whoever comes round it by the road. */
