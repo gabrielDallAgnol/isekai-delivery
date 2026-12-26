@@ -58,6 +58,10 @@ export interface HelperAsks {
   /** The land goes from the one helper to the other by this. */
   land: MessagePort;
 }
+/** The other thing it may be told, later: the helper that reads the land is gone and never passed it on, so nobody need wait for it. */
+export interface LandIsLost {
+  lost: true;
+}
 /** And what it says: that it is there, that something is made or could not be, that it has done all it has to do. */
 export type HelperSays = { here: true } | { name: MadeName; made: unknown; took: number } | { name: MadeName; wrong: string } | { done: true };
 
@@ -87,6 +91,9 @@ export function expect(helpers: Array<{ names: MadeName[]; worker: Worker }>): v
     const end = (why?: string) => {
       clearTimeout(silent);
       if (why && left.size) console.warn(`The valley is made without a helper: ${why}`);
+      // (The other one has its land from this one, and would wait for it for ever: the map would never be there, and the
+      // valley never open. If it has come by after all, being told so does nothing.)
+      if (left.has('land')) for (const { worker: other } of helpers) if (other !== worker) other.postMessage({ lost: true } satisfies LandIsLost);
       for (const name of left) tell(name, null);
       worker.terminate();
     };
