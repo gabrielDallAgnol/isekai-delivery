@@ -4,8 +4,8 @@ Eight of the valley's roads begin and end between two tall lanterns. Whoever dri
 
 | Road | Name in the code | Metres | Clock: three marks, two, one | Slide: three marks, two, one |
 |---|---|---|---|---|
-| The silver grass round | `grass` | 2,411 | 1:16 / 1:26 / 1:47 | 500 / 250 / 150 |
-| The long streets | `avenue` | 1,626 | 0:51 / 0:58 / 1:13 | 480 / 270 / 150 |
+| The silver grass round | `grass` | 2,411 | 1:16 / 1:26 / 1:47 | 500 / 350 / 150 |
+| The long streets | `avenue` | 1,626 | 0:51 / 0:58 / 1:13 | 480 / 350 / 150 |
 | The headland and the dunes | `headland` | 1,518 | 0:47 / 0:53 / 1:06 | 1,500 / 1,100 / 550 |
 | The maple hairpins | `maple` | 1,661 | 0:56 / 1:03 / 1:19 | 3,000 / 2,200 / 1,300 |
 | The shrine touge, down | `shrine_down` | 2,225 | 1:13 / 1:22 / 1:43 | 9,000 / 5,000 / 3,200 |
@@ -30,7 +30,7 @@ Which roads they are and what they ask for is one list, `src/valley/coursesList.
 
 `src/valley/coursesSlide.ts`. Angle times speed times the length of road, all three at once.
 
-- Only where the road bends, and only with the tail out of the bend. On a straight nothing counts, so weaving earns nothing there. Swinging the tail across between two bends keeps the slide open for three quarters of a second.
+- Only where the road bends, and only with the tail out of the bend. On a straight nothing counts, so weaving earns nothing there. Swinging the tail across between two bends keeps the slide open for three quarters of a second, and for no more than 60 m without a bend.
 - Only road that is covered for the first time. Circles are worth nothing.
 - Each further bend without straightening makes the whole slide worth half as much again, up to three times.
 - Going past a post or a wall's corner within 0.9 m of the car, tail out, is 60 more, once for each.
@@ -50,7 +50,7 @@ Once for each mark, into the tin: ¥800, 1,200 and 2,000 for the clock, ¥1,500,
 
 | Road | careful | steady | quick | best | slides: fair | good | master | who only weaves |
 |---|---|---|---|---|---|---|---|---|
-| grass | 167.1 | 78.6 | 73.4 | 71.6 | 182 | 256 | 543 | 330 |
+| grass | 167.1 | 78.6 | 73.4 | 71.6 | 154 | 256 | 543 | 330 |
 | avenue | 108.5 | 51.1 | 49.3 | 48.5 | 167 | 281 | 539 | 337 |
 | headland | 102.3 | 47.0 | 44.8 | 44.0 | 749 | 1,306 | 1,608 | 159 |
 | maple | 108.6 | 57.4 | 53.3 | 52.5 | 2,071 | 2,381 | 3,804 | 1,182 |
@@ -60,8 +60,8 @@ Once for each mark, into the tin: ¥800, 1,200 and 2,000 for the clock, ¥1,500,
 | mountain | 310.9 | 128.2 | 126.1 | 125.0 | 1,429 | 2,808 | 6,290 | 341 |
 
 - **The clock:** the three marks are the best driver's time and 6, 20 and 50 in a hundred more. *Quick* gets three marks everywhere; *steady*, an ordinary good drive, two (three on the mountain). *Careful* never goes over 60 km/h and gets none.
-- **The slide:** *good* gets two marks everywhere, *fair* one (two on the shrine road up), *master* three.
-- **Who only weaves** swings the tail from side to side the whole way, bends included. On the six country roads with real bends that is under the first mark. On the grass round and in the long streets, which have three to five bends, it reaches the second one: what counts there is what he does in the bends, and the points are few.
+- **The slide:** *good* gets two marks on the six roads in the hills and by the sea, *fair* one (two on the shrine road up), *master* three everywhere.
+- **Who only weaves** swings the tail from side to side the whole way, bends included. On those six that is under the first mark. The grass round and the long streets have only three to five bends that count, and there the bench's *good* driver hardly slides at all: he has ten metres of it in a street corner. Whoever swings her about the whole way slides more of those corners than he does and comes to some 335 points. So the second mark stands at 350 there, over the one who weaves, and *good* gets one mark on these two.
 - The bench knows the roads but not what stands on them. In the built valley the quick driver's time on the cloud road is the bench's to a tenth of a second. On the grass round, the white mountain and in the long streets carts and stacks of wood stand in the way, which the bench's drivers do not see and run down; a slide is lost by that, and a player steers round them.
 
 ## Checking it

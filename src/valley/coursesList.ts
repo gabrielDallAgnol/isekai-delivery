@@ -31,12 +31,12 @@ export const COURSES: CourseDef[] = [
   {
     name: 'grass', title: 'The silver grass round', says: 'From below the red gate through the grass, along the ring, and home between the fields.',
     along: [['The grass road', [0, 600], [232, 1293]], ['The valley ring', [232, 1290], [-260, 1290]], ['The west fields road', [-260, 1292], [-313, 610]], ['The hay road', [-313, 593], [0, 594]]],
-    round: true, clock: [76, 86, 107], slide: [500, 250, 150],
+    round: true, clock: [76, 86, 107], slide: [500, 350, 150],
   },
   {
     name: 'avenue', title: 'The long streets', says: 'Over the five arches, through the city gate, and by the longest streets to the blossoms.',
     along: [['The great avenue', [0, -314], [0, -630]], ['Long Street', [18, -636], [425, -624]], ['Willow Boulevard', [425, -624], [492, -1268]], ['Blossom Street', [492, -1268], [798, -1334]]],
-    street: true, clock: [51, 58, 73], slide: [480, 270, 150],
+    street: true, clock: [51, 58, 73], slide: [480, 350, 150],
   },
   {
     name: 'headland', title: 'The headland and the dunes', says: 'Round the cape with the sea on both sides, and out over the sand.',

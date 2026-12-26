@@ -26,6 +26,8 @@ const SPUN = 100 * D;
 /** Straight is less than this; and so long, seconds, may the tail be in while it is thrown across: then the slide is over. */
 const IN = 8 * D;
 const LINKS = 0.75;
+/** And so many metres of road without a bend, whatever the tail does meanwhile: whoever swings it all the way down a straight has not linked two bends. */
+const APART = 60;
 /** Metres a second at which speed is worth one, and from which on it is worth anything. */
 const FAST = 22;
 const CRAWLS = 7;
@@ -70,6 +72,7 @@ export class SlideCount {
   private bend = -1;
   private inBend = 0;
   private straight = 0;
+  private apart = 0;
   private off = 0;
   private passed = new Set<object>();
 
@@ -85,7 +88,7 @@ export class SlideCount {
     this.last = this.worth;
     if (this.last >= WORTH_A_WORD || how !== 'kept') this.ended = this.last > 0 ? how : null;
     if (how === 'kept') (this.total += this.last), (this.best = Math.max(this.best, this.last));
-    this.open = this.bends = this.inBend = this.straight = 0;
+    this.open = this.bends = this.inBend = this.straight = this.apart = 0;
     this.bend = -1;
   }
   /** What is still open when the road is at its end is his. */
@@ -104,6 +107,8 @@ export class SlideCount {
     if (this.open > 0 && angle > SPUN) return this.over('spun');
     const room = c.half[on.i] + 0.5 + (on.aside < 0 ? c.left[on.i] : c.right[on.i]);
     this.off = Math.abs(on.aside) > room ? this.off + dt : 0;
+    this.apart = c.bends[on.i] > 0 ? 0 : this.apart + ahead;
+    if (this.open > 0 && this.apart > APART) this.over('kept');
     const slides = angle > OUT && angle < SPUN && car.speed > 0 && car.going > CRAWLS;
     if (slides && this.off === 0) {
       this.straight = 0;
