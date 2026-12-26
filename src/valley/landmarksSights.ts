@@ -9,8 +9,8 @@ import { offRoad, type Site } from './landmarksSites';
 import { festivalStage, goldPond, pagodaCourt } from './landmarksTemples';
 import { cairns, iceJetty, springField } from './landmarksSprings';
 import { BARK, COPPER, patch, PLASTERED, THATCH, TILED, tower, turret, wallGate, walls, whiteWall } from './landmarksWalls';
-import { barrackGate, fireTower, ridingSand, spearStand } from './landmarksSamurai';
-import { clothGate, CRAFT_NAMES, craftSign, drumGate, lanternGate, moatView, streetGate } from './landmarksWards';
+import { barrackGate, fireTower, ridingSand, ridingStand, spearStand } from './landmarksSamurai';
+import { bellCourt, clothGate, CRAFT_NAMES, craftSign, drumGate, lanternGate, moatView, streetGate } from './landmarksWards';
 import type { ValleyLand } from './valleyLand';
 
 /**
@@ -135,8 +135,21 @@ function* pagoda(k: Kit, far: boolean, storeys: number, half: number, wall: Pain
   k.stopBox(0, 0, half + 2.8, half + 2.8);
 }
 
+/** On a base of fitted stone as high as a house's eaves: the city's roofs are eight metres, and what rings over them has to be seen over them. */
 function* bellTower(k: Kit, far: boolean): Generator<void> {
-  k.footing(C.stone, 4.1, 4.1, 0.7);
+  const BASE = 3.9;
+  k.footing(C.stone, 5, 5, 0.1);
+  if (far) k.taper(C.stone, 10, 10, 8.4, 8.4, BASE, 0, 0, 0);
+  else {
+    k.stones(5, 5, 4.2, 4.2, 0, BASE, 5, 4);
+    // Steps up its front, between two low walls.
+    for (let i = 0; i < 7; i++) k.box(C.stonePale, 2.4, 0.56 * (i + 1), 0.36, 0, 0, 6.6 - i * 0.36, 0, false, 0.92 + 0.04 * (i % 3));
+    for (const x of [-1.4, 1.4]) k.taper(C.stone, 0.4, 2.8, 0.4, 0.6, BASE + 0.3, x, 0, 5.4);
+    k.stopBox(0, 6, 1.6, 0.9);
+  }
+  k.box(C.stonePale, 8.7, 0.24, 8.7, 0, BASE - 0.1, 0);
+  yield;
+  k.raise(BASE - 0.55);
   k.taper(C.timberDark, 7, 7, 5.6, 5.6, 9, 0, 0.7, 0);
   if (!far)
     walls(k, 3.15, 3.15, (reach, out) => {
@@ -154,7 +167,8 @@ function* bellTower(k: Kit, far: boolean): Generator<void> {
   k.box(C.timberDark, 4.6, 0.3, 0.3, 0, 14.6, 0, 0, true);
   k.hip({ w: 4.4, d: 4.4, y: 15.3, w1: 0.2, d1: 0.2, y1: 18.9, curl: 0.7, sag: 0.5, cols: far ? 2 : 6, wallW: 2.4, wallD: 2.4 }, COPPER);
   k.taper(C.bronze, 0.5, 0.5, 0.1, 0.1, 1.5, 0, 18.7, 0);
-  k.stopBox(0, 0, 4.3, 4.3);
+  k.raise(0.55 - BASE);
+  k.stopBox(0, 0, 5.1, 5.1);
 }
 
 // ---- Gates.
@@ -497,6 +511,8 @@ export const SIGHT_KINDS: Record<string, SightKind> = {
   castle_gate: { make: (k) => castleGate(k), sees: 420 },
   wall_tower: { make: (k) => wallTower(k), sees: 420 },
   moat_front: { make: moatFront, sees: 420 },
+  bell_court: { make: (k) => bellCourt(k), sees: 420 },
+  riding_stand: { make: (k) => ridingStand(k), sees: 420 },
   moat_view: { make: (k, _far, site, land) => moatView(k, site, land), sees: 420 },
   fishers: { make: fishers, sees: 420 },
   town_gate: { make: (k) => townGate(k), sees: 420 },

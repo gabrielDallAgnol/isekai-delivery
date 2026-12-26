@@ -83,6 +83,8 @@ const FARMS: Record<string, Array<[number, number]>> = {
   'The west highway': [[430, 520]],
   'The shrine touge': [[95, 150], [700, 740], [1480, 1540]],
   'The gate road': [[6, 40]],
+  // (No farm: here the row of cherries stops, and the riding ground lies open with its stand behind it.)
+  'Inner moat street': [[268, 352]],
   'The cliff shrine road': [[20, 60], [560, 600]],
   'The pilgrims\' way': [[10, 100]],
   'The white mountain road': [[3792, 3800]],

@@ -42,6 +42,8 @@ const STANDING: Array<[string, number, number, number, number, number, string?]>
   // In the middle of the festival ground: the poles and the stalls round it are the district's own (districts/temples.ts).
   ['festival', -275, -1475, 33, 4, 4],
   ['bell_tower', -375, -736, 0, 5, 5],
+  // The yard before it: a gap in the north side of Cloth Street, so that whoever goes along there has it over him all at once.
+  ['bell_court', -375, -723.5, 0, 6, 5.5],
   ['spring_field', -935, -1129, 0, 15, 8],
   ['monkey_pool', -1330, -1215, 40, 9, 9],
   ['cherry_hill', 622, -1457, 200, 5, 4, 'the spot is on the cherry climb'],
@@ -89,6 +91,7 @@ const STANDING: Array<[string, number, number, number, number, number, string?]>
   ['barrack_gate', -554.49, -824.58, 180, 12.3, 4.6],
   ['barrack_gate', -505, -960.36, 0, 12.3, 4.6],
   ['riding_ground', -155, -925, -45, 45, 6.6],
+  ['riding_stand', -166.3, -913.7, 135, 15.5, 3.2],
   // Hiding places that are beside a road, or far from any.
   ['hide_grove', -601, -205, 25, 6, 6],
   ['hide_cave', 1400, 960, -118, 11, 12],
@@ -127,7 +130,7 @@ const STANDING: Array<[string, number, number, number, number, number, string?]>
 /** Sights that are built round a house of the plan, which stays there with its door: they take no ground from the houses. */
 export const ROUND_A_HOUSE = new Set(['barrack_gate']);
 /** Gaps in a row that is there already: the houses are laid as if there were none, and those that stand in it are taken away again. So every other house keeps its place, and its door. */
-export const CLEARED = new Set(['moat_view']);
+export const CLEARED = new Set(['moat_view', 'bell_court']);
 
 /** Gates and roofs that stand over a road, with the car going through: [name, road, near this place, half across, half deep]. */
 const OVER: Array<[string, string, number, number, number, number]> = [

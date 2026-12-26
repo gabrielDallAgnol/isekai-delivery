@@ -75,6 +75,22 @@ export function* moatView(k: Kit, site: Site, land: ValleyLand): Generator<void>
   }
 }
 
+/** The yard before the bell tower: worn slabs from Cloth Street to the foot of its steps, a pair of lanterns, and a pine at either side of them. A car has room to turn in it. */
+export function bellCourt(k: Kit): void {
+  k.plain(() => {
+    for (let z = -5, row = 0; z < 7; z += 1.5, row++)
+      for (let x = -5.4 + (row % 2) * 0.9; x < 5; x += 1.8) {
+        const over = (px: number, pz: number): Point => [px, k.floor(px, pz) + 0.05, pz];
+        k.quad(over(x, z + 1.42), over(x + 1.72, z + 1.42), over(x + 1.72, z), over(x, z), C.stonePale, 0.8 + 0.24 * chance(row, x + 9, 4));
+      }
+  });
+  for (const s of [-1, 1]) {
+    k.stoneLantern(s * 5.2, k.floor(s * 5.2, 4.6), 4.6, 3);
+    k.pineTree(s * 5, k.floor(s * 5, -4), -4, s > 0 ? 5.6 : 4.6, s * 9, 5);
+    k.stopPost(s * 5, -4, 0.35);
+  }
+}
+
 /** The lowest that anything hangs over the street, metres. */
 const LOW = 5.1;
 
