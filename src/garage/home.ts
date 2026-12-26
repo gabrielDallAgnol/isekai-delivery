@@ -313,16 +313,17 @@ export class Home {
     return { x: ((u - w.u) / w.w) * innerWidth, y: ((v - w.v) / w.h) * innerHeight };
   }
 
-  /** What is seen through the door: a picture as wide as the garage's own, or null for the dark. (A texture has been developed already, as the page itself is, and is laid on as it stands: garage/way.ts.) */
-  setOutside(picture: HTMLCanvasElement | THREE.Texture | null): void {
+  /** What is seen through the door: a picture as wide as the garage's own, or null for the dark. (A texture has been developed already, as the page itself is, and is laid on as it stands. Of it there is only the `part` with the door: garage/way.ts.) */
+  setOutside(picture: HTMLCanvasElement | THREE.Texture | null, part = new THREE.Vector4(0, 0, 1, 1)): void {
     if (picture instanceof THREE.Texture) {
       this.developed ??= new THREE.ShaderMaterial({
-        uniforms: { seen: { value: null } },
+        uniforms: { seen: { value: null }, part: { value: null } },
         vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-        fragmentShader: 'uniform sampler2D seen; varying vec2 vUv; void main() { gl_FragColor = vec4(texture2D(seen, vUv).rgb, 1.0); }',
+        fragmentShader: 'uniform sampler2D seen; uniform vec4 part; varying vec2 vUv; void main() { gl_FragColor = vec4(texture2D(seen, (vUv - part.xy) / part.zw).rgb, 1.0); }',
         depthWrite: false,
       });
       this.developed.uniforms.seen.value = picture;
+      this.developed.uniforms.part.value = part;
       this.outside.material = this.developed;
       return;
     }
@@ -431,6 +432,7 @@ export class Home {
     if (spot.kind === 'poster' && spot.turn) return this.round([middle.clone().add(v(0, -0.62, -0.9)), middle.clone().add(v(0, 0.62, 0.9))], 0.02);
     return this.round([middle.clone().add(v(-0.6, -0.62, 0)), middle.clone().add(v(0.6, 0.62, 0))], 0);
   }
+  private framed = false;
   private frameWindow(dt: number): void {
     const { free, shape } = this;
     const box = this.box();
@@ -448,10 +450,12 @@ export class Home {
     if (this.view === 'all') this.slid = u - ((box.u0 + box.u1) / 2 - fw / 2);
     const v = Math.min(1 - fh, Math.max(0, (box.v0 + box.v1) / 2 - fh / 2));
     const want = { u: u - free.left * per, v: Math.min(1 - below * per * shape, Math.max(0, v - free.top * per * shape)), w: innerWidth * per, h: innerHeight * per * shape };
+    this.framed = true;
     if (!this.window) this.window = want;
     else {
       const by = 1 - Math.exp(-dt * 5.5);
       for (const key of ['u', 'v', 'w', 'h'] as const) this.window[key] += (want[key] - this.window[key]) * by;
+      this.framed = (['u', 'v', 'w', 'h'] as const).every((key) => Math.abs(want[key] - this.window![key]) < 0.001 * want.w);
     }
     this.painted.look(this.window);
   }
@@ -487,6 +491,10 @@ export class Home {
   /** Is it standing square to the open door, ready to go? */
   get ready(): boolean {
     return this.up > (this.quick ? HIGH_ENOUGH : 0.97) && Math.abs(Math.sin(this.yaw / 2)) < (this.quick ? 0.04 : 0.02);
+  }
+  /** Has the car come round to where it was to be turned, and the picture to where it was to look? */
+  get still(): boolean {
+    return this.framed && !this.driving && !this.rolling && Math.abs(Math.sin((this.aim - this.yaw) / 2)) < 0.002;
   }
   /** Give the driver the car. */
   take(): void {

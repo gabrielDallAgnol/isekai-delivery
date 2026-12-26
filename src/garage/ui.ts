@@ -269,7 +269,7 @@ export class Ui {
     /** A photograph of a thing on this car: at once if there is one, or nothing now and `developed` later. */
     private photo: (shelf: Shelf, option: string) => string
   ) {
-    layOutSkin(this.art.frames);
+    void layOutSkin(this.art.frames);
     this.computer = new Computer(art, (name) => this.image('decor', name), paysFor, act);
     const style = document.createElement('style');
     style.textContent = CSS;
