@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { toonMaterial } from '../look/toon';
+import { WIDE } from '../look/wideShade';
 import { makeAtlas } from './housesAtlas';
 import { helped } from './helper';
 import { houseBlocks, SQUARE, type HouseBlock } from './housesBlocks';
@@ -62,6 +63,7 @@ export async function makeHouses({ land, base, light, obstacles, pace }: ValleyA
     const mesh: Block['mesh'] = new THREE.Mesh(geometry, paint);
     mesh.name = 'Houses_block';
     mesh.receiveShadow = false;
+    mesh.layers.enable(WIDE);
     mesh.matrixAutoUpdate = false;
     geometry.setDrawRange(0, made.far);
     object.add(mesh);

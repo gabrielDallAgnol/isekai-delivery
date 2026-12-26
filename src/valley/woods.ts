@@ -10,6 +10,7 @@ import type { Thing } from '../town/things';
 import { BAMBOO, bareTree, buildKinds, BUSH, FENCE, FENCE_LONG, KINDS, MILE, PLUME, POST, RICE, ROCK, STONE, SWATHE, TEA, TREES, TUFT } from './woodsKinds';
 import { BARKS, cardMaterial, LOSES_LEAVES, nearMaterial, turnLeaves, woodsUniforms } from './woodsLook';
 import { PATCHES, SQUARE, STRIDE, WoodsPlan, type Stood } from './woodsPlan';
+import { cardShade, crossesFrom, throwsShade } from './woodsSwap';
 import { atPace, type Steps } from './woodsSteps';
 
 /**
@@ -19,7 +20,7 @@ import { atPace, type Steps } from './woodsSteps';
  *   1. shapes: every tree near the eye, the grass, bushes, stones, stakes, fences, rice and tea. One mesh for each kind,
  *      drawn many times over; which ones are in it is chosen again every few metres, from in front of the eye only.
  *   2. cards: the same trees further off, one mesh for each square of ground. A tree is a shape up to a distance that is
- *      its own, and its card is only drawn from there on, so there is always one of the two and never both.
+ *      its own, and on the last part of the way there its card comes before it, dot by dot (woodsSwap.ts).
  *   3. stands of trees as one card, for the whole valley (woodsFar.ts).
  *
  * WHAT STANDS WHERE is worked out for a square of ground when the eye comes near (woodsPlan.ts), a little in each frame,
@@ -35,10 +36,10 @@ interface Settings {
   thick: number;
   /** Everything small is seen this much further than on a phone. */
   reach: number;
-  /** How far the sun's shadows reach round the car. */
+  /** How far the sun's fine shadows reach round the eye. */
   shade: number;
 }
-const PHONE: Settings = { shape: 78, cards: 300, thick: 1, reach: 1, shade: 48 };
+const PHONE: Settings = { shape: 78, cards: 300, thick: 1, reach: 1, shade: 62 };
 /** A computer's, but for what changes with how fast it draws (more.ts). */
 const DESK = { thick: 1.7, most: 2.4, trees: 4 };
 /** How much further than half the width of the ground with shadows something can stand and still throw one on it. */
@@ -90,6 +91,9 @@ interface Near {
   /** Those at the front of the list that can throw a shadow into the picture. */
   shaded: number;
   leafy: THREE.BufferGeometry;
+  bare: THREE.BufferGeometry;
+  /** If it is the list of those that are just changing into their cards: how far off each ends as a shape (woodsSwap.ts). */
+  ends: THREE.InstancedBufferAttribute | null;
 }
 
 /** What goes from one place to another, and is only ever drawn out in length. */
@@ -126,27 +130,37 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
   const card = cardShape();
   const cardLook = cardMaterial(sheet, true);
   const stands = (await helped('stands', pace)) ?? (await atPace(pace, standsOf(plan)));
-  const far = await atPace(pace, makeFar(land, stands, card, cardMaterial(sheet, false)));
+  const cardShades = cardShade(sheet, true);
+  const far = await atPace(pace, makeFar(land, stands, card, cardMaterial(sheet, false), cardShade(sheet, false)));
   for (const kind of GRASSES) placeGrass(shapes[kind], kind);
   object.add(far.group);
 
   /** Up to where a kind is drawn as a shape at all. */
   const reachOf = (kind: number) => (kind < TREES.length ? set.shape * 1.13 : REACH[kind][0] * set.reach);
-  const nearOf = (name: string, kind: number): Near => {
+  const nearOf = (name: string, kind: number, crossing = false): Near => {
     const tree = kind < TREES.length;
     const most = Math.round((tree ? TREES_MOST : REACH[kind][1]) * (light ? 1 : tree ? DESK.trees : DESK.most));
     const reach = reachOf(kind);
     const look = { value: tree ? 0 : reach };
-    const mesh = new THREE.InstancedMesh(shapes[kind], nearMaterial({ kind, marks: picture, sheet, sway: tree ? 0.0012 : (SWAY[kind] ?? 0), reach: look }), most);
+    const ends = crossing ? new THREE.InstancedBufferAttribute(new Float32Array(most), 1).setUsage(THREE.DynamicDrawUsage) : null;
+    // (The same corners, and with them one number for each tree.)
+    const [leafy, without] = [shapes[kind], bare].map((shape) => {
+      if (!ends) return shape;
+      const own = new THREE.BufferGeometry();
+      for (const part of Object.keys(shape.attributes)) own.setAttribute(part, shape.attributes[part]);
+      own.setIndex(shape.index);
+      return own.setAttribute('swapFar', ends);
+    });
+    const mesh = new THREE.InstancedMesh(leafy, nearMaterial({ kind, marks: picture, sheet, sway: tree ? 0.0012 : (SWAY[kind] ?? 0), reach: look, crossing }), most);
     mesh.name = name;
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.count = 0;
     mesh.visible = false;
     mesh.boundingSphere = new THREE.Sphere();
     mesh.receiveShadow = kind === ROCK || kind === TEA;
-    const one: Near = { kind, mesh, reach, look, shaded: 0, leafy: shapes[kind] };
-    // (Only what is near enough to the car to throw a shadow is drawn for the shadows: they are the first in the list.)
-    mesh.castShadow = tree || kind === BUSH || kind === ROCK || kind === FENCE || kind === POST;
+    const one: Near = { kind, mesh, reach, look, shaded: 0, leafy, bare: without, ends };
+    // (Only what is near enough to the car to throw a shadow is drawn for the shadows: they are the first in the list. A tree's is thrown by its card: woodsSwap.ts.)
+    mesh.castShadow = kind === BUSH || kind === ROCK || kind === FENCE || kind === POST;
     if (mesh.castShadow) {
       let all = 0;
       mesh.onBeforeShadow = () => void ((all = mesh.count), (mesh.count = one.shaded));
@@ -160,6 +174,10 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
     near.push(nearOf(name, kind));
     if (pace.due) await pace.rest();
   }
+
+  /** Of each kind of tree those that are just changing into their cards. */
+  const crossers: Near[] = [];
+  for (const kind of TREES.keys()) crossers.push(nearOf(`${KINDS[kind]} crossing`, kind, true));
 
   // ---- Squares of ground, coming and going.
   const squares = new Map<number, Square>();
@@ -237,6 +255,7 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
       cards = new THREE.Mesh(geo, cardLook);
       cards.renderOrder = 1;
       cards.matrixAutoUpdate = false;
+      throwsShade(cards, cardShades);
       object.add(cards);
     }
     for (const post of stood.posts) obstacles.post(post);
@@ -398,6 +417,7 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
   const choose = (one: Near, eye: THREE.Vector3): void => {
     const { mesh, kind } = one;
     const tree = kind < TREES.length;
+    const crossing = !!one.ends;
     const long = LONG.has(kind);
     const out = mesh.instanceMatrix.array as Float32Array;
     const most = mesh.instanceMatrix.count;
@@ -408,7 +428,7 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
     let near_ = 0;
     while (near_ < patchMany && Math.floor(patches[near_] / 65536) / 8 <= set.shade + round) near_++;
     const sorts = one.mesh.castShadow && sun.on;
-    const { round: wide, high: up } = throwers[near.indexOf(one)];
+    const { round: wide, high: up } = throwers[kind];
     for (let q = sorts ? -near_ : 0; q < patchMany && n < most; q++) {
       const throwing = q < 0;
       if (q === (sorts ? 0 : near_)) one.shaded = n;
@@ -424,18 +444,23 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
       if (!list || !from) continue;
       const c = word % 16;
       const whole = !tree && d + round < one.reach * 0.98;
+      let least = one.reach;
       for (let i = from[c] * STRIDE; i < from[c + 1] * STRIDE && n < most; i += STRIDE) {
         const x = list[i];
         const y = list[i + 1];
         const z = list[i + 2];
         const tall = list[i + 6];
         if (!tall) continue;
+        if (tree) {
+          least = shapeOf(kind, list[i + 4]);
+          if (!crossing) least = crossesFrom(least);
+        }
         if (!whole) {
           const dx = x - eye.x;
           const dy = y - eye.y;
           const dz = z - eye.z;
-          const least = tree ? shapeOf(kind, list[i + 4]) : one.reach;
-          if (dx * dx + dz * dz + (tree ? dy * dy : 0) >= least * least) continue;
+          const off = dx * dx + dz * dz + (tree ? dy * dy : 0);
+          if (off >= least * least || (crossing && off < crossesFrom(least) ** 2)) continue;
         }
         const ax = list[i + 3];
         const az = list[i + 5];
@@ -444,6 +469,7 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
         // Its depth is square to its length: as much as its width, but for the long things, which are always as deep.
         const deep = long ? 1 / (Math.sqrt(ax * ax + az * az) || 1) : 1;
         const o = n * 16;
+        if (crossing) one.ends!.array[n] = least;
         (out[o] = ax), (out[o + 1] = ay), (out[o + 2] = az), (out[o + 3] = 0);
         (out[o + 4] = 0), (out[o + 5] = tall), (out[o + 6] = 0), (out[o + 7] = 0);
         (out[o + 8] = -az * deep), (out[o + 9] = 0), (out[o + 10] = ax * deep), (out[o + 11] = 0);
@@ -460,6 +486,11 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
     mesh.instanceMatrix.clearUpdateRanges();
     mesh.instanceMatrix.addUpdateRange(0, n * 16);
     mesh.instanceMatrix.needsUpdate = true;
+    if (one.ends) {
+      one.ends.clearUpdateRanges();
+      one.ends.addUpdateRange(0, n);
+      one.ends.needsUpdate = true;
+    }
     mesh.boundingSphere!.center.set(eye.x, (low + high) / 2, eye.z);
     mesh.boundingSphere!.radius = one.reach + (high - low) / 2 + 24;
   };
@@ -474,7 +505,7 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
     if (turnOf >= near.length && (moved > 5 || turned < 0.985 || half > chosen.half + 0.12 || sun.way.dot(airUniforms.uSunWay.value) < SAME_SUN || chosen.made !== made || chosen.shape !== set.shape)) {
       if (chosen.shape !== set.shape) {
         // (The shapes, their paint and the cards have to agree on how far, so it is changed for all of them here.)
-        for (const one of near) {
+        for (const one of [...near, ...crossers]) {
           one.reach = reachOf(one.kind);
           if (one.kind >= TREES.length) one.look.value = one.reach;
         }
@@ -484,10 +515,9 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
       Object.assign(chosen, { dx: eye.dx, dz: eye.dz, half, made, shape: set.shape });
       chosenAt.set(eye.x, eye.y, eye.z);
       smallAt.copy(chosenAt);
-      woodsUniforms.uWoodsSwap.value.copy(chosenAt);
       gather(eye, half);
       lookAtSun(eye, half);
-      for (let k = 0; k < TREES.length; k++) choose(near[k], chosenAt);
+      for (let k = 0; k < TREES.length; k++) choose(near[k], chosenAt), choose(crossers[k], chosenAt);
       turnOf = TREES.length;
     }
     for (let go = 0; turnOf < near.length && (all || go < 4); go++) choose(near[turnOf++], smallAt);
@@ -500,7 +530,7 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
 
   const undress = (): void => {
     const without = woodsUniforms.uBare.value > 0.5;
-    for (const one of near) if (LOSES_LEAVES.has(one.kind)) one.mesh.geometry = without ? bare : one.leafy;
+    for (const one of [...near, ...crossers]) if (LOSES_LEAVES.has(one.kind)) one.mesh.geometry = without ? one.bare : one.leafy;
   };
   undress();
 
@@ -539,8 +569,8 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
         for (const list of square.stood.things) bytes += list?.byteLength ?? 0;
         if (square.cards) bytes += (square.cards.geometry as THREE.InstancedBufferGeometry).instanceCount * 28;
       }
-      for (const one of near) bytes += one.mesh.instanceMatrix.array.byteLength;
-      return { squares: squares.size, made, trees, kB: Math.round(bytes / 1024), stands: far.stands, ...Object.fromEntries(near.map((one) => [one.mesh.name, one.mesh.count])) };
+      for (const one of [...near, ...crossers]) bytes += one.mesh.instanceMatrix.array.byteLength;
+      return { squares: squares.size, made, trees, kB: Math.round(bytes / 1024), stands: far.stands, ...Object.fromEntries([...near, ...crossers].map((one) => [one.mesh.name, one.mesh.count])) };
     },
   };
 }

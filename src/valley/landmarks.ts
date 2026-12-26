@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { WIDE } from '../look/wideShade';
 import { makeSmoke } from './districts/templesSmoke';
 import { Hidden } from './housesHidden';
 import { buildBridge, farBridges, findBridges, type Deck } from './landmarksBridges';
@@ -74,6 +75,7 @@ export async function makeLandmarks({ land, light, obstacles, pace }: ValleyAsks
     made.name = name;
     made.castShadow = made.receiveShadow = near;
     made.customDepthMaterial = shade;
+    made.layers.enable(WIDE);
     made.matrixAutoUpdate = false;
     object.add(made);
     return made;
@@ -350,6 +352,7 @@ function* thousandGates(land: ValleyLand, material: THREE.Material, object: THRE
       mesh.computeBoundingSphere();
       mesh.castShadow = mesh.receiveShadow = casts;
       mesh.customDepthMaterial = shade;
+      mesh.layers.enable(WIDE);
       mesh.name = 'red gates';
       mesh.matrixAutoUpdate = false;
       object.add(mesh);

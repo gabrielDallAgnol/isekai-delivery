@@ -56,7 +56,11 @@ const BOXES = GROUNDS.map((ground) => [Math.min(...ground.map((c) => c[0])), Mat
 /** How far within the fields a place is, metres: less than 0 outside them, and -9 is far outside. */
 export function paddied(land: ValleyLand, x: number, z: number): number {
   let most = -9;
-  for (const [k, [x0, z0, x1, z1]] of BOXES.entries()) if (x > x0 - 9 && x < x1 + 9 && z > z0 - 9 && z < z1 + 9) most = Math.max(most, inside(GROUNDS[k], x, z));
+  // (Asked for every tree there is: so nothing is made for the asking.)
+  for (let k = 0; k < BOXES.length; k++) {
+    const box = BOXES[k];
+    if (x > box[0] - 9 && x < box[2] + 9 && z > box[1] - 9 && z < box[3] + 9) most = Math.max(most, inside(GROUNDS[k], x, z));
+  }
   if (most <= -9) return -9;
   for (const [cx, cz, radius] of DRY) most = Math.min(most, Math.hypot(cx - x, cz - z) - radius);
   const road = land.roadAt(x, z, 40, (each) => each.kind !== 'cut');

@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { breathe } from '../look/air';
-import { TILE } from '../look/ground';
+import { EARTH_TILE, TILE } from '../look/ground';
 import { SEASON_GROUND, SNOW } from '../look/season';
 import { NOISE_PARS } from '../look/sky';
-import { HIGH_BASE, HIGH_UNIT, ROAD_FINE, ROAD_IN, WATER_FROM, WATER_SPAN, type TerrainMaps } from './terrainMaps';
+import { HIGH_BASE, HIGH_UNIT, ROAD_FINE, ROAD_IN, WALL_FINE, WALL_IN, WATER_FROM, WATER_SPAN, type TerrainMaps } from './terrainMaps';
 import type { ValleyLand } from './valleyLand';
 import { SQUARES } from '../map/valley';
 
@@ -11,6 +11,11 @@ import { SQUARES } from '../map/valley';
  * How the valley's ground looks: the way of the town's own ground (src/look/ground.ts), its colours and its three
  * painted tiles, but with the colour worked out for each point from pictures of the whole valley (terrainMaps.ts)
  * instead of read from a painted sheet.
+ *
+ * It is painted as the garage's floor is (public/art/garage/room.jpg): first large calm washes, then a few drawn things
+ * with room between them, strong near the car and gone into the washes further off. A wash has an edge as a brush leaves
+ * it and not a blur (`washed`), and where two things meet, at the foot of a wall and under a tree, it is a little darker
+ * and bluer: how far a wall is and how dark it is under the leaves stands in the picture of the roads, so it costs no look.
  *
  * What is drawn, one over the other: grass; dry grass, fields, the floor of the woods, sand; the ground of the towns;
  * rock; roads; the wet strip along the water and the bed under it; the season; and snow on the white mountain.
@@ -91,10 +96,22 @@ vec3 laid(sampler2D tile, vec2 p, vec2 px, vec2 py, bool other) {
 }
 /** 1 within \`wide\` of nothing, with an edge no sharper than the picture can show. */
 float line(float d, float wide, float soft) { return 1.0 - smoothstep(wide - soft, wide + soft, abs(d)); }
-/** One flat stone of many: \`cell\` is which, \`edge\` how far it is to its joint, metres. */
+/** A wash of paint: how much of it lies here, with a brush's edge where \`v\` goes over \`from\`. \`rim\` is given the thin line where it dried last. */
+float washed(float v, float from, float soft, out float rim) {
+  float lies = smoothstep(from - soft, from + soft, v);
+  rim = lies * (1.0 - smoothstep(from + soft, from + 3.5 * soft, v));
+  return lies;
+}
+/** One flat stone of many: \`cell\` is which, \`edge\` how far it is to its joint, metres. Each has a tone of its own, is worn pale in its middle, and has a line of ink round it with the light on its inner side. */
 vec3 slab(vec2 cell, float edge, float grain) {
-  vec3 stone = mix(${rgb(140, 138, 134)}, ${rgb(190, 186, 176)}, skyHash(cell));
-  return stone * (1.0 - 0.5 * (1.0 - smoothstep(0.03, 0.03 + max(0.03, 0.7 * grain), edge)) * (1.0 - smoothstep(0.12, 0.6, grain)));
+  float own = skyHash(cell);
+  vec3 stone = mix(${rgb(140, 137, 136)}, ${rgb(202, 195, 180)}, own);
+  stone = mix(stone, skyHash(cell + 7.7) > 0.72 ? ${rgb(152, 152, 138)} : stone, 0.6);
+  stone *= mix(0.86, 1.05, smoothstep(0.0, 0.42, edge));
+  float seen = 1.0 - smoothstep(0.12, 0.6, grain);
+  float pen = max(0.022, 0.6 * grain);
+  stone *= 1.0 + 0.16 * seen * (smoothstep(0.03, 0.045, edge) - smoothstep(0.07, 0.11, edge));
+  return mix(stone, ${rgb(66, 58, 58)}, 0.78 * (1.0 - smoothstep(0.026, 0.026 + pen, edge)) * seen);
 }
 /** Stones laid in rings round a middle, each ring's joints between those of the next. */
 vec3 ringed(vec2 from, float grain) {
@@ -147,6 +164,7 @@ const PAINTED = /* glsl */ `
 #include <map_fragment>
 float lyingSnow = 0.0;
 float roadHere = 0.0;
+float pool;
 vec3 landWay;
 {
   vec2 p = vAt.xz;
@@ -162,7 +180,6 @@ vec3 landWay;
   float steep = length(facing) / landWay.y;
 
   // ---- Unevenness: the country's, the meadow's, and what is underfoot.
-  vec4 wide = texture2D(uNoise, mat2(0.8, 0.6, -0.6, 0.8) * p / 1370.0);
   vec4 mid = texture2D(uNoise, p / 211.0);
   vec4 low = texture2D(uNoise, mat2(0.92, -0.39, 0.39, 0.92) * p / 37.0);
   vec4 fine = texture2D(uNoise, p / 7.3);
@@ -171,13 +188,15 @@ vec3 landWay;
   float near_ = 1.0 - smoothstep(0.7, 2.6, grain);
   low = mix(mix(mid.gbra, vec4(0.5), 0.3), low, near_);
   low.a *= near_;
-  float broad = 0.55 * wide.r + 0.45 * mid.r;
   float brush = 0.6 * low.b + 0.4 * mid.b - 0.5;
   // The plan's pictures: what grows and what is built, and the roads.
   vec2 cells = (q / uCells.z + 0.5) * uCells.w;
   vec4 cover = texture2D(uCover, cells);
   vec4 works = texture2D(uWorks, cells);
   vec4 road = texture2D(uRoads, q / uSize);
+  /** Metres to the nearest wall, less than nothing within it; and how dark it is under what grows here. */
+  float wall = road.b * ${f(255 / WALL_FINE)} - ${f(WALL_IN)};
+  float leaves = smoothstep(0.06, 0.74, road.a);
   float d = road.r * ${f(255 / ROAD_FINE)} - ${f(ROAD_IN)};
   // The painted grass, wanted by every edge that grass has: it is cut along the blades.
   // (Looked down on from a height it goes sooner than along a road: there its repeating would show as a weave.)
@@ -204,30 +223,54 @@ vec3 landWay;
   // it is the grass itself that is seen, further down.)
   bool towny = works.g > 0.95 && works.b < 0.35 && (p.y > -345.0 || p.y < -505.0) && abs(d) > 0.5 + grain;
   bool rolled = d < -1.4 - grain && (abs(side) - d < 3.9 ? abs(side) : abs(mod(abs(side), 3.4) - 1.7)) > 1.05;
+  // (Nor is there any country there, for which the broadest unevenness is.)
+  vec4 wide = vec4(0.5);
+  if (!towny && !rolled) wide = textureGrad(uNoise, mat2(0.8, 0.6, -0.6, 0.8) * p / 1370.0, mat2(0.8, 0.6, -0.6, 0.8) * px / 1370.0, mat2(0.8, 0.6, -0.6, 0.8) * py / 1370.0);
+  float rim;
   bool cut = small > 0.0 && !towny && !rolled;
   vec3 turf = cut ? laid(uTurf, t, tx, ty, other) : vec3(0.2176);
   float blades = (sqrt(turf.g) - 0.46) * 2.2 * small;
 
 
-  // ---- Grass, in the greens of the town's meadows.
-  vec3 c = mix(${rgb(88, 112, 55)}, ${rgb(121, 140, 74)}, smoothstep(0.28, 0.72, broad + 0.3 * brush));
-  c = mix(c, ${rgb(136, 136, 80)}, 0.75 * smoothstep(0.60, 0.72, mid.g + 0.35 * brush));
-  c = mix(c, ${rgb(72, 98, 50)}, 0.55 * smoothstep(0.62, 0.70, low.r + 0.4 * (wide.g - 0.5)));
+  // ---- Grass: large patches of a few greens and of straw, one wash over the other. Some of it is mown and lies calm, some
+  // stands wild and is drawn.
+  float meadow = 0.5 * wide.r + 0.5 * mid.r + 0.2 * brush;
+  vec3 c = mix(${rgb(92, 112, 72)}, ${rgb(124, 138, 88)}, smoothstep(0.45, 0.53, meadow));
+  float mown = washed(mid.g + 0.16 * brush, 0.50, 0.012, rim);
+  c = mix(c, ${rgb(156, 160, 110)}, 0.82 * mown) * (1.0 - 0.08 * rim);
+  c = mix(c, ${rgb(184, 168, 118)}, 0.85 * washed(mid.g + 0.22 * brush, 0.595, 0.012, rim));
+  float deep_ = washed(low.r + 0.4 * (wide.g - 0.5), 0.56, 0.014, rim) * near_;
+  c = mix(c, ${rgb(84, 104, 72)}, (0.58 - 0.3 * mown) * deep_) * (1.0 - 0.10 * rim * near_);
+  c = mix(c, ${rgb(92, 114, 90)}, 0.6 * washed(low.g + 0.3 * brush, 0.62, 0.012, rim) * near_);
+  /** How strongly the painted grass shows. */
+  float wild = 1.0 - 0.5 * mown;
+  // Flowers, white in one meadow, yellow in the next, violet in the third, where they stand thick enough to be seen.
+  if (grain < 0.3 && uSeason.w < 0.5) {
+    float many = smoothstep(0.50, 0.66, 0.6 * low.b + 0.4 * mid.b) * (1.0 - smoothstep(0.08, 0.3, grain)) * (1.0 - uSeason.z) * (1.0 - uSeason.w);
+    float bloom = smoothstep(0.75, 0.78, fine.a - 0.24 * (1.0 - many));
+    vec3 petal = mid.r < 0.45 ? ${rgb(236, 232, 214)} : mid.r < 0.56 ? ${rgb(232, 200, 96)} : ${rgb(170, 150, 200)};
+    c = mix(c, petal, 0.9 * bloom * step(0.02, many));
+  }
   float earthy = 0.0;
+  float earthy_ = 1.0;
   /** Where feet go, and where wheels do. */
   float trod = 0.0;
   float wheels = 0.0;
   /** Where cut stone lies on it. */
   float stony = 0.0;
+  /** Where the sky lies in standing water. */
+  pool = 0.0;
   float streak = 0.5;
   float shaded = 0.0;
 
   // ---- Dry silver grass, gold and pale in long drifts.
   float dry = smoothstep(0.38, 0.62, cover.a + 0.7 * brush - 0.5 * smoothstep(0.5, 0.75, wide.g));
   if (dry > 0.0) {
-    vec3 gold = mix(${rgb(166, 146, 98)}, ${rgb(208, 188, 138)}, smoothstep(0.35, 0.65, 0.6 * low.r + 0.4 * fine.r));
-    gold = mix(gold, ${rgb(136, 134, 84)}, 0.7 * smoothstep(0.52, 0.66, 0.6 * mid.g + 0.4 * wide.b));
-    c = mix(c, gold, dry);
+    vec3 gold = mix(${rgb(176, 156, 110)}, ${rgb(214, 196, 150)}, smoothstep(0.42, 0.56, 0.6 * low.r + 0.4 * mid.b));
+    gold = mix(gold, ${rgb(150, 142, 98)}, 0.75 * smoothstep(0.54, 0.58, 0.6 * mid.g + 0.4 * wide.b));
+    gold = mix(gold, ${rgb(168, 124, 88)}, 0.5 * washed(0.6 * low.g + 0.4 * mid.r, 0.58, 0.012, rim));
+    c = mix(c, gold * (1.0 - 0.08 * rim), dry);
+    wild = max(wild, dry);
   }
 
   // ---- Fields: plots in rows that follow the land, each with a bank round it, and its own crop.
@@ -241,20 +284,26 @@ vec3 landWay;
     vec2 in01 = fract(plot);
     float edge = min(min(in01.x, 1.0 - in01.x) * 34.0, min(in01.y, 1.0 - in01.y) * 19.0) + 0.5 * (fine.r - 0.5);
     float crop = skyHash(which);
+    // (One in six stands under water all the summer, with the sky in it: light goes on and off along the road beside them.)
+    float wet_ = step(0.70, crop) * step(crop, 0.88) * (1.0 - uSeason.z) * (1.0 - uSeason.w);
     vec3 green = crop < 0.45 ? ${rgb(118, 142, 72)} : crop < 0.7 ? ${rgb(96, 124, 62)} : crop < 0.88 ? ${rgb(148, 152, 84)} : ${rgb(140, 118, 84)};
     // Rows of plants, for as far off as they can be told apart.
     float rows = 0.5 + 0.5 * cos(plot.y * 19.0 * 6.2832 / 0.95);
     float tell = 1.0 - smoothstep(0.12, 0.42, grain);
     green *= 1.0 - 0.34 * tell * rows + 0.16 * (low.r - 0.5);
-    // In spring they stand in water, with the sky in it.
-    green = mix(green, mix(${rgb(120, 138, 138)}, green, 0.45 * (1.0 - rows * tell)), uSeason.x * step(crop, 0.88) * 0.85);
+    // In spring nearly all of them do.
+    wet_ = max(wet_, uSeason.x * step(crop, 0.88) * 0.85);
+    green = mix(green, mix(${rgb(142, 164, 170)}, ${rgb(104, 132, 78)}, 0.75 * tell * smoothstep(0.62, 0.8, rows) * smoothstep(0.3, 0.45, fine.g)), wet_);
     float soft = max(0.12, grain);
     float bank = max(1.0 - smoothstep(0.75 - soft, 0.75 + soft, edge), smoothstep(0.12, 0.2, steep));
+    // (Not beside a road: whoever slides off it must not see himself drive into a pond that is none.)
+    bank = max(bank, step(0.01, wet_) * (1.0 - smoothstep(9.0 - soft, 9.0 + soft, d)));
     vec3 grassy = mix(${rgb(126, 138, 78)}, ${rgb(150, 146, 92)}, smoothstep(0.4, 0.6, low.g));
     // A drawn line of shade at the foot of the bank.
     green *= 1.0 - 0.5 * line(edge - 0.98, 0.16, soft) * (1.0 - smoothstep(0.3, 1.4, grain));
     c = mix(c, mix(green, grassy * (1.0 - 0.25 * smoothstep(0.2, 0.5, steep)), bank), field);
     earthy = field * (1.0 - bank) * step(0.88, crop);
+    pool = field * (1.0 - bank) * wet_;
   }
 
   // ---- The floor of the woods: leaf mould near by, and from far off the green of what stands on it.
@@ -267,27 +316,41 @@ vec3 landWay;
     leafy = mix(leafy, ${rgb(44, 62, 40)}, 0.6 * smoothstep(0.52, 0.62, 0.5 * mid.r + 0.5 * wide.b));
     leafy = mix(leafy, ${rgb(88, 108, 58)}, 0.55 * smoothstep(0.56, 0.66, 0.6 * mid.b + 0.4 * wide.g));
     leafy = mix(leafy, mix(${rgb(168, 92, 42)}, ${rgb(176, 132, 56)}, low.r), uSeason.z * 0.6 * smoothstep(0.42, 0.62, mid.g));
-    vec3 floor_ = mix(${rgb(90, 96, 58)}, ${rgb(84, 82, 54)}, smoothstep(0.3, 0.7, low.g));
+    // (Moss, bare brown, and needles in drifts where the wind left them.)
+    vec3 floor_ = mix(${rgb(88, 98, 62)}, ${rgb(94, 87, 68)}, smoothstep(0.44, 0.54, 0.7 * low.g + 0.3 * mid.b));
+    floor_ = mix(floor_, ${rgb(112, 98, 74)}, 0.52 * washed(0.65 * low.r + 0.35 * fine.r, 0.56, 0.02, rim));
     c = mix(c, mix(floor_, leafy, smoothstep(120.0, 420.0, far)), wood);
     shaded = wood;
   }
 
   // ---- Sand, blown into ripples.
   float sand = smoothstep(0.40, 0.60, cover.g + 0.4 * brush);
+  /** How light and dark the wind's ripples are here. */
+  float ripple = 1.0;
   if (sand > 0.0) {
-    float ripple = sin((p.x * 0.82 + p.y * 0.57 + 5.0 * low.r) * 5.2) * (1.0 - smoothstep(0.15, 0.6, grain));
-    vec3 pale = mix(${rgb(214, 194, 148)}, ${rgb(192, 170, 126)}, smoothstep(0.35, 0.7, 0.6 * low.g + 0.4 * mid.r));
-    c = mix(c, pale * (1.0 + 0.07 * ripple), sand);
+    // (Drawn lines, bent as the wind bends them, in long fields and none between; and broad hollows of a cooler tone.)
+    float blown = (p.x * 0.82 + p.y * 0.57 + 7.0 * low.r + 1.2 * fine.r) * 0.62;
+    float crest = abs(fract(blown) - 0.5) * 2.0;
+    float fields = washed(0.55 * low.g + 0.45 * mid.b, 0.46, 0.05, rim) * (1.0 - smoothstep(0.12, 0.45, grain));
+    vec3 pale = mix(${rgb(214, 193, 150)}, ${rgb(186, 163, 124)}, smoothstep(0.44, 0.56, 0.5 * low.g + 0.5 * mid.r));
+    pale = mix(pale, ${rgb(162, 142, 118)}, 0.7 * washed(0.6 * mid.g + 0.4 * low.b, 0.57, 0.015, rim));
+    ripple = 1.0 - sand * (0.36 * fields * (smoothstep(0.55, 0.92, crest) - smoothstep(0.95, 1.0, crest)) - 0.08 * fields * smoothstep(0.3, 0.0, crest));
+    c = mix(c, pale * ripple, sand);
     earthy = max(earthy, sand);
   }
 
   /** Metres across the road to a point of the picture: far less than \`grain\` where one looks along it, so that its kerbs are seen far down the street. */
-  float cross_ = min(grain, abs(dFdx(d)) + abs(dFdy(d)));
+  vec2 slope_ = vec2(dFdx(d), dFdy(d));
+  float cross_ = min(grain, abs(slope_.x) + abs(slope_.y));
+  /** Which way it is away from the road, over the ground (of any length). */
+  vec2 uphill = vec2(slope_.x * py.y - slope_.y * px.y, slope_.y * px.x - slope_.x * py.x);
 
   // ---- The ground of the towns: trodden earth, with gardens behind the houses.
   float built = smoothstep(0.3, 0.7, works.g + 0.5 * brush);
   if (built > 0.0) {
-    vec3 yard = mix(${rgb(138, 121, 92)}, ${rgb(158, 141, 107)}, smoothstep(0.35, 0.65, 0.5 * low.r + 0.5 * fine.g));
+    vec3 yard = mix(${rgb(142, 125, 102)}, ${rgb(166, 149, 121)}, smoothstep(0.43, 0.55, 0.6 * low.r + 0.4 * fine.g));
+    // (Dust is blown against the walls, and lies there in a pale strip a step before them.)
+    yard = mix(yard, ${rgb(204, 189, 158)}, 0.6 * smoothstep(0.3, 1.1, wall + 0.8 * (fine.g - 0.5)) * (1.0 - smoothstep(1.5, 3.0, wall + 2.0 * (low.r - 0.5))) * smoothstep(0.36, 0.5, low.g + 0.3 * (fine.r - 0.5)));
     float garden = smoothstep(0.52, 0.58, 0.6 * low.g + 0.4 * mid.r) * smoothstep(5.0, 9.0, d);
     // (Over the river the town ends in grass, which comes up to the road.)
     float bank = smoothstep(-352.0, -364.0, p.y) * smoothstep(-500.0, -486.0, p.y);
@@ -309,8 +372,13 @@ vec3 landWay;
     vec2 streaks = mix(texture2D(uNoise, vec2(p.x * 0.013, vAt.y * 0.0042)).rg, texture2D(uNoise, vec2(p.y * 0.013 + 0.5, vAt.y * 0.0042)).rg, smoothstep(0.3, 0.7, share));
     streak = streaks.g;
     float tone = mix(0.5 * low.r + 0.5 * mid.b, 0.75 * streaks.r + 0.25 * low.g, lie);
-    vec3 stone = mix(${rgb(108, 101, 96)}, ${rgb(150, 141, 128)}, smoothstep(0.36, 0.56, tone));
-    stone = mix(stone, ${rgb(168, 158, 142)}, 0.6 * smoothstep(0.60, 0.68, tone));
+    // In faces, as it is drawn: three tones, each with its edge, and a broken line of ink where one turns into the next.
+    float turn1 = washed(tone, 0.44, 0.012, rim);
+    float inks = line(tone - 0.436, 0.004, 0.006) * smoothstep(0.42, 0.5, low.b);
+    vec3 stone = mix(${rgb(106, 102, 108)}, ${rgb(148, 141, 134)}, turn1);
+    stone = mix(stone, ${rgb(184, 175, 160)}, 0.8 * smoothstep(0.548, 0.565, tone));
+    inks = max(inks, line(tone - 0.552, 0.003, 0.005) * smoothstep(0.55, 0.45, low.b));
+    stone = mix(stone, ${rgb(62, 56, 60)}, 0.7 * inks * (1.0 - smoothstep(0.5, 2.6, grain)));
     stone = mix(stone, ${rgb(96, 104, 70)}, 0.55 * smoothstep(0.56, 0.64, 0.6 * low.b + 0.4 * streaks.g) * (1.0 - smoothstep(0.8, 1.5, steep)));
     // The white mountain is ash and old lava: darker and bluer, in long falls from its top.
     vec2 off = p - uPeak;
@@ -338,67 +406,127 @@ vec3 landWay;
     roadHere = 1.0 - smoothstep(-soft, soft, e);
     // Beside it the grass is worn, and thins toward the wheels.
     float worn = (1.0 - smoothstep(0.2, 3.4, d + 2.6 * (fine.g - 0.45) + 1.2 * (low.b - 0.5))) * (1.0 - sand);
-    vec3 trodden = mix(${rgb(150, 130, 94)}, ${rgb(126, 116, 80)}, smoothstep(0.35, 0.65, fine.b));
+    vec3 trodden = mix(${rgb(152, 134, 102)}, ${rgb(122, 114, 82)}, smoothstep(0.42, 0.54, 0.5 * fine.b + 0.5 * low.g));
     c = mix(c, trodden, 0.62 * worn * (1.0 - built));
     earthy = max(earthy, 0.8 * worn);
     shaded *= 1.0 - 0.8 * worn;
 
-    vec3 way = mix(${rgb(164, 141, 102)}, ${rgb(181, 160, 120)}, smoothstep(0.35, 0.65, 0.65 * low.r + 0.35 * mid.b));
-    way = mix(way, mix(${rgb(168, 155, 130)}, ${rgb(186, 174, 148)}, smoothstep(0.35, 0.65, low.r)), fast);
-    way = mix(way, mix(${rgb(180, 162, 128)}, ${rgb(198, 182, 148)}, smoothstep(0.35, 0.65, low.r)), town);
-    way = mix(way, ${rgb(198, 176, 132)}, 0.7 * sand);
-    // (Rolled pale down its middle, and darker toward the houses. It runs due north from the town's crossing, at x 0, so that its middle goes on over the streets that cross it.)
-    way = mix(way, way * mix(vec3(0.70, 0.66, 0.60), vec3(1.10, 1.11, 1.16), smoothstep(5.6, 4.7, abs(p.x))), grand);
-    // Darker where it holds the damp, in patches as long as a cart.
-    way *= 1.0 - (0.20 - 0.08 * kept) * smoothstep(0.55, 0.68, 0.55 * low.g + 0.45 * fine.r);
+    // What kind of road it is, by what it goes through: three tones for each, where wheels have worn it pale, the road
+    // itself, and its damp edge. In order: earth, a highway's gravel, under trees, high up on stone, over the moor, between fields.
+    float under = wood * (1.0 - built);
+    float upon = max(smoothstep(38.0, 62.0, vAt.y), smoothstep(0.15, 0.5, cover.b)) * (1.0 - built);
+    vec3 pale = ${rgb(212, 191, 150)};
+    vec3 body = ${rgb(184, 160, 120)};
+    vec3 damp = ${rgb(134, 112, 86)};
+    pale = mix(pale, ${rgb(210, 199, 172)}, fast);
+    body = mix(body, ${rgb(184, 171, 146)}, fast);
+    damp = mix(damp, ${rgb(134, 121, 104)}, fast);
+    pale = mix(pale, ${rgb(184, 160, 126)}, 0.85 * under);
+    body = mix(body, ${rgb(150, 126, 97)}, 0.85 * under);
+    damp = mix(damp, ${rgb(100, 82, 64)}, 0.85 * under);
+    pale = mix(pale, ${rgb(204, 190, 164)}, 0.85 * upon);
+    body = mix(body, ${rgb(170, 154, 130)}, 0.85 * upon);
+    damp = mix(damp, ${rgb(118, 105, 94)}, 0.85 * upon);
+    float moor = dry * (1.0 - built);
+    pale = mix(pale, ${rgb(220, 204, 172)}, moor);
+    body = mix(body, ${rgb(190, 168, 134)}, moor);
+    damp = mix(damp, ${rgb(150, 118, 88)}, moor);
+    float dike = field * (1.0 - built);
+    body = mix(body, ${rgb(170, 152, 112)}, dike);
+    damp = mix(damp, ${rgb(112, 110, 72)}, dike);
+    // A street of the city: swept, and paler than any road.
+    pale = mix(pale, ${rgb(218, 201, 170)}, town);
+    body = mix(body, ${rgb(178, 158, 130)}, town);
+    damp = mix(damp, ${rgb(118, 101, 90)}, town);
+    pale = mix(pale, ${rgb(210, 189, 147)}, sand);
+    body = mix(body, ${rgb(188, 166, 127)}, sand);
+    damp = mix(damp, ${rgb(164, 142, 112)}, sand);
+
+    /** Half as wide as the road is here; and how far across it, 0 its middle and 1 its edge, along a line that wanders. */
+    float needled = 0.0;
+    float half_ = max(abs(side) - d, 1.5);
+    float over_ = abs(side + 1.5 * (low.r - 0.5) + 0.6 * (fine.g - 0.5)) / half_ * (1.0 - 0.7 * works.a);
+    vec3 way = mix(pale, body, smoothstep(0.18, 0.66, over_ + 0.36 * (mid.b - 0.5) + 0.22 * (low.b - 0.5)));
+    way = mix(way, damp, 0.94 * smoothstep(0.60, 1.0, over_ + 0.16 * (low.b - 0.5)));
+    // Broad stains with a dried rim, and dust lying over them. (More of both where streets meet.)
+    float stain = washed(0.55 * low.g + 0.45 * mid.b + 0.05 * works.a, 0.555, 0.010, rim);
+    way *= mix(vec3(1.0), vec3(0.80, 0.775, 0.80), stain) * (1.0 - 0.14 * rim * near_);
+    way = mix(way, pale * 1.03, 0.5 * washed(0.6 * low.b + 0.4 * fine.r, 0.60, 0.012, rim) * near_);
+    way *= 1.0 - 0.16 * washed(0.45 * low.r + 0.55 * fine.g, 0.62, 0.010, rim) * near_;
+    // (The great avenue is rolled pale down its middle, and darker toward the houses. It runs due north from the town's crossing, at x 0, so that its middle goes on over the streets that cross it.)
+    way = mix(way, way * mix(vec3(0.76, 0.73, 0.70), vec3(1.10, 1.11, 1.14), smoothstep(5.6, 4.7, abs(p.x))), grand);
     float seen = 1.0 - smoothstep(0.10, 0.55, grain);
     if (seen > 0.0 && d < 0.6) {
-      float across = side + 0.4 * (low.r - 0.5);
-      float half_ = abs(side) - d;
+      float across = side + 0.5 * (low.r - 0.5);
       // One pair of ruts down a narrow road, one for each way on a wider one, more on a highway.
       float lane = half_ < 3.9 ? abs(across) : abs(mod(abs(across), 3.4) - 1.7);
       float clear = (1.0 - works.a) * smoothstep(-0.3, -1.1, e) * seen;
-      float deep = 0.45 + 0.55 * smoothstep(0.35, 0.6, low.g);
-      float rut = line(lane - 0.76, 0.24 + 0.1 * (fine.g - 0.5), max(0.09, grain)) * clear * deep;
+      float deep = 0.35 + 0.65 * smoothstep(0.35, 0.6, low.g);
       wheels = line(lane - 0.76, 0.34, 0.12) * clear;
-      way = mix(way, way * vec3(1.16, 1.15, 1.13), rut);
-      way *= 1.0 - 0.30 * line(lane - 1.05, 0.05, max(0.05, grain)) * clear * deep;
-      way *= 1.0 - 0.17 * line(lane - 0.47, 0.04, max(0.05, grain)) * clear * deep;
-      // Grass holds on between the ruts of a country road.
-      float tuft = smoothstep(0.56, 0.66, 0.5 * fine.r + 0.5 * low.r + 0.55 * blades) * (1.0 - smoothstep(0.2, 0.5, lane - 0.2 * blades)) * clear * (1.0 - kept) * (1.0 - sand);
-      way = mix(way, ${rgb(118, 124, 70)}, 0.8 * tuft);
+      // Two soft ruts, cooler and darker than the road, with a line of the pen along one side that comes and goes.
+      float rut = line(lane - 0.76, 0.19 + 0.14 * (fine.g - 0.5), max(0.18, grain)) * clear * deep;
+      way *= mix(vec3(1.0), vec3(0.72, 0.695, 0.705), rut);
+      way = mix(way, pale * 1.04, 0.5 * line(lane - 1.14, 0.06, max(0.10, grain)) * clear * deep);
+      float pen = max(0.016, 0.8 * grain);
+      way = mix(way, damp * 0.62, 0.7 * line(lane - 0.98 - 0.05 * fine.r, 0.008, pen) * clear * (1.0 - smoothstep(0.03, 0.09, grain)) * smoothstep(0.50, 0.56, 0.5 * low.b + 0.5 * fine.g));
+      // Needles lie under trees, thick along the sides and thin between the wheels.
+      float needles = under * smoothstep(0.52, 0.72, 0.5 * fine.r + 0.3 * low.b + 0.30 * over_ - 0.5 * line(lane - 0.76, 0.3, 0.2) * clear);
+      way = mix(way, mix(${rgb(134, 104, 78)}, ${rgb(108, 90, 68)}, fine.b), 0.55 * needles);
+      needled = needles;
+      // Grass holds on between the ruts of a country road, and most on the dikes.
+      float tuft = smoothstep(0.56, 0.62, 0.45 * fine.r + 0.45 * low.r + 0.55 * blades + 0.17 * dike - 0.05 * under) * (1.0 - smoothstep(0.2, 0.5, lane - 0.2 * blades)) * clear * (1.0 - kept) * (1.0 - sand) * (1.0 - 0.7 * upon);
+      way = mix(way, mix(${rgb(116, 124, 84)}, ${rgb(182, 166, 112)}, moor), 0.88 * tuft);
+      earthy_ = 1.0 - tuft;
       // Loose stones, most of them thrown to the sides, each with its shade beside it.
       // (Looked for only where one is larger than a dot.)
       if (grain < 0.4) {
+        // One look for each: a cone cut through twice, so that round the stone is left its line of ink.
         vec4 pebble = textureGrad(uNoise, p / 3.3, px / 3.3, py / 3.3);
-        vec4 under = textureGrad(uNoise, (p - vec2(0.028, -0.036)) / 3.3, px / 3.3, py / 3.3);
-        float least = mix(0.52, 0.74, smoothstep(-0.4, -1.8, d)) + 0.12 * kept;
-        way *= 1.0 - 0.45 * smoothstep(least, least + 0.05, under.a) * seen;
-        way = mix(way, mix(${rgb(150, 142, 128)}, ${rgb(196, 188, 170)}, pebble.b), smoothstep(least + 0.01, least + 0.06, pebble.a) * seen);
+        float least = mix(0.53, 0.76, smoothstep(-0.3, -1.7, d)) + 0.14 * kept - 0.12 * upon + 0.26 * sand;
+        way = mix(way, damp * 0.55, 0.75 * smoothstep(least, least + 0.03, pebble.a) * seen);
+        way = mix(way, mix(${rgb(150, 143, 134)}, ${rgb(208, 201, 186)}, pebble.b), smoothstep(least + 0.05, least + 0.09, pebble.a) * seen);
       }
     }
-    // A town's street has a kerb of flat stones and a drain beside it.
-    if (d < 0.6) {
-      float kerb = max(town, grand) * (1.0 - works.a) * (1.0 - smoothstep(0.06, 0.3, cross_));
-      float joint = step(0.44, fine.b) * 0.12 + 0.94;
-      way = mix(way, ${rgb(186, 178, 160)} * joint, kerb * line(d + 0.42, 0.19 + 0.12 * grand, max(0.03, cross_)));
-      way = mix(way, ${rgb(72, 62, 52)}, 0.85 * kerb * line(d + 0.12, 0.10, max(0.03, cross_)));
-      way = mix(way, ${rgb(98, 84, 66)}, 0.7 * kerb * line(d + 0.63 + 0.12 * grand, 0.025, max(0.03, cross_)));
+    // A town's street has a kerb of long flat stones, each with a tone of its own, and a drain beside it.
+    if (d < 0.6 && kept > 0.4) {
+      float kerb = max(town, grand) * (1.0 - works.a) * (1.0 - smoothstep(0.08, 0.34, cross_));
+      if (kerb > 0.0) {
+        // Which way the street runs here, to the nearest eighth of a turn: along that its stones are counted.
+        vec2 on = abs(uphill.x) > 2.4 * abs(uphill.y) ? vec2(0.0, 1.0) : abs(uphill.y) > 2.4 * abs(uphill.x) ? vec2(1.0, 0.0) : 0.7071 * vec2(1.0, uphill.x * uphill.y > 0.0 ? -1.0 : 1.0);
+        float along = dot(p, on) / 1.7;
+        float broad = 0.24 + 0.16 * grand;
+        float off = abs(d + 0.24 + broad);
+        float one = skyHash(vec2(floor(along), 3.0));
+        float joint = min(fract(along), 1.0 - fract(along)) * 1.7;
+        vec3 stone = mix(${rgb(172, 166, 156)}, ${rgb(222, 214, 196)}, one) * mix(0.9, 1.03, smoothstep(0.0, 0.16, broad - off));
+        float ink = max(line(joint, 0.012, max(0.02, 0.7 * grain)) * (1.0 - smoothstep(0.06, 0.2, grain)) * step(off, broad), line(off - broad, 0.014, max(0.018, cross_)));
+        way = mix(way, stone, kerb * (1.0 - smoothstep(broad - max(0.02, cross_), broad + max(0.02, cross_), off)));
+        way = mix(way, ${rgb(72, 60, 56)}, 0.72 * kerb * ink);
+        way = mix(way, ${rgb(70, 60, 58)}, 0.85 * kerb * line(d + 0.11, 0.09, max(0.03, cross_)));
+        // (What is swept to the kerb lies along it.)
+        way = mix(way, damp * 0.85, 0.5 * kerb * smoothstep(broad + 0.55, broad, off) * step(broad, off) * step(d, -broad - 0.24));
+      }
     }
-    c = mix(c, way, roadHere);
-    earthy = max(earthy, roadHere);
-    shaded *= 1.0 - roadHere;
+    // In the country it has a lip: the road lies a hand lower than the grass, whose edge is dark earth with a line of ink on it.
+    float lip = (1.0 - kept) * (1.0 - sand) * (1.0 - 0.6 * works.a);
+    way = mix(way, damp * 0.60, lip * 0.72 * smoothstep(-0.62, -0.06, e) * (1.0 - smoothstep(0.35, 1.2, grain)) * smoothstep(0.32, 0.5, low.b + 0.3 * (fine.b - 0.5)));
+    way = mix(way, ${rgb(58, 48, 44)}, 0.62 * lip * line(e + 0.03, 0.012, max(0.02, 0.8 * grain)) * (1.0 - smoothstep(0.05, 0.16, grain)) * smoothstep(0.46, 0.54, fine.r));
+    c = mix(c, way * mix(1.0, ripple, 0.8), roadHere);
+    earthy = max(earthy * (1.0 - roadHere), roadHere * earthy_);
+    wild = mix(wild, 0.8, roadHere);
+    shaded = max(shaded * (1.0 - roadHere), needled * roadHere);
+    pool *= 1.0 - roadHere;
     if (d > -1.0 && seen > 0.0) {
       // Tufts hold on beside it and lean in over the edge: a mound of blades, with its shade on the ground before it.
       float grows = (1.0 - kept) * (1.0 - sand) * (1.0 - rock) * seen * smoothstep(-0.6, 0.3, d) * (1.0 - smoothstep(1.6, 5.0, d));
       // (None in a town's street, whose sides are kept.)
       if (grows > 0.004) {
-        float mound = 0.55 * texture2D(uNoise, p / 9.7 + 0.31).a + 0.45 * fine.g + 0.3 * (low.r - 0.5);
-        float shade = 0.55 * textureGrad(uNoise, (p - vec2(0.12, -0.15)) / 9.7 + 0.31, px / 9.7, py / 9.7).a + 0.45 * fine.g + 0.3 * (low.r - 0.5);
-        c = mix(c, c * 0.62, 0.8 * grows * smoothstep(0.32, 0.40, shade + 0.2 * blades));
-        vec3 blade = mix(${rgb(90, 112, 52)}, ${rgb(132, 144, 76)}, smoothstep(0.34, 0.6, mound));
-        blade = mix(blade, ${rgb(190, 170, 112)}, 0.85 * dry);
-        float stands = grows * smoothstep(0.33, 0.41, mound + 0.32 * blades);
+        // (In the grass's own greens and leaning out from under them: so the road is seen to lie in the meadow, and not on it.)
+        float mound = 0.45 * fine.g + 0.25 * fine.b + 0.3 * low.b + 0.34 * blades + 0.16 * smoothstep(0.0, 3.2, d);
+        c = mix(c, c * vec3(0.50, 0.47, 0.52), 0.85 * grows * smoothstep(0.46, 0.55, mound));
+        vec3 blade = mix(${rgb(80, 98, 62)}, ${rgb(128, 140, 92)}, smoothstep(0.55, 0.74, mound + 0.25 * blades));
+        blade = mix(blade, ${rgb(190, 170, 116)}, 0.85 * dry);
+        float stands = grows * smoothstep(0.55, 0.585, mound);
         c = mix(c, blade, stands);
         earthy *= 1.0 - stands;
       }
@@ -419,6 +547,13 @@ vec3 landWay;
     float gravel = smoothstep(${f(PINES.r + 0.08)}, ${f(PINES.r - 0.08)}, pine);
     vec3 raked = mix(${rgb(118, 112, 104)}, ${rgb(150, 144, 134)}, 0.5 + 0.5 * sin(pine * 8.4) * (1.0 - smoothstep(0.1, 0.4, grain))) * (0.9 + 0.2 * fine.b);
     c = mix(c, raked, gravel);
+    // (Over the stones go the same large washes as over the earth: worn pale where one drives, dark and damp outside, dust
+    // and old rain in patches with a dried rim, and moss at the shady side.)
+    float outer = smoothstep(4.0, 11.0, abs(p.x) + 5.0 * (low.b - 0.5) + 3.0 * (mid.b - 0.5));
+    stones.rgb *= mix(vec3(1.05, 1.03, 0.98), vec3(0.74, 0.725, 0.76), outer);
+    stones.rgb *= mix(vec3(1.0), vec3(0.79, 0.78, 0.83), washed(0.6 * low.g + 0.4 * fine.r, 0.53, 0.012, rim)) * (1.0 - 0.10 * rim * near_);
+    stones.rgb = mix(stones.rgb, ${rgb(216, 200, 166)}, 0.42 * washed(0.6 * low.r + 0.4 * mid.b, 0.55, 0.012, rim));
+    stones.rgb = mix(stones.rgb, ${rgb(112, 118, 82)}, 0.5 * outer * washed(0.5 * low.a + 0.5 * fine.g, 0.52, 0.02, rim));
     c = mix(c, stones.rgb, stones.a);
     wheels *= 1.0 - stones.a;
     stony = max(stones.a, 0.7 * gravel);
@@ -429,10 +564,10 @@ vec3 landWay;
   if (over < 2.6) {
     float lap = over + 0.7 * (low.r - 0.5) + 0.3 * (fine.r - 0.5);
     float bankside = (1.0 - smoothstep(0.7, 1.5, lap)) * (1.0 - 0.7 * sand) * (1.0 - 0.6 * roadHere);
-    c = mix(c, mix(${rgb(142, 130, 104)}, ${rgb(168, 158, 134)}, smoothstep(0.42, 0.55, fine.b)), 0.8 * bankside);
+    c = mix(c, mix(${rgb(150, 137, 113)}, ${rgb(176, 166, 144)}, smoothstep(0.46, 0.52, 0.5 * low.b + 0.5 * fine.r)), 0.8 * bankside);
     earthy = max(earthy, bankside);
     shaded *= 1.0 - bankside;
-    c *= mix(vec3(1.0), vec3(0.50, 0.49, 0.48), 1.0 - smoothstep(0.12, 0.5, lap));
+    c *= mix(vec3(1.0), mix(vec3(0.60, 0.59, 0.58), vec3(0.76, 0.74, 0.73), sand), 1.0 - smoothstep(0.12, 0.5, lap));
     c = mix(c, ${rgb(46, 62, 58)}, 0.75 * smoothstep(-0.2, -2.4, over));
   }
 
@@ -440,14 +575,21 @@ vec3 landWay;
   if (small > 0.0) {
     float bare = earthy > 0.01 ? smoothstep(0.35, 0.65, earthy + 0.5 * (fine.r - 0.5)) : 0.0;
     vec3 near = cut || bare >= 1.0 ? turf : laid(uTurf, t, tx, ty, other);
-    if (bare > 0.0) near = mix(near, laid(uEarth, t, tx, ty, other), bare);
+    near = mix(vec3(0.2176), near, wild);
+    // (What is drawn on bare earth is strong in one place and hardly there in the next: so it does not wear a pattern.)
+    if (bare > 0.0) near = mix(near, mix(vec3(0.2176), laid(uEarth, ${f(TILE / EARTH_TILE)} * t, ${f(TILE / EARTH_TILE)} * tx, ${f(TILE / EARTH_TILE)} * ty, other), (0.65 + 0.6 * smoothstep(0.35, 0.6, 0.5 * low.b + 0.5 * mid.b)) * (1.0 - 0.75 * sand)), bare);
     if (shaded > 0.01) {
       // (Less orange than in the town, where there is a little of it under each tree and not a whole wood.)
       vec3 mould = laid(uMould, t.yx * 1.1, tx.yx * 1.1, ty.yx * 1.1, other);
-      near = mix(near, mix(mould, vec3(dot(mould, vec3(0.3, 0.6, 0.1))), 0.45), shaded);
+      near = mix(near, mix(mould, vec3(dot(mould, vec3(0.3, 0.6, 0.1))), 0.62), shaded);
     }
-    c *= mix(vec3(1.0), near * 4.6, 0.85 * small * (1.0 - 0.7 * stony));
+    c *= mix(vec3(1.0), near * 4.6, 0.85 * small * (1.0 - 0.7 * stony) * (1.0 - 0.8 * pool));
   }
+
+  // ---- Where things meet it is darker, and bluer, as shade is: at the foot of a wall, and under trees and bushes.
+  float foot = 1.0 - smoothstep(-0.2, 1.7, wall + 0.5 * (fine.g - 0.5));
+  vec3 met = mix(vec3(1.0), vec3(0.38, 0.37, 0.47), foot * foot) * mix(vec3(1.0), vec3(0.30, 0.32, 0.42), leaves * (1.0 - 0.45 * wood));
+  c *= met;
 
   // ---- Wet, the season, and the snow that never leaves the mountain.
   c *= 1.0 - uWet * mix(0.12, 0.34, earthy);
@@ -465,6 +607,7 @@ vec3 landWay;
     float hollow = smoothstep(0.42, 0.5, 0.6 * low.g + 0.4 * fine.g);
     c = mix(c, mix(mix(c, ${SNOW}, 0.62), ${SNOW} * mix(vec3(0.86, 0.90, 0.97), vec3(1.0), hollow), deep), lies);
     lyingSnow = lies;
+    c *= mix(vec3(1.0), met, 0.55 * lies);
   }
   vec2 off = p - uPeak;
   float away = length(off);
@@ -499,6 +642,12 @@ if (uWet > 0.0) {
   float along = pow(1.0 - max(dot(sees, normal), 0.0), 4.0);
   float lies = 0.25 + 0.75 * smoothstep(0.5, 0.6, texture2D(uNoise, vAt.xz / 23.0).g);
   outgoingLight += airAt(vAt - cameraPosition) * 0.35 * uWet * along * lies * mix(0.25, 1.0, roadHere) * (1.0 - lyingSnow);
+}
+// The low sky in the flooded fields, the more the flatter one looks along them.
+if (pool > 0.01) {
+  vec3 sees = normalize(vViewPosition);
+  float along = pow(1.0 - max(dot(sees, normal), 0.0), 3.0);
+  outgoingLight = mix(outgoingLight, airAt(vAt - cameraPosition) * mix(1.15, 0.8, uNight), pool * (0.25 + 0.6 * along));
 }
 #include <opaque_fragment>
 `;

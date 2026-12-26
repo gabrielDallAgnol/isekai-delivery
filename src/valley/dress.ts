@@ -4,6 +4,7 @@ import { airUniforms } from '../look/air';
 import { makeBreaking, type Breaking, type Load, type Screen } from '../town/breaking';
 import type { TownBuilder } from '../town/builder';
 import { atOnce, inPieces, type Steps } from '../steps';
+import { lanternsHang } from '../car/underfoot';
 import { laidOn, makeLoosePools, poolsOf, type Lamp, type Pool } from '../town/lights';
 import { makePieces, type Pieces } from '../town/pieces';
 import type { Circle } from '../town/props';
@@ -517,7 +518,9 @@ export async function makeDress({ land, base, light, obstacles, pace }: ValleyAs
       show(eye, dt, moved);
       if (poolsStale && airUniforms.uLamp.value > 0) {
         poolsStale = false;
-        pools.set([...up].flatMap((cell) => cell.up!.pools));
+        const all = [...up].flatMap((cell) => cell.up!.pools);
+        pools.set(all);
+        lanternsHang(all);
       }
       // (While the sun is still on the street its light is laid over by the lamps' only a little.)
       pools.update(dt, airUniforms.uLamp.value * (0.32 + 0.68 * airUniforms.uNight.value), eye);

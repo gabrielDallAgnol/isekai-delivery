@@ -91,7 +91,7 @@ export function beside(skin: Skin, path: Path, by: number | ((t: number) => numb
 export interface Stuff {
   paint: number;
   colour: THREE.Color;
-  /** 1 for glass, which shines as glass does. */
+  /** 1 for glass, which shines as glass does; 2 for metal. */
   glass: number;
 }
 const stuff = (hex: number, paint = 0, glass = 0): Stuff => ({ paint, colour: new THREE.Color(hex), glass });
@@ -104,11 +104,11 @@ export const STUFF = {
   pillar: stuff(0x4a4845),
   dark: stuff(0x141316),
   under: stuff(0x1b191b),
-  plate: stuff(0xe9e7e0),
-  steel: stuff(0x9ba0a4),
+  plate: stuff(0xd9d8d0),
+  steel: stuff(0x9ba0a4, 0, 2),
   /** The town smith's: plates beaten black, and what holds them. */
-  iron: stuff(0x4d5359),
-  brass: stuff(0xc99b45),
+  iron: stuff(0x4d5359, 0, 2),
+  brass: stuff(0xc99b45, 0, 2),
   lens: stuff(0xc9ccca),
   lensCore: stuff(0xf1f1ec),
   yellow: stuff(0xe9ae35),
@@ -260,13 +260,13 @@ export class Sheet {
       }
     }
   }
-  /** A plain solid, given whole; or its likeness for the other side of the car. */
-  solid(geometry: THREE.BufferGeometry, as: Stuff, other = false, ink = true): void {
+  /** A plain solid, given whole; or its likeness for the other side of the car. Its stuff may change from corner to corner. */
+  solid(geometry: THREE.BufferGeometry, as: Stuff | ((at: V3) => Stuff), other = false, ink = true): void {
     const s = other ? -1 : 1;
     const [at, n] = [geometry.getAttribute('position'), geometry.getAttribute('normal')];
     const out = weldedNormals(geometry).getAttribute('normal');
     const first = this.at.length / 3;
-    for (let i = 0; i < at.count; i++) this.corner([at.getX(i) * s, at.getY(i), at.getZ(i)], [n.getX(i) * s, n.getY(i), n.getZ(i)], as, [out.getX(i) * s, out.getY(i), out.getZ(i)]);
+    for (let i = 0; i < at.count; i++) this.corner([at.getX(i) * s, at.getY(i), at.getZ(i)], [n.getX(i) * s, n.getY(i), n.getZ(i)], typeof as === 'function' ? as([at.getX(i), at.getY(i), at.getZ(i)]) : as, [out.getX(i) * s, out.getY(i), out.getZ(i)]);
     const { index } = geometry;
     const which = (i: number) => first + (index ? index.getX(i) : i);
     for (let i = 0; i < (index ? index.count : at.count); i += 3) {

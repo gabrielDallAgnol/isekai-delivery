@@ -187,7 +187,7 @@ It is made from whatever is on her: `looks.wear` first, then `car.road.on()`, wh
 
 - What is put on the body while she is out, as a load is, needs `userData[RIDES] = true`. Without it, it is there, but goes with the garage's things if it was there before.
 - What moves against the body on the road has to be left alone like the lamps (`leftAlone`), or it stands still.
-- A flat colour made by `toonMaterial` joins the others. A paint with a shader of its own stays a mesh of its own.
+- A flat colour made by `toonMaterial`, or by `carFlat` (`src/car/carLight.ts`), which every flat colour on her should be, joins the others. A paint with a shader of its own stays a mesh of its own.
 
 She has fewer faces there too (`src/car/thin.ts`): corners are left out wherever the shape stays within 2 mm (`LIGHTER` in `maker/sheet.ts`), her joints' lines within 0.4 mm. Her shadow is thrown by a coarser list of faces, within 2 cm, that lies behind the ink's own in one mesh. For it every joint is closed first, or an evening sun finds its way through.
 
@@ -205,6 +205,20 @@ Those count her shadow, which is 2 of the calls and 8,000 to 12,000 of the trian
 **The same car.** `scripts/runs/road_car.js` dresses her in the garage, drives her out, compares the two dot by dot from the road's own camera, and looks whether the garage's car is as it was when she is home. Of 329,160 dots, 200 to 1,000 differ by more than 8 of 255 behind her, and at most 17 by more than 64: single dots along the outlines and the joints, and the soft edge of the shadow. From three metres off, at the front wheel, where the road's camera never is, it is up to 1,400 and 50.
 
 A change of parts costs about 0.4 seconds of work (on a machine without a graphics chip). The garage does it 2.5 ms a frame once the valley is made (`lay` in `src/labs/garageLab.ts`), and only what is left of it is done as she drives out.
+
+### How the light falls on her
+
+`src/car/carLight.ts` has what her washes are mixed from, and `DRAWN` in `src/car/touge.ts` lays them on, in the garage and on the road alike. There is no picture in it: all is worked out from which way a place looks and where on her it is.
+
+- **Her form:** warm in the sun, cool out of it, lighter above, and the ground's own colour on her lower panels (`uCarGround`). The end of the land runs along her shoulders as one crisp pale line, which moves as she turns.
+- **Shade:** she takes the sun's shadows of everything but herself. Each place asks for the shadow where the line from it to the sun leaves the box she fits in (`BOX`). A part that reaches further out than that box would throw a shadow on her: make the box larger.
+- **What is what:** `aGlass` says it for each corner, 0 for paint and plain colours, 1 for glass, 2 for metal (`STUFF` in `maker/sheet.ts`). For flat colours it is `metal` in `carFlat`.
+- **The dark under her** is a mesh of its own (`road_shade`), always there on the road, and never in the garage. `road_car.js` hides it when it compares.
+- **Lanterns:** `src/valley/dress.ts` tells `lanternsHang` where they hang. The nearest shines on her as she goes by.
+
+### What she does to the road
+
+`src/car/underfoot.ts` asks a few times a second what lies under her, and gives it to the rest: the dust (`dust.ts`: puffs, stones and leaves, one mesh and one call), the marks of a slide or a hard stop (`tracks.ts`), the splashes (`splash.ts`), and her lamps (`lamps.ts`, in the valley without the real beam, because a lamp that comes on makes every paint there is anew). `GROUND` in it has the colour of each kind of ground and how much dust it gives. If `terrainSkin.ts` gives a road another colour, change it there too.
 
 ### The new sheet's prompts
 
