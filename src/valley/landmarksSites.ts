@@ -115,6 +115,10 @@ const STANDING: Array<[string, number, number, number, number, number, string?]>
   // The hills: a mound with a tree on either side of the west highway, by which travellers count how far they have come.
   ['mile_mound', -930.5, 85, 180, 6, 6],
   ['mile_mound', -930.5, 55, 0, 6, 6],
+  // The long roads of the north (landmarksMountain.ts): the fire beyond the bend at the end of the straight under the cliffs, seen
+  // from the straight's other end; and the cutting through the snow, which follows the road's own line and not this place.
+  ['cliff_fire', 850, -2266, 0, 14, 10],
+  ['snow_cutting', -2077, -2238, 0, 6, 6],
 ];
 
 /** Sights that are built round a house of the plan, which stays there with its door: they take no ground from the houses. */
@@ -138,6 +142,9 @@ const OVER: Array<[string, string, number, number, number, number]> = [
   ['hide_garden', 'Through the castle garden', -175, -1255, 5, 8],
   // (The plan's spot, at z -880, is where the diagonal crosses the canal.)
   ['hide_canal', 'Along the canal', 454, -960, 4.4, 9],
+  // Two old cedars where the wood ends and the moor begins, and the slide on which the woodcutters' trunks go over the road.
+  ['rope_cedars', 'The white mountain road', -1260, -1829, 14, 8],
+  ['log_slide', 'The cliff road', 518, -2255, 11, 5],
 ];
 
 export const alongRoad = (dx: number, dz: number): number => Math.atan2(dx, dz);
@@ -233,6 +240,13 @@ function canalLamps(land: ValleyLand): Site[] {
   }
   return out;
 }
+
+/** The two old cedars: how far their trunks stand from the road's middle, and how thick they are. The trees on those trunks are the woods' own (woodsPlan.ts), so that they carry snow as the others do: how much wider and higher than a common cedar, and how far up they begin. */
+export const CEDARS = { off: 11.6, thick: 1.75, wide: 1.62, high: 2.3, lift: 2.4 } as const;
+/** Where the south of the valley ring runs between maples as old as the road, that meet over it: metres along it, how far apart they stand on each side, how far past its edge, and how much larger than others. */
+export const VAULT = { road: 'The valley ring', from: 2424, to: 2736, every: 13, past: 3.8, wide: 2.6, high: 1.95 } as const;
+/** The cutting through the snow, along the white mountain road, metres: where it begins and ends, how far it takes to be as high as it gets, and how high that is. */
+export const CUTTING = { road: 'The white mountain road', from: 1692, to: 1856, rise: 34, high: 5.6 } as const;
 
 /** Everything that stands somewhere, but the bridges and the tunnel of gates. */
 /** How high the mile mounds are, metres: the old trees on them are the woods' own (woodsPlan.ts). */

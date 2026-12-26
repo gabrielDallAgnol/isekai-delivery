@@ -44,6 +44,13 @@ const SPRINGS: Clearing[] = [
   // The ring's two corners from which one sees far: over the north-west to the peaks, and down to the lake.
   [-2300, -2085, 42, LOW], [-2255, -2115, 42, LOW], [-2345, -2030, 40, LOW], [-2275, -2050, 45, LOW], [-2338, -2122, 20, LOW],
   [-2545, -1185, 34, LOW], [-2566, -1212, 24, LOW], [-2525, -1135, 40, LOW], [-2490, -1095, 45, LOW], [-2450, -1050, 45, LOW], [-2410, -1010, 40, LOW], [-2360, -985, 36, LOW], [-2585, -1140, 18, LOW], [-2395, -1065, 42, LOW], [-2335, -1050, 34, LOW], [-2320, -1000, 30, LOW],
+  // The cutting through the snow: nothing grows out of it.
+  ...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((i): Clearing => [-1998 - 12.9 * i, -2258.5 + 3.45 * i, 21]),
+  // The woodcutters' slide, up the slope from the road and down to their yard; and the look from the straight to the fire.
+  [519, -2272, 8], [519, -2283, 8], [520, -2294, 8], [520, -2305, 8], [517, -2239, 8], [516, -2230, 10],
+  [783, -2263, 9, LOW], [799, -2264, 10, LOW], [815, -2264, 12, LOW], [832, -2264, 13, LOW], [870, -2262, 12, LOW],
+  // Where the straight under the cliffs ends the wood steps back for the width of a meadow: one comes round the fire's foot into the light.
+  [866, -2258, 22, LOW], [893, -2232, 22, LOW], [838, -2198, 18, LOW], [860, -2178, 22, LOW], [885, -2158, 20, LOW],
   // The long fall, its pagoda and the mountain over both, one behind the other from the road that comes up to them.
   [-1512, -606, 26, LOW], [-1502, -644, 24, LOW], [-1546, -640, 24, LOW], [-1504, -686, 28, LOW], [-1548, -700, 34, LOW], [-1502, -728, 26, LOW], [-1534, -760, 22, LOW], [-1472, -742, 16, LOW], [-1482, -778, 20, LOW],
 ];
@@ -68,6 +75,10 @@ const COAST: Clearing[] = [
 const HILLS: Clearing[] = [
   // From the pass between the two tea houses one looks straight at the posts of the stilt temple.
   [-1652, 1036, 10], [-1670, 1035, 12], [-1691, 1034, 15], [-1714, 1032, 17], [-1738, 1031, 20], [-1757, 1028, 19],
+  // From the terrace sweep, going north, the long fall stands at the end of the road for eight seconds: one long gap in the wood between.
+  ...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((i): Clearing => [-1650 + 7 * i, -372 - 31 * i, 27 - 0.5 * i, 2.6]),
+  // And from the farms where the falls road begins, over the pasture.
+  [-1487, -540, 13, 2.6], [-1497, -565, 17, 2.6], [-1507, -588, 19, 2.6],
   // The worn track that goes in behind the long fall, and the pool before it, which is seen from the bridge.
   [-1454, -777, 5], [-1460, -772, 6], [-1466, -767, 6], [-1472, -762, 6], [-1482, -760, 6], [-1492, -757, 6], [-1502, -755, 6], [-1512, -752, 6], [-1523, -750, 7], [-1534, -746, 7], [-1546, -744, 7], [-1590, -742, 7],
 ];

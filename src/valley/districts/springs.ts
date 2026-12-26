@@ -4,6 +4,7 @@ import { townOf } from '../dressHousesStories';
 import { facing, type Stood, type StreetGround } from '../dressStreetGround';
 import { lamp, lantern, put, seat as resting, stack, trunks } from '../dressStreetGroups';
 import { layRow, layWayside, reach, type Piece } from '../dressStreetRows';
+import { CUTTING } from '../landmarksSites';
 import type { District } from './district';
 import { BATHING, bathTubs, cooling, dryTowels, FELLED, flume, forGuests, ICED, icePile, iceSledge, leak, oldSnow, redParasol, sawyers, sheers, towelRack, tubPile } from './springsThings';
 
@@ -92,7 +93,8 @@ function* laySnow(ground: StreetGround): Steps<void> {
     yield;
     k++;
     const way = ground.on(road, 's', at);
-    if (!way || ground.meets(road, way.x, way.z, 5)) continue;
+    // (In the cutting it stands to both sides as high as a house already.)
+    if (!way || (at > CUTTING.from - 12 && at < CUTTING.to + 12) || ground.meets(road, way.x, way.z, 5)) continue;
     const size = 1.05 + 0.35 * ((k * 7) % 5) / 4;
     // (The road runs west and then south there, and the mountain is on its left.)
     const side = k % 4 === 2 ? 1 : -1;
