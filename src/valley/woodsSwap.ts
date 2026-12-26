@@ -34,38 +34,38 @@ export const SWAP_CARD = (one: boolean) =>
 /** For a shape that is crossing: `swapFar` is where it ends, one number for each tree. */
 export const SWAP_SHAPE = `vThere = ${THERE('swapFar', 'instanceMatrix[3].xyz')};`;
 /** Which dots are the card's: these, and all the others the shape's. */
-const DOT = 'fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))';
-export const SWAP_DOTS = `if (${DOT} >= vThere) discard;\n`;
-export const SWAP_LEFT = `if (${DOT} < vThere) discard;\n`;
+const dot = (at: string) => `fract(52.9829189 * fract(dot(${at}, vec2(0.06711056, 0.00583715))))`;
+export const SWAP_DOTS = `if (${dot('gl_FragCoord.xy')} >= vThere) discard;\n`;
+export const SWAP_LEFT = `if (${dot('gl_FragCoord.xy')} < vThere) discard;\n`;
 
 const sizes = [...TREE_SIZE.map((s) => new THREE.Vector2(s.wide, s.high)), ...STANDS.map(() => new THREE.Vector2(STAND.wide, STAND.high))];
 const loses = [...TREE_SIZE.map((_, k) => k), ...STANDS].map((k) => (k !== BARE && k >= BROAD && k <= WILLOW ? 1 : 0));
 /**
- * What the cards wear while the sun's shadows are drawn: each is turned to the sun, and throws the shadow of its picture.
- * Into the wide picture (look/wideShade.ts) every tree throws one so; into the fine one only those that are no shapes now.
+ * THE SHADOW OF A TREE IS ALWAYS ITS CARD'S, turned to the sun: near by and far off, in the fine picture of the shadows and in the
+ * wide one (look/wideShade.ts). When a tree near by threw its shape's shadow and a further one its card's, or none, a shadow as long
+ * as a street changed at once under a low sun: up to a fifth of the whole picture from one frame to the next. The
+ * card is drawn from the shape, so its outline is the tree's own; and it is two triangles instead of hundreds.
+ * (Of the stands only those deep in a wood throw one: where the others are there are no single trees yet, and where those are the others are gone.)
  */
 export function cardShade(sheet: THREE.Texture, one: boolean): THREE.ShaderMaterial {
-  const { uWoodsSwap, uWoodsNear, uBare } = woodsUniforms;
   return new THREE.ShaderMaterial({
     name: `the shade of ${one ? 'trees' : 'stands'} on cards`,
-    uniforms: { sheet: { value: sheet }, uWoodsSwap, uWoodsNear, uBare, uSunWay: airUniforms.uSunWay, uSizes: { value: sizes }, uLoses: { value: loses } },
+    uniforms: { sheet: { value: sheet }, uBare: woodsUniforms.uBare, uSunWay: airUniforms.uSunWay, uSizes: { value: sizes }, uLoses: { value: loses } },
     vertexShader: /* glsl */ `
       attribute vec4 at;
       attribute vec3 how;
       uniform vec2 uSizes[16];
       uniform float uLoses[16];
-      uniform float uWoodsNear, uBare;
-      uniform vec3 uWoodsSwap, uSunWay;
+      uniform float uBare;
+      uniform vec3 uSunWay;
       varying vec2 vAt;
       void main() {
         float cell = how.x;
         if (uBare > 0.5 && uLoses[int(cell)] > 0.5) cell = cell < 7.5 ? ${BARE}.0 : 15.0;
+        // (Where a card's picture is in the sheet, as cardMaterial has it: woodsLook.ts.)
         vec2 uv = vec2(0.5 + position.x, position.y);
         vAt = cell < 7.5 ? vec2((cell + uv.x) / 8.0, 0.6 + 0.4 * uv.y) : vec2((mod(cell - 8.0, 4.0) + uv.x) / 4.0, 0.2 * (uv.y + (cell < 11.5 ? 2.0 : 1.0)));
-        // (The wide picture is known by how little of it a metre is.)
-        bool wide = projectionMatrix[0][0] < 0.0075;
-        bool is = ${one ? 'wide || distance(uWoodsSwap, at.xyz) >= how.y * uWoodsNear' : 'how.y < 0.5'};
-        vec2 box = uSizes[int(cell)] * at.w * (is ? 1.0 : 0.0);
+        vec2 box = uSizes[int(cell)] * at.w${one ? '' : ' * (how.y < 0.5 ? 1.0 : 0.0)'};
         vec2 flat2 = normalize(uSunWay.xz + vec2(1e-5));
         vec3 to = at.xyz + vec3(flat2.y, 0.0, -flat2.x) * position.x * box.x * how.z + vec3(0.0, position.y * box.y, 0.0);
         gl_Position = projectionMatrix * viewMatrix * vec4(to, 1.0);

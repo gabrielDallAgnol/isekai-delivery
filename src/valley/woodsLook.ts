@@ -44,9 +44,8 @@ const vectors = (n: number) => Array.from({ length: n }, () => new THREE.Vector3
 /** What every one of these materials reads. */
 export const woodsUniforms = {
   uWoodsTime: { value: 0 },
-  /** The eye, and where it was when the near trees were last chosen: up to there a tree is a shape, and beyond it a card. */
+  /** The eye: by how far off it is a tree is a shape, a card, or both (woodsSwap.ts). */
   uWoodsEye: { value: new THREE.Vector3() },
-  uWoodsSwap: { value: new THREE.Vector3(1e6, 0, 0) },
   /** How far trees stand singly, as cards; beyond that they are stands. */
   uWoodsFar: { value: 300 },
   /** Up to where trees are shapes, for as far as each says of itself. */
@@ -188,7 +187,6 @@ export function cardMaterial(sheet: THREE.Texture, one: boolean): THREE.MeshToon
       uniform float uKinds[16];
       uniform vec3 uBarks[8];
       uniform float uWoodsFar, uWoodsNear;
-      uniform vec3 uWoodsSwap;
       varying vec3 vTint;
       varying vec3 vBark;
       ${SWAP_VARYING}

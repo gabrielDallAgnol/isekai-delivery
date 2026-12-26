@@ -36,10 +36,10 @@ interface Settings {
   thick: number;
   /** Everything small is seen this much further than on a phone. */
   reach: number;
-  /** Up to how far off what stands anywhere round the eye is asked whether it throws a shadow on ground that is seen: under a low sun a tree's is six times as long as the tree is high. */
+  /** How far the sun's fine shadows reach round the eye. */
   shade: number;
 }
-const PHONE: Settings = { shape: 78, cards: 300, thick: 1, reach: 1, shade: 78 * 1.13 };
+const PHONE: Settings = { shape: 78, cards: 300, thick: 1, reach: 1, shade: 62 };
 /** A computer's, but for what changes with how fast it draws (more.ts). */
 const DESK = { thick: 1.7, most: 2.4, trees: 4 };
 /** How much further than half the width of the ground with shadows something can stand and still throw one on it. */
@@ -104,7 +104,7 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
   /** What a computer shows more of, as things stand now. */
   const furtherNow = (): void => {
     const { trees, shade } = more();
-    Object.assign(set, trees, { thick: DESK.thick, shade: Math.max(shade.ahead + shade.reach + THROWS, trees.shape * 1.13) });
+    Object.assign(set, trees, { thick: DESK.thick, shade: shade.ahead + shade.reach + THROWS });
   };
   if (!light) furtherNow();
   const object = new THREE.Group();
@@ -159,8 +159,8 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
     mesh.boundingSphere = new THREE.Sphere();
     mesh.receiveShadow = kind === ROCK || kind === TEA;
     const one: Near = { kind, mesh, reach, look, shaded: 0, leafy, bare: without, ends };
-    // (Only what is near enough to the car to throw a shadow is drawn for the shadows: they are the first in the list.)
-    mesh.castShadow = tree || kind === BUSH || kind === ROCK || kind === FENCE || kind === POST;
+    // (Only what is near enough to the car to throw a shadow is drawn for the shadows: they are the first in the list. A tree's is thrown by its card: woodsSwap.ts.)
+    mesh.castShadow = kind === BUSH || kind === ROCK || kind === FENCE || kind === POST;
     if (mesh.castShadow) {
       let all = 0;
       mesh.onBeforeShadow = () => void ((all = mesh.count), (mesh.count = one.shaded));
@@ -515,7 +515,6 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
       Object.assign(chosen, { dx: eye.dx, dz: eye.dz, half, made, shape: set.shape });
       chosenAt.set(eye.x, eye.y, eye.z);
       smallAt.copy(chosenAt);
-      woodsUniforms.uWoodsSwap.value.copy(chosenAt);
       gather(eye, half);
       lookAtSun(eye, half);
       for (let k = 0; k < TREES.length; k++) choose(near[k], chosenAt), choose(crossers[k], chosenAt);
