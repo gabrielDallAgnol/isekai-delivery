@@ -2,7 +2,7 @@ import type { Steps } from '../../steps';
 import { INDIGO, MOSS, PERSIMMON } from '../../town/props';
 import type { StreetGround } from '../dressStreetGround';
 import { bales, basketPile, cart, casks, curtain, mark, put, stack, trunks, type Reach } from '../dressStreetGroups';
-import { reach, type Piece } from '../dressStreetRows';
+import { hang, reach, type Piece } from '../dressStreetRows';
 import { UNDYED } from '../dressStreetThings';
 
 /**
@@ -20,6 +20,13 @@ const REACHES: Array<[x: number, side: number, things: Reach]> = [[60, -1, CARTE
 /** One thing by itself between two of them, across from where the next one comes. */
 const BETWEEN: Array<[x: number, side: number, ...piece: Piece]> = [[104, 1, trunks, 0.8], [182, -1, basketPile([3, 2]), 0.45], [236, 1, bales([3, 2]), 0.5], [300, 1, casks([3, 2]), 0.45], [343, -1, bales([4, 3]), 0.5], [414, -1, basketPile([3, 2, 1]), 0.45]];
 
+/**
+ * What hangs over the whole street, both its halves: lengths of dyed cloth here and there, and at each end lanterns, closer
+ * and closer together under the watch tower that stands over the last houses. So its end is felt before the corner is there.
+ */
+const CLOTHS = [34, 90, 128, 176, 236, 290];
+const LANTERNS = [342, 362, 379, 394, 407, 418];
+
 export function* layUpperPostEast(ground: StreetGround): Steps<void> {
   const road = ground.road('Upper Post Street');
   for (const [x, side, things] of REACHES) {
@@ -32,5 +39,10 @@ export function* layUpperPostEast(ground: StreetGround): Steps<void> {
     const way = ground.on(road, 'x', x);
     const off = road.width / 2 - deep + 0.5;
     if (way && ground.clear(way.x, way.z + side * off, deep)) ground.stand(way.x, way.z + side * off, side > 0 ? Math.PI : 0, things);
-  }
+  }  for (const way of [1, -1])
+    for (const [over, places] of [['cloths', CLOTHS], ['lanterns', LANTERNS]] as const)
+      for (const [k, x] of places.entries()) {
+        yield;
+        for (const more of [0, 3, -3, 6]) if (hang(ground, { name: 'Upper Post Street', axis: 'x', over }, way * (x + more), k)) break;
+      }
 }

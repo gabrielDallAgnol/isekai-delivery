@@ -17,9 +17,11 @@ export function roofWatch(k: Kit, far: boolean, site: Site): void {
   const FLOOR = 11.2;
   const [low, high] = [1.75, 1.05];
   const own = chance(site.x, site.z, 3);
+  // The two that Upper Post Street runs at are seen from four hundred metres, and are larger.
+  k.size = Math.abs(site.x) > 400 ? 1.3 : 1.1;
   k.within(0, 0, 0, (own - 0.5) * 0.24, () => {
-    for (const x of [1, -1]) for (const z of [1, -1]) k.beam(C.timberDark, [x * low, 4, z * low], [x * high, FLOOR, z * high], 0.24, 0.24, false);
-    const wide = (y: number) => low + ((high - low) * (y - 4)) / (FLOOR - 4);
+    for (const x of [1, -1]) for (const z of [1, -1]) k.beam(C.timberDark, [x * low, 3.2, z * low], [x * high, FLOOR, z * high], 0.24, 0.24, false);
+    const wide = (y: number) => low + ((high - low) * (y - 3.2)) / (FLOOR - 3.2);
     if (!far)
       for (let side = 0; side < 4; side++)
         k.within(0, 0, 0, (side * Math.PI) / 2, () => {
@@ -44,6 +46,7 @@ export function roofWatch(k: Kit, far: boolean, site: Site): void {
     k.hip({ w: 2.25, d: 2.25, y, w1: 0.1, d1: 0.1, y1: y + 1.35, curl: 0.3, sag: 0.25, cols: far ? 1 : 3, rows: far ? 1 : 2, thick: 0.18, wallW: 1.1, wallD: 1.1 }, TILED);
     k.taper(C.bronze, 0.24, 0.24, 0.05, 0.05, 0.7, 0, y + 1.25, 0);
   });
+  k.size = 1;
 }
 
 /** What the sails of the barges are dyed with, those that are. */
