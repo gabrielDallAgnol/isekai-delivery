@@ -265,7 +265,7 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
     line();
     // (Of a clock only where there is one; and of turning round only to whoever has the way behind him.)
     const behind = nose() < -0.2;
-    const waits = job.kind === 'sideways' ? (job.first ? `First to ${job.first.goal}, where the kite is.` : 'Every clean slide is paid.') : behind ? 'Turn round, the clock waits.' : 'The clock starts when you drive off.';
+    const waits = job.kind === 'sideways' ? (job.first ? `First to ${job.first.goal}, where the kite is.` : 'Every clean slide is paid.') : job.kind === 'trouble' ? 'Break what you can before the bell.' : behind ? 'Turn round, the clock waits.' : 'The clock starts when you drive off.';
     cards.news([job.load && 'Roped on.', waits].filter(Boolean).join(' '), false, 4);
   };
   const giveUp = () => {
@@ -423,7 +423,7 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
     sinceNear = 0;
     lookNear();
     const metres = from(wanted.name);
-    cards.news(on && metres > A_LONG_WAY ? 'A long way. Jobs can take you there.' : `${wanted.load ? 'It waits' : 'It begins'} at ${wanted.from.called}: follow the kite.`, false, 5);
+    cards.news(on && metres > A_LONG_WAY ? 'A long way. Jobs can take you there.' : 'Follow the kite, and stop in its ring.', false, 5);
   };
   const cards = makeCards({
     page,
