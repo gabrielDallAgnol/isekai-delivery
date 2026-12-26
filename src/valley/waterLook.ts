@@ -234,7 +234,7 @@ void main() {
       if (uSeason.w > 0.0) {
         float out1 = 1.2 + 5.5 * skyNoise(vAt.xz * 0.12 + 40.0) + 1.2 * skyNoise(vAt.xz * 0.9);
         float ice = 1.0 - smoothstep(out1 * uSeason.w - 0.08 - pen, out1 * uSeason.w, shore);
-        vec3 snow = developed(${SNOW} * mix(mix(vec3(1.32), vec3(1.30, 1.0, 0.98), uGolden), vec3(0.2, 0.28, 0.52), uNight));
+        vec3 snow = developed(${SNOW} * mix(mix(vec3(1.02, 1.07, 1.16), vec3(1.12, 0.92, 0.95), uGolden), vec3(0.2, 0.28, 0.52), uNight));
         c = mix(c, developed(vec3(0.25, 0.32, 0.46) * mix(1.0, 0.25, uNight)), 0.6 * uSeason.w * (1.0 - smoothstep(out1, out1 + 0.35 + pen, shore)));
         c = mix(c, snow, ice);
       }

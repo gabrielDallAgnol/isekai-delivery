@@ -18,8 +18,8 @@ const SPRING = paint(0x86cdbf, HOT);
 const SPRING_DEEP = paint(0x5fb3a6, HOT);
 const ICE = paint(0xbfe3ee);
 const ICE_DEEP = paint(0x93c6da);
-/** Old lava as it lies on the slopes there, by its three tones, the palest on top. */
-const SCREE: Paint[] = [paint(0x6f6761), paint(0x7f766e), paint(0x8f867c)];
+/** Old lava as it lies on the slopes there, by its three tones, the palest on top; with patches and small stones on it, as beaten earth has them. */
+const SCREE: Paint[] = [paint(0x595451, 0.88), paint(0x65605d, 0.88), paint(0x726b66, 0.88)];
 
 /** A lamp on a post, under a roof of its own. */
 function lamp(k: Kit, x: number, y: number, z: number, high = 2.7): void {
@@ -175,10 +175,10 @@ export function cairns(k: Kit, x: number): void {
 export function lavaCave(k: Kit): void {
   const [HALF, HIGH, LONG] = [4.1, 5, 8.6];
   const arch = (x: number) => HIGH * Math.sqrt(Math.max(0, 1 - (x / HALF) ** 2));
-  /** How high the hump is over the ground beneath it, by how far out to the side. */
+  /** How high the hump is over the ground beneath it, by how far out to the side. (Where the solid part of it ends, at 16, it is no higher than a kerb.) */
   const hump = (x: number, z: number) => {
     const a = Math.abs(x);
-    return (a < 6.5 ? 6.9 - 0.045 * a * a : 5 * Math.max(0, 1 - (a - 6.5) / 13.5) ** 1.25) * (0.86 + 0.3 * chance(x * 3, z * 2, 4)) - 0.35;
+    return (a < 6.5 ? 6.9 - 0.045 * a * a : 5 * Math.max(0, 1 - (a - 6.5) / 10.5) ** 1.3) * (0.86 + 0.3 * chance(x * 3, z * 2, 4)) - 0.35;
   };
   const cols = [-20, -15, -10.5, -6.5, -4.1, -3.2, -1.6, 0, 1.6, 3.2, 4.1, 6.5, 10.5, 15, 20];
   const rows = [-2, -LONG, -LONG / 2, 0, LONG / 2, LONG, 2];
@@ -212,7 +212,7 @@ export function lavaCave(k: Kit): void {
     };
     for (let i = 0; i < n; i++) for (const [z0, z1] of [[-LONG - 0.5, 0], [0, LONG + 0.5]]) k.quad(ring(i, z0), ring(i + 1, z0), ring(i + 1, z1), ring(i, z1), C.stoneDark, 0.42 + 0.12 * chance(i, z0));
   });
-  for (const [x, z, r] of [[6.6, 10.4, 1.7], [-6.4, 10.8, 1.3], [-7.4, -10.6, 1.8], [7, -10.2, 1.2], [12.5, 11.5, 1], [-12, 5, 1.5], [10, -3, 1.6], [-9, 0, 1.2]]) {
+  for (const [x, z, r] of [[6.6, 10.4, 1.7], [-6.4, 10.8, 1.3], [-7.4, -10.6, 1.8], [7, -10.2, 1.2], [12.5, 11.5, 1], [-12, 5, 1.5], [10, -3, 1.6], [-9, 0, 1.2], [-13.2, -4, 1.7], [14.6, 3.5, 1.4], [-15.6, 8, 1.1], [-10.8, 9.4, 1.6], [16.4, -7.5, 1.2], [9.4, 6.2, 1.1], [-5.2, 4.2, 0.9]]) {
     const inside = Math.abs(z) < LONG;
     k.rock(SCREE[r > 1.4 ? 0 : 1], x, k.floor(x, z) + (inside ? hump(x, z) - 0.7 : -0.5), z, r, r * 1.1, r * 0.95, x + z, 6, 2, 0.4, SCREE[2]);
     if (!inside) k.stopPost(x, z, r * 0.8);

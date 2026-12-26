@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { skyUniforms } from '../look/sky';
-import { SEASON_GROUND } from '../look/season';
+import { SEASON_GROUND, SNOW } from '../look/season';
 import { toonMaterial } from '../look/toon';
 import type { Block, Post } from '../car/labDrive';
 import { atOnce, type Work } from './paceWork';
@@ -765,7 +765,20 @@ const MIRROR = /* glsl */ `
     }
     // In winter there is ice on it with snow blown over that in patches.
     float stillSnow = uSeason.w * smoothstep(0.50, 0.53, 0.65 * skyNoise(stillAt.xz * 0.16 + 4.0) + 0.35 * skyNoise(stillAt.xz * 0.9));
-    outgoingLight = mix(stillIs, vec3(0.80, 0.85, 0.93) * mix(vec3(1.0), stillHour, max(uGolden * 0.7, uNight)), 0.9 * stillSnow);`;
+    outgoingLight = mix(stillIs, vec3(0.64, 0.69, 0.78) * mix(vec3(1.0), stillHour, max(uGolden * 0.7, uNight)), 0.9 * stillSnow);`;
+/**
+ * Snow on what is built, as cool and uneven as it is painted on the ground (terrainSkin.ts), or a bridge is a cream board laid across
+ * a blue road: and where wheels go, the planks and the earth come through it.
+ */
+const SNOWED = `${SNOW} * mix(vec3(0.80, 0.86, 0.96), vec3(0.93, 0.96, 1.02), smoothstep(0.42, 0.5, 0.7 * skyNoise(snAt.xz * 0.42 + 11.0) + 0.3 * skyNoise(snAt.xz * 1.9)))`;
+const WHEELED = /* glsl */ `
+#ifdef USE_FOG
+  if (vColor.a > 0.91 && vColor.a < 0.97 && uSeason.w > 0.0) {
+    vec3 wheelAt = cameraPosition + vAirWay;
+    diffuseColor.rgb = mix(diffuseColor.rgb * mix(vec3(1.0), vec3(0.86, 0.88, 0.92), uSeason.w), vColor.rgb, uSeason.w * smoothstep(0.44, 0.52, 0.6 * skyNoise(wheelAt.xz * 0.45) + 0.4 * skyNoise(wheelAt.xz * 1.7)));
+  }
+#endif
+`;
 /** Grass on what is built: in patches and blades, and with the seasons, as the meadows round it are painted (terrainSkin.ts); all but the snow, which lies here as on everything else. */
 const GRASSED = /* glsl */ `
 #ifdef USE_FOG
@@ -773,12 +786,15 @@ const GRASSED = /* glsl */ `
     vec3 grassAt = cameraPosition + vAirWay;
     float grassFar = length(vAirWay);
     float grassLies = 0.6 * skyNoise(grassAt.xz * 0.21) + 0.4 * skyNoise(grassAt.xz * 0.9 + 3.0);
-    vec3 grassIs = mix(diffuseColor.rgb * 0.80, diffuseColor.rgb * vec3(1.16, 1.08, 1.06), smoothstep(0.36, 0.62, grassLies));
+    vec3 grassIs = mix(diffuseColor.rgb * 0.82, diffuseColor.rgb * vec3(1.14, 1.08, 1.05), smoothstep(0.30, 0.68, grassLies));
     float grassNear = 1.0 - smoothstep(30.0, 75.0, grassFar);
     if (grassNear > 0.0) {
-      float grassBlade = skyNoise(vec2((grassAt.x + grassAt.z) * 5.1, (grassAt.x - grassAt.z) * 5.1) + grassAt.y * vec2(2.0, -1.6));
-      grassIs *= 1.0 + grassNear * 0.55 * (smoothstep(0.38, 0.62, grassBlade) - 0.5);
+      // (Blades hang down a bank: seen from the side they are longer than they are broad.)
+      float grassBlade = 0.6 * skyNoise(vec2((grassAt.x + grassAt.z) * 9.7, (grassAt.x - grassAt.z) * 9.7 + grassAt.y * 3.0)) + 0.4 * skyNoise(grassAt.zx * 3.1 + grassAt.y);
+      grassIs *= 1.0 + grassNear * 0.42 * (smoothstep(0.30, 0.70, grassBlade) - 0.5);
     }
+    // (In winter what the snow leaves free on a steep side is dead grass.)
+    grassIs = mix(grassIs, vec3(0.36, 0.33, 0.27) * (0.8 + 0.4 * grassLies), 0.85 * uSeason.w);
     diffuseColor.rgb = groundIn(grassIs, 0.0, grassAt, 1.0 - smoothstep(14.0, 38.0, grassFar), vec4(uSeason.xyz, 0.0)).rgb;
   }
 #endif`;
@@ -815,7 +831,8 @@ export function kitMaterial(beyond = 0): THREE.MeshToonMaterial {
       .replace('void main() {', `uniform float uFlow;\nuniform vec3 uSkyHigh;\nuniform vec3 uCloud;\nuniform vec3 uCloudLit;\nuniform float uSkyTime;\nvarying vec4 vFace;\nvarying float vInked;\n${SEASON_GROUND}\nvoid main() {${step}${beyond ? `\n#ifdef USE_FOG\n  if (length(vAirWay) < ${beyond.toFixed(1)}) discard;\n#endif` : ''}`)
       .replace('#include <color_fragment>', '#include <color_fragment>\nif (vColor.a > 0.65 && vColor.a < 0.85) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.33, 0.056, 0.018) * (0.55 + 3.0 * vColor.g), uSeason.z);' + GRASSED + EARTH + DRAWN)
       // Lifted a little by its own colour, as the houses are: dark timber in the shade is still timber.
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif (vColor.a > 0.33 && vColor.a < 0.42) diffuseColor.rgb = vColor.rgb;\nif (vColor.a > 0.91 && vColor.a < 0.97) diffuseColor.rgb *= mix(vec3(1.0), vec3(0.70, 0.74, 0.80), uSeason.w);\ntotalEmissiveRadiance += diffuseColor.rgb * LIFT * (1.0 - 0.7 * uNight);'.replace('LIFT', LIFT.toFixed(2)))
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif (vColor.a > 0.33 && vColor.a < 0.42) diffuseColor.rgb = vColor.rgb;' + WHEELED + 'totalEmissiveRadiance += diffuseColor.rgb * LIFT * (1.0 - 0.7 * uNight);'.replace('LIFT', LIFT.toFixed(2)))
+      .replace(`diffuseColor.rgb, ${SNOW}, uSnows`, `diffuseColor.rgb, ${SNOWED}, uSnows`)
       .replace('#include <lights_fragment_begin>', GRAZED)
       // The edge of evening light belongs on what stands up. A deck is always seen along its edge, and would burn from end to end.
       .replace('smoothstep(0.02, 0.2, evFace) * uEdge;', 'smoothstep(0.02, 0.2, evFace) * uEdge * (1.0 - step(0.85, dot(evN, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)));')

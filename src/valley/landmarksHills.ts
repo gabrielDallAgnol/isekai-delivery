@@ -13,8 +13,8 @@ import type { ValleyLand } from './valleyLand';
 // ---- The terraces.
 
 /** Grass on a bank, in the greens of the meadow at its foot. */
-const GRASS = paint(0x84964e, TURF);
-const GRASS_LOW = paint(0x74883f, TURF);
+const GRASS = paint(0x75883f, TURF);
+const GRASS_LOW = paint(0x687c39, TURF);
 /** Field stones, browner than a castle's. */
 const STONES = [paint(0x8d8270, C.stone[3]), paint(0x7c7263, C.stone[3]), paint(0x968d7c, C.stone[3])];
 /** Metres of bank in one piece: long enough that stones are drawn on it, short enough to go round a bend. */
@@ -337,13 +337,13 @@ export function* longFall(k: Kit, far: boolean, site: Site): Generator<void> {
   for (let j = 0; j < drops; j++) for (let i = 0; i < strips; i++) k.sheet(fall((i / strips) * 2 - 1, (j + 1) / drops), fall(((i + 1) / strips) * 2 - 1, (j + 1) / drops), fall(((i + 1) / strips) * 2 - 1, j / drops), fall((i / strips) * 2 - 1, j / drops), C.fall, 1);
   const thread = (x: number, wide: number, top: number, foot: number): void => {
     const n = far ? 1 : 4;
-    const at = (v: number): Point => [x + 0.7 * Math.sin(v * 5), top + (foot - top) * v, -5.6 + 3.4 * Math.sqrt(v)];
+    const at = (v: number): Point => [x + 0.7 * Math.sin(v * 5), top + (foot - top) * v, -5.6 + 1.4 * Math.sqrt(v)];
     for (let j = 0; j < n; j++) {
       const [p, q] = [at(j / n), at((j + 1) / n)];
       k.sheet([q[0] - wide, q[1], q[2]], [q[0] + wide, q[1], q[2]], [p[0] + wide * 0.7, p[1], p[2]], [p[0] - wide * 0.7, p[1], p[2]], C.fall, 0.96);
     }
   };
-  thread(9.6, 0.9, HIGH - 4, k.floor(9.6, -2.2) - 0.4);
+  thread(9.6, 0.9, HIGH - 4, k.floor(9.6, -4.2) - 0.4);
   yield;
   // Pines along the brow, bent over the edge.
   for (const [x, high] of far ? [[-15, 12], [16, 11], [33, 12]] : [[-10, 9], [-17, 12], [-27, 10], [-38, 12], [11, 11], [19, 12], [30, 10], [41, 13]]) {
@@ -387,9 +387,9 @@ function* trackBehindTheWater(k: Kit, site: Site): Generator<void> {
     const y = 10.7 + Math.max(0, -1522 - x) * 0.03;
     let z = -738;
     while (z > -775 && k.ground(x, z) < y) z -= 0.5;
-    // (Under the cliff it leaves the bank, and goes in behind the sheet.)
-    const near = Math.max(0, Math.min(1, (27 - Math.abs(x - site.x)) / 17));
-    way.push([x, z + (site.z + 0.5 - z) * near * near * (3 - 2 * near)]);
+    // (Under the cliff it leaves the bank, and goes in behind the sheet: near enough to the rock for the car's camera to go behind it too.)
+    const near = Math.max(0, Math.min(1, (31 - Math.abs(x - site.x)) / 17));
+    way.push([x, z + (site.z - 2.2 - z) * near * near * (3 - 2 * near)]);
   }
   k.stand(0, 0, 0);
   /** A place so far to the left of the way at one of its points, on the ground: across the way there, so that its pieces meet. */

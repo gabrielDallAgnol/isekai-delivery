@@ -2,10 +2,10 @@ import type { Steps } from '../../steps';
 import { lamps, pines, seat, sign, wood, type Told } from '../dressHousesFront';
 import { townOf } from '../dressHousesStories';
 import { facing, type Stood, type StreetGround } from '../dressStreetGround';
-import { lamp, lantern, put, seat as resting, stack } from '../dressStreetGroups';
-import { layRow, reach } from '../dressStreetRows';
+import { lamp, lantern, put, seat as resting, stack, trunks } from '../dressStreetGroups';
+import { layRow, layWayside, reach, type Piece } from '../dressStreetRows';
 import type { District } from './district';
-import { BATHING, bathTubs, cooling, dryTowels, FELLED, flume, forGuests, ICED, icePile, iceSledge, leak, oldSnow, redParasol, sawyers, towelRack, tubPile } from './springsThings';
+import { BATHING, bathTubs, cooling, dryTowels, FELLED, flume, forGuests, ICED, icePile, iceSledge, leak, oldSnow, redParasol, sawyers, sheers, towelRack, tubPile } from './springsThings';
 
 /**
  * The hot springs, the white mountain, the lake, the falls, the moor, the northern cliffs: the one mountain in the valley that
@@ -30,6 +30,9 @@ const INNS: Told[] = [
   [2, (f) => (lamps(f, 2, 1.25), redParasol(f))],
   [1, (f) => (lamps(f, 2, 1.25), sign(f), wood(f))],
 ];
+
+/** What lies at the edge of a road through the woods: seen from far enough for the next one to be in sight when one goes by. */
+const WOODMEN: Piece[] = [[trunks, 0.9], [lantern, 0.6], [sawyers, 0.9], [[...put(trunks, -1.5), ...put(sheers, 1.2, 0.2)], 1.6], [stack(1.1, 2.7), 1.1]];
 
 /** Something across a street from house to house at `x`, or a few steps from there; null where no two houses face each other. */
 function* layFlumes(ground: StreetGround): Steps<void> {
@@ -154,6 +157,15 @@ export const springs: District = {
     for (const [from, to] of [[2380, 2470], [2505, 2600], [2690, 2790], [2830, 2905]]) yield* layBend(ground, 'The white mountain road', from, to, 16);
     // The turns of the cloud road.
     for (const bend of yield* cloudBends(ground)) yield* layBend(ground, 'The cloud road', bend - 16, bend + 16, 10.6);
+    // On the way up to the mountain, thirty-five seconds of cedars: a pair of stone lanterns on either side of each gap through which it is seen, and between them what the woodcutters have left.
+    const up = ground.road('The white mountain road');
+    for (const at of [95, 330, 505, 700, 1000, 1215]) {
+      yield;
+      const way = ground.on(up, 's', at);
+      if (way) for (const side of [1, -1]) ground.stand(way.x - way.dz * side * (up.width / 2 + 1.1), way.z + way.dx * side * (up.width / 2 + 1.1), facing(way.dz * side, -way.dx * side), lantern);
+    }
+    yield* layWayside(ground, { name: 'The white mountain road', from: 150, to: 1330, every: 155, pieces: WOODMEN });
+    yield* layWayside(ground, { name: 'The cliff road', from: 790, to: 1740, every: 120, pieces: WOODMEN });
     // The woodcutters under the cliffs.
     const cliff = ground.road('The cliff road');
     for (const [k, at] of [312, 407, 502, 597, 692].entries()) {

@@ -37,6 +37,10 @@ const SPRINGS: Clearing[] = [
   ...[-1010, -1060, -1110, -1160, -1210, -1260, -1310, -1360, -1410, -1460].map((x): Clearing => [x, -2196 - 0.13 * (x + 1010) * (x < -1110 ? 1 : 0) + 62, 50, LOW]),
   ...[-1080, -1140, -1200, -1260, -1320, -1380, -1440, -1500].map((x): Clearing => [x, -2050 - 0.13 * (x + 1080), 52, LOW]),
   ...[-1240, -1310, -1380, -1450, -1520].map((x): Clearing => [x, -1955 - 0.13 * (x + 1240), 52, LOW]),
+  // Three gaps in the cedars on the way up to it, on the mountain's side: there it stands over the road.
+  ...[560, 600, 640].map((s): Clearing => [-1252, -1050 - s, 34, LOW]),
+  ...[-1840, -1880, -1920].map((z): Clearing => [-1325 - (z + 1840) * -0.35, z, 36, LOW]),
+  [-1425, -2068, 30, LOW], [-1462, -2100, 30, LOW], [-1505, -2125, 30, LOW], [-1470, -2050, 34, LOW], [-1520, -2080, 36, LOW],
   // The ring's two corners from which one sees far: over the north-west to the peaks, and down to the lake.
   [-2300, -2085, 42, LOW], [-2255, -2115, 42, LOW], [-2345, -2030, 40, LOW], [-2275, -2050, 45, LOW], [-2338, -2122, 20, LOW],
   [-2545, -1185, 34, LOW], [-2566, -1212, 24, LOW], [-2525, -1135, 40, LOW], [-2490, -1095, 45, LOW], [-2450, -1050, 45, LOW], [-2410, -1010, 40, LOW], [-2360, -985, 36, LOW], [-2585, -1140, 18, LOW], [-2395, -1065, 42, LOW], [-2335, -1050, 34, LOW], [-2320, -1000, 30, LOW],
@@ -52,6 +56,10 @@ const COAST: Clearing[] = [
   [1505, 890, 30],
   [1345, 830, 22],
   [1305, 815, 16],
+  // From the south end of the causeway to the red gate in the sea.
+  [1012, 306, 11],
+  [1030, 316, 13],
+  [1021, 297, 9],
   // (And the fence and the bushes before the mouth of the sea cave.)
   [1382, 951, 9],
   [1421, 971, 9],

@@ -629,7 +629,7 @@ export class WoodsPlan {
           if ((i + j * 2) % 4 === 0 && own < dry * 1.1 && far > 5) {
             const turn = lies * 5 + own;
             const [bx, bz] = [x + Math.cos(turn) * SWATHE_LONG, z + Math.sin(turn) * SWATHE_LONG];
-            if (this.clear(x, z, 2.5) && this.clear(bx, bz, 2.5) && this.clear((x + bx) / 2, (z + bz) / 2, 2.5) && !this.wet(x, z, y) && this.open(x, z, y, 1, 9) && this.steep((x + bx) / 2, (z + bz) / 2) < 0.34) this.span(SWATHE, SWATHE_LONG, x, y - 0.08, z, bx, land.height(bx, bz) - 0.08, bz, moor * (0.75 + 0.4 * chance(gx, gz, 26)));
+            if (this.clear(x, z, 2.5) && this.clear(bx, bz, 2.5) && this.clear((x + bx) / 2, (z + bz) / 2, 2.5) && !this.wet(x, z, y) && this.open(x, z, y, 1, 9) && this.steep((x + bx) / 2, (z + bz) / 2) < 0.2) this.span(SWATHE, SWATHE_LONG, x, y - 0.08, z, bx, land.height(bx, bz) - 0.08, bz, moor * (0.75 + 0.4 * chance(gx, gz, 26)));
           }
         }
         if (bare > 0.25) {
