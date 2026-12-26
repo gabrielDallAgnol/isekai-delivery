@@ -90,7 +90,7 @@ export interface ValleyJob extends Paid {
  * `quick`, the second by `steady`, and the third by `careful` on the slower of the ways there are: whoever brings it in
  * one piece, never over 60, has one whichever way was taken. (The candle's two better ones have three seconds more, for
  * turning the car round in its lane: the shorter of its ways begins behind it.) Sideways, the best mark is what the bench's own slider
- * comes to, who is no artist. Trouble is by one who drives at things: in the harbour a greedy one brings down 96 to 179 on
+ * comes to, who is no artist. Trouble is by one who drives at things: in the harbour a greedy one brings down 84 to 195 on
  * his way round, most often about 110, one who aims at things half the time about 60, and one who only takes what stands in
  * his way 34. (The carp's marks are for the hairpins. Its bell is late enough for the thousand gates as well: by them it
  * is 1,600 m, and the bench's `level`, who slows down for each bend, is at the door after 80 seconds with nine tenths of the
