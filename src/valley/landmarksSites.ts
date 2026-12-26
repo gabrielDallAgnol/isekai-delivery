@@ -69,6 +69,16 @@ const STANDING: Array<[string, number, number, number, number, number, string?]>
   ['quay_edge', 985, -919, 0, 4, 45],
   ['quay_edge', 987, -834, 0, 4, 40],
   ['quay_edge', 986, -751, 0, 4, 43],
+  // The ends of the long streets (landmarksStreets.ts): a ship on the stocks before Long Street, the shears that lift the masts
+  // before Paper Street, the dyers' tower behind the last house of Cloth Street, on the canal's bank.
+  ['ship_stocks', 917, -637, -62, 11, 23],
+  ['mast_shears', 899, -577, 90, 5.6, 1.6],
+  // (The kites hang over the middle of the street; their strings go down behind the houses on its south side.)
+  ['kites', -392, -565, 90, 0.5, 0.5],
+  ['kites', -128, -565, 90, 0.5, 0.5],
+  ['kites', 292, -565, 90, 0.5, 0.5],
+  ['kites', 588, -565, 90, 0.5, 0.5],
+  ['dyers_tower', 458, -713, 90, 2.4, 2.4],
   // The end of the cliff shrine road: a hall at the foot of the rock that the court goes round, and a small one on the top of it.
   ['cliff_shrine', -2326, 1608, 90, 7, 5],
   ['cliff_top', -2350, 1610, 90, 6, 6],
@@ -127,8 +137,12 @@ const STANDING: Array<[string, number, number, number, number, number, string?]>
   ['mile_mound', -930.5, 55, 0, 6, 6],
 ];
 
-/** Sights that are built round a house of the plan, which stays there with its door: they take no ground from the houses. */
-export const ROUND_A_HOUSE = new Set(['barrack_gate']);
+/**
+ * Sights that are built round a house of the plan, which stays there with its door, or over the roofs, or in the mouth of a crossing
+ * where no house is: they take no ground from the houses. (A row of houses is laid out from its end, so that one post at
+ * a corner would move every door of the street.)
+ */
+export const ROUND_A_HOUSE = new Set(['barrack_gate', 'ward_gate', 'kites']);
 /** Gaps in a row that is there already: the houses are laid as if there were none, and those that stand in it are taken away again. So every other house keeps its place, and its door. */
 export const CLEARED = new Set(['moat_view', 'bell_court']);
 
@@ -145,6 +159,13 @@ const OVER: Array<[string, string, number, number, number, number]> = [
   ['shrine_gate_south', 'The gate road', -1470, 556, 7, 1.5],
   ['shrine_gate_north', 'The gate road', -1460, 1138, 7, 1.5],
   ['cliff_gate', 'The cliff shrine road', -2292, 1600, 7, 1.5],
+  // (Where a ward of the city ends, beside a crossing: no house loses its place by it.)
+  ['ward_gate', 'Paper Street', -209.3, -580, 5.2, 0.6],
+  ['ward_gate', 'Paper Street', 209.3, -580, 5.2, 0.6],
+  ['ward_gate', 'Paper Street', 648.6, -580, 5.2, 0.6],
+  ['ward_gate', 'Cloth Street', -331, -712, 5.2, 0.6],
+  ['ward_gate', 'Cloth Street', 220.8, -712, 5.2, 0.6],
+  ['island_gate', 'The long bridge', 1091, -975, 12, 2.6],
   ['hide_barn', 'Through the open barns', -1440, -300, 6, 9],
   ['hide_boat_shed', 'Down the river bed', 95, -425, 6, 7],
   ['hide_garden', 'Through the castle garden', -175, -1255, 5, 8],
