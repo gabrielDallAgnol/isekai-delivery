@@ -482,7 +482,7 @@ export function makeValleyMap({ land, drive, go, painted = atOnce(paintingMap(la
     requestAnimationFrame(() =>
       setTimeout(() => {
         try {
-          desk.carriedOff();
+          desk.carriedOff(to);
           go(to.x, to.z, to.heading);
         } finally {
           going = null;

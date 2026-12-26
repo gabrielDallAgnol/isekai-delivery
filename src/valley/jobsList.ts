@@ -133,6 +133,20 @@ export function asksFor(job: ValleyJob, mark: 0 | 1 | 2): string {
 /** What each mark pays, as a share of the price, and what is paid when none is reached. */
 export const SHARES = [1, 0.75, 0.5, 0.2] as const;
 
+/**
+ * WHAT A DELIVERY PAYS THE SECOND TIME. The prices are weighed by the whole trip, so they are paid in full for the whole
+ * trip: the first time in any case, and after that whenever he has come to the load by himself (`jobs.ts`, `cameBy`).
+ * Whoever is put back at it, by Again or by Jobs, has left out the longer half of the trip: he is paid this share of
+ * what it was worth, and all of what he did better than ever before. Until then the eggs alone, over and over, paid five
+ * times as much a minute as the whole round.
+ */
+export const AGAIN = 0.15;
+export function paysAgain(worth: number, before: number): { sum: number; better: number; trip: number } {
+  const better = Math.max(0, worth - before);
+  const sum = Math.min(worth, better + Math.round((worth * AGAIN) / 100) * 100);
+  return { sum, better, trip: sum - better };
+}
+
 /** Trouble that is still over there when the bell rings: what it is called, and the note, if enough was brought down and if it was not. */
 export const TOO_LATE = { word: 'Too late', notes: ['The bell rang and you were still over there. Lovely work, though.', 'The bell rang, and nobody has noticed a thing.'] } as const;
 

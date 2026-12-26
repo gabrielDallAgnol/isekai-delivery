@@ -342,11 +342,11 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
           save.job = job?.name ?? null;
           write();
         },
-        paid(sum, { name }, mark) {
+        paid(sum, { name }, mark, worth) {
           const about = WORK.find((j) => j.name === name)!;
           const gift = mark < 2 && about.keepsake && !save.decor.includes(about.keepsake) ? about.keepsake : null;
           if (mark < 2) save.done[name] = (save.done[name] ?? 0) + 1;
-          if (sum > (save.best[name] ?? 0)) save.best[name] = sum;
+          if (worth > (save.best[name] ?? 0)) save.best[name] = worth;
           // (Nothing brought, nothing counted.)
           if (sum) save.trips++, pocket(sum, inShort(name), gift);
           write();

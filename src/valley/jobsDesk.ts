@@ -16,6 +16,6 @@ export const desk = {
   shutCards(): void {},
   /** What would have to be left behind if the map took the car somewhere: 'the load', 'the job' if that has none, or nothing. */
   inHand: (): string => '',
-  /** The map is about to take the car somewhere: what is in hand stays where it is. */
-  carriedOff(): void {},
+  /** The map is about to take the car there: what is in hand stays where it is. */
+  carriedOff(_to: { x: number; z: number }): void {},
 };

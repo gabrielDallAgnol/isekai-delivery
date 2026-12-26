@@ -30,7 +30,7 @@ export interface WayAsks {
   worn(dt: number, evening: number, roll: number): void;
   purse(): string;
   hand(job: ValleyJob | null): void;
-  paid(sum: number, job: ValleyJob, mark: number): void;
+  paid(sum: number, job: ValleyJob, mark: number, worth: number): void;
   coins(sum: number): void;
   /** How large the view through the open door is drawn, and whether it is evening out there, for the job in hand. */
   view: { width: number; height: number };

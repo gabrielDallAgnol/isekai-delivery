@@ -10,7 +10,7 @@ import { heardOf } from '../kept';
 import { better, BESTS, doneIn, figureOf, keepBests, readBests, time, topOf, WAYS, type Best, type Way } from './jobsBest';
 import { clock, makeCards, type Finished } from './jobsCards';
 import { desk } from './jobsDesk';
-import { asksFor, openedBy, SHARES, TOO_LATE, VALLEY_JOBS, valleyJob, type ValleyJob, type ValleyJobName } from './jobsList';
+import { asksFor, openedBy, paysAgain, SHARES, TOO_LATE, VALLEY_JOBS, valleyJob, type ValleyJob, type ValleyJobName } from './jobsList';
 import { byTheRoad, doorAt, HAND_OVER, type DoorPlace } from './jobsPlace';
 import { JobThings } from './jobsThings';
 import { ON_BRIDGE, type ValleyLand } from './valleyLand';
@@ -44,7 +44,7 @@ export interface JobsAsks {
   evening(on: boolean): void;
   /** Put the car somewhere. */
   go(x: number, z: number, heading: number): void;
-  /** Stand up again whatever was broken: asked when a job begins that is paid for breaking it. */
+  /** Stand up again whatever was broken: asked when a job begins, whether it is paid for breaking things or hurt by them. */
   mend?(): void;
   /** The box on the page that the papers are put into. */
   page: HTMLElement;
@@ -52,8 +52,8 @@ export interface JobsAsks {
   cargo?(): number;
   /** Which job is in hand now, if any: taken, on the way to it, or on its way. */
   hand?(job: ValleyJob | null): void;
-  /** What one was paid when it was handed in, and by which mark. */
-  paid?(sum: number, job: ValleyJob, mark: number): void;
+  /** What one was paid when it was handed in, by which mark, and what it was worth, which is more when the trip to the load was left out. */
+  paid?(sum: number, job: ValleyJob, mark: number, worth: number): void;
   /** How a slide is done with what is in his hands, in a sentence; and whether what he presses for it is to be lit. */
   slides?(): string;
   showSlide?(on: boolean): void;
@@ -95,6 +95,8 @@ const LOOKS = 0.1;
 const NEAR_BY = 0.5;
 /** A load that waits is shown from this far, metres. */
 const WAITS_WITHIN = 420;
+/** Whoever was put somewhere has come to a load by himself if it lies further from there than this, metres. */
+const CAME_FROM = 500;
 /** Whoever goes on to the next one and has further to it than this is told that he may be put there, metres. */
 const A_LONG_WAY = 1000;
 /** Seconds from the hand-over to the paper: time to turn to the door and see it slide. */
@@ -193,6 +195,11 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
   /** The one that was taken at home and is still to be fetched: no other is shown until it is on the roof. */
   let wanted: ValleyJob | null = null;
   let short = false;
+  /** Where the car was last put, by a job or by the map, since it left home or handed something in; and what it handed in last. */
+  let landed: { x: number; z: number } | null = null;
+  let handed: ValleyJobName | null = null;
+  /** Whether the load now in hand was come to by himself. */
+  let came = true;
   const was = { x: drive.x, z: drive.z, y: drive.y, up: 0, fell: 0 };
   /** How the water on the roof is pushed, m/s² along x and z; how fast the car went a step ago; and what has been spilt since it was last told of. */
   const water = { x: 0, z: 0, vx: 0, vz: 0, known: false, spilt: 0, calm: 0 };
@@ -201,6 +208,13 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
 
   /** From the car to where a load waits, straight across. */
   const from = (name: ValleyJobName) => Math.hypot(drive.x - places.get(name)!.from.x, drive.z - places.get(name)!.from.z);
+  /** Whether he has come to this load by himself: not put there, and not back at the one he has just handed in. */
+  const cameBy = (name: ValleyJobName) => {
+    const { from: ring } = places.get(name)!;
+    return handed !== name && (!landed || Math.hypot(landed.x - ring.x, landed.z - ring.z) > CAME_FROM);
+  };
+  /** Whether it would be paid as one done before if it were taken now: it would, if he has to be put there, too. */
+  const forLess = (name: ValleyJobName) => !!bests[name]?.paid && !(from(name) <= HAND_OVER && cameBy(name));
   /**
    * The one after this, of those that are open: the next that has never been done, which begins near where this one ends
    * (jobsList.ts). When all have been, it is the nearest of those that have a mark left to be had, or simply the nearest.
@@ -251,14 +265,21 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
     cards.line(false);
   };
   const begin = (name: ValleyJobName) => {
+    // (Whoever begins the one he has in hand again has come to it as he had before: nothing has been paid for it yet.)
+    const anew = (phase === 'ready' || phase === 'on') && job.name === name;
     leave();
     wanted = null;
     job = valleyJob(name)!;
     hand?.(job);
     const { from: at, to } = places.get(name)!;
+    // (What an earlier run has knocked out of the way stands there again: or each time would be easier than the one before.)
+    mend?.();
     // (Taken while standing in its ring, it is only loaded.)
-    if (from(name) > HAND_OVER || Math.abs(drive.speed) > 0.8) go(at.x, at.z, Math.atan2(-job.faces.x, -job.faces.z));
-    if (job.kind === 'trouble') mend?.();
+    if (from(name) > HAND_OVER || Math.abs(drive.speed) > 0.8) {
+      go(at.x, at.z, Math.atan2(-job.faces.x, -job.faces.z));
+      landed = { x: at.x, z: at.z };
+    }
+    if (!anew) came = cameBy(name);
     delivery = new DeliveryOf(job, cargo?.() ?? 1);
     down = off = 0;
     short = bridge = touched = lost = hurried = over = fresh = false;
@@ -373,7 +394,8 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
     }
     if (mark > 0) rows.push(inTime ? ['For one mark more', asksFor(job, (mark - 1) as 0 | 1 | 2)] : ['For the marks', 'be in the ring before the bell']);
     // (A figure counts for what was brought in time, and the ice's for the way it went by as well: that quarrel is years old.)
-    const now: Best = better({ mark, paid }, old) ? { mark, paid } : { mark: old!.mark, paid: old!.paid };
+    const worth = paid;
+    const now: Best = better({ mark, paid: worth }, old) ? { mark, paid: worth } : { mark: old!.mark, paid: old!.paid };
     if (inTime) now.figure = topOf(job.kind, figure, old?.figure);
     else if (old?.figure !== undefined) now.figure = old.figure;
     if (old?.ways) now.ways = { ...old.ways };
@@ -391,6 +413,13 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
       now.ways = { ...now.ways, [way]: topOf('clock', seconds, old?.ways?.[way]) };
     } else if (inTime && old?.figure !== undefined) rows.push(['Your best', now.figure === old.figure ? figureOf(job, old.figure) : `this one, was ${figureOf(job, old.figure)}`]);
     const best = paid > 0 && better({ mark, paid }, old);
+    let less = '';
+    if (paid > 0 && old?.paid && !came) {
+      const { sum, better, trip } = paysAgain(worth, old.paid);
+      paid = sum;
+      rows.push([`Worth ${yen(worth)}, paid before`, yen(old.paid)]);
+      less = better ? `${yen(better)} better, and ${yen(trip)}` : 'for doing it again';
+    }
     const had = opened();
     if (paid > 0 || old) keepBests(Object.assign(bests, { [job.name]: now }));
     // (What this one has opened is said on its paper, where there is time to read it.)
@@ -401,14 +430,15 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
     if (home && paid > 0 && doneIn(bests) <= NEW_TO_IT) tells.push('Yours once you are home: the red gate, or Garage.');
     const word = inTime ? job.words[mark] : TOO_LATE.word;
     const note = inTime ? job.notes[mark < 2 ? 0 : 1] : TOO_LATE.notes[reached < 3 ? 0 : 1];
-    return { job, mark, word, note, rows, paid, best, was: old?.paid ?? null, tells };
+    if (paid > 0) (handed = job.name), (landed = null);
+    return { job, mark, word, note, rows, paid, worth, best, was: old?.paid ?? null, less, tells };
   };
   /** Handed in; or, for trouble, the bell has rung first. */
   const handIn = (inTime: boolean) => {
     phase = 'done';
     result = counted(inTime);
     hand?.(null);
-    paid?.(result.paid, job, result.mark);
+    paid?.(result.paid, job, result.mark, result.worth);
     last = job.name;
     until = inTime ? PAPER_AFTER : 0.5;
     things.carry(null);
@@ -459,8 +489,9 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
     },
   });
   desk.inHand = () => (phase === 'on' || phase === 'ready' ? (job.load ? 'the load' : 'the job') : '');
-  desk.carriedOff = () => {
+  desk.carriedOff = ({ x, z }) => {
     looked = null;
+    landed = { x, z };
     const what = desk.inHand();
     if (!what) return;
     giveUp();
@@ -472,7 +503,7 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
     if (phase === 'done') return paper();
     const busy = phase === 'ready' || phase === 'on';
     const on = busy ? job.name : (wanted?.name ?? null);
-    cards.list(bests, opened(), on ?? waits?.name ?? nextOf(last), on, !busy);
+    cards.list(bests, opened(), on ?? waits?.name ?? nextOf(last), on, !busy, forLess);
   };
   addEventListener('keydown', (e) => {
     if (e.code === 'KeyJ' && !e.repeat && !desk.away && !(e.target instanceof HTMLTextAreaElement)) show(!cards.open);
@@ -617,6 +648,8 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
     leave() {
       cards.shut();
       looked = refused = null;
+      // (From home every load is come to.)
+      landed = handed = null;
       things.hang(null);
       leave();
       // (What was said last on this trip is not the first word of the next.)

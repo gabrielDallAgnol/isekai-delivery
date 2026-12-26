@@ -135,9 +135,9 @@ export interface ValleyWants {
   purse?(): string;
   /** How much of a knock reaches the load, by the car's springs: 1 is all of it. */
   cargo?(): number;
-  /** Which job is in hand now, if any; and what one was paid, and by which mark (0 the best, 3 none). */
+  /** Which job is in hand now, if any; and what one was paid, by which mark (0 the best, 3 none), and what it was worth. */
   hand?(job: ValleyJob | null): void;
-  paid?(sum: number, job: ValleyJob, mark: number): void;
+  paid?(sum: number, job: ValleyJob, mark: number, worth: number): void;
   /** A few coins lay where he has just been for the first time. */
   coins?(sum: number): void;
 }
@@ -386,7 +386,7 @@ export async function openValley(asks: ValleyWants) {
   const map = makeValleyMap({ land, drive, base, go, painted: await paintValleyMap(land, pace), found, there: (title) => jobs.say(`Here it is: ${title.replace(/^The /, 'the ')}`) });
   page.appendChild(map.el);
   if (pace.limited) await pace.rest();
-  const jobs = makeJobs({ land, lots: lotsOf(land), drive, scene, camera: chase.camera, base, light, car: car.group, page, cargo: asks.cargo, hand: asks.hand, paid: (sum, job, mark) => (asks.paid?.(sum, job, mark), relabel()), mark: (at) => map.mark(at), evening: (on) => ((evening = on), relabel()), go, mend: () => parts.forEach((part) => part.mend?.()), home: !!asks.home, showSlide: (on) => input.light(on ? 'HANDBRAKE' : null), slides: () => `To slide: steer into a bend and ${wantsTouch() ? 'flick the right thumb to HAND BRAKE' : hasPad() ? 'tap A' : 'tap Space'}.` });
+  const jobs = makeJobs({ land, lots: lotsOf(land), drive, scene, camera: chase.camera, base, light, car: car.group, page, cargo: asks.cargo, hand: asks.hand, paid: (sum, job, mark, worth) => (asks.paid?.(sum, job, mark, worth), relabel()), mark: (at) => map.mark(at), evening: (on) => ((evening = on), relabel()), go, mend: () => parts.forEach((part) => part.mend?.()), home: !!asks.home, showSlide: (on) => input.light(on ? 'HANDBRAKE' : null), slides: () => `To slide: steer into a bend and ${wantsTouch() ? 'flick the right thumb to HAND BRAKE' : hasPad() ? 'tap A' : 'tap Space'}.` });
   dress?.onBroke.push((what) => jobs.broke(what));
 
   // ---- Every picture is handed to the graphics chip and every shader is made ready now, behind the loading screen or
