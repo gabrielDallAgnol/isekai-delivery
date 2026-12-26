@@ -52,6 +52,7 @@ npm run dev          # then open http://127.0.0.1:5174/ (the game), /?town (the 
 - [docs/bench.md](docs/bench.md): the test bench, how it measures, how near it is to the game, and what it said first
 - [docs/town.md](docs/town.md): the town and its valley, how one wall sheet becomes a hundred buildings, and two prompts for drawings that would add the most
 - [docs/people.md](docs/people.md): the people of the town and the walkways they keep to ([docs/town.md](docs/town.md#walkways-and-people) has those), what a person is in this game, the eight sheets to draw and their prompts, and what is left for the town's watch
+- [docs/people-plan.md](docs/people-plan.md): the plan for the valley's people, which is on paper only, with the first sheet to draw; [docs/people-prompts.md](docs/people-prompts.md): the other nine
 - [docs/research/](docs/research/): the research behind the concept, and [real places and games to learn from](docs/research/real-places-and-games.md) (whether real cities can be used, and what to take from other games)
 
 Where things are: `src/look/` is how the world is drawn (brought over from the `evolution` repo), `src/car/` the car, how it drives (it can be slid: [docs/town.md](docs/town.md), "The drive") and its dust, `src/garage/` the garage and its deliveries, `src/bench/` the test bench, `src/labs/` every lab, `public/art/` drawn pictures the labs load, `art/reference/` drawings that models are made from, `public/models/` models.

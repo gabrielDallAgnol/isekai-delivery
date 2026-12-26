@@ -2,6 +2,8 @@
 
 24 December 2026. The owner said: "I want you to think about the fact that there are some NPCs in there. Like people really live in the cities, doing stuff, making the sidewalks different from the road." This is what a person is in this game, the eight sheets the owner has to draw for them, and what is left for whoever builds the town's watch. Where the people walk, what they do and how they keep out of the car's way is in [town.md](town.md#walkways-and-people).
 
+**These are the people of the old town (`?world=town`), and there are none in the valley.** How they are to be built properly is in [people-plan.md](people-plan.md): do not draw more sheets from this page.
+
 ## What a person is
 
 A drawn figure on a card that stands on its feet and turns to face the eye, as the cut-out house does in the house look test and as the leaves of the trees do. There is no 3D body to use: the one there is belongs to another project, is dressed for the wrong country, and its animation files cannot go in a public repository. And the owner's art is flat and clean, which a card keeps and a body would not.
@@ -11,9 +13,9 @@ A drawn figure on a card that stands on its feet and turns to face the eye, as t
 - A walk is two of the drawings shown turn about, with a small rise and fall between them.
 - All the people in the town are one thing to draw, and one more for their shadows (`src/town/figures.ts`). A card is lit as if it faced the sun, so the drawing keeps its own light, and it is in the sun or in the shade all together. In the evening the people throw long shadows of their own outlines.
 
-## The people in the town today are stand-ins
+## The stand-ins
 
-**None of the eight sheets has been drawn yet.** Every person in the town today is drawn in code (`src/town/peopleStandIns.ts`): a jointed paper doll in flat colours with an ink line, wearing the town's own dyes. They were made as well as a stand-in can honestly be made, so that the town can be judged with people in it, and so that each prompt below can be checked against something. They are not the game's people and are not meant to stay. They have no faces to speak of, their hands are discs, and from behind a headcloth is a plain oval.
+**The owner has drawn all eight sheets since (24 December 2026, `public/art/people/`), and the town wears them.** What follows is from before. Until then every person in the town was drawn in code (`src/town/peopleStandIns.ts`): a jointed paper doll in flat colours with an ink line, wearing the town's own dyes. They were made as well as a stand-in can honestly be made, so that the town can be judged with people in it, and so that each prompt below can be checked against something. They are not the game's people and are not meant to stay. They have no faces to speak of, their hands are discs, and from behind a headcloth is a plain oval.
 
 `http://127.0.0.1:5174/?people` shows every kind as the town will show it, drawn or stand-in, and says which is which (`&who=porter` shows one kind large; `&standins` shows the stand-ins whatever is in the folder). `npm run play -- "?people" size=1900x1100 shot=sheet` saves the same as a picture.
 
