@@ -100,6 +100,18 @@ const STANDING: Array<[string, number, number, number, number, number, string?]>
   ['wall_tower', 152.5, -873.7, 36.5, 7, 6.5],
   ['moat_view', 266.6, -1257, 123.6, 26, 6],
   ['wall_tower', 231, -1190.6, 115.6, 7, 6.5],
+  // Rice Street ends on the water, as Comb Street does on the other side of the avenue, and a tower of the castle's wall stands straight across it.
+  ['moat_view', -224.3, -851.8, -44.5, 26, 6],
+  ['wall_tower', -205, -925, -53, 7, 6.5],
+  // At the end of the diagonal the row on Long Street's south side is open: one drives at the shears, the ship on the stocks and the sea, and straight on over the open ground to the ring.
+  ['yard_view', 817.5, -611.5, 0, 14, 6],
+  // Where Ink Lane, Needle Street and the diagonal cross (landmarksReached.ts): a pine in the middle of the three, nearly nine metres from the middle of each.
+  ['ink_pine', 333.8, -958.8, 0, 2, 2],
+  // The four corners of Fan Island, without the houses on their outer side.
+  ['sea_view', 1112.5, -1045, 42, 25, 6],
+  ['sea_view', 1260, -1065, -40, 25, 6],
+  ['sea_view', 1283, -896, -130, 25, 6],
+  ['sea_view', 1117.5, -906.5, 128, 25, 6],
   ['fishers', 80, -393, 0, 9, 7],
   // At the ends of the post town's streets and roads (landmarksPost.ts): the wards' watch towers on the roofs of houses that
   // stand there anyway, the mill in the middle of the river road, the barges under its bank, and two that stand by the sea.
@@ -175,7 +187,7 @@ const STANDING: Array<[string, number, number, number, number, number, string?]>
  */
 export const ROUND_A_HOUSE = new Set(['barrack_gate', 'ward_gate', 'kites', 'roof_watch']);
 /** Gaps in a row that is there already: the houses are laid as if there were none, and those that stand in it are taken away again. So every other house keeps its place, and its door. */
-export const CLEARED = new Set(['moat_view', 'bell_court']);
+export const CLEARED = new Set(['moat_view', 'bell_court', 'yard_view', 'ink_pine', 'sea_view']);
 
 /** Gates and roofs that stand over a road, with the car going through: [name, road, near this place, half across, half deep]. */
 const OVER: Array<[string, string, number, number, number, number]> = [
@@ -243,6 +255,8 @@ const WARDS: Array<[string, string, number, number, number]> = [
   ['sign_comb', 'Comb Street', 215, -690, 4.4],
   ['sign_needle', 'Needle Street', 325, -529, 4.4],
   ['sign_needle', 'Needle Street', 325, -690, 4.4],
+  // (Half way down its long north end: landmarksReached.ts.)
+  ['needle_eye', 'Needle Street', 325, -886, 4.5],
   ['sign_lantern', 'Lantern Street', -325, -328, 3.9],
   ['sign_lantern', 'Lantern Street', -325, -31, 3.9],
   ['sign_weaver', 'Weaver Street', -210, -328, 3.9],

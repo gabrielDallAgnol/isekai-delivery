@@ -15,6 +15,7 @@ import { cairns, iceJetty, springField } from './landmarksSprings';
 import { BARK, COPPER, patch, PLASTERED, THATCH, TILED, tower, turret, wallGate, walls, whiteWall } from './landmarksWalls';
 import { barrackGate, fireTower, ridingSand, ridingStand, spearStand } from './landmarksSamurai';
 import { bellCourt, clothGate, CRAFT_NAMES, craftSign, drumGate, lanternGate, moatView, streetGate } from './landmarksWards';
+import { inkPine, needleEye, seaView } from './landmarksReached';
 import type { ValleyLand } from './valleyLand';
 
 /**
@@ -521,6 +522,11 @@ export const SIGHT_KINDS: Record<string, SightKind> = {
   bell_court: { make: (k) => bellCourt(k), sees: 420 },
   riding_stand: { make: (k) => ridingStand(k), sees: 420 },
   moat_view: { make: (k, _far, site, land) => moatView(k, site, land), sees: 420 },
+  // (Nothing is built in the gap at the diagonal's end: it is there to be looked and driven through.)
+  yard_view: { make: () => {}, sees: 420 },
+  sea_view: { make: (k, _far, site, land) => seaView(k, site, land), sees: 420 },
+  ink_pine: { make: (k) => inkPine(k), sees: 420 },
+  needle_eye: { make: (k, _far, site) => needleEye(k, site.street! - 0.4), sees: 420 },
   fishers: { make: fishers, sees: 420 },
   town_gate: { make: (k) => townGate(k), sees: 420 },
   sea_gate: { make: seaGate, sees: 420, far: true },
