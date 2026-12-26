@@ -371,8 +371,8 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
           if (save.owed) save.owed.words = text;
           write();
         },
-        coins(sum) {
-          pocket(sum, 'under a stone');
+        coins(sum, from = 'under a stone') {
+          pocket(sum, from);
           write();
         },
       });
