@@ -49,7 +49,7 @@ const WASH = /* glsl */ `
 vec3 carLow() { return mix(mix(vec3(0.86, 0.93, 1.0), vec3(1.0, 0.68, 0.40), uGolden), vec3(0.20, 0.30, 0.55), uNight); }
 vec3 carHigh() { return mix(mix(vec3(0.30, 0.47, 0.74), vec3(0.42, 0.34, 0.56), uGolden), vec3(0.03, 0.05, 0.13), uNight); }
 vec3 carLand() {
-  vec3 land = mix(uCarGround, vec3(0.74, 0.80, 0.92), uSeason.w);
+  vec3 land = mix(uCarGround, vec3(0.42, 0.50, 0.66), uSeason.w);
   return land * mix(mix(vec3(1.0), vec3(1.0, 0.66, 0.46), uGolden), vec3(0.10, 0.14, 0.26), uNight);
 }
 /** Warm in the sun, cool out of it: the two washes a shape is made of. */
