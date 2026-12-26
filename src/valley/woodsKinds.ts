@@ -429,43 +429,41 @@ function frond(s: Shape, x: number, deep: number, long: number, way: number, bow
   }
 }
 /** The four pictures of a bush: a round one, one that flowers, ferns with a few leaves among them, and broad low bamboo grass. */
-function leafy(s: Shape, wide: number, high: number): THREE.BufferGeometry {
-  for (let which = 0; which < BUSHES; which++) {
-    const x0 = (which - (BUSHES - 1) / 2) * wide;
-    const HUMPS = [[-0.24, 0.23, 0.72], [0.04, 0.25, 0.96], [0.27, 0.19, 0.64]];
-    if (which < 2)
-      for (let i = 0; i < 400; i++) {
-        const own = (k: number) => chance(BUSH + which * 100, i, k);
-        // (Three humps, the middle one the highest; the leaves behind are laid first and are dark.)
-        const [mx, r, tall] = HUMPS[Math.floor(own(1) * 3)];
-        const [a, out, t] = [own(2) * Math.PI, Math.sqrt(own(3)), i / 400];
-        const reach = out * (1 - 0.22 * t);
-        const [x, y] = [x0 + (mx + Math.cos(a) * reach * r) * wide, 0.04 + Math.sin(a) * reach * tall * high * 0.88];
-        const way = Math.atan2(Math.sin(a) - 0.25, Math.cos(a)) + (own(5) - 0.5) * 1.3;
-        const tone = (0.36 + 0.36 * t + 0.62 * (y / high) * (0.4 + 0.6 * t)) * (0.86 + 0.3 * own(7));
-        // (How much it faces up is what the snow goes by: it lies on the uppermost leaves of each hump.)
-        const up = Math.min(1, Math.max(0, Math.sin(a) * out * 1.05 - 0.2 + 0.2 * own(10)));
-        const blooms = which === 1 && t > 0.35 && own(8) < 0.42 && y > high * 0.24;
-        if (blooms) for (let k = 0; k < 4; k++) flake(s, x + Math.cos(k * 1.57 + own(9) * 6) * 0.026, y + Math.sin(k * 1.57 + own(9) * 6) * 0.026, t + 0.5, 0.034, 0.024, k * 1.57 + own(9) * 6, 0.95 + 0.4 * (y / high), up, FLOWERS);
-        else flake(s, x, y, t, 0.07 + 0.045 * own(6), 0.032 + 0.016 * own(4), way, tone, up);
-      }
-    else if (which === 2)
-      for (let i = 0; i < 25; i++) {
-        const own = (k: number) => chance(BUSH + 200, i, k);
-        const t = i / 25;
-        const aside = ((i * 7) % 25) / 12 - 1;
-        frond(s, x0 + aside * 0.2 * wide, t, (0.86 - 0.25 * Math.abs(aside) * t) * high * (0.78 + 0.3 * own(1)) * (1 - 0.3 * t), Math.PI / 2 - aside * 0.75 + 0.3 * (own(2) - 0.5), -(aside + 0.4 * (own(3) - 0.5)) * 1.5, 0.66 + 0.42 * t);
-      }
-    else
-      for (let i = 0; i < 150; i++) {
-        const own = (k: number) => chance(BUSH + 300, i, k);
-        const t = i / 150;
-        const aside = own(1) * 2 - 1;
-        const y = 0.06 + own(2) * high * (0.86 - 0.42 * aside * aside) * (1 - 0.25 * t);
-        const way = Math.PI / 2 - aside * 1.1 + (own(3) - 0.5) * 2;
-        flake(s, x0 + aside * 0.4 * wide, y, t, 0.17 + 0.06 * own(4), 0.03 + 0.012 * own(5), way, (0.4 + 0.3 * t + 0.62 * (y / high)) * (0.84 + 0.32 * own(6)), Math.min(1, 0.15 + 0.9 * (y / high) * own(7)));
-      }
-  }
+function leafy(s: Shape, wide: number, high: number, which: number): THREE.BufferGeometry {
+  const x0 = (which - (BUSHES - 1) / 2) * wide;
+  const HUMPS = [[-0.24, 0.23, 0.72], [0.04, 0.25, 0.96], [0.27, 0.19, 0.64]];
+  if (which < 2)
+    for (let i = 0; i < 400; i++) {
+      const own = (k: number) => chance(BUSH + which * 100, i, k);
+      // (Three humps, the middle one the highest; the leaves behind are laid first and are dark.)
+      const [mx, r, tall] = HUMPS[Math.floor(own(1) * 3)];
+      const [a, out, t] = [own(2) * Math.PI, Math.sqrt(own(3)), i / 400];
+      const reach = out * (1 - 0.22 * t);
+      const [x, y] = [x0 + (mx + Math.cos(a) * reach * r) * wide, 0.04 + Math.sin(a) * reach * tall * high * 0.88];
+      const way = Math.atan2(Math.sin(a) - 0.25, Math.cos(a)) + (own(5) - 0.5) * 1.3;
+      const tone = (0.36 + 0.36 * t + 0.62 * (y / high) * (0.4 + 0.6 * t)) * (0.86 + 0.3 * own(7));
+      // (How much it faces up is what the snow goes by: it lies on the uppermost leaves of each hump.)
+      const up = Math.min(1, Math.max(0, Math.sin(a) * out * 1.05 - 0.2 + 0.2 * own(10)));
+      const blooms = which === 1 && t > 0.35 && own(8) < 0.42 && y > high * 0.24;
+      if (blooms) for (let k = 0; k < 4; k++) flake(s, x + Math.cos(k * 1.57 + own(9) * 6) * 0.026, y + Math.sin(k * 1.57 + own(9) * 6) * 0.026, t + 0.5, 0.034, 0.024, k * 1.57 + own(9) * 6, 0.95 + 0.4 * (y / high), up, FLOWERS);
+      else flake(s, x, y, t, 0.07 + 0.045 * own(6), 0.032 + 0.016 * own(4), way, tone, up);
+    }
+  else if (which === 2)
+    for (let i = 0; i < 25; i++) {
+      const own = (k: number) => chance(BUSH + 200, i, k);
+      const t = i / 25;
+      const aside = ((i * 7) % 25) / 12 - 1;
+      frond(s, x0 + aside * 0.2 * wide, t, (0.86 - 0.25 * Math.abs(aside) * t) * high * (0.78 + 0.3 * own(1)) * (1 - 0.3 * t), Math.PI / 2 - aside * 0.75 + 0.3 * (own(2) - 0.5), -(aside + 0.4 * (own(3) - 0.5)) * 1.5, 0.66 + 0.42 * t);
+    }
+  else
+    for (let i = 0; i < 150; i++) {
+      const own = (k: number) => chance(BUSH + 300, i, k);
+      const t = i / 150;
+      const aside = own(1) * 2 - 1;
+      const y = 0.06 + own(2) * high * (0.86 - 0.42 * aside * aside) * (1 - 0.25 * t);
+      const way = Math.PI / 2 - aside * 1.1 + (own(3) - 0.5) * 2;
+      flake(s, x0 + aside * 0.4 * wide, y, t, 0.17 + 0.06 * own(4), 0.03 + 0.012 * own(5), way, (0.4 + 0.3 * t + 0.62 * (y / high)) * (0.84 + 0.32 * own(6)), Math.min(1, 0.15 + 0.9 * (y / high) * own(7)));
+    }
   return s.done();
 }
 type BladeOf = [x: number, z: number, up: number, lean: number, w: number, foot: number, tip: number];
@@ -504,11 +502,11 @@ function tufts(s: Shape, wide: number, high: number): THREE.BufferGeometry {
   }
   return s.done();
 }
-/** A grass as it is drawn for its picture, blade by blade, seen from the front with its foot in the middle. (woodsCards.ts; close by it is that picture, on two or four triangles.) */
-export function grassShape(kind: number): THREE.BufferGeometry {
+/** A grass as it is drawn for its picture, blade by blade, seen from the front with its foot in the middle. (woodsCards.ts; close by it is that picture, on two or four triangles.) Those of a bush are made one at a time: `which`. */
+export function grassShape(kind: number, which = 0): THREE.BufferGeometry {
   const s = new Shape();
   const { wide, high } = GRASS_BOX[kind];
-  if (kind === BUSH) return leafy(s, wide, high);
+  if (kind === BUSH) return leafy(s, wide, high, which);
   if (kind === TUFT) return tufts(s, wide, high);
   const [blades, thick, leans, spread] = kind === RICE ? [170, 0.05, 0.2, 1] : kind === SWATHE ? [200, 0.055, 0.4, 1] : [52, 0.055, 0.55, 0.62];
   const plumed = kind === SWATHE ? 34 : kind === PLUME ? 9 : 0;

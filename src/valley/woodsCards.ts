@@ -281,9 +281,11 @@ function* drawSheet(kinds: THREE.BufferGeometry[], bare: THREE.BufferGeometry, w
     cells.push(cell);
     const drawing = new Drawing(cell, marks);
     yield;
-    const blades = grassShape(kind);
-    yield;
-    yield* drawing.draw(blades, 1, 0, 0, 1, 0, GRASS_BOX[kind].wide * pictures(kind), GRASS_BOX[kind].high, 1, true);
+    for (let which = 0; which < (kind === BUSH ? BUSHES : 1); which++) {
+      const blades = grassShape(kind, which);
+      yield;
+      yield* drawing.draw(blades, 1, 0, 0, 1, 0, GRASS_BOX[kind].wide * pictures(kind), GRASS_BOX[kind].high, 1, true);
+    }
     yield* drawing.onto(sheet, true);
   }
   return yield* withSmaller({ data: sheet, width: SHEET.wide, height: SHEET.high }, cells, 6);

@@ -117,6 +117,7 @@ class Brush {
         if (a < -1 || a > 1 || b < -1 || b > 1) continue;
         let out: number;
         if (shape === 'star') {
+          if (a * a + b * b > 1) continue;
           // Five points, the stalk's side short.
           const turn = Math.atan2(b, a);
           out = Math.hypot(a, b) / ((0.36 + 0.64 * Math.pow(Math.abs(Math.cos(turn * 2.5)), 1.5)) * (0.78 + 0.22 * Math.cos(turn)));
@@ -134,9 +135,15 @@ class Brush {
       }
   }
   /** Set it down in the picture. */
-  onto(picture: Uint8Array): void {
+  *onto(picture: Uint8Array): Steps {
+    for (let y = 0; y < this.at.high; y += 16) {
+      this.rows(picture, y, y + 16);
+      yield;
+    }
+  }
+  private rows(picture: Uint8Array, from: number, to: number): void {
     const { at, w } = this;
-    for (let y = 0; y < at.high; y++)
+    for (let y = from; y < to; y++)
       for (let x = 0; x < at.wide; x++) {
         let [some, tone, tilt, many] = [0, 0, 0, 0];
         for (let k = 0; k < 4; k++) {
@@ -173,7 +180,7 @@ function* head(brush: Brush, seed: number, lobes: Array<[number, number, number]
     const tone = (0.46 + 0.36 * t + 0.4 * high * (0.35 + 0.65 * t)) * (0.88 + 0.26 * own(5));
     const size = 0.8 + 0.45 * own(6);
     brush.leaf(x, y, long * size, wide * size, way, tone, 0.5 + 0.42 * (own(7) - 0.5) + 0.3 * uy, shape, 0.2 + 0.18 * t);
-    if (i % 14 === 13) yield;
+    if (i % (shape === 'star' ? 3 : 5) === 2) yield;
   }
 }
 
@@ -198,7 +205,7 @@ function* cedarSpray(brush: Brush, seed: number): Steps {
         const tone = (0.36 + 0.13 * layer + 0.42 * t * t + (Math.sin(way) > -0.3 ? 0.1 : 0)) * (0.88 + 0.24 * n(3));
         brush.leaf(x + Math.cos(way) * long * 0.6, y + Math.sin(way) * long * 0.6, long, 2.7, way, tone, 0.45 + 0.3 * (n(4) - 0.5) + 0.1 * layer, 'leaf', 0.24);
       }
-      if (i % 6 === 5) yield;
+      if (i % 3 === 2) yield;
     }
   }
 }
@@ -221,7 +228,7 @@ function* pineCloud(brush: Brush): Steps {
       const tone = (0.44 + 0.34 * lift + 0.24 * t + 0.16 * Math.sin(way)) * (0.86 + 0.28 * n);
       brush.leaf(x + Math.cos(way) * long * 0.8, y + Math.sin(way) * long * 0.8, long, 1.7, way, tone, 0.45 + 0.25 * lift + 0.2 * (own(5) - 0.5), 'line', 0.12);
     }
-    if (k % 2) yield;
+    yield;
   }
 }
 
@@ -241,7 +248,7 @@ function* bambooSpray(brush: Brush): Steps {
       const tone = (0.5 + 0.34 * t + 0.3 * ((y - 30) / 80)) * (0.84 + 0.32 * chance(93, k, i));
       brush.leaf(x + Math.cos(way) * long, y + Math.sin(way) * long, long, 2.7, way, tone, 0.5 + 0.5 * (n - 0.5), 'lance', 0.26);
     }
-    if (k % 3 === 2) yield;
+    yield;
   }
 }
 
@@ -262,6 +269,7 @@ function* willowCurtain(brush: Brush): Steps {
       const way = -Math.PI / 2 + side * (0.42 + 0.3 * n);
       const long = 8 * (1 - 0.35 * s) * (0.85 + 0.3 * n);
       brush.leaf(x + Math.cos(way) * long * 0.7, y + Math.sin(way) * long * 0.7, long, 2.4, way, (0.5 + 0.36 * t + 0.22 * s) * (0.88 + 0.24 * n), 0.5 + 0.5 * (own(5) - 0.5), 'leaf', 0.22);
+      if (i % 9 === 8) yield;
     }
     yield;
   }
@@ -309,7 +317,7 @@ function* strips(picture: Uint8Array): Steps {
       const crack = t < 0.16 ? 0.52 : t < 0.32 ? 1.2 : 1;
       put(x, y, (0.82 + 0.34 * own) * crack * (0.94 + 0.12 * chance(x, y >> 2, 63)), 0.5);
     }
-    if (y % 32 === 31) yield;
+    if (y % 8 === 7) yield;
   }
   // Massed leaves: dabs one over the other, for a hedge, a stone, a stake and the heart of a crown.
   for (let y = 0; y < BOUGHS; y++) for (let x = 64; x < 128; x++) put(x, y, 0.8, 0.5);
@@ -325,7 +333,7 @@ function* strips(picture: Uint8Array): Steps {
         const d = a * a + b * b;
         if (d <= 1) put(64 + ((Math.floor(x + i) + 64) & 63), Math.floor(y + j) + BOUGHS, d > 0.62 && b > 0 ? tone * 0.84 : tone, tilt);
       }
-    if (k % 40 === 39) yield;
+    if (k % 16 === 15) yield;
   }
 }
 
@@ -344,8 +352,8 @@ export function* spread({ data, width, height }: Mip, times: number): Steps {
           data[o] = was[from], data[o + 1] = was[from + 1], data[o + 2] = was[from + 2];
         }
     };
-    for (let y = 1; y < height - 1; y += 32) {
-      rows(y, Math.min(height - 1, y + 32));
+    for (let y = 1; y < height - 1; y += 16) {
+      rows(y, Math.min(height - 1, y + 16));
       yield;
     }
   }
@@ -430,8 +438,7 @@ export function* paintBoughs(): Steps<Mip[]> {
     const brush = new Brush(at);
     yield;
     yield* paint(brush);
-    brush.onto(picture);
-    yield;
+    yield* brush.onto(picture);
   }
   return yield* withSmaller({ data: picture, width: BOUGHS, height: BOUGHS }, make.map(([at]) => at), 6);
 }
