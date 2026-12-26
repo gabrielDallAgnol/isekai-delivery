@@ -169,13 +169,25 @@ export function sandals(b: TownBuilder, at: THREE.Matrix4, wide: number): void {
   }
 }
 
-/** A blind of reeds let down from the eave to the ground, aslant, for shade (40). `at` is on the ground below the eave, `up` how high its upper edge is. */
+/** A blind of reeds let down from the eave to the ground, aslant, for shade (84). `at` is on the ground below the eave, `up` how high its upper edge is. */
 export function reedScreen(b: TownBuilder, at: THREE.Matrix4, wide: number, up: number): void {
   b.things.part('bale', within(at, -wide / 4, 0.6));
   b.things.part('bale', within(at, wide / 4, 0.6));
   const lean = at.clone().multiply(new THREE.Matrix4().makeRotationX(-Math.atan2(0.62, up)).setPosition(0, 0, 0.98));
   const long = Math.hypot(up, 0.62);
-  for (const face of [0, Math.PI]) b.add(sheet(wide, long, 0, long, 0.012).rotateY(face), b.flat(0xdcc08a, 0.03, 0.12), lean);
+  // (Bundles of reeds side by side, no two of one yellow, and darker toward the eave and the ground.)
+  const bundles = 12;
+  for (const face of [0, Math.PI]) {
+    const reeds = new THREE.PlaneGeometry(wide, long, bundles, 1).translate(0, long / 2, 0.012).rotateY(face);
+    const tint = new Float32Array(reeds.getAttribute('position').count * 3);
+    for (let i = 0; i < tint.length / 3; i++) {
+      const [column, foot] = [i % (bundles + 1), i > bundles];
+      const light = (0.76 + 0.24 * Math.abs(Math.sin(column * 7.3 + 1))) * (foot ? 0.86 : 0.78 + 0.2 * Math.abs(Math.sin(column * 3.1)));
+      tint.set([light, light * 0.98, 0.1 + 0.86 * light], i * 3);
+    }
+    reeds.setAttribute('tint', new THREE.BufferAttribute(tint, 3));
+    b.add(reeds, b.flat(0xecca8a, 0.03, 0.14), lean);
+  }
   // (Bound across with cord, and a lath along each end.)
   for (const t of [0.2, 0.4, 0.6, 0.8]) slight(b, sheet(wide, 0.025, 0, long * t, 0.02), ROPE(b), lean);
   for (const t of [0.02, 0.97]) slight(b, block(wide + 0.08, 0.05, 0.05, 0, long * t, 0), WOOD(b), lean);

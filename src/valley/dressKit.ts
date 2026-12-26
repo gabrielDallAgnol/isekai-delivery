@@ -68,6 +68,8 @@ const BOLD = 0.03;
 /** Faces that look down are left out below this height: nobody's eye is ever under them. (The line round one is seen past its edge, and is only left out on the ground itself.) */
 const LOW = 0.7;
 const ON_GROUND = 0.12;
+/** Up to this height above the ground a thing lies in the dark that is at the foot of everything, metres. */
+const FORM_HIGH = 0.75;
 
 /** What is added is not there at `to` metres from the eye and all there at `from`: between them it comes dot by dot. */
 export interface Rim {
@@ -247,7 +249,7 @@ export class DressKit implements Maker {
   add(geometry: THREE.BufferGeometry, material: THREE.Material, at: THREE.Matrix4, ink = 0, cast = true, receive = true): void {
     const place = geometry.getAttribute('position').array;
     if (!geometry.getAttribute('normal')) geometry.computeVertexNormals();
-    this.pour(place, geometry.getAttribute('normal').array, geometry.getAttribute('uv')?.array ?? null, geometry.index?.array ?? null, null, at, material, ink, cast, receive, CLOSED.has(geometry.type));
+    this.pour(place, geometry.getAttribute('normal').array, geometry.getAttribute('uv')?.array ?? null, geometry.index?.array ?? null, null, at, material, ink, cast, receive, CLOSED.has(geometry.type), geometry.getAttribute('tint')?.array ?? null);
   }
 
   box(material: THREE.Material, at: THREE.Matrix4, w: number, h: number, d: number, x: number, y: number, z: number, ink = 0, turn = 0): void {
@@ -270,7 +272,7 @@ export class DressKit implements Maker {
   }
 
   /** Lay a shape down where it stands, corner by corner. */
-  private pour(place: ArrayLike<number>, normal: ArrayLike<number>, uv: ArrayLike<number> | null, index: ArrayLike<number> | null, welded: ArrayLike<number> | null, at: THREE.Matrix4, material: THREE.Material, ink: number, cast: boolean, receive: boolean, closed: boolean): void {
+  private pour(place: ArrayLike<number>, normal: ArrayLike<number>, uv: ArrayLike<number> | null, index: ArrayLike<number> | null, welded: ArrayLike<number> | null, at: THREE.Matrix4, material: THREE.Material, ink: number, cast: boolean, receive: boolean, closed: boolean, tint: ArrayLike<number> | null = null): void {
     const token = material.userData.token as Token | undefined;
     if (!token) throw new Error(`the things at the doors are painted with what the builder hands out, not with a material of their own (${material.name || material.type})`);
     const corners = place.length / 3;
@@ -284,6 +286,9 @@ export class DressKit implements Maker {
     const row = this.row(token, receive);
     const sheet = token.recipe.sheet >= 0 && uv !== null;
     const [red, green, blue] = token.colour;
+    const cloth = token.recipe.through > 0;
+    // (A lamp has its own light, and water the sky's.)
+    const formed = !tint && token.recipe.what === 0;
     const m = at.elements;
     const n = this.turner.getNormalMatrix(at).elements;
     const line = ink > 0 ? Math.max(1, Math.round((Math.min(ink, THICKEST) / THICKEST) * 127)) : 0;
@@ -332,14 +337,24 @@ export class DressKit implements Maker {
           // (A corner with no line keeps its place in the list, so that both meshes can share it.)
           turnInto(this.welded, n, line && welded ? welded : normal, k * 3, 1, line);
           const q = this.painted.length;
-          this.painted.data[q] = red;
-          this.painted.data[q + 1] = green;
-          this.painted.data[q + 2] = blue;
+          let [ownRed, ownGreen, ownBlue] = [red, green, blue];
+          if (tint) (ownRed *= Math.min(1, tint[k * 3])), (ownGreen *= Math.min(1, tint[k * 3 + 1])), (ownBlue *= Math.min(1, tint[k * 3 + 2]));
+          else if (formed) {
+            // What looks up is lighter, what looks down lies in shade, and everything is darker where it stands on the ground.
+            const up = cloth ? 0 : this.normal.data[this.normal.length - 3] / 127;
+            const high = (this.place.data[p + 1] - this.foot) / FORM_HIGH;
+            const shade = Math.min(1, (0.86 + (up > 0 ? 0.2 : 0.3) * up) * (high < 1 && up < 0.8 ? 0.68 + 0.32 * Math.max(0, high) : 1) * 1.08);
+            (ownRed *= shade), (ownGreen *= shade), (ownBlue *= 0.2 + 0.8 * shade);
+          }
+          this.painted.data[q] = ownRed;
+          this.painted.data[q + 1] = ownGreen;
+          this.painted.data[q + 2] = ownBlue;
           this.painted.data[q + 3] = row;
           this.painted.length += 4;
           const u = this.uv.length;
-          this.uv.data[u] = sheet ? Math.max(-32767, Math.min(32767, Math.round(uv[k * 2] * FINE))) : 0;
-          this.uv.data[u + 1] = sheet ? Math.max(-32767, Math.min(32767, Math.round(uv[k * 2 + 1] * FINE))) : 0;
+          // (Where on it a cloth's folds are goes by metres, whatever its shape: along it and down it.)
+          this.uv.data[u] = sheet ? Math.max(-32767, Math.min(32767, Math.round(uv[k * 2] * FINE))) : cloth ? Math.max(-32767, Math.min(32767, Math.round((x + 0.7 * z) * FINE))) : 0;
+          this.uv.data[u + 1] = sheet ? Math.max(-32767, Math.min(32767, Math.round(uv[k * 2 + 1] * FINE))) : cloth ? Math.max(-32767, Math.min(32767, Math.round(y * FINE))) : 0;
           this.uv.length += 2;
         }
         if (!hidden) {
@@ -509,7 +524,15 @@ export class DressKit implements Maker {
         // Coming in at the rim: dot by dot, in an order that has no pattern to it.
         ...(come ? [['#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) >= vCome) discard;'] as [string, string]] : []),
         // (The picture is asked for even where it is not used: asked for only sometimes, it would come out coarse along the edges between.)
-        ['#include <color_fragment>', 'vec3 own = vPaint.rgb * mix(vec3(1.0), texture(uSheets, vec3(vSheet.xy, max(vSheet.z, 0.0))).rgb, step(-0.5, vSheet.z));\ndiffuseColor.rgb = own;'],
+        ['#include <color_fragment>', `vec3 own = vPaint.rgb * mix(vec3(1.0), texture(uSheets, vec3(vSheet.xy, max(vSheet.z, 0.0))).rgb, step(-0.5, vSheet.z));
+          if (vHow.w > 0.5 && vSheet.z < -0.5) {
+            // Cloth hangs in folds, slack ones that wander: only for as long as they can be told apart.
+            float fold = vSheet.x * 13.0 + 0.9 * sin(vSheet.y * 1.7 + vSheet.x * 2.0);
+            float seen = 1.0 - smoothstep(0.7, 1.8, fwidth(fold));
+            float lies = 0.62 * sin(fold) + 0.38 * sin(fold * 2.3 + 1.0);
+            own *= mix(vec3(1.0), mix(vec3(0.52, 0.50, 0.62), vec3(1.14, 1.12, 1.08), 0.5 + 0.5 * lies), 0.85 * seen);
+          }
+          diffuseColor.rgb = own;`],
         ['#include <emissivemap_fragment>', 'totalEmissiveRadiance = own * vPaint.a;'],
         ['#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replaceAll('receiveShadow', '(receiveShadow && vHow.y > 0.5)')],
         [

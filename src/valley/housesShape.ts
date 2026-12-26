@@ -13,6 +13,15 @@ import type { Face, Lot, Quarter } from './housesPlan';
 /** A point: across the valley, up, and down it. */
 type P = [number, number, number];
 
+/**
+ * Light at the foot and at the top of a piece, laid into its corners. The picture has the shade that every wall has; here is
+ * what only the shape knows: a little roof goes into the dark of the eave over it, an eave is dark inside and light at its edge.
+ */
+const LIT = [1, 1] as const;
+const PENT_LIT = [1, 0.42] as const;
+const UNDER_LIT = [0.4, 1] as const;
+const GABLE_LIT = [1, 0.55] as const;
+
 /** Room for the shapes of one piece of the map, used again for the next. */
 export class Pieces {
   private static readonly MOST = 65000;
@@ -32,7 +41,8 @@ export class Pieces {
     this.far = [];
     this.near = [];
   }
-  private corner(p: P, nx: number, ny: number, nz: number, u: number, v: number, c: THREE.Color): void {
+  /** `lit`: how much light this corner has, 1 all of it. What is left of it in the shade is cool. */
+  private corner(p: P, nx: number, ny: number, nz: number, u: number, v: number, c: THREE.Color, lit = 1): void {
     const i = this.corners++;
     this.position.set(p, i * 3);
     this.normal[i * 4] = nx * 127;
@@ -40,13 +50,13 @@ export class Pieces {
     this.normal[i * 4 + 2] = nz * 127;
     this.uv[i * 2] = Math.max(0, Math.min(1, u)) * 65535;
     this.uv[i * 2 + 1] = Math.max(0, Math.min(1, v)) * 65535;
-    this.color[i * 4] = c.r * 255;
-    this.color[i * 4 + 1] = c.g * 255;
-    this.color[i * 4 + 2] = c.b * 255;
+    this.color[i * 4] = c.r * lit * 255;
+    this.color[i * 4 + 1] = c.g * lit * 255;
+    this.color[i * 4 + 2] = Math.min(1, c.b * (0.14 + 0.86 * lit)) * 255;
     this.color[i * 4 + 3] = 255;
   }
-  /** Four corners, anticlockwise from its lower left as it is looked at; the drawing is laid from its foot to its top. */
-  quad(a: P, b: P, c: P, d: P, place: Place, colour: THREE.Color, far = false): void {
+  /** Four corners, anticlockwise from its lower left as it is looked at; the drawing is laid from its foot to its top. `lit`: how much light it has at its foot and at its top. */
+  quad(a: P, b: P, c: P, d: P, place: Place, colour: THREE.Color, far = false, lit: readonly [number, number] = LIT): void {
     // (Across its two diagonals, so that a piece that is not quite flat gets a fair middle.)
     const [ex, ey, ez, fx, fy, fz] = [c[0] - a[0], c[1] - a[1], c[2] - a[2], d[0] - b[0], d[1] - b[1], d[2] - b[2]];
     let [nx, ny, nz] = [ey * fz - ez * fy, ez * fx - ex * fz, ex * fy - ey * fx];
@@ -54,23 +64,23 @@ export class Pieces {
     if (long < 1e-4) return;
     (nx /= long), (ny /= long), (nz /= long);
     const i = this.corners;
-    this.corner(a, nx, ny, nz, place.u0, place.low, colour);
-    this.corner(b, nx, ny, nz, place.u1, place.low, colour);
-    this.corner(c, nx, ny, nz, place.u1, place.high, colour);
-    this.corner(d, nx, ny, nz, place.u0, place.high, colour);
+    this.corner(a, nx, ny, nz, place.u0, place.low, colour, lit[0]);
+    this.corner(b, nx, ny, nz, place.u1, place.low, colour, lit[0]);
+    this.corner(c, nx, ny, nz, place.u1, place.high, colour, lit[1]);
+    this.corner(d, nx, ny, nz, place.u0, place.high, colour, lit[1]);
     (far ? this.far : this.near).push(i, i + 1, i + 2, i, i + 2, i + 3);
   }
   /** Three corners, the third its top, which is so far across the drawing. */
-  tri(a: P, b: P, c: P, place: Place, colour: THREE.Color, far = false, peak = 0.5): void {
+  tri(a: P, b: P, c: P, place: Place, colour: THREE.Color, far = false, peak = 0.5, lit: readonly [number, number] = LIT): void {
     const [ex, ey, ez, fx, fy, fz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2], c[0] - a[0], c[1] - a[1], c[2] - a[2]];
     let [nx, ny, nz] = [ey * fz - ez * fy, ez * fx - ex * fz, ex * fy - ey * fx];
     const long = Math.hypot(nx, ny, nz);
     if (long < 1e-4) return;
     (nx /= long), (ny /= long), (nz /= long);
     const i = this.corners;
-    this.corner(a, nx, ny, nz, place.u0, place.low, colour);
-    this.corner(b, nx, ny, nz, place.u1, place.low, colour);
-    this.corner(c, nx, ny, nz, place.u0 + (place.u1 - place.u0) * peak, place.high, colour);
+    this.corner(a, nx, ny, nz, place.u0, place.low, colour, lit[0]);
+    this.corner(b, nx, ny, nz, place.u1, place.low, colour, lit[0]);
+    this.corner(c, nx, ny, nz, place.u0 + (place.u1 - place.u0) * peak, place.high, colour, lit[1]);
     (far ? this.far : this.near).push(i, i + 1, i + 2);
   }
 }
@@ -78,44 +88,45 @@ export class Pieces {
 // ---- Colours. What tells one quarter from the next at a glance, from the car and from a lookout.
 
 const colours = (...hex: number[]) => hex.map((h) => new THREE.Color(h));
+// (Within a quarter four tones or so, plainly apart: dark, pale, weathered and one with another tint. A street has its rhythm from them.)
 const ROOFS: Record<Quarter, THREE.Color[]> = {
-  merchants: colours(0x8c93a0, 0x7c8390, 0x979ca6, 0x727a88),
-  craftsmen: colours(0xd8c3a4, 0xc7b196, 0xb8a78f, 0xcdb58f),
-  samurai: colours(0xc4c9cd, 0xb4bbc2, 0xccccc8),
-  temple: colours(0x93a394, 0x85978a, 0xa0a890),
-  harbour: colours(0x7e8086, 0x707379, 0x8b8c90),
-  fan: colours(0xd48c66, 0xc77b58, 0xda9a72),
-  inns: colours(0xa2948f, 0x928683, 0xb09f94),
-  post: colours(0xd9bd90, 0xc6aa82, 0xe0c9a0, 0xb39c7c),
-  cove: colours(0xc6cdca, 0xb4bcbb, 0xd2d2c6),
-  springs: colours(0xc48d6e, 0xb37d62, 0xcf9c7c),
-  tea: colours(0xc9ad84, 0xb99f7c),
-  farms: colours(0xe6cf9c, 0xd5bf92, 0xc4ba8c, 0xefdcb0),
+  merchants: colours(0x98a2b4, 0x6f7888, 0xb0b2b4, 0x828da2, 0x8f8f94),
+  craftsmen: colours(0xe6cda6, 0xb39a80, 0xcbc2b4, 0xd8ab80, 0xc2ac88),
+  samurai: colours(0xc8d0d8, 0x9aa4b0, 0xd8d8d2, 0xb0b8bc),
+  temple: colours(0x93ab9a, 0x788e84, 0xacb498, 0x88a0a0),
+  harbour: colours(0x868a94, 0x64676f, 0x9c9a96, 0x767e8c),
+  fan: colours(0xe0946a, 0xbd6a49, 0xe8b088, 0xcc8068),
+  inns: colours(0xb09c98, 0x867a7c, 0xc4aa9a, 0x988c96),
+  post: colours(0xe8c896, 0xb4977a, 0xcfc4b4, 0xdcab78, 0xc4b48c),
+  cove: colours(0xced8d6, 0xa4b0b0, 0xe0dccc, 0xb8b4a8),
+  springs: colours(0xd0936e, 0xa8725a, 0xdcac8a, 0xb88878),
+  tea: colours(0xd6b88a, 0xac9270, 0xc8beac),
+  farms: colours(0xf0daa8, 0xcdb78c, 0xc0ba8e, 0xffe8bc),
 };
 /** Straw keeps its own colours wherever it is. */
-const STRAW = colours(0xd9ccb4, 0xc4b9a2, 0xb6b299);
+const STRAW = colours(0xeadab8, 0xc2b49a, 0xbcb89c, 0xd8c098);
 const WALLS: Record<Quarter, THREE.Color[]> = {
-  merchants: colours(0xfff4e6, 0xeadccb, 0xf6e6d2),
-  craftsmen: colours(0xe6d3bd, 0xd6c3ae, 0xdccab8),
-  samurai: colours(0xffffff, 0xf6f2ea),
-  temple: colours(0xffffff, 0xfbf0e0),
+  merchants: colours(0xfff6e8, 0xf0d8b4, 0xe8e0dc, 0xdcc09a),
+  craftsmen: colours(0xecd8c0, 0xd0b698, 0xe4dccf, 0xd8bca4),
+  samurai: colours(0xffffff, 0xf2ece0, 0xe6e4e4),
+  temple: colours(0xffffff, 0xfbeedc, 0xf0e0c8),
   // (One storehouse in four is washed in sand and not in lime.)
-  harbour: colours(0xffffff, 0xf4f4f2, 0xeceae4, 0xf0dab4),
-  fan: colours(0xfffaf0, 0xf3f0e6),
-  inns: colours(0xf6d8c4, 0xeccab4, 0xffe6d0),
-  post: colours(0xfff0dc, 0xf0e0c8, 0xe6d6c0),
-  cove: colours(0xe2e4e0, 0xcfd4d2, 0xf0eadf),
-  springs: colours(0xf4c8ac, 0xe8b89c, 0xffd9bf),
-  tea: colours(0xffeed8, 0xf2dcc0),
-  farms: colours(0xf4e2c6, 0xe2cfb2),
+  harbour: colours(0xffffff, 0xeeeeee, 0xe2ded6, 0xf0d6a8),
+  fan: colours(0xfffaf0, 0xf4e2c6, 0xf2ebe4, 0xe6d8c8),
+  inns: colours(0xfadcc8, 0xe2b89e, 0xffeada, 0xe8c8c0),
+  post: colours(0xfff2de, 0xe8d0aa, 0xeae2d8, 0xd6bc9c),
+  cove: colours(0xe6eae6, 0xc4cccc, 0xf4ece0, 0xd4cab8),
+  springs: colours(0xf8ccb0, 0xdca888, 0xffdfc8, 0xecc0b4),
+  tea: colours(0xfff0da, 0xeed4b0, 0xe6dccc),
+  farms: colours(0xf8e6ca, 0xdcc6a4, 0xe8e0d0),
 };
 /** The harbour's timber storehouses: boards that were tarred against the salt. */
-const TARRED = colours(0xb39e8c, 0x9c8c82, 0xc4ae96);
+const TARRED = colours(0xd2b8a0, 0xb0a49c, 0xe0c8a8, 0xc0a088);
 const DYES = colours(0x4a5f86, 0x96473c, 0x6a7a4e, 0xb98a56);
 const SOFFIT = new THREE.Color(0x6a5a50);
 const RAFTERS = TRIM.rafters;
-const UNDER = new THREE.Color(0x9a8676);
-const EDGE = new THREE.Color(0xd8ccc0);
+const UNDER = new THREE.Color(0xb49c88);
+const EDGE = new THREE.Color(0xe4d6c8);
 const of = <T>(from: T[], t: number): T => from[Math.min(from.length - 1, Math.floor(t * from.length))];
 /** A second throw out of a lot's own number. */
 export const again = (seed: number, k: number) => {
@@ -262,17 +273,17 @@ function addRow(to: Pieces, lot: Lot): void {
   if (lot.floors > 1) {
     const [l, r] = [round[0] ? PENT_OUT : pl * 0.4, round[1] ? PENT_OUT : pr * 0.4];
     const [il, ir] = [round[0] ? 0 : l, round[1] ? 0 : r];
-    to.quad(at(0, l, -PENT_OUT, skirt + 0.12), at(1, r, -PENT_OUT, skirt + 0.12), at(1, ir, 0, top), at(0, il, 0, top), pent, roof);
+    to.quad(at(0, l, -PENT_OUT, skirt + 0.12), at(1, r, -PENT_OUT, skirt + 0.12), at(1, ir, 0, top), at(0, il, 0, top), pent, roof, false, PENT_LIT);
     to.quad(at(0, l, -PENT_OUT, skirt), at(1, r, -PENT_OUT, skirt), at(1, r, -PENT_OUT, skirt + 0.13), at(0, l, -PENT_OUT, skirt + 0.13), beam, beamColour);
-    to.quad(at(0, 0, 0, skirt), at(1, 0, 0, skirt), at(1, r, -PENT_OUT, skirt), at(0, l, -PENT_OUT, skirt), RAFTERS, UNDER);
+    to.quad(at(0, 0, 0, skirt), at(1, 0, 0, skirt), at(1, r, -PENT_OUT, skirt), at(0, l, -PENT_OUT, skirt), RAFTERS, UNDER, false, UNDER_LIT);
   }
   /** A little roof along an end: from so high at its edge, so far out, beginning so far back from the front. */
   const hood = (side: 0 | 1, foot: number, out: number, from: number) => {
     const head = foot + PENT_RISE;
     const [a, b, ia, ib] = side ? [from, lot.deep, 0, lot.deep] : [lot.deep, from, lot.deep, 0];
-    to.quad(at(side, out, a, foot + 0.12), at(side, out, b, foot + 0.12), at(side, 0, ib, head), at(side, 0, ia, head), pent, roof);
+    to.quad(at(side, out, a, foot + 0.12), at(side, out, b, foot + 0.12), at(side, 0, ib, head), at(side, 0, ia, head), pent, roof, false, PENT_LIT);
     to.quad(at(side, out, a, foot), at(side, out, b, foot), at(side, out, b, foot + 0.13), at(side, out, a, foot + 0.13), beam, beamColour);
-    to.quad(at(side, 0, ia, foot), at(side, 0, ib, foot), at(side, out, b, foot), at(side, out, a, foot), RAFTERS, UNDER);
+    to.quad(at(side, 0, ia, foot), at(side, 0, ib, foot), at(side, out, b, foot), at(side, out, a, foot), RAFTERS, UNDER, false, UNDER_LIT);
   };
   const hips = [hipped(lot, 0), hipped(lot, 1)];
   for (const side of [0, 1] as const) {
@@ -317,7 +328,7 @@ function addRow(to: Pieces, lot: Lot): void {
     crest(back, low, -0.3);
   }
   to.quad(at(0, pl, -over, eave), at(1, pr, -over, eave), at(1, pr, -over, edge + 0.01), at(0, pl, -over, edge + 0.01), beam, beamColour);
-  to.quad(at(0, 0, 0, eave), at(1, 0, 0, eave), at(1, pr, -over, eave), at(0, pl, -over, eave), RAFTERS, UNDER);
+  to.quad(at(0, 0, 0, eave), at(1, 0, 0, eave), at(1, pr, -over, eave), at(0, pl, -over, eave), RAFTERS, UNDER, false, UNDER_LIT);
   // The ridge stands up from it.
   const [half, up] = lot.cover === 'thatch' ? [0.62, 0.34] : lot.cover === 'tile' ? [0.3, 0.36] : [0.26, 0.2];
   const [ql, qr] = [tl && tl - 0.12, tr && tr - 0.12];
@@ -418,7 +429,7 @@ function addRow(to: Pieces, lot: Lot): void {
     const into = (side ? SUNK : -SUNK) / lot.pitch;
     const kind = lot.side === 'store' ? 'plaster' : lot.side === 'boards' ? 'boards' : lot.gables[side];
     if (kind !== 'timber') {
-      to.tri(at(side, 0, a + into, high), at(side, 0, b - into, high), at(side, 0, mid, ridge - SUNK), kind === 'boards' ? GABLE.boards : BLANK, wall, whole);
+      to.tri(at(side, 0, a + into, high), at(side, 0, b - into, high), at(side, 0, mid, ridge - SUNK), kind === 'boards' ? GABLE.boards : BLANK, wall, whole, 0.5, GABLE_LIT);
       // (A small window with slats in the middle of the plaster.)
       if (kind !== 'boards' && round[side]) {
         const [w, foot, head] = [side ? 0.85 : -0.85, high + 0.34, high + 1.3];
@@ -476,11 +487,13 @@ function addGable(to: Pieces, lot: Lot): void {
   const lowL = lot.left ? edge : edge - 0.4 * lot.pitch;
   const lowR = lot.right ? edge : edge - 0.4 * lot.pitch;
   // The front, with the drawing's plain top carried on up into its gable.
-  const place = facePlace(lot.face, lot.wide, seed);
+  // (Its wall goes on up into its gable, so there is no eave to lie in the shade of: that part of the drawing is left out.)
+  const all = facePlace(lot.face, lot.wide, seed);
+  const place = { ...all, high: all.high - (all.high - all.low) * 0.1 };
   const gable = { ...(lot.face === 'store' ? BLANK : GABLE.boards) };
   to.quad(at(0, 0, y[0] - FOOT), at(1, 0, y[1] - FOOT), at(1, 0, edge), at(0, 0, edge), place, wall, true);
   const into = SUNK / lot.pitch / lot.wide;
-  to.tri(at(into, 0, edge), at(1 - into, 0, edge), at(0.5, 0, ridge - SUNK), gable, wall, true);
+  to.tri(at(into, 0, edge), at(1 - into, 0, edge), at(0.5, 0, ridge - SUNK), gable, wall, true, 0.5, GABLE_LIT);
   // Its roof's two sides, and their edges to the street.
   to.quad(at(l, lot.deep + 0.3, lowL), at(l, -over, lowL), at(0.5, -over, ridge), at(0.5, lot.deep + 0.3, ridge), roofPlace(lot.cover, lot.deep, again(seed, 6)), roof, true);
   to.quad(at(r, -over, lowR), at(r, lot.deep + 0.3, lowR), at(0.5, lot.deep + 0.3, ridge), at(0.5, -over, ridge), roofPlace(lot.cover, lot.deep, again(seed, 7)), roof, true);

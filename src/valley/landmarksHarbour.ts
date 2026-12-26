@@ -1,4 +1,4 @@
-import { C, chance, Kit, paint, type Paint, type Point } from './landmarksKit';
+import { C, chance, Kit, paint, TILES, type Paint, type Point } from './landmarksKit';
 import { mast } from './landmarksBridges';
 import type { Site } from './landmarksSites';
 import { foamRound } from './waterFoam';
@@ -21,7 +21,7 @@ const MOSS = paint(0x5f7f3a);
 const TAN = paint(0xa5703f);
 /** Fire, which is a lamp in the evening like any other. */
 const FLAME = paint(0xf0a63c, 0);
-const ROOF = { top: C.tileDark, edge: C.timberDark, under: C.timberDark };
+const ROOF = { top: paint(0x4f5764, TILES), edge: C.timberDark, under: C.timberDark };
 
 // ---- The light.
 
@@ -34,7 +34,7 @@ export function harbourLight(k: Kit, far: boolean): void {
   const bands = [1.4, 5, 8.6, 12];
   for (let i = 0; i + 1 < bands.length; i++) {
     const [a, b] = [bands[i], bands[i + 1]];
-    k.taper(C.black, wide(a), wide(a), wide(b), wide(b), b - a, 0, a, 0, 0, false, i % 2 ? 1 : 1.18);
+    k.taper(C.tarred, wide(a), wide(a), wide(b), wide(b), b - a, 0, a, 0, 0, false, i % 2 ? 1 : 1.18);
     if (!far) k.box(C.timber, wide(b) + 0.34, 0.26, wide(b) + 0.34, 0, b - 0.26, 0, 0, true);
   }
   if (!far) {
@@ -101,7 +101,7 @@ export function harbourShip(k: Kit, site: Site): void {
   k.quad([2.5, 5.9, -11], [1.4, -0.8, -11], [-1.4, -0.8, -11], [-2.5, 5.9, -11], C.timber, 0.9);
   // The house on her stern with the lantern behind it, and what she carries.
   k.box(C.ivoryDim, 4.2, 2.1, 4, 0, 3.1, -7.2);
-  k.gable({ w: 2.5, d: 2.7, y: 5.2, rise: 1.1, cols: 2, rows: 1, thick: 0.18 }, { top: C.bark, edge: C.timberDark, under: C.timberDark }, C.timber);
+  k.gable({ w: 2.5, d: 2.7, y: 5.2, rise: 1.1, cols: 2, rows: 1, thick: 0.18 }, { top: C.barkLaid, edge: C.timberDark, under: C.timberDark }, C.timber);
   k.box(C.timberDark, 0.16, 3.6, 0.16, 0, 5.4, -10.6);
   k.paperLantern(0, 9.1, -10.6, 0.42, 1.2, 8);
   for (const [x, z] of [[-1.1, 3], [1, 3.6], [0, 5.1]]) k.box(C.rope, 1.8, 1.5, 1.4, x, 2.5, z, x);
