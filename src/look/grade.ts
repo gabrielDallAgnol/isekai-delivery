@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
+import { paintClouds } from './sky';
 
 /**
  * The grade: the last touch on the finished picture, as evolution gives its own (its src/game/picture.ts): the
@@ -21,12 +22,14 @@ export interface Look {
   corners: number;
   /** How much light spills from the brightest things: 0 none, and none of its work is done. */
   glow: number;
+  /** How strongly the sun's own light streams past what stands before it: 0 (or left out) by day, when it stands above the picture. */
+  shafts?: number;
   /** How far what no lamp lights loses its own colour and takes the night's blue: 0 (or left out) by day. */
   night?: number;
 }
 export const STORYBOOK_DAY: Look = { dark: [0.01, 0.018, 0.045], light: [1.05, 1.02, 0.93], colour: 1.18, contrast: 0.24, corners: 0.18, glow: 0 };
 /** The golden evening: violet in the shade, amber in the light, and a glow. */
-export const EVENING_GOLD: Look = { dark: [0.026, 0.014, 0.046], light: [1.05, 1.0, 0.92], colour: 1.15, contrast: 0.36, corners: 0.2, glow: 1 };
+export const EVENING_GOLD: Look = { dark: [0.026, 0.014, 0.046], light: [1.05, 1.0, 0.92], colour: 1.15, contrast: 0.36, corners: 0.2, glow: 1, shafts: 1 };
 
 const FLAT_VERTEX = /* glsl */ `
 varying vec2 vUv;
@@ -204,8 +207,10 @@ export class Grade {
     for (const key of ['colour', 'contrast', 'corners', 'glow'] as const) u[key].value = mix(from[key], to[key]);
     u.night.value = mix(from.night ?? 0, to.night ?? 0);
     this.glow = u.glow.value as number;
+    this.streams = mix(from.shafts ?? 0, to.shafts ?? 0);
   }
   private glow = 0;
+  private streams = 0;
 
   /** The bright parts of the finished picture, softened: into this.steps[0]. And with `rays` the sun's shafts from that. */
   private spill(renderer: THREE.WebGLRenderer, rays: boolean): void {
@@ -229,6 +234,7 @@ export class Grade {
 
   /** Draw the scene to the screen, then the grade over it. `sun` is the way to an evening sun, for its shafts. */
   draw(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, sun?: THREE.Vector3): void {
+    paintClouds(renderer);
     renderer.setRenderTarget(null);
     renderer.render(scene, camera);
     if (!this.on) return;
@@ -259,13 +265,13 @@ export class Grade {
         for (let i = 0; i <= HALVINGS; i++) this.steps.push(smaller(4 * 2 ** i));
         this.rays = smaller(4);
       }
-      if (sun) {
+      if (sun && this.streams > 0) {
         const at = this.sunSeen.copy(sun).multiplyScalar(1000).applyMatrix4(this.turned.extractRotation(camera.matrixWorldInverse));
         const ahead = -at.z / 1000;
         at.applyMatrix4(camera.projectionMatrix);
         (this.streaks.uniforms.sunAt.value as THREE.Vector2).set(at.x * 0.5 + 0.5, at.y * 0.5 + 0.5);
         // (None once the sun is well out of the picture.)
-        u.shafts.value = ahead <= 0 ? 0 : 1 - THREE.MathUtils.smoothstep(Math.max(Math.abs(at.x), Math.abs(at.y)), 1, 1.7);
+        u.shafts.value = ahead <= 0 ? 0 : this.streams * (1 - THREE.MathUtils.smoothstep(Math.max(Math.abs(at.x), Math.abs(at.y)), 1, 1.7));
       }
       this.spill(renderer, first || u.shafts.value > 0);
       u.spill.value = this.steps[0].texture;
