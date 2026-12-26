@@ -1,4 +1,4 @@
-import { C, chance, Kit, paint, type Paint, type Point, type RoofPaints } from './landmarksKit';
+import { C, chance, Kit, paint, TILES, type Paint, type Point, type RoofPaints } from './landmarksKit';
 import type { Site } from './landmarksSites';
 
 /**
@@ -16,9 +16,9 @@ const INDIGO = paint(0x2f4f8f);
 const PERSIMMON = paint(0xd0802c);
 const MOSS = paint(0x5f7f3a);
 const NEW_WOOD = paint(0xa88a62);
-const TARRED: RoofPaints = { top: C.bark, edge: C.timberDark, under: C.timberDark };
+const TARRED: RoofPaints = { top: C.barkLaid, edge: C.timberDark, under: C.timberDark };
 /** Fan Island's own roofs are red with a yellow in it, and so is its gate's. */
-const ISLAND: RoofPaints = { top: paint(0xb8552f), edge: paint(0x8d3f26), under: C.timberDark };
+const ISLAND: RoofPaints = { top: paint(0xb8552f, TILES), edge: paint(0x8d3f26), under: C.timberDark };
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 

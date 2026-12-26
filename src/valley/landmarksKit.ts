@@ -16,7 +16,7 @@ import { LIT_PAPER } from '../town/lights';
  * a lamp (paper that glows in the evening), three quarters is leaves that turn in autumn, and nine tenths is beaten earth with its
  * patches and pebbles (a little more: where wheels go, which shows in the snow too). STILL is water with the sky in it, HOT is
  * hot water, on which no snow lies, FALLING is a fall, and TURF is grass that turns with the seasons as the ground does. A
- * hair under 1 are the three that are drawn on when they are near: STONEWORK, TIMBER and TILES.
+ * hair under 1 are the four that are drawn on when they are near: STONEWORK, TIMBER, TILES and SHINGLES.
  *
  * The ink lines are drawn by the shader along the edges of each face, a pen's width wherever it stands, and cost no
  * triangles: every corner says how far across its face it is, and each face which of its edges are drawn. An edge that
@@ -33,6 +33,8 @@ export type Paint = readonly [number, number, number, number];
 const STONEWORK = 249 / 255;
 const TIMBER = 251 / 255;
 export const TILES = 253 / 255;
+/** Bark and split wood, laid in courses on a roof. */
+export const SHINGLES = 254 / 255;
 /** And those that other files paint with: by their names, for a number written by hand once grew rice in the hot springs. */
 export const [STILL, HOT, FALLING, TURF] = [0.3, 0.37, 0.5, 0.6];
 
@@ -54,6 +56,8 @@ export function paint(hex: number, kind = 1): Paint {
 export const C = {
   red: paint(0xc4553a),
   redDeep: paint(0x8f3d2b),
+  /** Boards that were tarred against the salt, long ago. */
+  tarred: paint(0x5c483d, TIMBER),
   /** Forged iron: hinges, bands and studs. */
   iron: paint(0x37373d),
   black: paint(0x2f2826, TIMBER),
@@ -75,6 +79,8 @@ export const C = {
   tileDark: paint(0x474d58),
   ridge: paint(0xc9c7bf),
   bark: paint(0x6d5442),
+  /** The same laid on a roof. */
+  barkLaid: paint(0x7d5f49, SHINGLES),
   thatch: paint(0xb09464),
   thatchEdge: paint(0x86704e),
   copper: paint(0x5e9382),
@@ -322,10 +328,18 @@ export class Kit {
     const over = form && a[1] + b[1] > c[1] + d[1] + 0.01;
     const low = form ? shade * form[over ? 1 : 0] : shade;
     const top = form ? shade * form[over ? 0 : 1] : head!;
-    const k = this.corner(a, nx, ny, nz, tone, low, 0, 0, wide, high);
-    this.corner(b, nx, ny, nz, tone, low, 1, 0, wide, high);
-    this.corner(c, nx, ny, nz, tone, top, 1, 1, wide, high);
-    this.corner(d, nx, ny, nz, tone, top, 0, 1, wide, high);
+    let light = [low, low, top, top];
+    // (The side of a beam that lies, or leans no more than a roof does: it is light along its upper edge and dark along its
+    // lower one from end to end, and not darker toward one end, or a long beam made of pieces is a saw.)
+    if (form && Math.abs(ny) < 0.55 && form !== EVEN && Math.abs(d[1] - a[1]) < 0.7 * high) {
+      const [foot, brow] = [0.74 * shade, 1.06 * shade];
+      const lean = b[1] - a[1];
+      light = Math.abs(lean) < 0.02 ? [shade, shade, shade, shade] : lean > 0 ? [foot, brow, brow, foot] : [brow, foot, foot, brow];
+    }
+    const k = this.corner(a, nx, ny, nz, tone, light[0], 0, 0, wide, high);
+    this.corner(b, nx, ny, nz, tone, light[1], 1, 0, wide, high);
+    this.corner(c, nx, ny, nz, tone, light[2], 1, 1, wide, high);
+    this.corner(d, nx, ny, nz, tone, light[3], 0, 1, wide, high);
     this.mark(k, k + 1, k + 2);
     this.mark(k, k + 2, k + 3);
   }
@@ -737,20 +751,39 @@ const DRAWN = /* glsl */ `
     // Dots of the picture from one side of the face to the other, and metres to each dot.
     vec2 drawnDots = 1.0 / drawnStep;
     vec2 drawnSize = vFace.zw * 25.5;
-    if (vColor.a > 0.988 && vColor.a < 0.996) {
+    if (vColor.a > 0.988 && vColor.a < 0.9942) {
       vec2 drawnCount = max(vec2(1.0), floor(drawnSize / vec2(0.46, 0.44) + 0.5));
       vec2 drawnAt = fract(vFace.xy * drawnCount);
       vec2 drawnSee = smoothstep(vec2(2.0, 4.0), vec2(5.0, 10.0), drawnDots / drawnCount);
       float drawnRoll = smoothstep(0.5, 0.6, drawnAt.x) - smoothstep(0.9, 1.0, drawnAt.x);
       float drawnGap = smoothstep(0.36, 0.46, drawnAt.x) - smoothstep(0.5, 0.6, drawnAt.x);
       diffuseColor.rgb *= 1.0 + drawnSee.x * (0.2 * drawnRoll - 0.42 * drawnGap) - drawnSee.y * 0.24 * (1.0 - smoothstep(0.1, 0.2, drawnAt.y));
+      // (Fired in many kilns and mended in many years: no two tiles of one grey, and the roof lies in larger patches.)
+      vec3 roofAt = cameraPosition + vAirWay;
+      float roofLies = skyNoise(vec2(roofAt.x - roofAt.z, roofAt.x + roofAt.z) * 0.21 + roofAt.y * 0.3);
+      diffuseColor.rgb *= 1.0 + 0.2 * min(drawnSee.x, drawnSee.y) * (fract(sin(dot(floor(vFace.xy * drawnCount), vec2(12.9, 78.2)) + drawnSize.x) * 437.5) - 0.5);
+      diffuseColor.rgb *= mix(vec3(0.80, 0.82, 0.80), vec3(1.10, 1.09, 1.08), smoothstep(0.30, 0.64, roofLies));
+    } else if (vColor.a > 0.9942 && vColor.a < 0.998) {
+      // Courses of bark: each lies over the next one down and throws a line of dark on it, no two pieces of one brown, and moss where it stays damp.
+      vec2 drawnCount = max(vec2(1.0), floor(drawnSize / vec2(0.5, 0.52) + 0.5));
+      float drawnRow = floor(vFace.y * drawnCount.y);
+      float drawnUp = fract(vFace.y * drawnCount.y);
+      float drawnLong = vFace.x * drawnCount.x + 0.5 * mod(drawnRow, 2.0);
+      vec2 drawnSee = smoothstep(vec2(3.0, 2.5), vec2(9.0, 7.0), drawnDots / drawnCount);
+      float drawnTone = fract(sin(floor(drawnLong) * 12.9 + drawnRow * 78.2 + drawnSize.x) * 437.5);
+      diffuseColor.rgb *= 1.0 + drawnSee.y * (0.24 * (0.5 - drawnUp) - 0.42 * smoothstep(0.74, 0.96, drawnUp) + drawnSee.x * 0.3 * (drawnTone - 0.5));
+      vec3 roofAt = cameraPosition + vAirWay;
+      float roofLies = 0.7 * skyNoise(vec2(roofAt.x - roofAt.z, roofAt.x + roofAt.z) * 0.3 + roofAt.y * 0.4) + 0.3 * skyNoise(roofAt.xz * 1.7 + roofAt.y);
+      diffuseColor.rgb *= mix(vec3(0.78), vec3(1.16, 1.12, 1.06), smoothstep(0.32, 0.62, roofLies));
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.105, 0.115, 0.035) * (0.7 + 0.6 * roofLies), 0.6 * smoothstep(0.56, 0.66, roofLies));
     } else if (vColor.a > 0.98 && vColor.a < 0.988) {
       // (Along the longer side.)
       bool drawnTurned = drawnSize.y > drawnSize.x;
       vec2 drawnAt = drawnTurned ? vFace.yx * drawnSize.yx : vFace.xy * drawnSize;
       float drawnWide = min(drawnSize.x, drawnSize.y);
       float drawnDot = drawnWide * (drawnTurned ? drawnStep.x : drawnStep.y);
-      float drawnSeed = 7.0 * vColor.r + drawnWide;
+      // (By the face's size, which is one number all over it: its colour is not.)
+      float drawnSeed = 3.1 * drawnWide + 1.7 * max(drawnSize.x, drawnSize.y);
       if (drawnWide > 0.9) {
         float drawnCount = floor(drawnWide / 0.42 + 0.5);
         float drawnBoard = drawnAt.y / drawnWide * drawnCount;
@@ -773,7 +806,7 @@ const DRAWN = /* glsl */ `
       diffuseColor.rgb *= 1.0 + drawnSee * (0.44 * (drawnTone - 0.5) + 0.3 * (drawnAt.y - 0.5) - 0.5 * (1.0 - smoothstep(0.5, 1.6, min(drawnEdge.x, drawnEdge.y))));
       diffuseColor.rgb *= mix(vec3(1.0), vec3(1.05, 1.0, 0.92), fract(drawnTone * 7.0));
     }
-    if ((vColor.a > 0.996 || (vColor.a > 0.97 && vColor.a < 0.98)) && min(drawnSize.x, drawnSize.y) > 0.5) {
+    if ((vColor.a > 0.998 || (vColor.a > 0.97 && vColor.a < 0.98)) && min(drawnSize.x, drawnSize.y) > 0.5) {
       // A plain wall, or stone: it is paler here and damper there, and rain has drawn that down.
       vec3 washAt = cameraPosition + vAirWay;
       float washLies = skyNoise(vec2((washAt.x + washAt.z) * 0.62, washAt.y * 0.34 + 0.4 * (washAt.x - washAt.z)));

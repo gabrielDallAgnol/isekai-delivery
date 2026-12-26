@@ -8,7 +8,7 @@ import type { ValleyLand } from './valleyLand';
 const QUARTER = Math.PI / 2;
 export const TILED: RoofPaints = { top: C.tile, edge: C.tileDark, under: C.timberDark };
 export const PLASTERED: RoofPaints = { top: C.tile, edge: C.ridge, under: C.ivoryDim };
-export const BARK: RoofPaints = { top: C.bark, edge: C.timberDark, under: C.timberDark };
+export const BARK: RoofPaints = { top: C.barkLaid, edge: C.timberDark, under: C.timberDark };
 export const THATCH: RoofPaints = { top: C.thatch, edge: C.thatchEdge, under: C.timberDark };
 export const COPPER: RoofPaints = { top: C.copper, edge: C.timberDark, under: C.timberDark };
 
