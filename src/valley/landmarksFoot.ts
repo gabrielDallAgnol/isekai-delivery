@@ -10,7 +10,7 @@ import type { Work } from './paceWork';
 
 /** Nobody is asked about a face lower than this, metres; and how dark the strip is at its dark edge. */
 const LOW = 0.32;
-const DARK = 0.56;
+const DARK = 0.7;
 /** From here on it is not drawn any more: its paint has let it fade by then. */
 export const FEET_SEEN = 62;
 
@@ -62,7 +62,7 @@ export function* feetOf(shape: THREE.BufferGeometry, height: (x: number, z: numb
       cut.push(at[p] + (at[q] - at[p]) * s, at[p + 2] + (at[q + 2] - at[p + 2]) * s);
     }
     if (cut.length < 4 || Math.hypot(cut[2] - cut[0], cut[3] - cut[1]) < 0.03) continue;
-    const reach = 0.24 + 0.34 * Math.min(1, top / 1.6);
+    const reach = 0.42 + 0.6 * Math.min(1, top / 1.6);
     lines.push([end(cut[0], cut[1], nx / flat, nz / flat, reach), end(cut[2], cut[3], nx / flat, nz / flat, reach)]);
   }
   if (!lines.length) return null;
@@ -74,7 +74,7 @@ export function* feetOf(shape: THREE.BufferGeometry, height: (x: number, z: numb
   lines.forEach(([p, q], k) => {
     // (Which of its ends comes first is how the strip knows its upper side.)
     const [mx, mz] = [p.nx + q.nx, p.nz + q.nz];
-    const [one, two] = (q.x - p.x) * mz - (q.z - p.z) * mx > 0 ? [p, q] : [q, p];
+    const [one, two] = (q.x - p.x) * mz - (q.z - p.z) * mx < 0 ? [p, q] : [q, p];
     [one, two].forEach((each, i) => {
       const long = Math.hypot(each.nx, each.nz) || 1;
       const [x, z] = [each.x + (each.nx / long) * each.reach, each.z + (each.nz / long) * each.reach];

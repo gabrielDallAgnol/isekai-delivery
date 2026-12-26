@@ -43,7 +43,7 @@ if (vColor.a > 0.978 && vColor.a < 0.9824) {
   float deckBoard = floor(min(deckAt, 1.999));
   vec3 deckWorld = cameraPosition + vAirWay;
   // (No two planks have the same light in their corners: that is what each one's dice are thrown with.)
-  float deckOwn = fract(sin(vColor.r * 917.3 + vColor.g * 371.9 + deckBoard * 7.7) * 437.5);
+  float deckOwn = fract(sin(floor(vColor.r * 255.0 + 0.5) * 3.7 + floor(vColor.g * 255.0 + 0.5) * 1.9 + deckBoard * 7.7) * 437.5);
   vec3 deckTone = deckOwn < 0.4 ? vec3(1.05, 1.02, 0.97) : deckOwn < 0.75 ? vec3(0.95, 0.93, 0.92) : vec3(0.80, 0.78, 0.80);
   diffuseColor.rgb *= mix(vec3(0.97, 0.95, 0.94), deckTone, deckFar * (1.0 - smoothstep(0.12, 0.40, deckDot)));
   // Worn: along a line that wanders a little, as wheels do.
@@ -64,7 +64,8 @@ if (vColor.a > 0.97 && vColor.a < 0.9775) {
   float stoneSee = 1.0 - smoothstep(90.0, 145.0, drawnFar);
   float stoneLies = skyNoise(vec2((stoneAt.x + stoneAt.z) * 0.21, stoneAt.y * 0.30 + 0.17 * (stoneAt.x - stoneAt.z)));
   float stoneOld = skyNoise(vec2((stoneAt.x - stoneAt.z) * 0.33 + 7.0, stoneAt.y * 0.55 + (stoneAt.x + stoneAt.z) * 0.29));
-  float stoneOwn = fract(sin(vColor.g * 917.3 + vColor.b * 71.9) * 437.5);
+  // (By how large it is, which is the same all over a stone: its colour runs from foot to head, and would be another in each dot.)
+  float stoneOwn = fract(sin(dot(floor(drawnSize * 10.0 + 0.5), vec2(12.9, 78.2))) * 437.5);
   // (Each wash with a brush's edge: two tones of it, and moss in the damper places.)
   diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.80, 0.81, 0.85), vec3(1.10, 1.06, 0.99), smoothstep(0.43, 0.49, stoneLies + 0.10 * (stoneOwn - 0.5))), stoneSee);
   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.80, 0.86, 0.66), 0.6 * stoneSee * smoothstep(0.61, 0.64, stoneOld));
