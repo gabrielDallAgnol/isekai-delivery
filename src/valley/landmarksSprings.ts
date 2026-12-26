@@ -210,7 +210,7 @@ export function lavaCave(k: Kit): void {
       const x = Math.sin(a) * HALF;
       return [x, i % n ? k.floor(0, z) + Math.cos(a) * HIGH : k.floor(x, z) - 0.6, z];
     };
-    for (let i = 0; i < n; i++) for (const [z0, z1] of [[-LONG - 0.5, 0], [0, LONG + 0.5]]) k.quad(ring(i, z0), ring(i + 1, z0), ring(i + 1, z1), ring(i, z1), C.stoneDark, 0.42 + 0.12 * chance(i, z0));
+    for (let i = 0; i < n; i++) for (const [z0, z1] of [[-LONG - 0.5, 0], [0, LONG + 0.5]]) k.quad(ring(i, z0), ring(i + 1, z0), ring(i + 1, z1), ring(i, z1), C.basalt, 0.46 + 0.14 * chance(i, z0));
   });
   for (const [x, z, r] of [[6.6, 10.4, 1.7], [-6.4, 10.8, 1.3], [-7.4, -10.6, 1.8], [7, -10.2, 1.2], [12.5, 11.5, 1], [-12, 5, 1.5], [10, -3, 1.6], [-9, 0, 1.2], [-13.2, -4, 1.7], [14.6, 3.5, 1.4], [-15.6, 8, 1.1], [-10.8, 9.4, 1.6], [16.4, -7.5, 1.2], [9.4, 6.2, 1.1], [-5.2, 4.2, 0.9]]) {
     const inside = Math.abs(z) < LONG;

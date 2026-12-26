@@ -335,14 +335,16 @@ export function teaHouse(k: Kit, w: number, d: number, roof: RoofPaints = THATCH
     patch(k, C.hollow, -w * 0.3, 0.3, 0.02, w * 0.7, 2.1);
     patch(k, C.paper, w * 0.45, 0.9, 0.02, w * 0.6, 1.4);
   }
-  for (const x of [-1, 1]) for (const z of open ? [-1, 1] : [1]) k.box(C.timber, 0.24, 2.7, 0.24, x * (w - 0.3), 0.2, z * (d - 0.3)), k.stopPost(x * (w - 0.3), z * (d - 0.3), 0.2);
+  for (const x of [-1, 1]) for (const z of open ? [-1, 1] : [1]) k.box(C.timber, 0.24, 2.7, 0.24, x * (w - 0.3), 0.2, z * (d - 0.3)), open || k.stopPost(x * (w - 0.3), z * (d - 0.3), 0.2);
   k.hipGable({ w: w + 0.9, d: d + 0.9, y: 2.8, rise: d * 0.95, wallW: w - 0.4, wallD: d - 0.4, curl: 0.15, cols: 6, thick: 0.34 }, roof, C.ivoryDim);
   for (const x of [-0.5, 0.5]) {
     k.box(C.timber, w * 0.72, 0.36, 0.9, x * w, 0.25, d - 0.9);
     k.box(C.cloth, w * 0.74, 0.08, 0.96, x * w, 0.61, d - 0.9);
   }
   k.rod(C.lamp, 0.24, 0.24, 0.66, w - 0.3, 1.9, d + 0.25, 7, true);
-  if (!open) k.stopBox(0, -d * 0.45, w - 0.4, d * 0.5);
+  // (One without walls is solid as far as its floor goes, which stands a knee high: between its four posts a car went in up to the doors, or was held.)
+  if (open) k.stopBox(0, 0, w, d);
+  else k.stopBox(0, -d * 0.45, w - 0.4, d * 0.5);
 }
 export function parasol(k: Kit, x: number, z: number, high = 2.9): void {
   const y = k.floor(x, z);
@@ -413,8 +415,6 @@ function monkeyPool(k: Kit): void {
 }
 function cherryHill(k: Kit): void {
   teaHouse(k, 3.2, 3.2, BARK, true);
-  // (The whole of its floor, which stands a knee high on the slope: between its four posts a car went in up to the doors.)
-  k.stopBox(0, 0, 3.4, 3.4);
   parasol(k, 5.4, 1.5);
   parasol(k, -5.4, 0.6, 2.6);
   for (const x of [-5.6, 5.6]) k.box(C.timber, 2, 0.4, 0.8, x, k.floor(x, 2.6), 2.6), k.box(C.cloth, 2.05, 0.08, 0.85, x, k.floor(x, 2.6) + 0.4, 2.6);
