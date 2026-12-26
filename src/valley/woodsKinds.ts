@@ -77,9 +77,13 @@ class Shape {
   col: number[] = [];
   uv: number[] = [];
   leaf: number[] = [];
-  index: number[] = [];
+  /** The triangles of what is solid, and those of the boughs, which are pictures with holes: they are drawn by two paints (woods.ts). */
+  solid: number[] = [];
+  boughs: number[] = [];
   mid: number[] = [];
   corner: number[] = [];
+  /** Where each corner goes when a tree gives way to its card (woodsSwap.ts): a heart into its middle. Of a bough the first is a number of its own, 0 to 1, by which some go before others. */
+  core: number[] = [];
 
   point(p: P, n: P, c: Rgb, leaf: number, u: number, v: number): number {
     const long = Math.hypot(...n) || 1;
@@ -90,6 +94,7 @@ class Shape {
     this.leaf.push(leaf);
     this.mid.push(...p);
     this.corner.push(0, 0);
+    this.core.push(...p);
     return this.leaf.length - 1;
   }
   /** A corner of something that turns to the eye about `mid`, this far to its right and up. */
@@ -103,7 +108,7 @@ class Shape {
   /** One bough: its middle, how wide and high it is, which way the part of the crown looks that it belongs to, and how light it is at its top and foot. */
   bough(mid: P, wide: number, high: number, way: P, name: BoughName, top: number, foot: number, turned = 0, back = false, leaf = 1, hue: Rgb = [1, 1, 1]): void {
     const { x, y, wide: w, high: h } = BOUGH[name];
-    const [x0, y0, x1, y1] = FILLS[name] ?? [0, 0, w, h];
+    const fills = FILLS[name] ?? [0, 0, w, 0, w, h, 0, h];
     const long = Math.hypot(...way) || 1;
     const n: P = [way[0] / long, way[1] / long, way[2] / long];
     // (For the sun it lies flat against the crown.)
@@ -111,27 +116,33 @@ class Shape {
     const right: P = flat > 0.05 ? [-n[2] / flat, 0, n[0] / flat] : [1, 0, 0];
     const up: P = [n[1] * right[2], n[2] * right[0] - n[0] * right[2], -n[1] * right[0]];
     const [c, s] = [Math.cos(turned), Math.sin(turned)];
-    const k = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([i, j]) => {
-      const [across, along] = [i < 0 ? x0 / w : x1 / w, j < 0 ? y0 / h : y1 / h];
+    const own = chance(this.boughs.length, Math.round(mid[1] * 40), 401);
+    const k = [0, 1, 2, 3].map((i) => {
+      const [across, along] = [fills[i * 2] / w, fills[i * 2 + 1] / h];
       const [a, b] = [((back ? 1 - across : across) - 0.5) * wide, (along - 0.5) * high];
       const [r, t] = [a * c - b * s, a * s + b * c];
       const [u, v] = [(x + across * w) / BOUGHS, (y + along * h) / BOUGHS];
-      return this.turning(mid, r, t, [mid[0] + right[0] * r + up[0] * t, mid[1] + right[1] * r + up[1] * t, mid[2] + right[2] * r + up[2] * t], n, dim(hue, j > 0 ? top : foot), leaf, u, v);
+      const at = this.turning(mid, r, t, [mid[0] + right[0] * r + up[0] * t, mid[1] + right[1] * r + up[1] * t, mid[2] + right[2] * r + up[2] * t], n, dim(hue, foot + (top - foot) * Math.min(1, Math.max(0, along * 1.25 - 0.12))), leaf, u, v);
+      this.core[at * 3] = own;
+      return at;
     });
     // (Seen the other way round, its corners go the other way about.)
-    if (back) this.tri(k[1], k[0], k[3]), this.tri(k[0], k[2], k[3]);
-    else this.tri(k[0], k[1], k[2]), this.tri(k[1], k[3], k[2]);
+    if (back) this.boughs.push(k[1], k[0], k[3], k[1], k[3], k[2]);
+    else this.boughs.push(k[0], k[1], k[2], k[0], k[2], k[3]);
   }
 
   /** A whole picture that turns to the eye, its place on it from 0 to 1 each way. */
   sheetCard(mid: P, wide: number, high: number, n: P, tone: number): void {
     const flat = Math.hypot(n[0], n[2]) || 1;
-    const k = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([u, v]) => {
+    const k = CUT_BUSH.map(([u, v]) => {
       const [r, t] = [(u - 0.5) * wide, (v - 0.5) * high];
       return this.turning(mid, r, t, [mid[0] - (n[2] / flat) * r, mid[1] + t, mid[2] + (n[0] / flat) * r], n, grey(tone), 1, u, v);
     });
-    this.tri(k[0], k[1], k[2]);
-    this.tri(k[1], k[3], k[2]);
+    this.fan(k);
+  }
+  /** Any shape without a hollow, its corners going round it. */
+  fan(k: number[]): void {
+    for (let i = 2; i < k.length; i++) this.tri(k[0], k[i - 1], k[i]);
   }
 
   /** A trunk or a pole that turns to the eye: points up it, half its width at each, and its colour there. */
@@ -162,14 +173,19 @@ class Shape {
   }
   /** The dark heart of a part of a crown: a ring between a top and a foot. */
   heart(mid: P, wide: number, high: number, tone: number, sides: number, low = high): void {
-    const at = (x: number, y: number, z: number, v: number, u: number) => this.point([mid[0] + x * wide, mid[1] + y, mid[2] + z * wide], [x, (y / high) * 0.8 + 0.1, z], grey(v), 1, strip(BOUGH.mass, u), (mid[1] + y) * 0.14 + u * 0.3);
+    const at = (x: number, y: number, z: number, v: number, u: number) => this.cored(mid, this.point([mid[0] + x * wide, mid[1] + y, mid[2] + z * wide], [x, (y / high) * 0.8 + 0.1, z], grey(v), 1, strip(BOUGH.mass, u), (mid[1] + y) * 0.14 + u * 0.3));
     const top = at(0, high, 0, tone * 1.25, 0.5);
     const foot = at(0, -low, 0, tone * 0.6, 0.5);
     const ring = Array.from({ length: sides + 1 }, (_, i) => at(Math.cos((i / sides) * Math.PI * 2), 0, Math.sin((i / sides) * Math.PI * 2), tone, i % 2 ? 0.95 : 0.05));
     for (let i = 0; i < sides; i++) this.tri(top, ring[i + 1], ring[i]), this.tri(foot, ring[i], ring[i + 1]);
   }
   tri(a: number, b: number, c: number): void {
-    this.index.push(a, b, c);
+    this.solid.push(a, b, c);
+  }
+  /** Say where a corner goes when its tree gives way to its card. */
+  private cored(core: P, k: number): number {
+    this.core.splice(k * 3, 3, ...core);
+    return k;
   }
 
   /** A trunk or a branch through these points, each with its own thickness: open at both ends, or drawn to a point. */
@@ -181,7 +197,7 @@ class Shape {
       for (let i = 0; i <= sides; i++) {
         const a = (i / sides) * Math.PI * 2;
         const [c, s] = [Math.cos(a), Math.sin(a)];
-        this.point([p[0] + c * thick[k], p[1], p[2] + s * thick[k]], [c, 0.12, s], [colour[0] * shade, colour[1] * shade, colour[2] * shade], 0, strip(BOUGH.bark, i / sides), p[1] * 0.11);
+        this.cored(p, this.point([p[0] + c * thick[k], p[1], p[2] + s * thick[k]], [c, 0.12, s], [colour[0] * shade, colour[1] * shade, colour[2] * shade], 0, strip(BOUGH.bark, i / sides), p[1] * 0.11));
       }
     });
     for (let k = 0; k + 1 < points.length; k++)
@@ -227,8 +243,11 @@ class Shape {
     if (this.corner.some((v) => v)) {
       geo.setAttribute('mid', new THREE.Float32BufferAttribute(this.mid, 3));
       geo.setAttribute('corner', new THREE.Float32BufferAttribute(this.corner, 2));
+      geo.setAttribute('core', new THREE.Float32BufferAttribute(this.core, 3));
     }
-    geo.setIndex(this.index);
+    geo.setIndex([...this.solid, ...this.boughs]);
+    // (What is solid comes first, so that what is behind it is never painted; so many corners of the list are its.)
+    geo.userData.solid = this.solid.length;
     return geo;
   }
 }
@@ -245,23 +264,28 @@ const ROCK_GREY: Rgb = [0.2, 0.195, 0.185];
 
 const dim = (c: Rgb, v: number): Rgb => [c[0] * v, c[1] * v, c[2] * v];
 
-/** Tall and close, its sprays hanging in storeys, the lowest wide and dark and the top a light point. */
+/**
+ * Tall, close and pointed, as the cedars of Japan are: a narrow cone of sprays in storeys, the lowest wide and dark, each
+ * a little smaller than the one under it, and at the top one straight leader against the sky.
+ */
 function* cedar(): Steps<THREE.BufferGeometry> {
   const s = new Shape();
   s.ribbon([[0, -0.6, 0], [0, 0.35, 0], [0, 1.5, 0], [0, 8, 0]], [0.72, 0.53, 0.42, 0.3], [dim(CEDAR_BARK, 0.6), dim(CEDAR_BARK, 0.95), dim(CEDAR_BARK, 1.15), dim(CEDAR_BARK, 0.5)]);
   s.roots(0.44, CEDAR_BARK, 3, 0.75);
-  s.heart([0, 6.2, 0], 1.75, 10.6, 0.46, 5, 1.6);
-  const storeys: Array<[number, number, number, number]> = [[4.9, 2.35, 6, 3.3], [6.5, 2.5, 6, 3.4], [8.2, 2.25, 6, 3.25], [9.9, 1.95, 6, 2.9], [11.6, 1.6, 5, 2.7], [13.2, 1.25, 5, 2.35], [14.7, 0.9, 4, 2.05], [16.1, 0.55, 3, 1.8], [17.6, 0.12, 2, 1.65]];
+  s.heart([0, 5.3, 0], 2.0, 11.9, 0.46, 6, 0.35);
+  // [how high, how far out, how many, how wide, how high each is]
+  const storeys: Array<[number, number, number, number, number]> = [[4.7, 2.3, 6, 3.3, 3.0], [6.3, 2.2, 6, 3.2, 3.1], [8.0, 1.95, 6, 3.0, 3.1], [9.7, 1.62, 5, 2.8, 3.1], [11.4, 1.28, 5, 2.45, 3.0], [13.0, 0.95, 4, 2.1, 2.8], [14.5, 0.62, 3, 1.75, 2.7], [16.0, 0.28, 3, 1.35, 2.7], [17.5, 0, 1, 0.95, 2.9]];
   yield;
-  for (const [k, [y, out, many, size]] of storeys.entries()) {
+  for (const [k, [y, out, many, wide, tall]] of storeys.entries()) {
     for (let i = 0; i < many; i++) {
       const own = (n: number) => chance(k, i, n + 11);
       const a = ((i + (k % 2) * 0.5 + 0.35 * (own(1) - 0.5)) / many) * Math.PI * 2;
       const [c, q] = [Math.cos(a), Math.sin(a)];
-      const r = out * (0.88 + 0.24 * own(2));
-      const light = (0.82 + 0.05 * k) * (0.92 + 0.16 * own(3));
-      const high = size * (0.92 + 0.2 * own(4));
-      s.bough([c * r, y + 0.5 * (own(5) - 0.5), q * r], high * 0.98, high, [c, 0.42 + 0.05 * k, q], i % 2 ? 'cedarA' : 'cedarB', light * 0.8, light * 1.2, (own(6) - 0.5) * 0.2, own(7) > 0.5);
+      const r = out * (0.9 + 0.2 * own(2));
+      const light = (0.8 + 0.055 * k) * (0.92 + 0.16 * own(3));
+      const size = 0.94 + 0.16 * own(4);
+      // (Each leans outward at its foot, so that the storey stands out over the one below as the eaves of a roof do.)
+      s.bough([c * r, y + 0.45 * (own(5) - 0.5), q * r], wide * size, tall * size, [c, 0.42 + 0.05 * k, q], i % 2 ? 'cedarA' : 'cedarB', light * 1.12, light * 0.92, (own(6) - 0.5) * (k > 6 ? 0.08 : 0.22), own(7) > 0.5);
       if (i % 3 === 2) yield;
     }
   }
@@ -278,7 +302,7 @@ function* pine(): Steps<THREE.BufferGeometry> {
   s.roots(0.36, PINE_FOOT, 5, 0.9);
   const crown: P = [0, 5.6, 0];
   const pads: Array<[P, number, number, P]> = [[[2.75, 5.5, 0.8], 1.75, 0.6, [0.2, 4.2, 0]], [[-2.7, 6.7, -0.8], 1.85, 0.62, [-0.2, 5.4, -0.1]], [[1.5, 7.5, -1.7], 1.7, 0.6, [0, 6.4, 0]], [[-0.7, 7.9, 1.7], 1.75, 0.6, [0, 6.9, 0]], [[1.9, 8.9, 0.7], 1.5, 0.58, [0.4, 8, 0.1]], [[-0.2, 9.8, -0.1], 1.75, 0.78, [0.5, 8.6, 0.2]]];
-  pads.forEach(([p, wide, high]) => s.heart([p[0], p[1] + 0.05, p[2]], wide * 0.8, high * 0.7, 0.44, 4, high * 0.34));
+  pads.forEach(([p, wide, high]) => s.heart([p[0], p[1] + 0.05, p[2]], wide * 0.86, high * 0.8, 0.44, 5, high * 0.3));
   yield;
   for (const [k, [p, wide, high, from]] of pads.entries()) {
     if (k < 5) s.tube([from, [p[0], p[1] - high * 0.35, p[2]]], [0.13, 0], 3, dim(RED_BARK, 1.1), 0.9);
@@ -409,6 +433,11 @@ export function thicket(long: number): THREE.BufferGeometry {
   }
   return s.done();
 }
+
+/** What of its picture a bush and a tuft fill, corner by corner round it: the empty dots over their shoulders are not drawn (see FILLS). */
+const CUT_BUSH: ReadonlyArray<readonly [number, number]> = [[0, 0], [1, 0], [1, 0.4], [0.78, 0.94], [0.3, 0.94], [0, 0.44]];
+const CUT_TUFT: ReadonlyArray<readonly [number, number]> = [[0.17, 0], [0.82, 0], [1, 0.6], [0.72, 0.99], [0.38, 0.99], [0, 0.55]];
+const WHOLE: ReadonlyArray<readonly [number, number]> = [[0, 0], [1, 0], [1, 1], [0, 1]];
 
 /** What the picture of each grass shows, metres: a tuft, a stand of silver grass, a length of rice and of high grass. */
 export const GRASS_BOX: Record<number, { wide: number; high: number }> = {};
@@ -562,8 +591,7 @@ function grass(kind: number): THREE.BufferGeometry {
   for (const a of crossed ? [0.3, 1.87] : [0]) {
     const [c, q] = [Math.cos(a) * wide, Math.sin(a) * wide];
     const from = crossed ? -0.5 : 0;
-    const p = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([u, v]) => s.point([(from + u) * c, v * high, (from + u) * q], [0, 1, 0], grey(1), 1, u, v));
-    s.tri(p[0], p[1], p[2]), s.tri(p[1], p[3], p[2]);
+    s.fan((kind === TUFT ? CUT_TUFT : WHOLE).map(([u, v]) => s.point([(from + u) * c, v * high, (from + u) * q], [0, 1, 0], grey(1), 1, u, v)));
   }
   return s.done();
 }

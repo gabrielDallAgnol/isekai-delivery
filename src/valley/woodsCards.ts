@@ -34,6 +34,56 @@ const standCell = (k: number): Place => ({ x: (k % 4) * 256, y: 384 - Math.floor
 /** The same for a shader: from which picture it is (`cell`: a tree 0 to 7, a stand 8 to 15) and where on it, 0 to 1 each way. Whoever reads the sheet reads it by this. */
 export const ON_SHEET = 'vec2 onSheet(float cell, vec2 on) { return cell < 7.5 ? vec2((cell + on.x) / 8.0, (2.0 + on.y) / 3.0) : vec2((mod(cell - 8.0, 4.0) + on.x) / 4.0, (on.y + (cell < 11.5 ? 3.0 : 2.0)) / 6.0); }';
 
+/**
+ * How much of its place each picture fills, as four rows from its foot to its top, each with where it begins and ends from
+ * left to right, all of them 0 to 1. A card is cut out along these: a cedar is a cone and a pine a pole with a roof on it, and
+ * every empty dot beside them is one the phone would look at for nothing, many times over in a wood.
+ */
+export const ROWS = 4;
+/** (A little wider than what is there, since in its smaller copies a picture is a little wider too.) */
+const ROOM = 2.5;
+function outlineOf(data: Uint8Array, { x, y, wide, high }: Place): number[] {
+  const [left, right] = [new Float32Array(high).fill(Infinity), new Float32Array(high).fill(Infinity)];
+  let [foot, top] = [high, 0];
+  // (How far in from each side the picture begins: the less, the wider it is there.)
+  for (let j = 0; j < high; j++) {
+    const at = (i: number) => data[((y + j) * SHEET.wide + x + i) * 4 + 3] >= 60;
+    for (let i = 0; i < wide; i++) if (at(i)) { left[j] = i; break; }
+    if (left[j] === Infinity) continue;
+    for (let i = wide - 1; ; i--) if (at(i)) { right[j] = wide - 1 - i; break; }
+    foot = Math.min(foot, j);
+    top = Math.max(top, j);
+  }
+  top++;
+  const knots = (breaks: number[], side: Float32Array): number[] => {
+    const f = breaks.map(() => Infinity);
+    for (let k = 0; k + 1 < breaks.length; k++) {
+      const [a, b] = [breaks[k], breaks[k + 1]];
+      f[k] = Math.min(f[k], side[Math.min(a, top - 1)]);
+      f[k + 1] = Math.min(f[k + 1], side[b - 1]);
+      let over = 0;
+      for (let j = a; j < b; j++) over = Math.max(over, f[k] + ((f[k + 1] - f[k]) * (j + 0.5 - a)) / (b - a) - side[j]);
+      (f[k] -= over), (f[k + 1] -= over);
+    }
+    return f.map((v) => Math.max(0, v - ROOM));
+  };
+  let [least, best]: [number, number[]] = [Infinity, []];
+  const STEP = (top - foot) / 14;
+  for (let a = 1; a < 13; a++)
+    for (let b = a + 1; b < 14; b++) {
+      const breaks = [foot, Math.round(foot + a * STEP), Math.round(foot + b * STEP), top];
+      const [l, r] = [knots(breaks, left), knots(breaks, right)];
+      let much = 0;
+      for (let k = 0; k < 3; k++) much += ((2 * wide - l[k] - r[k] + (2 * wide - l[k + 1] - r[k + 1])) / 2) * (breaks[k + 1] - breaks[k]);
+      // (Never drawn from more than its own place: two lines that would cross are no outline.)
+      if (much < least) (least = much), (best = breaks.flatMap((at, k) => [Math.min(1, Math.max(0, (at + (k === 3 ? 1.5 : k ? 0 : -foot)) / high)), l[k] / wide, 1 - r[k] / wide]));
+    }
+  return best;
+}
+/** The same for a shader: where on its picture a corner of a card lies (`corner`: which side, and which of the rows; `over`: -1 if it is seen the other way round). */
+export const ON_CARD = `uniform vec3 uEdges[${16 * ROWS}];
+vec2 onCard(float cell, vec3 corner, float over) { vec3 row = uEdges[int(cell) * ${ROWS} + int(corner.y)]; return vec2(corner.x * over < 0.0 ? row.y : row.z, row.x); }`;
+
 /** The grasses: where each one's picture is; those of a tuft and of a bush are several, side by side. */
 export const GRASSES = [RICE, SWATHE, PLUME, TUFT, BUSH] as const;
 const grassCell = (k: number): Place => ({ x: [0, 256, 576, 768, 0][k], y: k === 4 ? 0 : 128, wide: [256, 320, 192, 256, 1024][k], high: 128 });
@@ -63,7 +113,7 @@ const light = (c: ArrayLike<number>, i: number) => c[i] * 0.3 + c[i + 1] * 0.59 
  */
 export const BENT = { leaf: [1, 0.55, 0.22], wood: [0.12, 0.8, 0.55] } as const;
 /** A bough on the far side of a crown is not drawn at all: from where it is turned away this much. */
-export const TURNED_AWAY = -0.34;
+export const TURNED_AWAY = -0.2;
 
 /** Drawn in one step: triangles until the boxes round them hold this many places, counting each as some places more for what it takes to begin it. */
 const PLACES = 12000;
@@ -232,6 +282,8 @@ interface Told {
 export interface CardsSent {
   marks: Mip[];
   sheet: Mip[];
+  /** The outlines of the trees and the stands on it: three numbers for each row, four rows for each picture. */
+  outlines: Float32Array;
 }
 function pictureOf(mips: Mip[]): THREE.DataTexture {
   const tex = new THREE.DataTexture(mips[0].data, mips[0].width, mips[0].height, THREE.RGBAFormat);
@@ -245,7 +297,7 @@ function pictureOf(mips: Mip[]): THREE.DataTexture {
 /** The sheet as a picture: it, and its smaller copies. */
 export const sheetPicture = (mips: Mip[]): THREE.DataTexture => pictureOf(mips);
 /** Draw the sheet. `kinds` are the shapes in their order, `bare` a tree in winter, `woods` how light each one's bark is. */
-function* drawSheet(kinds: THREE.BufferGeometry[], bare: THREE.BufferGeometry, woods: number[], marks: Mip[]): Steps<Mip[]> {
+function* drawSheet(kinds: THREE.BufferGeometry[], bare: THREE.BufferGeometry, woods: number[], marks: Mip[]): Steps<{ sheet: Mip[]; outlines: Float32Array }> {
   const sheet = new Uint8Array(SHEET.wide * SHEET.high * 4);
   const shapes = [...kinds.slice(0, BARE), bare];
   const cells: Place[] = [];
@@ -291,11 +343,20 @@ function* drawSheet(kinds: THREE.BufferGeometry[], bare: THREE.BufferGeometry, w
     }
     yield* drawing.onto(sheet, true);
   }
-  return yield* withSmaller({ data: sheet, width: SHEET.wide, height: SHEET.high }, cells, 6);
+  const outlines: number[] = [];
+  for (const [k, cell] of cells.slice(0, 16).entries()) {
+    const rows = outlineOf(sheet, cell);
+    // (A stand is as good as full: a box, as wide everywhere as it is at its widest.)
+    const [l, r] = [Math.min(rows[1], rows[4], rows[7], rows[10]), Math.max(rows[2], rows[5], rows[8], rows[11])];
+    if (k > BARE) for (let i = 0; i < ROWS; i++) (rows[i * 3 + 1] = l), (rows[i * 3 + 2] = r);
+    outlines.push(...rows);
+    yield;
+  }
+  return { sheet: yield* withSmaller({ data: sheet, width: SHEET.wide, height: SHEET.high }, cells, 6), outlines: new Float32Array(outlines) };
 }
 /** The sheet of trees as cards, drawn from their shapes and the colours of their bark, and the boughs they are put together from. */
 export function* drawCards(shapes: THREE.BufferGeometry[], barks: ReadonlyArray<ArrayLike<number>>): Steps<CardsSent> {
   const bare = bareTree();
   const marks = yield* paintBoughs();
-  return { marks, sheet: yield* drawSheet(shapes, bare, barks.map((c) => c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11), marks) };
+  return { marks, ...(yield* drawSheet(shapes, bare, barks.map((c) => c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11), marks)) };
 }
