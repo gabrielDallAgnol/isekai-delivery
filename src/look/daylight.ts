@@ -39,6 +39,21 @@ export interface OpenDaylight extends Daylight {
 }
 
 /**
+ * What the sun's shadows are drawn into. Three makes one by itself, the same but for its colours: nobody ever looks at
+ * them, only at how far off everything is, but the graphics chip writes them out in every frame. So here they are one
+ * byte for each dot and not four.
+ */
+function shadowPicture(side: number): THREE.WebGLRenderTarget {
+  const depth = new THREE.DepthTexture(side, side, THREE.UnsignedIntType);
+  depth.name = '.shadowMap';
+  depth.format = THREE.DepthFormat;
+  // (As WebGLShadowMap has it for PCFShadowMap, which developPicture asks for.)
+  depth.compareFunction = THREE.LessEqualCompare;
+  depth.minFilter = depth.magFilter = THREE.LinearFilter;
+  return new THREE.WebGLRenderTarget(side, side, { format: THREE.RedFormat, depthTexture: depth });
+}
+
+/**
  * @param reach half the width of the ground the sun's shadows cover, in metres
  * @param mapSize the shadow map's side in pixels
  */
@@ -48,12 +63,15 @@ export function addDaylight(scene: THREE.Scene, reach: number, mapSize: number):
   const sun = new THREE.DirectionalLight(0xfff0dc, 2.3);
   sun.castShadow = true;
   sun.shadow.mapSize.set(mapSize, mapSize);
+  sun.shadow.map = shadowPicture(mapSize);
   const eye = sun.shadow.camera;
   const far = SUN_OFFSET.length() * 4;
   eye.near = 1;
   eye.far = far + reach * 2;
   eye.left = eye.bottom = -reach;
   eye.right = eye.top = reach;
+  // (Three does this when it makes the picture itself.)
+  eye.updateProjectionMatrix();
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.03;
   scene.add(sun, sun.target);
@@ -76,9 +94,8 @@ export function addDaylight(scene: THREE.Scene, reach: number, mapSize: number):
     if (to === reach && side === mapSize) return;
     if (side !== mapSize) {
       sun.shadow.mapSize.set(side, side);
-      // (A new picture of that size is made when the next frame is drawn.)
       sun.shadow.map?.dispose();
-      sun.shadow.map = null;
+      sun.shadow.map = shadowPicture(side);
     }
     (reach = to), (mapSize = side);
     eye.far = far + reach * 2;

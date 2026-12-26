@@ -316,12 +316,6 @@ export class Home {
   /** What is seen through the door: a picture as wide as the garage's own, or null for the dark. (A texture has been developed already, as the page itself is, and is laid on as it stands. Of it there is only the `part` with the door: garage/way.ts.) */
   setOutside(picture: HTMLCanvasElement | THREE.Texture | null, part = new THREE.Vector4(0, 0, 1, 1)): void {
     if (picture instanceof THREE.Texture) {
-      this.developed ??= new THREE.ShaderMaterial({
-        uniforms: { seen: { value: null }, part: { value: null } },
-        vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-        fragmentShader: 'uniform sampler2D seen; uniform vec4 part; varying vec2 vUv; void main() { gl_FragColor = vec4(texture2D(seen, (vUv - part.xy) / part.zw).rgb, 1.0); }',
-        depthWrite: false,
-      });
       this.developed.uniforms.seen.value = picture;
       this.developed.uniforms.part.value = part;
       this.outside.material = this.developed;
@@ -334,7 +328,17 @@ export class Home {
     paint.color.set(picture ? 0xffffff : 0x12121a);
     paint.needsUpdate = true;
   }
-  private developed: THREE.ShaderMaterial | null = null;
+  private developed = new THREE.ShaderMaterial({
+    uniforms: { seen: { value: null }, part: { value: new THREE.Vector4(0, 0, 1, 1) } },
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform sampler2D seen; uniform vec4 part; varying vec2 vUv; void main() { gl_FragColor = vec4(texture2D(seen, (vUv - part.xy) / part.zw).rgb, 1.0); }',
+    depthWrite: false,
+  });
+  /** What a developed picture is laid on with, made while the door is still shut: else its shader held up the first picture of the door going up. */
+  outsideAhead(renderer: THREE.WebGLRenderer): void {
+    // (One that fails is met again when it is drawn.)
+    renderer.compileAsync(new THREE.Mesh(this.outside.geometry, this.developed), this.eye, this.painted.scene).catch(() => {});
+  }
 
   /** The room a decoration takes up in a place, metres, or null if there is no picture of it. */
   volume(decor: Decor, spot: SpotName): Volume | null {

@@ -30,6 +30,8 @@ There is a test bench that drives the game's real cars with no world built. Use 
 
 What stands at the doors and in the streets belongs to a district with a file of its own: [docs/valley-districts.md](docs/valley-districts.md) says how one is dressed. After a change to one: the line at the top of `scripts/runs/valley_district.js`.
 
+What a frame asks of a phone's graphics chip cannot be timed here, but it can be counted: the line at the top of `scripts/runs/valley_pixels.js` says for the ten heaviest places how many calls and triangles go into the picture and into the sun's shadows, and how many times each dot is painted, and by what.
+
 Whatever is made for the valley is made in steps of a few milliseconds (`src/valley/pace.ts`), because it is made behind the garage while somebody is using it: `npm run play -- "?valley&quality=low&pace=4" run=scripts/runs/valley_same.js` says how long the longest step of each part is. What is only numbers or a painted picture is made beside the page by two helpers, with the same code (`src/valley/helper.ts`, whose head says how to add something). `&alone` in the address opens the page without them: `valley_same.js` must give the same numbers both ways, but for the first of `houses` (the edges of a few painted lines are softened a little differently).
 
 After changing a picture in `public/art/garage/`, a house picture, or `src/garage/sheets.ts`: `node scripts/ready_art.mjs`, and add what it made in `public/art/ready/`. The build says when it was forgotten ([docs/garage.md](docs/garage.md)).

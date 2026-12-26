@@ -194,6 +194,8 @@ The phone's triangles and things drawn are a little more than today's. All of th
 
 A computer sees further than a phone: the sun's shadows, trees as shapes, the things at the doors, the small pieces of the houses. How far is written in `src/valley/more.ts`, in four steps from all there is down to a phone's own numbers. `src/valley/steady.ts` goes down them when frames stay slow, always the things first and the picture's sharpness after them. A step is given back after a minute of quick frames, and if it is too much again it stays away until the page is next opened (`node --experimental-strip-types src/valley/steady.check.mjs` checks this with made-up machines). A phone reads none of it. Limits for a whole frame: 1,200,000 triangles and 450 calls.
 
+Of the trees round the car only those are drawn for the shadows whose shadow can fall on ground that is seen (`throwsIt` in `src/valley/woods.ts`). They stand first in the list of their kind. After a change there the picture must be the same dot for dot as with all of them.
+
 | Keys | Garage | Road |
 |---|---|---|
 | Arrows, Enter, Esc | Choose, take, one step back | Drive; on the map move it, mark the middle, close it; in the job list choose, take, close |

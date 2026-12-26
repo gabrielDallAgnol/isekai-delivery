@@ -4,6 +4,7 @@ import { helped } from './helper';
 import { more } from './more';
 import { drawCards, GRASSES, placeGrass, sheetPicture, strokesPicture } from './woodsCards';
 import { cardShape, makeFar, manyCards, standsOf } from './woodsFar';
+import { airUniforms } from '../look/air';
 import type { Load } from '../town/breaking';
 import type { Thing } from '../town/things';
 import { BAMBOO, bareTree, buildKinds, BUSH, FENCE, FENCE_LONG, KINDS, MILE, PLUME, POST, RICE, ROCK, STONE, SWATHE, TEA, TREES, TUFT } from './woodsKinds';
@@ -42,6 +43,12 @@ const PHONE: Settings = { shape: 78, cards: 300, thick: 1, reach: 1, shade: 48 }
 const DESK = { thick: 1.7, most: 2.4, trees: 4 };
 /** How much further than half the width of the ground with shadows something can stand and still throw one on it. */
 const THROWS = 20;
+
+/** Which of them throw one is asked again when the eye has gone 5 m or the sun has turned by 3 degrees: until then a shadow may stray this far, metres. */
+const STRAYS = 9;
+const SAME_SUN = 0.9986;
+/** And the ground it falls on may lie this much lower than where the tree stands, metres. */
+const FALLS_AWAY = 15;
 
 /** How far off each small thing is still there on a phone, metres, and how many of it at most are drawn at once. */
 const REACH: Record<number, [number, number]> = {
@@ -340,6 +347,54 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
     }
     patches.subarray(0, patchMany).sort();
   };
+  /** For those that throw a shadow: how far each kind reaches from where it stands, and how high, when it is as large as its shape. */
+  const throwers = near.map(({ kind }) => {
+    // (In winter some of them stand there bare: a shape of its own.)
+    const { min, max } = new THREE.Box3();
+    for (const shape of LOSES_LEAVES.has(kind) ? [shapes[kind], bare] : [shapes[kind]]) {
+      if (!shape.boundingBox) shape.computeBoundingBox();
+      min.min(shape.boundingBox!.min);
+      max.max(shape.boundingBox!.max);
+    }
+    return { round: Math.max(Math.hypot(min.x, min.z), Math.hypot(max.x, max.z), Math.hypot(min.x, max.z), Math.hypot(max.x, min.z)), high: max.y };
+  });
+  /**
+   * The sun as it stood when they were last chosen, and what is seen of the ground: the way to it, the two ways across its
+   * picture, how far a shadow falls for each metre of height, and the two sides of the view. Of the trees round the car
+   * half throw their shadow beside the ground that has any, or behind the eye, and need not be drawn for it.
+   */
+  const sun = { on: false, way: new THREE.Vector3(), across: new THREE.Vector3(), up: new THREE.Vector3(), x: 0, y: 0, z: 0, reach: 0, fallX: 0, fallZ: 0, sides: [0, 0, 0, 0], wide: false };
+  const lookAtSun = (eye: ValleyEye, half: number): void => {
+    sun.way.copy(airUniforms.uSunWay.value);
+    // (What waits behind the garage's door is looked at from elsewhere, and in the evening too: there all of them throw one.)
+    sun.on = !!eye.shades && !eye.frontOnly && sun.way.y > 0.05;
+    if (!sun.on) return;
+    Object.assign(sun, eye.shades);
+    sun.across.set(0, 1, 0).cross(sun.way).normalize();
+    sun.up.copy(sun.way).cross(sun.across);
+    (sun.fallX = -sun.way.x / sun.way.y), (sun.fallZ = -sun.way.z / sun.way.y);
+    // (Turned inward, each a unit long. A view wider than a half circle has no two sides that hold it.)
+    sun.wide = half > 1.5;
+    const [c, s] = [Math.cos(half), Math.sin(half)];
+    sun.sides = [eye.dx * s - eye.dz * c, eye.dz * s + eye.dx * c, eye.dx * s + eye.dz * c, eye.dz * s - eye.dx * c];
+  };
+  /** Whether what stands here can throw its shadow on ground that is seen, now or before they are chosen again. */
+  const throwsIt = (x: number, y: number, z: number, round: number, high: number): boolean => {
+    const { across: a, up: u, reach, sides } = sun;
+    const [dx, dy, dz] = [x - sun.x, y - sun.y, z - sun.z];
+    const r = round + reach + STRAYS;
+    // (Its foot may stand in the ground, and its top gives in the wind.)
+    if (Math.abs(dx * a.x + dz * a.z) > r) return false;
+    const foot = dx * u.x + (dy - 1) * u.y + dz * u.z;
+    if (foot > r || foot + (high + 1) * u.y < -r) return false;
+    if (sun.wide) return true;
+    // From its foot to where its top's shadow lies, on ground that may fall away before it.
+    const [ex, ez] = [x - chosenAt.x, z - chosenAt.z];
+    const fall = high + FALLS_AWAY;
+    const [fx, fz] = [ex + sun.fallX * fall, ez + sun.fallZ * fall];
+    const out = -(round + STRAYS);
+    return !((ex * sides[0] + ez * sides[1] < out && fx * sides[0] + fz * sides[1] < out) || (ex * sides[2] + ez * sides[3] < out && fx * sides[2] + fz * sides[3] < out));
+  };
   const choose = (one: Near, eye: THREE.Vector3): void => {
     const { mesh, kind } = one;
     const tree = kind < TREES.length;
@@ -349,11 +404,21 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
     let n = 0;
     one.shaded = -1;
     let [low, high] = [Infinity, -Infinity];
-    for (let p = 0; p < patchMany && n < most; p++) {
-      const word = patches[p];
+    // Those that throw a shadow first, for the shadows are drawn from the front of the list; then all the others.
+    let near_ = 0;
+    while (near_ < patchMany && Math.floor(patches[near_] / 65536) / 8 <= set.shade + round) near_++;
+    const sorts = one.mesh.castShadow && sun.on;
+    const { round: wide, high: up } = throwers[near.indexOf(one)];
+    for (let q = sorts ? -near_ : 0; q < patchMany && n < most; q++) {
+      const throwing = q < 0;
+      if (q === (sorts ? 0 : near_)) one.shaded = n;
+      const word = patches[throwing ? q + near_ : q];
       const d = Math.floor(word / 65536) / 8;
-      if (d > one.reach + round) break;
-      if (one.shaded < 0 && d > set.shade + round) one.shaded = n;
+      if (d > one.reach + round) {
+        if (!throwing) break;
+        q = -1;
+        continue;
+      }
       const { stood } = patchOf[(word % 65536) >> 4];
       const [list, from] = [stood.things[kind], stood.from[kind]];
       if (!list || !from) continue;
@@ -374,6 +439,7 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
         }
         const ax = list[i + 3];
         const az = list[i + 5];
+        if (sorts && q < near_ && throwsIt(x, y, z, wide * Math.sqrt(ax * ax + az * az), up * tall) !== throwing) continue;
         const ay = tree ? 0 : list[i + 4];
         // Its depth is square to its length: as much as its width, but for the long things, which are always as deep.
         const deep = long ? 1 / (Math.sqrt(ax * ax + az * az) || 1) : 1;
@@ -405,7 +471,7 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
     const half = Math.min(Math.PI, Math.atan(Math.tan((camera.fov * Math.PI) / 360) * Math.max(camera.aspect, 1)) + 0.36);
     const turned = chosen.dx * eye.dx + chosen.dz * eye.dz;
     const moved = Math.hypot(eye.x - chosenAt.x, eye.y - chosenAt.y, eye.z - chosenAt.z);
-    if (turnOf >= near.length && (moved > 5 || turned < 0.985 || half > chosen.half + 0.12 || chosen.made !== made || chosen.shape !== set.shape)) {
+    if (turnOf >= near.length && (moved > 5 || turned < 0.985 || half > chosen.half + 0.12 || sun.way.dot(airUniforms.uSunWay.value) < SAME_SUN || chosen.made !== made || chosen.shape !== set.shape)) {
       if (chosen.shape !== set.shape) {
         // (The shapes, their paint and the cards have to agree on how far, so it is changed for all of them here.)
         for (const one of near) {
@@ -420,6 +486,7 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
       smallAt.copy(chosenAt);
       woodsUniforms.uWoodsSwap.value.copy(chosenAt);
       gather(eye, half);
+      lookAtSun(eye, half);
       for (let k = 0; k < TREES.length; k++) choose(near[k], chosenAt);
       turnOf = TREES.length;
     }

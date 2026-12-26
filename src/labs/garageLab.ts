@@ -1143,7 +1143,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
   if (way) {
     requestAnimationFrame(make);
     // (The garage is seen first, and answers the first finger.)
-    setTimeout(() => void way.open(), asks.has('late') ? 1e9 : 100);
+    setTimeout(() => void way.open().then(() => home.outsideAhead(renderer)), asks.has('late') ? 1e9 : 100);
   }
   requestAnimationFrame(tick);
   // (The car's own picture on the bar is taken once the garage has been seen.)
