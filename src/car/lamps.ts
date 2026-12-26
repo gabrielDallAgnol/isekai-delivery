@@ -51,8 +51,8 @@ export function swinging(drive: { speed: number; slip: number; going?: number })
   return Math.min(1, Math.abs(drive.slip) / 0.3) * Math.min(1, (drive.going ?? Math.abs(drive.speed)) / 6);
 }
 
-/** `ground` is how high the land stands at a place, for the cone on the road to lie on. */
-export function makeCarLamps(ground: (x: number, z: number) => number = () => 0): CarLamps {
+/** `ground` is how high the land stands at a place, for the cone on the road to lie on. `beams`: whether there is the real lamp as well, or only what is painted. */
+export function makeCarLamps(ground: (x: number, z: number) => number = () => 0, beams = true): CarLamps {
   const group = new THREE.Group();
   group.name = 'Car_Lamps';
   const colour = new THREE.Color(0xffe6b0);
@@ -61,7 +61,7 @@ export function makeCarLamps(ground: (x: number, z: number) => number = () => 0)
   // (It reaches a few houses and no further: it throws no shadows, so what it reached behind a house would be lit too.)
   const beam = new THREE.SpotLight(colour, 0, 38, 0.5, 0.55, 1.0);
   beam.visible = false;
-  group.add(beam, beam.target);
+  if (beams) group.add(beam, beam.target);
 
   // ---- The cone on the road: a strip of ground ahead of the car, redrawn where the car is each frame it is lit.
   const coneShape = new THREE.PlaneGeometry(1, 1, CONE.across - 1, CONE.along - 1);
