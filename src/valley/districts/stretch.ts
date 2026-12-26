@@ -1,15 +1,16 @@
 import type { Steps } from '../../steps';
 import { crate, INDIGO, MADDER, MOSS, PERSIMMON, tub, within } from '../../town/props';
 import { facing, type Stood, type StreetGround } from '../dressStreetGround';
-import { bales, basketPile, boarded, boards, cart, casks, cloths, drink, DYED, fish, lamp, lantern, lights, LOADING, mark, parasols, pine, put, ROLLED, row, seat, SELLING, stack, stallOf, tiles, TIMBERED, trunks, water } from '../dressStreetGroups';
+import { aside, bales, basketPile, boarded, boards, cart, casks, cloths, drink, DYED, fish, lamp, lantern, lights, LOADING, mark, parasols, pine, put, ROLLED, row, seat, SELLING, stack, stallOf, tiles, TIMBERED, trunks, water } from '../dressStreetGroups';
 import { hang, laySideStreets, layRow, reach, type Aside, type RowStreet } from '../dressStreetRows';
 import { block, LINE, STONE } from '../dressStreetShapes';
 import { drumStage, flatBoat, greatPine, landing, lanternTower, roundKerb } from '../dressStreetSquares';
 import { clothFrame, flag, notices, roofedWell, scaffold, UNDYED, type Wares } from '../dressStreetThings';
 import { diceAt } from '../housesPlan';
-import { LANTERN_MEN, SCREEN_MEN, UMBRELLA_MEN, UMBRELLAS, VATS, VEILS } from './cityThings';
+import { LANTERN_MEN, SCREEN_MEN, UMBRELLA_MEN, UMBRELLAS, vats, veil } from './cityThings';
 import { layUpperPostEast } from './coastUpperPost';
 import { layPostCrafts } from './crafts';
+import { lengths } from './craftsThings';
 import type { District } from './district';
 import { layWestRoads } from './hills';
 
@@ -21,8 +22,9 @@ import { layWestRoads } from './hills';
  *     how near the middle a thing may come.
  *   - On a straight of more than 200 m that is 12 m wide or more, one has to steer: about every 90 m something that
  *     bursts reaches from one side to a metre past the middle, from the left and from the right in turn, tall enough
- *     to be seen from 80 m off; and on the great avenue two islands stand in the middle and are passed on either side.
- *     About five metres are clear beside each of them, and nothing else stands there.
+ *     to be seen from 80 m off; and on the great avenue an island stands in the middle and is passed on either side.
+ *     About five metres are clear beside each of them, and nothing else stands there. (On the city's streets it ends short of
+ *     the middle: a knock every four seconds on a straight is no game. Long Street has one that does not, by the avenue's crossing.)
  *   - Along the long straights things stand now on one side and now on the other, so that a car near either edge has
  *     to be steered; they are what bursts well, and what is behind them is never worth stopping for.
  *   - A square has a fast way through its middle, slower ones to thread between the rows, and the shortest one of all
@@ -35,15 +37,19 @@ import { layWestRoads } from './hills';
 // ---- The streets between two rows of houses.
 
 const ACROSS: Array<[number, number]> = [[-440, 12], [-325, 11], [-215, 11], [-108, 11], [108, 11], [215, 11], [325, 11], [425, 13]];
-const veils = (from: number) => VEILS.map((veil, i): [number, number, Stood[]] => [from + 13 * i, i % 2 ? 1 : -1, veil]);
+/** Indigo after its first dip, or after many summers. */
+const FADED = 0x6f8fc4;
 const STREETS: RowStreet[] = [
   // The paper makers' and the umbrella makers'.
-  { name: 'Paper Street', axis: 'x', from: -424, to: 416, crossings: [...ACROSS, [0, 49]], narrows: [[-375, -1, LANTERN_MEN], [-245, 1, SCREEN_MEN], [-160, -1, UMBRELLA_MEN], [158, 1, LANTERN_MEN], [265, -1, SCREEN_MEN], [372, 1, UMBRELLA_MEN]], every: 23, over: 'lanterns', overEvery: 30, pieces: [[boards, 0.95], [cart('crates'), 0.8], [parasols, 0.8], [basketPile([3, 2, 1]), 0.45], [boards, 0.95], [water, 0.6], [parasols, 0.8], [bales([4, 3, 2]), 0.5], [tiles, 0.65]] },
-  // The dyers' and the cloth merchants'. (Twice five long cloths hang into it from the left and from the right, thirteen metres
-  // apart: a slalom, or a straight line for whoever does not mind wet cloth.)
-  { name: 'Cloth Street', axis: 'x', from: -424, to: 416, crossings: [...ACROSS, [0, 62]], narrows: [...veils(-407), [-285, 1, VATS], [-165, -1, VATS], [165, 1, VATS], ...veils(250), [372, -1, VATS]], every: 23, over: 'cloths', overEvery: 27, pieces: [[cloths([INDIGO, MADDER, PERSIMMON]), 0.95], [cart('bales'), 0.8], [cloths([MOSS, INDIGO, INDIGO]), 0.95], [casks([3, 2]), 0.45], [basketPile([4, 3]), 0.45], [cloths([MADDER, PERSIMMON, MADDER]), 0.95], [water, 0.6], [trunks, 0.8]] },
+  { name: 'Paper Street', axis: 'x', from: -424, to: 416, crossings: [...ACROSS, [0, 49]], narrows: [[-375, -1, LANTERN_MEN], [-245, 1, SCREEN_MEN], [-160, -1, UMBRELLA_MEN], [158, 1, LANTERN_MEN], [265, -1, SCREEN_MEN], [372, 1, UMBRELLA_MEN]], every: 23, over: 'lanterns', overEvery: 38, pieces: [[boards, 0.95], [cart('crates'), 0.8], [parasols, 0.8], [basketPile([3, 2, 1]), 0.45], [boards, 0.95], [water, 0.6], [parasols, 0.8], [bales([4, 3, 2]), 0.5], [tiles, 0.65]] },
+  // The dyers' and the cloth merchants', three wards of them, and each ward dyes with its own: blue in the west, madder and persimmon
+  // from Castle Square to the ward gate, green in the east. (All four dyes hung in every fifty metres of it, one before the other, and nothing in it
+  // was a sight.) Two long cloths hang into the street in the west and two in the east, from the one side and from the other.
+  { name: 'Cloth Street', axis: 'x', from: -424, to: -62, crossings: ACROSS, narrows: [[-391, -1, veil(INDIGO)], [-355, 1, veil(INDIGO, FADED)], [-285, 1, vats(INDIGO, FADED)], [-165, -1, vats(INDIGO, FADED)]], every: 25, over: lengths([INDIGO, FADED, UNDYED, FADED], 1.15), overEvery: 42, pieces: [[cloths([INDIGO, FADED, INDIGO]), 0.95], [cart('bales'), 0.8], [casks([3, 2]), 0.45], [cloths([FADED, INDIGO]), 0.95], [basketPile([4, 3]), 0.45], [water, 0.6], [trunks, 0.8]] },
+  { name: 'Cloth Street', axis: 'x', from: 64, to: 219, crossings: ACROSS, narrows: [[165, 1, vats(MADDER, PERSIMMON)]], every: 25, over: lengths([PERSIMMON, MADDER, PERSIMMON], 1.15), overEvery: 42, pieces: [[cloths([MADDER, PERSIMMON, MADDER]), 0.95], [cart('bales'), 0.8], [basketPile([4, 3]), 0.45], [cloths([PERSIMMON, MADDER]), 0.95], [casks([3, 2]), 0.45]] },
+  { name: 'Cloth Street', axis: 'x', from: 223, to: 416, crossings: ACROSS, narrows: [[253, -1, veil(MOSS)], [289, 1, veil(MOSS, INDIGO)], [372, -1, vats(MOSS, INDIGO)]], every: 25, over: lengths([MOSS, UNDYED], 1.15), overEvery: 42, pieces: [[cloths([MOSS, INDIGO, MOSS]), 0.95], [trunks, 0.8], [casks([3, 2]), 0.45], [cloths([MOSS, MOSS]), 0.95], [water, 0.6], [basketPile([4, 3]), 0.45]] },
   // Wide enough for carts to stand on both sides.
-  { name: 'Long Street', axis: 'x', from: -424, to: 416, crossings: [...ACROSS, [0, 24]], narrows: [[-375, -1, TIMBERED], [-160, 1, LOADING], [62, -1, ROLLED], [270, 1, SELLING]], every: 18, over: 'lanterns', overEvery: 44, pieces: [[cart('bales'), 0.8], [casks([4, 3, 2]), 0.45], [stallOf('fruit', MADDER, PERSIMMON), 1], [trunks, 0.8], [water, 0.6], [stallOf('pots', INDIGO, MOSS), 1], [cart('crates'), 0.8], [bales([5, 4, 3]), 0.5], [basketPile([4, 3, 2]), 0.45]] },
+  { name: 'Long Street', axis: 'x', from: -424, to: 416, crossings: [...ACROSS, [0, 24]], narrows: [[-375, -1, aside(TIMBERED)], [-160, 1, aside(LOADING)], [62, -1, ROLLED], [270, 1, aside(SELLING)]], every: 18, over: 'lanterns', overEvery: 44, pieces: [[cart('bales'), 0.8], [casks([4, 3, 2]), 0.45], [stallOf('fruit', MADDER, PERSIMMON), 1], [trunks, 0.8], [water, 0.6], [stallOf('pots', INDIGO, MOSS), 1], [cart('crates'), 0.8], [bales([5, 4, 3]), 0.5], [basketPile([4, 3, 2]), 0.45]] },
   { name: 'The old main street', axis: 'z', from: 98, to: -300, crossings: [[46, 10], [-12, 13], [-78, 10], [-157, 17], [-215, 13]], narrows: [[68, -1, LOADING], [-34, 1, DYED], [-107, -1, SELLING], [-182, 1, ROLLED], [-262, -1, DYED]], every: 21, over: 'lanterns', overEvery: 37, pieces: [[bales([4, 3]), 0.5], [cart('bales'), 0.8], [drink, 0.5], [stallOf('cloth', INDIGO), 1], [casks([3, 2]), 0.45], [water, 0.6], [cloths([INDIGO, INDIGO, INDIGO]), 0.95], [cart('crates'), 0.8]] },
 ];
 
@@ -60,7 +66,12 @@ function* layStreets(ground: StreetGround): Steps<void> {
     for (const [cross] of ACROSS.slice(1, -1)) {
       const way = ground.on(road, 'x', cross);
       yield;
-      if (way) for (const [sx, sz] of [[1, 1], [-1, -1]]) ground.stand(way.x + sx * 4.75, way.z + sz * (road.width / 2 + 0.2) + sx * 4.75 * way.dz, 0, lamp);
+      if (!way) continue;
+      for (const [sx, sz] of [[1, 1], [-1, -1]]) {
+        const [x, z] = [way.x + sx * 4.75, way.z + sz * (road.width / 2 + 0.2) + sx * 4.75 * way.dz];
+        // (A ward gate stands at some of these corners, and has lanterns of its own.)
+        if (!ground.gated(x, z, 9)) ground.stand(x, z, 0, lamp);
+      }
     }
   }
   layAvenue(ground);
@@ -114,26 +125,24 @@ function layAvenue(ground: StreetGround): void {
   pair(-336.5, row(INDIGO, MADDER, 2, 5), 7.4);
   // From the bridge to the gate.
   // (Each on its own ground, for the road comes down off the bridge here.)
-  for (const z of [-475.5, -482.5, -489.5, -496.5]) pair(z, mark(MADDER, PERSIMMON, 5.2), 7.5);
+  for (const z of [-475.5, -482.5, -489.5, -496.5]) pair(z, mark(PERSIMMON, INDIGO, 5.2), 7.5);
   ground.stand(6.7, -478, facing(-1, 0), casks([4, 3, 2]));
-  // (A carter from the bridge has his load looked at before he is let in, and half the avenue has to wait for him.)
+  // (A carter from the bridge has his load looked at before he is let in, and the left of the avenue has to wait for him. He leaves the middle free: the gate comes right behind him, and nobody wants to come to it with broken wheels about his ears.)
   const north = (z: number) => ({ x: 0, z, dx: 0, dz: -1 });
-  reach(ground, north(-492), -1, [...put(cart('bales'), -0.6), ...put(bales([4, 3, 2]), -3.4, 0.5), ...put(cart('crates'), -6, -0.2), ...put(mark(PERSIMMON, UNDYED, 6.4), 0.7, -0.6)]);
+  reach(ground, north(-492), -1, [...put(cart('bales'), -2.9), ...put(bales([4, 3, 2]), -5.6, 0.5), ...put(mark(INDIGO, UNDYED, 6.4), -4.3, -0.6)]);
   // (In the market somebody has always come too late for a place in the rows.)
-  reach(ground, north(-598.5), 1, [...put(stallOf('fruit', MADDER), -0.5), ...put(stallOf('cloth', INDIGO), -4, 0.3), ...put(basketPile([3, 2, 1]), -7.2, 0.2)]);
+  reach(ground, north(-598.5), 1, [...put(stallOf('fruit', MADDER), -3), ...put(stallOf('cloth', INDIGO), -6.4, 0.3)]);
   ground.stand(0, -503.5, 0, lights(9.1, 6.6, 7));
   // Between the two squares.
   pair(-622, row(INDIGO, PERSIMMON, 2, 7), 7.5);
-  pair(-677, row(MADDER, INDIGO, 5, 9.5), 7.5);
+  pair(-677, row(MOSS, PERSIMMON, 5, 9.5), 7.5);
   ground.stand(6.8, -663, facing(-1, 0), water);
   ground.stand(-6.8, -667.5, facing(1, 0), casks([4, 3, 2]));
   ground.stand(-6.9, -674.5, facing(1, 0), cart('crates'));
   ground.stand(6.7, -676.5, facing(-1, 0), bales([5, 4, 3]));
-  // The two islands: a pine between what the lord is sent for his table, and banners over all of it.
-  const island = (z: number, end: Stood[], dye: number, band: number) =>
-    ground.stand(0, z, 0, [...put(end, 0, 3.6), ...put(pine, 0), ...put(end, 0, -3.6, Math.PI), ...put(mark(dye, band, 6.4), 0, 2), ...put(mark(dye, band, 6.4), 0, -2)], true);
-  island(-643, bales([3, 2, 1]), INDIGO, UNDYED);
-  island(-688, casks([3, 2, 1]), MADDER, UNDYED);
+  // The island: a pine between what the lord is sent for his table, and a banner on either side of it, so that the keep stands between the two
+  // for whoever comes up the avenue. (There were two islands, forty metres apart, and the banners in the middle hid the keep, the one great sight of this road.)
+  ground.stand(0, -688, 0, [...put(casks([3, 2, 1]), 0, 3.6), ...put(pine, 0), ...put(casks([3, 2, 1]), 0, -3.6, Math.PI), ...put(mark(INDIGO, UNDYED, 6.4), 1.7, 2), ...put(mark(INDIGO, UNDYED, 6.4), -1.7, 2, Math.PI)], true);
   ground.stand(0, -654.5, 0, lights(9.1, 6.6, 7));
   ground.stand(0, -699, 0, lights(9.1, 6.6, 7));
 }
@@ -208,7 +217,7 @@ function layBanks(ground: StreetGround): void {
     ground.stand(s * 29, -493.5, s * 0.7, bales([4, 3, 2]));
     // Whoever is not let in before the evening waits along the ring road: carts in a row, straw for the oxen, a stall, and
     // the city's banners over all of them. On the far side, under the wall, stands what the watch has kept.
-    ground.stand(s * 44, -505.4, 0, row(MADDER, UNDYED, 5, 9.5, 6.4));
+    ground.stand(s * 44, -505.4, 0, row(INDIGO, UNDYED, 5, 9.5, 6.4));
     for (const [x, load] of [[30.5, 'crates'], [36, 'bales'], [41.5, 'crates']] as const) ground.stand(s * x, -502.9, Math.PI, cart(load));
     ground.stand(s * 48.5, -502.4, Math.PI, stallOf('fruit', PERSIMMON));
     ground.stand(s * 53.5, -502.2, Math.PI, seat);
@@ -262,8 +271,8 @@ function layRiverRoad(ground: StreetGround): void {
   by(306, 1, 6.2, stallOf('pots', INDIGO));
   by(310.6, 1, 6.2, seat, -0.2);
   by(301.8, 1, 6, parasols.slice(0, 1));
-  by(298.6, 1, 5.6, mark(MADDER, UNDYED));
-  by(313.8, 1, 5.6, mark(MADDER, UNDYED));
+  by(298.6, 1, 5.6, mark(MOSS, UNDYED));
+  by(313.8, 1, 5.6, mark(MOSS, UNDYED));
   // What the mill sends out, before the next town.
   by(376, -1, 5.5, bales([5, 4, 3]));
   by(380, -1, 5.4, casks([3, 2]));
@@ -307,7 +316,7 @@ function layMarket(ground: StreetGround): void {
     }
     // Lanterns over the ways between the rows, and banners where a row begins.
     for (const z of [-595.4, -566]) ground.stand(sx * 23.6, z, 0, lights(11.4, 5.4, 9));
-    for (const z of [-592.6, -567.8]) ground.stand(sx * 24.4, z, 0, row(sx > 0 ? MADDER : INDIGO, PERSIMMON, 2, 1.2));
+    for (const z of [-592.6, -567.8]) ground.stand(sx * 24.4, z, 0, row(sx > 0 ? MOSS : INDIGO, PERSIMMON, 2, 1.2));
     // Behind the last row, against the backs of the houses.
     ground.stand(sx * 28, -610.4, 0, bales([5, 4, 3]));
     ground.stand(sx * 37.5, -609, -0.5 * sx, cart('crates'));
@@ -336,9 +345,9 @@ function layCastleSquare(ground: StreetGround): void {
       { make: (b, at) => roundKerb(b, at, 2.7), weighs: 58, feet: [[0, 0, 2.5]] },
     ]);
     // The way in from the south, and the way on to the castle.
-    ground.stand(s * 10.4, -731, Math.PI / 2, row(s > 0 ? MADDER : INDIGO, UNDYED, 4, 6.4, 7));
+    ground.stand(s * 10.4, -731, Math.PI / 2, row(s > 0 ? MOSS : INDIGO, UNDYED, 4, 6.4, 7));
     ground.stand(s * 41, -703.6, 0, row(INDIGO, MADDER, 6, 4.6));
-    ground.stand(s * 33, -743.6, 0, row(s > 0 ? INDIGO : MADDER, UNDYED, 5, 7.6, 6.4));
+    ground.stand(s * 33, -743.6, 0, row(s > 0 ? INDIGO : MOSS, UNDYED, 5, 7.6, 6.4));
     // Seats in the shade of the pines, for whoever comes to look at the castle.
     ground.stand(s * 25.6, -729, s * 0.5 + Math.PI, seat);
     ground.stand(s * 34.6, -735.4, s * 0.5 + Math.PI, seat);

@@ -475,10 +475,13 @@ export async function makeDress({ land, base, light, obstacles, pace }: ValleyAs
   };
 
   let last = { waiting: 0, nearest: Infinity };
+  /** Where the camera is: the pieces of what breaks keep out of its face. */
+  const from = new THREE.Vector3();
   return {
     name: 'dress',
     object,
     update(eye, dt, spare) {
+      from.set(eye.x, eye.y, eye.z);
       if (!light) {
         const { dress, shade } = more();
         Object.assign(seen, dress);
@@ -581,7 +584,7 @@ export async function makeDress({ land, base, light, obstacles, pace }: ValleyAs
     },
     after(dt) {
       breaking?.update(dt);
-      pieces?.update(dt);
+      pieces?.update(dt, from);
     },
     mend() {
       for (const cell of up) {

@@ -103,6 +103,10 @@ export function hang(ground: StreetGround, street: Pick<RowStreet, 'name' | 'axi
 /** Four slabs, metres along the street from their middle and which side of it. */
 const SLABS: Array<[along: number, side: number]> = [[-9, 1], [-2, -1], [4, 1], [10, -1]];
 
+/** Along so many metres to either side of a gate over the street nothing hangs across it, for it would hang before the gate; and nothing stands by its posts. */
+const BEFORE_GATE = 40;
+const AT_POSTS = 11;
+
 /** Lay one street. */
 export function* layRow(ground: StreetGround, street: RowStreet): Steps<void> {
   const road = ground.road(street.name);
@@ -123,7 +127,7 @@ export function* layRow(ground: StreetGround, street: RowStreet): Steps<void> {
   for (let at = street.from; (street.to - at) * back > 0; ) {
     yield;
     const way = clear(at) ? ground.on(road, street.axis, at) : null;
-    if (!way) {
+    if (!way || ground.gated(way.x, way.z, AT_POSTS)) {
       at += 2 * back;
       continue;
     }
@@ -146,9 +150,13 @@ export function* layRow(ground: StreetGround, street: RowStreet): Steps<void> {
     at += street.every * (0.85 + 0.4 * dice()) * back;
   }
   // What hangs over the street, wherever two high houses face each other near the place.
+  const before = (at: number) => {
+    const way = ground.on(road, street.axis, at);
+    return way !== null && ground.gated(way.x, way.z, BEFORE_GATE);
+  };
   for (let at = street.from + 12 * back, n = 0; street.over && (street.to - at) * back > 0; at += (street.overEvery ?? 40) * back, n++) {
     yield;
-    for (const more of [0, 3, -3, 6, -6, 9, -9, 12, -12]) if (clear(at + more, -5) && hang(ground, street, at + more, n)) break;
+    for (const more of [0, 3, -3, 6, -6, 9, -9, 12, -12]) if (clear(at + more, -5) && !before(at + more) && hang(ground, street, at + more, n)) break;
   }
   // Slabs over the water at the street's edge.
   for (let at = street.from; (street.to - at) * back > 0; at += 27 * back) {

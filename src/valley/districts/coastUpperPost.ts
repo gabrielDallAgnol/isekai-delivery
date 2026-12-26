@@ -11,7 +11,7 @@ import { UNDYED } from '../dressStreetThings';
  * times something reaches half across it, from the left and from the right in turn, and each is a trade of its own.
  */
 
-/** The last of each ends half a metre short of the street's middle: five metres stay clear beside it. */
+/** The last of each ends a metre and a third short of the street's middle: whoever keeps to the middle touches none of them, and six metres stay clear beside it. */
 const CARTED: Reach = [...put(cart('bales'), -1.95), ...put(bales([4, 3, 2]), -4.1, 0.3), ...put(mark(INDIGO, UNDYED, 6), -0.4, -0.5)];
 const DYED: Reach = [...put(curtain(3.4, [PERSIMMON, UNDYED, PERSIMMON]), -2, 0.3), ...put(curtain(1.8, [UNDYED, PERSIMMON]), -4, -1)];
 const COOPERED: Reach = [...put(casks([3, 2, 1]), -1.65, 0.2), ...put(casks([3, 2]), -3.6, -0.2), ...put(mark(MOSS, UNDYED, 6), -2.5, -0.8)];
@@ -32,14 +32,15 @@ export function* layUpperPostEast(ground: StreetGround): Steps<void> {
   for (const [x, side, things] of REACHES) {
     yield;
     const way = ground.on(road, 'x', x);
-    if (way) reach(ground, way, side, things);
+    if (way) reach(ground, way, side, put(things, -0.9));
   }
   for (const [x, side, things, deep] of BETWEEN) {
     yield;
     const way = ground.on(road, 'x', x);
     const off = road.width / 2 - deep + 0.5;
     if (way && ground.clear(way.x, way.z + side * off, deep)) ground.stand(way.x, way.z + side * off, side > 0 ? Math.PI : 0, things);
-  }  for (const way of [1, -1])
+  }
+  for (const way of [1, -1])
     for (const [over, places] of [['cloths', CLOTHS], ['lanterns', LANTERNS]] as const)
       for (const [k, x] of places.entries()) {
         yield;

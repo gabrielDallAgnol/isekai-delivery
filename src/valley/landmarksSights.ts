@@ -584,6 +584,6 @@ export const SIGHT_KINDS: Record<string, SightKind> = {
   drum_gate: { make: (k, _far, site) => drumGate(k, site.street! - 0.4), sees: 420 },
   street_gate: { make: (k, _far, site) => streetGate(k, site.street! - 0.4), sees: 420 },
   lantern_gate: { make: (k, _far, site) => lanternGate(k, site.street! - 0.4), sees: 420 },
-  cloth_gate: { make: (k, _far, site) => clothGate(k, site.street! - 0.4, Math.abs(Math.round(site.x))), sees: 420 },
+  cloth_gate: { make: (k, _far, site) => clothGate(k, site.street! - 0.4, site.x), sees: 420 },
   ...Object.fromEntries(CRAFT_NAMES.map((name) => [`sign_${name}`, { make: (k: Kit, _far: boolean, site: Site) => craftSign(k, name, site.street! - 0.4), sees: 420 }])),
 };

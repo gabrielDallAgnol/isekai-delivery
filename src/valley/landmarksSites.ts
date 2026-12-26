@@ -75,9 +75,10 @@ const STANDING: Array<[string, number, number, number, number, number, string?]>
   ['mast_shears', 899, -577, 90, 5.6, 1.6],
   // (The kites hang over the middle of the street; their strings go down behind the houses on its south side.)
   ['kites', -392, -565, 90, 0.5, 0.5],
-  ['kites', -128, -565, 90, 0.5, 0.5],
+  // (Two of the four hang over Long Street, in the middle of its two long brown stretches.)
+  ['kites', -215, -638, 90, 0.5, 0.5],
   ['kites', 292, -565, 90, 0.5, 0.5],
-  ['kites', 588, -565, 90, 0.5, 0.5],
+  ['kites', 652, -609, 90, 0.5, 0.5],
   ['dyers_tower', 458, -713, 90, 2.4, 2.4],
   // The end of the cliff shrine road: a hall at the foot of the rock that the court goes round, and a small one on the top of it.
   ['cliff_shrine', -2326, 1608, 90, 7, 5],

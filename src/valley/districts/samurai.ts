@@ -2,12 +2,13 @@ import type { Steps } from '../../steps';
 import { INDIGO, MADDER, MOSS, PERSIMMON } from '../../town/props';
 import { lamps, WEIGHS, type Told } from '../dressHousesFront';
 import { facing, type Along, type OnWay, type Stood, type StreetGround } from '../dressStreetGround';
-import { bales, basketPile, boards, cart, casks, cloths, drink, lamp, lantern, mark, parasols, pine, put, seat, stack, trunks, water } from '../dressStreetGroups';
+import { aside, bales, basketPile, boards, cart, casks, cloths, drink, lamp, lantern, mark, parasols, pine, put, seat, stack, trunks, water } from '../dressStreetGroups';
 import { innerOf, layRow, reach, type Piece, type RowStreet } from '../dressStreetRows';
 import { UNDYED } from '../dressStreetThings';
 import { KEEP } from '../../map/valley';
 import type { ValleyRoad } from '../valleyLand';
 import { layCraftLanes } from './crafts';
+import { OVER_INDIGO } from './craftsThings';
 import { farFrom, type Box, type District } from './district';
 import { arrowsOf, boardOn, bowsOf, buttsOf, cone, drum, fire, fireBasket, mountingStone, over, perchOf, rail, saddleOf, sandCone, sheaves, spearsOf, stavesOf, targetOf } from './samuraiThings';
 import { bellsBefore } from './templesPlaces';
@@ -179,9 +180,9 @@ function* layBowyers(ground: StreetGround): Steps<void> {
   const road = ground.road('Bowyers\' Street');
   const yard: Stood[][] = [
     // (Told as they lie from the left: -0.5 is half a metre short of the middle.)
-    [...put(stavesOf(3.2), -2.2, 0.3), ...put(arrowsOf([[0, 0]]), -4.3, 0.1), ...put(mark(MADDER, UNDYED), -1, -0.9)],
+    [...put(stavesOf(3.2), -2.2, 0.3), ...put(arrowsOf([[0, 0]]), -4.3, 0.1), ...put(mark(MOSS, UNDYED), -1, -0.9)],
     [...put(targetOf(0.85, 1.6), -1.35), ...put(targetOf(0.85, 1.6), -3.1, -0.3), ...put(bales([2, 2, 1]), -4.15, 0.6), ...put(mark(INDIGO, UNDYED), -2.4, -0.9)],
-    [...put(arrowsOf(), -1.5, 0.2), ...put(bowsOf(4), -3.5, -0.1), ...put(mark(MADDER, UNDYED), -1.2, -0.9)],
+    [...put(arrowsOf(), -1.5, 0.2), ...put(bowsOf(4), -3.5, -0.1), ...put(mark(PERSIMMON, INDIGO), -1.2, -0.9)],
   ];
   for (const [i, z] of [-770, -890, -1018, -1145, -1270, -1400].entries()) {
     yield;
@@ -193,7 +194,7 @@ function* layBowyers(ground: StreetGround): Steps<void> {
   const horse = ground.road('Horse Street');
   for (const [z, side, things] of [
     [-758, 1, [...put(cart('bales'), -0.6), ...put(sheaves, -3.2, 0.2), ...put(stack(1, 2.7), -5.2), ...put(mark(INDIGO, UNDYED), 0.7, -0.7)]],
-    [-1040, -1, [...put(sheaves, -0.5, 0.1), ...put(cart('bales'), -3.2, 0.1), ...put(saddleOf(MADDER), -5.4), ...put(mark(MADDER, UNDYED), 0.7, -0.7)]],
+    [-1040, -1, [...put(sheaves, -0.5, 0.1), ...put(cart('bales'), -3.2, 0.1), ...put(saddleOf(MADDER), -5.4), ...put(mark(MOSS, UNDYED), 0.7, -0.7)]],
   ] as Array<[number, number, Stood[]]>) {
     yield;
     const way = ground.on(horse, 'z', z);
@@ -311,8 +312,8 @@ function* layRiding(ground: StreetGround): Steps<void> {
 
 const ROWS: RowStreet[] = [
   // Carters who have come in from the ring and are not yet unloaded.
-  { name: 'Long Street', axis: 'x', from: -628, to: -450, every: 19, over: 'lanterns', overEvery: 44, narrows: [[-488, 1, [...put(cart('bales'), -0.6), ...put(bales([3, 2]), -2.9, 0.4), ...put(bales([4, 3, 2]), -5, 0.1), ...put(mark(PERSIMMON, UNDYED), 0.7, -0.6)]]], pieces: [[cart('bales'), 0.8], [bales([5, 4, 3]), 0.5], [water, 0.6], [cart('crates'), 0.8], [casks([4, 3]), 0.45]] },
-  { name: 'Cloth Street', axis: 'x', from: -626, to: -450, every: 25, over: 'cloths', overEvery: 30, pieces: [[cloths([INDIGO, MADDER, PERSIMMON]), 0.95], [basketPile([4, 3]), 0.45], [cloths([MOSS, INDIGO, INDIGO]), 0.95], [cart('bales'), 0.8]] },
+  { name: 'Long Street', axis: 'x', from: -628, to: -450, every: 19, over: 'lanterns', overEvery: 44, narrows: [[-488, 1, aside([...put(cart('bales'), -0.6), ...put(bales([3, 2]), -2.9, 0.4), ...put(mark(PERSIMMON, INDIGO), 0.7, -0.6)])]], pieces: [[cart('bales'), 0.8], [bales([5, 4, 3]), 0.5], [water, 0.6], [cart('crates'), 0.8], [casks([4, 3]), 0.45]] },
+  { name: 'Cloth Street', axis: 'x', from: -626, to: -450, every: 25, over: OVER_INDIGO, overEvery: 44, pieces: [[cloths([INDIGO, INDIGO, INDIGO]), 0.95], [basketPile([4, 3]), 0.45], [cloths([INDIGO, INDIGO]), 0.95], [cart('bales'), 0.8]] },
   { name: 'Paper Street', axis: 'x', from: -560, to: -450, every: 25, over: 'lanterns', overEvery: 32, pieces: [[parasols, 0.8], [boards, 0.95], [basketPile([3, 2, 1]), 0.45]] },
   // Where the bowyers sell what their brothers make further up.
   { name: 'Bowyers\' Street', axis: 'z', from: -566, to: -758, every: 24, over: 'lanterns', overEvery: 40, pieces: [[bowsOf(5), 0.5], [arrowsOf([[-0.5, 0], [0.5, 0]]), 0.45], [stavesOf(3.2), 0.6], [trunks, 0.8], [targetOf(), 0.5]] },

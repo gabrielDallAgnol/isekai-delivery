@@ -97,14 +97,14 @@ export const UMBRELLAS: Over = {
   weighs: () => 260,
 };
 
-// ---- Cloth Street: the dyers' slalom.
+// ---- Cloth Street: the dyers' cloths.
 
-/** A long cloth hung square across the way on two canes, as high as an upper floor's sill: it stops nobody (about 70). */
+/** A long cloth hung square across the way on two canes, as high as an upper floor's sill: it stops nobody (about 60). */
 function hungAcross(b: TownBuilder, at: THREE.Matrix4, wide: number, dye: number, other: number): void {
   const high = 4.1;
   for (const s of [-1, 1]) b.add(round(0.035, 0.06, high + 0.3, 5).translate((s * wide) / 2, 0, 0), WOOD(b), at, LINE);
   b.add(bar([-wide / 2 - 0.2, high, 0], [wide / 2 + 0.2, high, 0], 0.06, 4), WOOD(b), at);
-  const strips = 4;
+  const strips = Math.max(3, Math.round(wide / 1.15));
   const each = (wide - 0.12) / strips;
   for (let i = 0; i < strips; i++) {
     const x = (i - (strips - 1) / 2) * each;
@@ -116,21 +116,22 @@ function hungAcross(b: TownBuilder, at: THREE.Matrix4, wide: number, dye: number
 }
 /** Where the car finds it: all along it, or it would drive through whole cloth and the camera after it. */
 const along = (wide: number): number[][] => Array.from({ length: 6 }, (_, i) => [((i + 0.5) / 6 - 0.5) * wide, 0, 0.42]);
-/** Such a cloth as it reaches from the left edge of the street to a metre past its middle. */
-const veil = (dye: number, other = UNDYED): Reach => [{ x: -1.75, make: (b, at) => hungAcross(b, at, 5.2, dye, other), weighs: 60, feet: along(5.2), slight: true }];
-/** One after the other, from the left and from the right in turn: whoever dares goes straight through all of them. */
-export const VEILS: Reach[] = [veil(INDIGO), veil(PERSIMMON, INDIGO), veil(MOSS), veil(INDIGO, PERSIMMON), veil(MOSS, INDIGO)];
+/**
+ * Such a cloth as it reaches from the left edge of the street to a step before its middle. (It once went a metre past it, five of
+ * them thirteen metres apart: the car tore the one it met, and the camera, which comes behind it, went through the others and showed nothing but cloth.)
+ */
+export const veil = (dye: number, other = UNDYED): Reach => [{ x: -2.8, make: (b, at) => hungAcross(b, at, 3.1, dye, other), weighs: 55, feet: along(3.1), slight: true }];
 
-/** A dyer's vats, each full of its colour, with a wet cloth hung over them: they reach half across. */
+/** A dyer's vats, all of the one or two dyes of his ward, with a wet cloth hung over them: they reach half across. */
 function vat(b: TownBuilder, at: THREE.Matrix4, dye: number): void {
   b.things.part('tub', at);
   b.add(round(0.72, 0.6, 0.95, 9), b.planks(), at, LINE);
   for (const y of [0.18, 0.68]) slight(b, round(0.73, 0.71, 0.07, 9, y), ROPE(b), at);
   dyed(b, heap(0.68, 0.05, 9, 0.82), dye, at);
 }
-export const VATS: Reach = [
-  ...[INDIGO, PERSIMMON, MOSS].map((dye, i): Stood => ({ x: -1.35 - 1.55 * i, z: 0.35 * (i % 2), make: (b, at) => vat(b, at, dye), weighs: 110, feet: [[0, 0, 0.68]] })),
-  { x: -2.6, z: -1.1, make: (b, at) => hungAcross(b, at, 3.4, INDIGO, UNDYED), weighs: 60, feet: along(3.4), slight: true },
+export const vats = (dye: number, other: number): Reach => [
+  ...[dye, other, dye].map((full, i): Stood => ({ x: -1.35 - 1.55 * i, z: 0.35 * (i % 2), make: (b, at) => vat(b, at, full), weighs: 110, feet: [[0, 0, 0.68]] })),
+  { x: -2.6, z: -1.1, make: (b, at) => hungAcross(b, at, 3.4, dye, UNDYED), weighs: 60, feet: along(3.4), slight: true },
 ];
 
 // ---- The shipyard, along the ring.

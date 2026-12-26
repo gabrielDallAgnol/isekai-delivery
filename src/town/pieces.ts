@@ -366,6 +366,9 @@ const LIGHT = 23;
 /** The height of the ground under it, and a hair of its own on top, so two boards lying on each other do not flicker. */
 const FLOOR = 24;
 const KEPT = 25;
+/** A piece at least this long that comes this near to the camera is taken away, metres. */
+const LONG = 1.6;
+const CLOSE = 3;
 
 const FLYING = 1;
 const SETTLING = 2;
@@ -391,7 +394,8 @@ export interface Pieces {
   /** Stick a tear where it is put, turned and sized, to stay until `clear`. */
   stick(paint: number, trim: number, x: number, y: number, z: number, sx: number, sy: number, sz: number, turned: THREE.Quaternion): void;
   /** Once a frame. */
-  update(dt: number): void;
+  /** `eye`: where the camera is. A long piece that comes close before it is taken away. */
+  update(dt: number, eye?: { x: number; y: number; z: number }): void;
   /** Take every piece away at once. */
   clear(): void;
 }
@@ -695,7 +699,21 @@ export function makePieces(kit: WallKit, thatch: HTMLCanvasElement | null, plast
     write(k);
   };
 
-  const update = (dt: number) => {
+  /** Whether a pole or a beam as long as this hangs in the camera's face: then it is a dark bar across the whole picture, and nobody sees what it was. */
+  const inTheWay = (k: number, eye: { x: number; y: number; z: number }): boolean => {
+    const [sx, sz] = [kept[k + SIZE], kept[k + SIZE + 2]];
+    const half = Math.max(sx, sz) / 2;
+    if (half < LONG / 2) return false;
+    const [dx, dy, dz] = [eye.x - kept[k + AT], eye.y - kept[k + AT + 1], eye.z - kept[k + AT + 2]];
+    if (dx * dx + dy * dy + dz * dz > (half + CLOSE) ** 2) return false;
+    // (The way it is long, in the world, and how near its line comes to the eye.)
+    const [qx, qy, qz, qw] = [kept[k + TURNED], kept[k + TURNED + 1], kept[k + TURNED + 2], kept[k + TURNED + 3]];
+    const [ux, uy, uz] = sx > sz ? [1 - 2 * (qy * qy + qz * qz), 2 * (qx * qy + qz * qw), 2 * (qx * qz - qy * qw)] : [2 * (qx * qz + qy * qw), 2 * (qy * qz - qx * qw), 1 - 2 * (qx * qx + qy * qy)];
+    const along = Math.max(-half, Math.min(half, dx * ux + dy * uy + dz * uz));
+    return (dx - ux * along) ** 2 + (dy - uy * along) ** 2 + (dz - uz * along) ** 2 < CLOSE * CLOSE;
+  };
+
+  const update = (dt: number, eye?: { x: number; y: number; z: number }) => {
     if (!alive && from === Infinity) return;
     // (Whatever is drawn starts at the tears if there are any, and at the first piece if there are none.)
     const start = stuck ? 0 : held;
@@ -705,6 +723,10 @@ export function makePieces(kit: WallKit, thatch: HTMLCanvasElement | null, plast
         const k = r * KEPT;
         const state = kept[k + STATE];
         if (!state) continue;
+        if (eye && state !== LYING && inTheWay(k, eye)) {
+          drop(r);
+          continue;
+        }
         if (state === LYING) {
           if ((kept[k + AGE] += step) > kept[k + LIES]) {
             kept[k + STATE] = TIDIED;
