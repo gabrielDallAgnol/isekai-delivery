@@ -14,9 +14,9 @@ Written 26 December 2026, when the valley was whole and on the public page. What
 | | What | Why now | Needs from the owner |
 |---|---|---|---|
 | 1 | **The look**: light, shade, air and paint, so that the valley looks finished and not flat, and nothing is seen changing at speed ([look.md](look.md)) | the owner asked for it after playing: it runs smoothly, but "everything's very flat" | their eyes |
-| 2 | **The day's board**: after the eleven, new deliveries dealt every day from the doors, loads, hours and ways there are | the valley becomes a place to come back to; it uses everything already built | nothing |
-| 3 | **Roads with a name to make**: the best roads are driven against one's own last run, seen as a ghost, and for how well one slides | gives the mountain roads their reason, and needs no other driver | whether sliding should also pay money |
-| 4 | **On the home screen**: a picture, the full screen, playing without the net, and a save that is kept twice and can be carried to another phone | the step before any shop's app | a proper picture for the icon |
+| ~~2~~ | ~~**The day's board**~~: built, [garage.md](garage.md) | the valley becomes a place to come back to; it uses everything already built | nothing |
+| ~~3~~ | ~~**Roads with a name to make**~~: built, [courses.md](courses.md) | gives the mountain roads their reason, and needs no other driver | whether sliding should also pay money |
+| ~~4~~ | ~~**On the home screen**~~: built, [keep.md](keep.md) | the step before any shop's app | a proper picture for the icon |
 | ~~5~~ | ~~**The car with every part slides as she did when found**~~: built, [bench.md](bench.md#in-the-streets-with-every-part) | whoever bought everything found two deliveries harder | his thumbs: she goes deeper and comes straight harder than before |
 | 6 | **Rain**, now and then: wet roads, other grip, lamps on the ground | one valley becomes two, and the day's board gets a new kind of day | nothing |
 | 7 | **People, properly**: the plan is written ([people-plan.md](people-plan.md)); one sheet and a test in one street come next, nothing in the game before the owner has seen it | everything that waits for them (the watch, faces at the doors, crowds) waits for this | one sheet: [the shop hand](people-plan.md#sheet-1-the-shop-hand) |
