@@ -10,7 +10,7 @@ import { savePaper } from './savePaper';
  * TO ADD ONE, put an object into ROWS where it should stand, or call `addRow` from the file of whatever it sets:
  *
  *   { name: 'sound', title: 'Sound', says: () => 'Engine, tyres and the valley', turn: { is: () => sound.on, to: (on) => sound.set(on) } }
- *   { name: 'loud', title: 'How loud', there: () => sound.on, slide: { from: 0, to: 10, is: () => sound.loud, to_: (n) => sound.setLoud(n), low: 'Soft', high: 'Loud' } }
+ *   { name: 'loud', title: 'How loud', there: () => sound.on, slide: { from: 0, to: 10, is: () => sound.loud, set: (n) => sound.setLoud(n), low: 'Soft', high: 'Loud' } }
  *   { name: 'again', title: 'Begin again', press: { word: 'Begin', does: () => ... } }
  *   { name: 'code', title: 'Save code', opens: savePaper }          a page of its own behind the row (savePaper.ts is one)
  *
@@ -27,7 +27,7 @@ export interface Row {
   there?(): boolean;
   /** One of these: a switch, a slider, a button, a page behind it, or none, for a row that only says something. */
   turn?: { is(): boolean; to(on: boolean): unknown };
-  slide?: { from: number; to: number; is(): number; to_(n: number): unknown; low: string; high: string };
+  slide?: { from: number; to: number; is(): number; set(n: number): unknown; low: string; high: string };
   press?: { word: string; does(): unknown };
   opens?: Paper;
 }
@@ -115,9 +115,11 @@ export class Settings {
         const { set } = (target as HTMLInputElement).dataset;
         const slide = set && ROWS.find((r) => r.name === set)?.slide;
         if (!slide) return;
-        slide.to_(+(target as HTMLInputElement).value);
+        slide.set(+(target as HTMLInputElement).value);
         (target as HTMLElement).closest('.set')!.querySelector('output')!.textContent = String(slide.is());
       });
+      // (The garage's own keys leave a box alone that is written in: so Esc leaves the box first.)
+      sheet.addEventListener('keydown', ({ code, target }) => code === 'Escape' && target instanceof HTMLTextAreaElement && target.blur());
       // (An iPhone leaves the page pushed up after its keyboard has gone.)
       sheet.addEventListener('focusout', () => scrollTo(0, 0));
     }

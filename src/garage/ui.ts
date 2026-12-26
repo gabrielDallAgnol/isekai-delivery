@@ -126,7 +126,7 @@ const CSS = `
 #g-bar .keys { flex:1; align-self:flex-end; margin:0 24px 5px; font-size:13px; line-height:1.3; color:var(--soft); text-align:center; }
 @media (max-width:899px) { #g-bar .keys { display:none; } }
 /* A large window is looked at from further away than a phone is. (The pins stand where the things are, so of them only the words grow.) */
-@media (min-height:940px) and (min-width:1500px) and (pointer:fine) { #g-bar, #g-money, #g-hint, #g-sheet, #g-stay, #g-pc .win { zoom:1.25; } #g-toast { font-size:20px; } .g #g-pins .name { font-size:15px; } .g #g-pins .word { font-size:17px; } }
+@media (min-height:940px) and (min-width:1500px) and (pointer:fine) { #g-bar, #g-money, #g-hint, #g-sheet, #g-stay, #g-gear, #g-pc .win { zoom:1.25; } #g-toast { font-size:20px; } .g #g-pins .name { font-size:15px; } .g #g-pins .word { font-size:17px; } }
 #g-bar .back { flex:none; width:44px; height:52px; position:relative; } #g-bar .back::before { content:""; position:absolute; left:18px; top:19px; width:11px; height:11px; border-left:3px solid var(--ink); border-bottom:3px solid var(--ink); transform:rotate(45deg); }
 #g-bar .what { flex:0 1 auto; min-width:0; } #g-bar .what h2 { white-space:nowrap; } #g-bar .what p { margin:1px 0 0; font-size:13px; line-height:1.2; color:var(--soft); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } #g-bar .what p b { color:var(--ink); }
 /* Words to turn between: the chosen one is underlined in red. */

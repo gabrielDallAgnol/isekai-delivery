@@ -106,8 +106,6 @@ export async function keepOffline(): Promise<void> {
       return;
     }
     if (!mayWork()) return;
-    // (As long as this page lives it says which version it is: nobody throws that one's files away.)
-    void navigator.locks?.request(`isekai-delivery ${folder} ${mine}`, { mode: 'shared' }, () => new Promise(() => {}));
     navigator.serviceWorker.addEventListener('message', heard);
     navigator.serviceWorker.startMessages();
     await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
@@ -136,7 +134,10 @@ export async function isOutdated(): Promise<boolean> {
   }
 }
 
+/** What has to be done before anything else of the game: see each. */
 export function watchHomeScreen(): void {
+  // (As long as this page lives it says which version it is, and nobody throws that one's files away.)
+  if (mayWork()) navigator.locks?.request(`isekai-delivery ${folder} ${mine}`, { mode: 'shared' }, () => new Promise(() => {})).catch(() => {});
   // (Only the first of all scripts is early enough to hear it.)
   addEventListener('beforeinstallprompt', (e) => (e.preventDefault(), (offer = e as typeof offer), changed()));
   addEventListener('appinstalled', () => ((offer = null), changed()));

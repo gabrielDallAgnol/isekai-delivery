@@ -64,7 +64,7 @@ export async function serve(folder, { base = '/isekai-delivery/', port = 0, more
         kept.set(file, { bytes: PACKED.has(kind) ? gzipSync(bytes) : bytes, mark: `"${createHash('sha1').update(bytes).digest('hex').slice(0, 12)}"` });
       }
       const { bytes, mark } = kept.get(file);
-      const head = { 'content-type': KINDS[kind] ?? 'application/octet-stream', 'cache-control': 'max-age=600', etag: mark, ...(PACKED.has(kind) ? { 'content-encoding': 'gzip', vary: 'Accept-Encoding' } : {}) };
+      const head = { 'content-type': KINDS[kind] ?? 'application/octet-stream', 'cache-control': 'max-age=600', 'access-control-allow-origin': '*', etag: mark, ...(PACKED.has(kind) ? { 'content-encoding': 'gzip', vary: 'Accept-Encoding' } : {}) };
       ask.there = null;
       const through = () => (ask.there = performance.now());
       if (req.headers['if-none-match'] === mark) return res.writeHead(304, head).end(through);

@@ -67,7 +67,8 @@ const SMALL = { ...PHONE, viewport: { width: 420, height: 200 } };
 const GARAGE = '?quality=low&late';
 const quiet = (page, into = wrong) => {
   page.on('pageerror', (error) => into.push(`the page said: ${error}`));
-  page.on('console', (said) => said.type() === 'error' && into.push(`the page said: ${said.text()} (${said.location().url})`));
+  // (The little picture on the browser's tab is not kept, and nobody misses it.)
+  page.on('console', (said) => said.type() === 'error' && !/\/icons\//.test(said.location().url) && into.push(`the page said: ${said.text()} (${said.location().url})`));
   return page;
 };
 const up = async (page, url) => {
@@ -249,13 +250,17 @@ if (wants('code')) {
 }
 
 /** Until the worker has all of it, and which list that is. */
-const whole = (page, wants) =>
-  page.waitForFunction(async (wants) => {
-    const cache = (await caches.keys()).find((name) => name.endsWith(' page'));
-    const res = cache && (await (await caches.open(cache)).match(location.href.split('?')[0]));
-    const has = res && /<meta name="files" content="([^"]+)"/.exec(await res.text())?.[1];
-    return !!has && (!wants || has === wants) && has;
-  }, wants, { timeout: 90000, polling: 400 }).then((is) => is.jsonValue());
+const whole = async (page, wants) => {
+  for (const until = Date.now() + 80000; Date.now() < until; await wait(400)) {
+    const has = await page.evaluate(async () => {
+      const cache = (await caches.keys()).find((name) => name.endsWith(' page'));
+      const res = cache && (await (await caches.open(cache)).match(location.href.split('?')[0]));
+      return res ? /<meta name="files" content="([^"]+)"/.exec(await res.text())?.[1] : null;
+    });
+    if (has && (!wants || has === wants)) return has;
+  }
+  is(false, 'the game was not kept for playing without the net within 80 s');
+};
 const inStore = (page) => page.evaluate(async () => (await Promise.all((await caches.keys()).map(async (name) => (await (await caches.open(name)).keys()).map(({ url }) => url)))).flat());
 const road = async (page) => {
   await page.evaluate(async () => {
@@ -273,7 +278,7 @@ const road = async (page) => {
 if (wants('offline')) {
   says('Without the net');
   const { url, site, close } = await serve(A);
-  const context = await browser.newContext(PHONE);
+  const context = await browser.newContext(SMALL);
   const page = quiet(await context.newPage());
   await up(page, `${url}?quality=low`);
   is(!(await page.evaluate(() => navigator.serviceWorker.getRegistration())), 'the worker came before the garage was up');
@@ -281,6 +286,10 @@ if (wants('offline')) {
   await whole(page);
   const has = await inStore(page);
   says(`${has.length} files are kept`);
+  is(has.length > 60, 'too few files are kept');
+  // (What the browser itself has kept for ten minutes must not be what helps: it is thrown away.)
+  const line = await context.newCDPSession(page);
+  await line.send('Network.clearBrowserCache');
   await page.close();
   site.down = true;
   const away = quiet(await context.newPage());
@@ -313,11 +322,9 @@ if (wants('offline')) {
 if (wants('update')) {
   says('A new version while somebody plays');
   const { url, site, close } = await serve(A);
-  const context = await browser.newContext(PHONE);
+  const context = await browser.newContext(SMALL);
   const old = quiet(await context.newPage());
   await up(old, url + GARAGE);
-  // (He has not been out yet, so his page still lacks the road's code; it is all kept.)
-  await old.evaluate(() => import('./none.js').catch(() => {})).catch(() => {});
   await up(old, `${url}?quality=low`);
   await old.evaluate(() => __LAB__.way.pace.hurry());
   is((await whole(old)) === listOf(A), 'the first version was not kept');
@@ -343,7 +350,7 @@ if (wants('update')) {
     await __LAB__.act('home');
     for (let i = 0; i < 900 && __LAB__.state().mode !== 'home'; i++) __LAB__.step(1 / 60, false);
     await __LAB__.act('open', 'settings');
-    __LAB__.step(1 / 60);
+    for (let i = 0; i < 40; i++) __LAB__.step(1 / 60, i === 39);
   });
   is(await old.locator('[data-with="row:newer"]').count(), 'nobody says that there is a newer game');
   await old.screenshot({ path: 'scratch/shots/keep_newer.jpg', type: 'jpeg' }).catch(() => {});
@@ -369,14 +376,16 @@ if (wants('update')) {
 if (wants('off')) {
   says('Switched off by a later release');
   const { url, site, close } = await serve(A);
-  const context = await browser.newContext(PHONE);
+  const context = await browser.newContext(SMALL);
   const page = quiet(await context.newPage());
   await up(page, `${url}?quality=low`);
   await page.evaluate(() => __LAB__.way.pace.hurry());
   await whole(page);
   site.folder = OFF;
   await up(page, `${url}?quality=low`);
-  await page.waitForFunction(async () => !(await navigator.serviceWorker.getRegistration()) && !(await caches.keys()).length, null, { timeout: 60000, polling: 300 }).catch(() => is(false, 'the worker or what it kept is still there'));
+  let left = true;
+  for (const until = Date.now() + 50000; left && Date.now() < until; await wait(300)) left = await page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration()) || !!(await caches.keys()).length);
+  is(!left, 'the worker or what it kept is still there');
   await up(page, url + GARAGE);
   is(!(await page.evaluate(() => navigator.serviceWorker.controller)), 'a worker still answers for the page');
   await context.close();
@@ -385,7 +394,7 @@ if (wants('off')) {
 
 if (wants('frame')) {
   says("In another site's frame, and at the root of a file server");
-  const frame = (more) => `<!doctype html><title>Another site</title><body style="margin:0"><iframe ${more} style="border:0;width:100vw;height:100vh"></iframe>`;
+  const frame = (more) => `<!doctype html><title>Another site</title><link rel="icon" href="data:,"><body style="margin:0"><iframe ${more} style="border:0;width:100vw;height:100vh"></iframe>`;
   const { url, close } = await serve(A);
   const src = `src="${url}${GARAGE}"`;
   // (Another host name is another site: what is served at 127.0.0.1 is in the frame of one called localhost.)
