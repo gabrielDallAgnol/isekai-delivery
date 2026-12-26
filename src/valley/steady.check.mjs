@@ -4,16 +4,16 @@
 import { makeSteady } from './steady.ts';
 
 /** `cost(ratio, seconds)`: how long a frame takes at that sharpness, milliseconds. `every`: the screen shows a frame only so often. */
-const drive = (light, dpr, seconds, cost, every = 1000 / 60) => {
+const drive = (light, dpr, seconds, cost, every = 1000 / 60, more) => {
   let ratio = dpr;
-  const steady = makeSteady({ getPixelRatio: () => ratio, setPixelRatio: (to) => (ratio = to) }, light);
+  const steady = makeSteady({ getPixelRatio: () => ratio, setPixelRatio: (to) => (ratio = to) }, light, more);
   const changes = [];
   let t = 0;
   while (t < seconds * 1000) {
-    const took = cost(ratio, t / 1000);
+    const took = cost(ratio, t / 1000, steady.more);
     const between = every ? Math.ceil(took / every - 1e-6) * every : took;
     t += between;
-    if (steady.frame(between)) changes.push([+(t / 1000).toFixed(1), +ratio.toFixed(2)]);
+    if (steady.frame(between)) changes.push([+(t / 1000).toFixed(1), +ratio.toFixed(2), ...(more ? [steady.more] : [])]);
   }
   return { ratio: +ratio.toFixed(2), changes, steady };
 };
@@ -50,6 +50,26 @@ got = drive(true, 1.5, 600, (r) => (r > 1.3 ? 40 : 20), 0);
 check('one step too many: it does not swing', got.changes.length <= 9, got);
 got = drive(false, 2, 120, phone(5, 5));
 check('a computer is kept near 60', phone(5, 5)(got.ratio) <= 21, got);
+// A computer with things to give up (more.ts): so much for the valley itself, so much for each step of the extra things,
+// and so much for the picture's dots.
+const all = { now: 3, all: 3 };
+const desk = (fixed, things, fill) => (ratio, _, more) => fixed + things * more + fill * ratio * ratio;
+got = drive(false, 1, 300, desk(4, 1, 4), 1000 / 60, all);
+check('a good computer keeps all there is', got.changes.length === 0 && got.steady.more === 3, got);
+got = drive(false, 1, 900, desk(8, 6, 4), 1000 / 60, all);
+check('a middling one gives up things, stays sharp, and tries each again once', got.ratio === 1 && got.steady.more < 3 && got.changes.length <= 5, got);
+got = drive(false, 1, 900, desk(10, 8, 30), 0, all);
+check('a weak one gives up the things first, then the picture', got.ratio < 1 && got.steady.more === 0 && got.changes.length <= 9 && got.changes[0][0] < 6, got);
+got = drive(false, 2, 900, desk(6, 0.5, 12), 0, all);
+check('one with too many dots gets fewer of them, and does not swing', got.ratio < 2 && desk(6, 0.5, 12)(got.ratio, 0, got.steady.more) < 22, got);
+got = drive(false, 1, 470, () => 33.3, 0, all);
+check('one whose screen shows only 30 a second gets everything back, and is not tried over and over', got.steady.more === 3 && got.ratio === 1 && got.changes.length <= 12, got);
+got = drive(false, 1, 900, (r, t) => (t > 60 && t < 90 ? 40 : 12), 1000 / 60, all);
+check('after half a minute in which something else kept it busy all comes back', got.steady.more === 3 && got.ratio === 1, got);
+got = drive(false, 1, 1800, (r, t, m) => ((t / 60) % 2 < 1 ? desk(6, 6, 6)(r, t, m) : desk(4, 1, 6)(r, t, m)), 1000 / 60, all);
+check('between heavy streets and open country it does not swing', got.changes.length <= 6, got);
+got = drive(false, 1, 30, desk(6, 6, 4), 1000 / 60, { now: 1, all: 3 });
+check('it begins with what it could do the last time', got.changes.length === 0 && got.steady.more === 1, got);
 got = drive(true, 1, 60, phone(10, 60), 0);
 check('a screen with one dot to a point has one or two steps', got.ratio === 0.8, got);
 got.steady.on = false;

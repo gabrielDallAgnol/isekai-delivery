@@ -47,6 +47,8 @@ export const woodsUniforms = {
   uWoodsSwap: { value: new THREE.Vector3(1e6, 0, 0) },
   /** How far trees stand singly, as cards; beyond that they are stands. */
   uWoodsFar: { value: 300 },
+  /** Up to where trees are shapes, for as far as each says of itself. */
+  uWoodsNear: { value: 1 },
   uLeafA: { value: vectors(KINDS.length) },
   uLeafB: { value: vectors(KINDS.length) },
   /** How large a crown is, of itself: they shrink before they are bare. */
@@ -117,7 +119,7 @@ export interface NearLook {
   /** How much it gives in the wind at a metre's height, growing with the square of it. */
   sway: number;
   /** How far off it is still there, metres; it is small again by then. 0: until something else puts it away. */
-  reach: number;
+  reach: { value: number };
 }
 /** For the solid shapes near by. */
 export function nearMaterial({ kind, marks, sheet, sway, reach }: NearLook): THREE.MeshToonMaterial {
@@ -127,7 +129,7 @@ export function nearMaterial({ kind, marks, sheet, sway, reach }: NearLook): THR
   const mat = toonMaterial({ map: drawn ? sheet : marks, alphaTest: drawn ? 0.5 : 0, side: thin ? THREE.DoubleSide : THREE.FrontSide, rimStrength: 0, through: tree ? 0.12 : thin ? 0.35 : 0, bare: thin });
   mat.vertexColors = true;
   const high = tree ? TREE_SIZE[kind].high * 0.55 : 0;
-  dress(mat, `woods-near:${thin}:${tree}:${drawn}`, { uSilver: { value: SILVER }, uKind: { value: kind }, uSway: { value: sway }, uReach: { value: reach }, uCrown: { value: high } }, (shader) => {
+  dress(mat, `woods-near:${thin}:${tree}:${drawn}`, { uSilver: { value: SILVER }, uKind: { value: kind }, uSway: { value: sway }, uReach: reach, uCrown: { value: high } }, (shader) => {
     shader.vertexShader = swap(shader.vertexShader, '#include <common>', `#include <common>\nattribute float leaf;\nuniform int uKind;\nuniform float uSway, uReach, uCrown;\nuniform float uLeafSize[${TREES.length + 1}];\nvarying vec3 vTint;\n${TELLING}`);
     shader.vertexShader = swap(
       shader.vertexShader,
@@ -166,7 +168,7 @@ export function cardMaterial(sheet: THREE.Texture, one: boolean): THREE.MeshToon
       uniform vec2 uSizes[16];
       uniform float uKinds[16];
       uniform vec3 uBarks[8];
-      uniform float uBare, uWoodsFar;
+      uniform float uBare, uWoodsFar, uWoodsNear;
       uniform vec3 uWoodsSwap;
       varying vec3 vTint;
       varying vec3 vBark;
@@ -203,7 +205,7 @@ export function cardMaterial(sheet: THREE.Texture, one: boolean): THREE.MeshToon
       `float cardEye = distance(uWoodsEye.xz, at.xz);
       ${
         one
-          ? `float cardSize = distance(uWoodsSwap, at.xyz) < how.y ? 0.0 : 1.0 - smoothstep(uWoodsFar - 45.0, uWoodsFar, cardEye);`
+          ? `float cardSize = distance(uWoodsSwap, at.xyz) < how.y * uWoodsNear ? 0.0 : 1.0 - smoothstep(uWoodsFar - 45.0, uWoodsFar, cardEye);`
           : `float cardSize = how.y > 0.5 ? smoothstep(uWoodsFar - 120.0, uWoodsFar - 45.0, cardEye) : 1.0;`
       }
       vec2 cardBox = uSizes[int(cell)] * at.w * cardSize;
