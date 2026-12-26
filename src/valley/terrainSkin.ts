@@ -325,15 +325,17 @@ vec3 landWay;
 
   // ---- Sand, blown into ripples.
   float sand = smoothstep(0.40, 0.60, cover.g + 0.4 * brush);
+  /** How light and dark the wind's ripples are here. */
+  float ripple = 1.0;
   if (sand > 0.0) {
     // (Drawn lines, bent as the wind bends them, in long fields and none between; and broad hollows of a cooler tone.)
     float blown = (p.x * 0.82 + p.y * 0.57 + 7.0 * low.r + 1.2 * fine.r) * 0.62;
     float crest = abs(fract(blown) - 0.5) * 2.0;
-    float fields = washed(0.55 * low.g + 0.45 * mid.b, 0.5, 0.05, rim) * (1.0 - smoothstep(0.12, 0.45, grain));
-    vec3 pale = mix(${rgb(222, 203, 162)}, ${rgb(200, 179, 138)}, smoothstep(0.44, 0.56, 0.5 * low.g + 0.5 * mid.r));
-    pale = mix(pale, ${rgb(178, 158, 128)}, 0.6 * washed(0.6 * mid.g + 0.4 * low.b, 0.57, 0.015, rim));
-    pale *= 1.0 - 0.30 * fields * (smoothstep(0.62, 0.95, crest) - smoothstep(0.95, 1.0, crest)) + 0.07 * fields * smoothstep(0.3, 0.0, crest);
-    c = mix(c, pale, sand);
+    float fields = washed(0.55 * low.g + 0.45 * mid.b, 0.46, 0.05, rim) * (1.0 - smoothstep(0.12, 0.45, grain));
+    vec3 pale = mix(${rgb(214, 193, 150)}, ${rgb(186, 163, 124)}, smoothstep(0.44, 0.56, 0.5 * low.g + 0.5 * mid.r));
+    pale = mix(pale, ${rgb(162, 142, 118)}, 0.7 * washed(0.6 * mid.g + 0.4 * low.b, 0.57, 0.015, rim));
+    ripple = 1.0 - sand * (0.36 * fields * (smoothstep(0.55, 0.92, crest) - smoothstep(0.95, 1.0, crest)) - 0.08 * fields * smoothstep(0.3, 0.0, crest));
+    c = mix(c, pale * ripple, sand);
     earthy = max(earthy, sand);
   }
 
@@ -436,9 +438,9 @@ vec3 landWay;
     pale = mix(pale, ${rgb(218, 201, 170)}, town);
     body = mix(body, ${rgb(178, 158, 130)}, town);
     damp = mix(damp, ${rgb(118, 101, 90)}, town);
-    pale = mix(pale, ${rgb(218, 199, 158)}, sand);
-    body = mix(body, ${rgb(200, 180, 140)}, sand);
-    damp = mix(damp, ${rgb(186, 165, 128)}, sand);
+    pale = mix(pale, ${rgb(210, 189, 147)}, sand);
+    body = mix(body, ${rgb(188, 166, 127)}, sand);
+    damp = mix(damp, ${rgb(164, 142, 112)}, sand);
 
     /** Half as wide as the road is here; and how far across it, 0 its middle and 1 its edge, along a line that wanders. */
     float needled = 0.0;
@@ -480,7 +482,7 @@ vec3 landWay;
       if (grain < 0.4) {
         // One look for each: a cone cut through twice, so that round the stone is left its line of ink.
         vec4 pebble = textureGrad(uNoise, p / 3.3, px / 3.3, py / 3.3);
-        float least = mix(0.53, 0.76, smoothstep(-0.3, -1.7, d)) + 0.14 * kept - 0.12 * upon + 0.10 * sand;
+        float least = mix(0.53, 0.76, smoothstep(-0.3, -1.7, d)) + 0.14 * kept - 0.12 * upon + 0.26 * sand;
         way = mix(way, damp * 0.55, 0.75 * smoothstep(least, least + 0.03, pebble.a) * seen);
         way = mix(way, mix(${rgb(150, 143, 134)}, ${rgb(208, 201, 186)}, pebble.b), smoothstep(least + 0.05, least + 0.09, pebble.a) * seen);
       }
@@ -509,7 +511,7 @@ vec3 landWay;
     float lip = (1.0 - kept) * (1.0 - sand) * (1.0 - 0.6 * works.a);
     way = mix(way, damp * 0.60, lip * 0.72 * smoothstep(-0.62, -0.06, e) * (1.0 - smoothstep(0.35, 1.2, grain)) * smoothstep(0.32, 0.5, low.b + 0.3 * (fine.b - 0.5)));
     way = mix(way, ${rgb(58, 48, 44)}, 0.62 * lip * line(e + 0.03, 0.012, max(0.02, 0.8 * grain)) * (1.0 - smoothstep(0.05, 0.16, grain)) * smoothstep(0.46, 0.54, fine.r));
-    c = mix(c, way, roadHere);
+    c = mix(c, way * mix(1.0, ripple, 0.8), roadHere);
     earthy = max(earthy * (1.0 - roadHere), roadHere * earthy_);
     wild = mix(wild, 0.8, roadHere);
     shaded = max(shaded * (1.0 - roadHere), needled * roadHere);
@@ -545,6 +547,13 @@ vec3 landWay;
     float gravel = smoothstep(${f(PINES.r + 0.08)}, ${f(PINES.r - 0.08)}, pine);
     vec3 raked = mix(${rgb(118, 112, 104)}, ${rgb(150, 144, 134)}, 0.5 + 0.5 * sin(pine * 8.4) * (1.0 - smoothstep(0.1, 0.4, grain))) * (0.9 + 0.2 * fine.b);
     c = mix(c, raked, gravel);
+    // (Over the stones go the same large washes as over the earth: worn pale where one drives, dark and damp outside, dust
+    // and old rain in patches with a dried rim, and moss at the shady side.)
+    float outer = smoothstep(4.0, 11.0, abs(p.x) + 5.0 * (low.b - 0.5) + 3.0 * (mid.b - 0.5));
+    stones.rgb *= mix(vec3(1.05, 1.03, 0.98), vec3(0.74, 0.725, 0.76), outer);
+    stones.rgb *= mix(vec3(1.0), vec3(0.79, 0.78, 0.83), washed(0.6 * low.g + 0.4 * fine.r, 0.53, 0.012, rim)) * (1.0 - 0.10 * rim * near_);
+    stones.rgb = mix(stones.rgb, ${rgb(216, 200, 166)}, 0.42 * washed(0.6 * low.r + 0.4 * mid.b, 0.55, 0.012, rim));
+    stones.rgb = mix(stones.rgb, ${rgb(112, 118, 82)}, 0.5 * outer * washed(0.5 * low.a + 0.5 * fine.g, 0.52, 0.02, rim));
     c = mix(c, stones.rgb, stones.a);
     wheels *= 1.0 - stones.a;
     stony = max(stones.a, 0.7 * gravel);
@@ -568,18 +577,18 @@ vec3 landWay;
     vec3 near = cut || bare >= 1.0 ? turf : laid(uTurf, t, tx, ty, other);
     near = mix(vec3(0.2176), near, wild);
     // (What is drawn on bare earth is strong in one place and hardly there in the next: so it does not wear a pattern.)
-    if (bare > 0.0) near = mix(near, mix(vec3(0.2176), laid(uEarth, ${f(TILE / EARTH_TILE)} * t, ${f(TILE / EARTH_TILE)} * tx, ${f(TILE / EARTH_TILE)} * ty, other), 0.65 + 0.6 * smoothstep(0.35, 0.6, 0.5 * low.b + 0.5 * mid.b)), bare);
+    if (bare > 0.0) near = mix(near, mix(vec3(0.2176), laid(uEarth, ${f(TILE / EARTH_TILE)} * t, ${f(TILE / EARTH_TILE)} * tx, ${f(TILE / EARTH_TILE)} * ty, other), (0.65 + 0.6 * smoothstep(0.35, 0.6, 0.5 * low.b + 0.5 * mid.b)) * (1.0 - 0.75 * sand)), bare);
     if (shaded > 0.01) {
       // (Less orange than in the town, where there is a little of it under each tree and not a whole wood.)
       vec3 mould = laid(uMould, t.yx * 1.1, tx.yx * 1.1, ty.yx * 1.1, other);
       near = mix(near, mix(mould, vec3(dot(mould, vec3(0.3, 0.6, 0.1))), 0.62), shaded);
     }
-    c *= mix(vec3(1.0), near * 4.6, 0.85 * small * (1.0 - 0.55 * stony) * (1.0 - 0.8 * pool));
+    c *= mix(vec3(1.0), near * 4.6, 0.85 * small * (1.0 - 0.7 * stony) * (1.0 - 0.8 * pool));
   }
 
   // ---- Where things meet it is darker, and bluer, as shade is: at the foot of a wall, and under trees and bushes.
   float foot = 1.0 - smoothstep(-0.2, 1.7, wall + 0.5 * (fine.g - 0.5));
-  vec3 met = mix(vec3(1.0), vec3(0.38, 0.37, 0.47), foot * foot) * mix(vec3(1.0), vec3(0.30, 0.32, 0.42), leaves);
+  vec3 met = mix(vec3(1.0), vec3(0.38, 0.37, 0.47), foot * foot) * mix(vec3(1.0), vec3(0.30, 0.32, 0.42), leaves * (1.0 - 0.45 * wood));
   c *= met;
 
   // ---- Wet, the season, and the snow that never leaves the mountain.
