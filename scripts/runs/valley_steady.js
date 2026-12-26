@@ -6,7 +6,7 @@
 // How: the car is moved along the road by hand, each time as far as two frames take it at 200 km/h. At each place the
 // picture is taken twice by the SAME camera: once with everything as it was chosen, and as the sun's shadows were laid, for the place before, and
 // once with all of it as it is for this one. So nothing differs but what the game itself has changed between two frames, and
-// what it changes is counted in dots: a dot is another one when its colour is plainly another. It does not see what
+// what it changes is counted: a few dots together are other ones when their colour is plainly another. It does not see what
 // comes in by dots in a shader that reads the camera's own place (the things at the doors): that is there in both.
 g.manual = true;
 const asked = new URLSearchParams(location.search);
@@ -29,10 +29,18 @@ const picture = (into, shades) => {
   renderer.render(scene, chase.camera);
   gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, into);
 };
+/** Dots are looked at nine together: on a phone held at arm's length that is half a millimetre, and what is less is not seen by anybody. */
+const FEW = 3;
 const differs = (a, b) => {
   let n = 0;
-  for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 36) n++;
-  return (100 * n) / (W * H);
+  for (let y = 0; y + FEW <= H; y += FEW)
+    for (let x = 0; x + FEW <= W; x += FEW) {
+      let [red, green, blue] = [0, 0, 0];
+      for (let j = 0; j < FEW; j++)
+        for (let i = 0, o = ((y + j) * W + x) * 4; i < FEW; i++, o += 4) (red += a[o] - b[o]), (green += a[o + 1] - b[o + 1]), (blue += a[o + 2] - b[o + 2]);
+      if (Math.abs(red) + Math.abs(green) + Math.abs(blue) > 30 * FEW * FEW) n++;
+    }
+  return (100 * n * FEW * FEW) / (W * H);
 };
 const [was, shaded, is] = [0, 1, 2].map(() => new Uint8Array(W * H * 4));
 const keep = (name, a, b) => {

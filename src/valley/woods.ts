@@ -10,7 +10,7 @@ import type { Thing } from '../town/things';
 import { BAMBOO, bareTree, buildKinds, BUSH, FENCE, FENCE_LONG, KINDS, MILE, PLUME, POST, RICE, ROCK, STONE, SWATHE, TEA, TREES, TUFT } from './woodsKinds';
 import { BARKS, cardMaterial, LOSES_LEAVES, nearMaterial, turnLeaves, woodsUniforms } from './woodsLook';
 import { PATCHES, SQUARE, STRIDE, WoodsPlan, type Stood } from './woodsPlan';
-import { cardShade, throwsShade } from './woodsSwap';
+import { cardShade, crossesFrom, throwsShade } from './woodsSwap';
 import { atPace, type Steps } from './woodsSteps';
 
 /**
@@ -91,8 +91,8 @@ interface Near {
   /** Those at the front of the list that can throw a shadow into the picture. */
   shaded: number;
   leafy: THREE.BufferGeometry;
-  bare: THREE.BufferGeometry | null;
-  /** Of a tree: how far off it ends as a shape, one number for each that is drawn (woodsSwap.ts). */
+  bare: THREE.BufferGeometry;
+  /** If it is the list of those that are just changing into their cards: how far off each ends as a shape (woodsSwap.ts). */
   ends: THREE.InstancedBufferAttribute | null;
 }
 
@@ -137,25 +137,28 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
 
   /** Up to where a kind is drawn as a shape at all. */
   const reachOf = (kind: number) => (kind < TREES.length ? set.shape * 1.13 : REACH[kind][0] * set.reach);
-  const nearOf = (name: string, kind: number): Near => {
+  const nearOf = (name: string, kind: number, crossing = false): Near => {
     const tree = kind < TREES.length;
     const most = Math.round((tree ? TREES_MOST : REACH[kind][1]) * (light ? 1 : tree ? DESK.trees : DESK.most));
     const reach = reachOf(kind);
     const look = { value: tree ? 0 : reach };
-    const ends = tree ? new THREE.InstancedBufferAttribute(new Float32Array(most), 1).setUsage(THREE.DynamicDrawUsage) : null;
-    // (The bare one is four kinds', and each of them says for itself how far off its own end: so each has it by itself, with the same corners.)
-    const without = LOSES_LEAVES.has(kind) ? new THREE.BufferGeometry().copy(bare) : null;
-    if (without) for (const name of Object.keys(bare.attributes)) without.setAttribute(name, bare.attributes[name]);
-    if (without) without.setIndex(bare.index);
-    if (ends) for (const shape of [shapes[kind], without]) shape?.setAttribute('swapFar', ends);
-    const mesh = new THREE.InstancedMesh(shapes[kind], nearMaterial({ kind, marks: picture, sheet, sway: tree ? 0.0012 : (SWAY[kind] ?? 0), reach: look }), most);
+    const ends = crossing ? new THREE.InstancedBufferAttribute(new Float32Array(most), 1).setUsage(THREE.DynamicDrawUsage) : null;
+    // (The same corners, and with them one number for each tree.)
+    const [leafy, without] = [shapes[kind], bare].map((shape) => {
+      if (!ends) return shape;
+      const own = new THREE.BufferGeometry();
+      for (const part of Object.keys(shape.attributes)) own.setAttribute(part, shape.attributes[part]);
+      own.setIndex(shape.index);
+      return own.setAttribute('swapFar', ends);
+    });
+    const mesh = new THREE.InstancedMesh(leafy, nearMaterial({ kind, marks: picture, sheet, sway: tree ? 0.0012 : (SWAY[kind] ?? 0), reach: look, crossing }), most);
     mesh.name = name;
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.count = 0;
     mesh.visible = false;
     mesh.boundingSphere = new THREE.Sphere();
     mesh.receiveShadow = kind === ROCK || kind === TEA;
-    const one: Near = { kind, mesh, reach, look, shaded: 0, leafy: shapes[kind], bare: without, ends };
+    const one: Near = { kind, mesh, reach, look, shaded: 0, leafy, bare: without, ends };
     // (Only what is near enough to the car to throw a shadow is drawn for the shadows: they are the first in the list.)
     mesh.castShadow = tree || kind === BUSH || kind === ROCK || kind === FENCE || kind === POST;
     if (mesh.castShadow) {
@@ -171,6 +174,10 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
     near.push(nearOf(name, kind));
     if (pace.due) await pace.rest();
   }
+
+  /** Of each kind of tree those that are just changing into their cards. */
+  const crossers: Near[] = [];
+  for (const kind of TREES.keys()) crossers.push(nearOf(`${KINDS[kind]} crossing`, kind, true));
 
   // ---- Squares of ground, coming and going.
   const squares = new Map<number, Square>();
@@ -410,6 +417,7 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
   const choose = (one: Near, eye: THREE.Vector3): void => {
     const { mesh, kind } = one;
     const tree = kind < TREES.length;
+    const crossing = !!one.ends;
     const long = LONG.has(kind);
     const out = mesh.instanceMatrix.array as Float32Array;
     const most = mesh.instanceMatrix.count;
@@ -420,7 +428,7 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
     let near_ = 0;
     while (near_ < patchMany && Math.floor(patches[near_] / 65536) / 8 <= set.shade + round) near_++;
     const sorts = one.mesh.castShadow && sun.on;
-    const { round: wide, high: up } = throwers[near.indexOf(one)];
+    const { round: wide, high: up } = throwers[kind];
     for (let q = sorts ? -near_ : 0; q < patchMany && n < most; q++) {
       const throwing = q < 0;
       if (q === (sorts ? 0 : near_)) one.shaded = n;
@@ -443,12 +451,16 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
         const z = list[i + 2];
         const tall = list[i + 6];
         if (!tall) continue;
-        if (tree) least = shapeOf(kind, list[i + 4]);
+        if (tree) {
+          least = shapeOf(kind, list[i + 4]);
+          if (!crossing) least = crossesFrom(least);
+        }
         if (!whole) {
           const dx = x - eye.x;
           const dy = y - eye.y;
           const dz = z - eye.z;
-          if (dx * dx + dz * dz + (tree ? dy * dy : 0) >= least * least) continue;
+          const off = dx * dx + dz * dz + (tree ? dy * dy : 0);
+          if (off >= least * least || (crossing && off < crossesFrom(least) ** 2)) continue;
         }
         const ax = list[i + 3];
         const az = list[i + 5];
@@ -457,7 +469,7 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
         // Its depth is square to its length: as much as its width, but for the long things, which are always as deep.
         const deep = long ? 1 / (Math.sqrt(ax * ax + az * az) || 1) : 1;
         const o = n * 16;
-        if (one.ends) one.ends.array[n] = least;
+        if (crossing) one.ends!.array[n] = least;
         (out[o] = ax), (out[o + 1] = ay), (out[o + 2] = az), (out[o + 3] = 0);
         (out[o + 4] = 0), (out[o + 5] = tall), (out[o + 6] = 0), (out[o + 7] = 0);
         (out[o + 8] = -az * deep), (out[o + 9] = 0), (out[o + 10] = ax * deep), (out[o + 11] = 0);
@@ -493,7 +505,7 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
     if (turnOf >= near.length && (moved > 5 || turned < 0.985 || half > chosen.half + 0.12 || sun.way.dot(airUniforms.uSunWay.value) < SAME_SUN || chosen.made !== made || chosen.shape !== set.shape)) {
       if (chosen.shape !== set.shape) {
         // (The shapes, their paint and the cards have to agree on how far, so it is changed for all of them here.)
-        for (const one of near) {
+        for (const one of [...near, ...crossers]) {
           one.reach = reachOf(one.kind);
           if (one.kind >= TREES.length) one.look.value = one.reach;
         }
@@ -506,7 +518,7 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
       woodsUniforms.uWoodsSwap.value.copy(chosenAt);
       gather(eye, half);
       lookAtSun(eye, half);
-      for (let k = 0; k < TREES.length; k++) choose(near[k], chosenAt);
+      for (let k = 0; k < TREES.length; k++) choose(near[k], chosenAt), choose(crossers[k], chosenAt);
       turnOf = TREES.length;
     }
     for (let go = 0; turnOf < near.length && (all || go < 4); go++) choose(near[turnOf++], smallAt);
@@ -519,7 +531,7 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
 
   const undress = (): void => {
     const without = woodsUniforms.uBare.value > 0.5;
-    for (const one of near) if (LOSES_LEAVES.has(one.kind)) one.mesh.geometry = without ? one.bare! : one.leafy;
+    for (const one of [...near, ...crossers]) if (LOSES_LEAVES.has(one.kind)) one.mesh.geometry = without ? one.bare : one.leafy;
   };
   undress();
 
@@ -558,8 +570,8 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
         for (const list of square.stood.things) bytes += list?.byteLength ?? 0;
         if (square.cards) bytes += (square.cards.geometry as THREE.InstancedBufferGeometry).instanceCount * 28;
       }
-      for (const one of near) bytes += one.mesh.instanceMatrix.array.byteLength;
-      return { squares: squares.size, made, trees, kB: Math.round(bytes / 1024), stands: far.stands, ...Object.fromEntries(near.map((one) => [one.mesh.name, one.mesh.count])) };
+      for (const one of [...near, ...crossers]) bytes += one.mesh.instanceMatrix.array.byteLength;
+      return { squares: squares.size, made, trees, kB: Math.round(bytes / 1024), stands: far.stands, ...Object.fromEntries([...near, ...crossers].map((one) => [one.mesh.name, one.mesh.count])) };
     },
   };
 }
