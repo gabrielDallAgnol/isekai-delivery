@@ -1,10 +1,11 @@
 import * as THREE from 'three';
+import { CATCHES } from '../look/lamplight';
 import { seasonNow, SNOW } from '../look/season';
 import { toonMaterial } from '../look/toon';
 import { RED_GARDENS } from './districts/shoreTrees';
 import { BENT, GRASSES, LIGHTEST, ON_SHEET, pictures, SHEET, STAND, STANDS, TURNED_AWAY } from './woodsCards';
 import { SWAP_CARD, SWAP_DOTS, SWAP_LEFT, SWAP_SHAPE, SWAP_VARYING } from './woodsSwap';
-import { BAMBOO, BARE, BROAD, BUSH, KINDS, TUFT, MAPLE, CHERRY, WILLOW, THIN, TREES, TREE_SIZE, type KindName } from './woodsKinds';
+import { BAMBOO, BARE, BROAD, BUSH, FENCE, KINDS, MILE, POST, TUFT, MAPLE, CHERRY, WILLOW, THIN, TREES, TREE_SIZE, type KindName } from './woodsKinds';
 
 /**
  * How the woods are painted: the materials of what stands near and of the cards further off, and the one table of
@@ -219,9 +220,11 @@ export function nearMaterial({ kind, marks, sheet, sway, reach, crossing = false
   /** What leaves and blades take of the shade of what stands between them and the sun. */
   const shaded = tree || drawn;
   const many = drawn ? pictures(kind) : 1;
+  /** How strongly the straw on it throws the head lamps' light back, by night: whoever drives sees by the stakes where the road goes. */
+  const catches = kind === POST ? 0.95 : kind === FENCE ? 0.3 : kind === MILE ? 0.5 : 0;
   const blooms = kind === BUSH ? 0 : kind === TUFT ? 2 : -1;
   const own = { uSilver: { value: SILVER }, uKind: { value: kind }, uSway: { value: sway }, uReach: reach, uCrown: { value: high } };
-  dress(mat, `woods-near:${thin}:${tree}:${drawn}:${turns}:${many}:${blooms}:${crossing}`, own, (shader) => {
+  dress(mat, `woods-near:${thin}:${tree}:${drawn}:${turns}:${many}:${blooms}:${crossing}:${catches}`, own, (shader) => {
     shader.vertexShader = swap(
       shader.vertexShader,
       '#include <common>',
@@ -321,6 +324,7 @@ vMapUv.x += floor(fract(woodsOwn(instanceMatrix[3].xz) * 57.3${turns ? ' + mid.x
       );
     if (shaded) shader.fragmentShader = swap(shader.fragmentShader, '#include <lights_fragment_begin>', SHADED).replace(LOW_SUN, 'float evLit = vShade;');
     shader.fragmentShader = swap(shader.fragmentShader, '#include <opaque_fragment>', SHINES.replace('woodsThin *', 'vShade * woodsThin *'));
+    if (catches) shader.fragmentShader = swap(shader.fragmentShader, '#include <opaque_fragment>', CATCHES.replace('CATCH;', `${catches.toFixed(2)};`));
   });
   return mat;
 }

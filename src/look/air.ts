@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { LAMP_LIT, LAMP_PARS, lamplight } from './lamplight';
 
 /**
  * The air, and what the hour of the day does to everything drawn: one set of numbers that every material reads, so
@@ -58,13 +59,15 @@ vec3 airAt(vec3 way) {
 
 /** Give a material's shader the numbers above and this air in place of three's one-colour fog. */
 export function breathe(shader: { uniforms: Record<string, THREE.IUniform>; vertexShader: string; fragmentShader: string }, fog = AIR_FRAGMENT): void {
-  Object.assign(shader.uniforms, airUniforms);
+  Object.assign(shader.uniforms, airUniforms, lamplight);
   shader.vertexShader = shader.vertexShader
     .replace('#include <fog_pars_vertex>', '#include <fog_pars_vertex>\n#ifdef USE_FOG\n  varying vec3 vAirWay;\n#endif')
     .replace('#include <fog_vertex>', '#include <fog_vertex>\n#ifdef USE_FOG\n  vAirWay = transpose(mat3(viewMatrix)) * mvPosition.xyz;\n#endif');
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <fog_pars_fragment>', `#include <fog_pars_fragment>\n${AIR_PARS}\nuniform vec3 uSunEdge;\nuniform float uSunRim;\nuniform vec4 uAir;\nuniform float uMist;\nuniform float uLamp;\nuniform float uWet;\n#ifdef USE_FOG\n  varying vec3 vAirWay;\n#endif`)
     .replace('#include <fog_fragment>', fog);
+  // (Only what is lit at all knows which way it looks: ink and the far mountains are left as they are.)
+  if (shader.fragmentShader.includes('#include <lights_fragment_begin>')) shader.fragmentShader = shader.fragmentShader.replace('void main() {', `${LAMP_PARS}\nvoid main() {`).replace('#include <opaque_fragment>', LAMP_LIT);
 }
 
 const AIR_FRAGMENT = /* glsl */ `

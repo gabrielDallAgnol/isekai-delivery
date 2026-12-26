@@ -142,7 +142,7 @@ export class Way {
     this.failed = false;
     const { openValley } = await import('../valley/valley');
     const { asks, pace } = this;
-    const valley = await openValley({ ...asks, base: import.meta.env.BASE_URL, season: 'summer', evening: false, pace, cargo: () => this.fitted.cargo, worn: (dt, evening) => asks.worn(dt, evening, this.fitted.roll) });
+    const valley = await openValley({ ...asks, base: import.meta.env.BASE_URL, season: 'summer', pace, cargo: () => this.fitted.cargo, worn: (dt, evening) => asks.worn(dt, evening, this.fitted.roll) });
     const { drive } = valley;
     // The turbo wakes and sleeps with each small step of the car.
     const step = drive.step.bind(drive);

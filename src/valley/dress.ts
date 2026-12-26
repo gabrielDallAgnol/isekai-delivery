@@ -5,7 +5,7 @@ import { makeBreaking, type Breaking, type Load, type Screen } from '../town/bre
 import type { TownBuilder } from '../town/builder';
 import { atOnce, inPieces, type Steps } from '../steps';
 import { lanternsHang } from '../car/underfoot';
-import { laidOn, makeLoosePools, poolsOf, type Lamp, type Pool } from '../town/lights';
+import { makeLoosePools, poolsOf, type Lamp, type Pool } from '../town/lights';
 import { makePieces, type Pieces } from '../town/pieces';
 import type { Circle } from '../town/props';
 import { Things, type Thing } from '../town/things';
@@ -20,6 +20,7 @@ import { lotsSoon, type Lot } from './housesPlan';
 import { more, MOST } from './more';
 import { isBehind, type ValleyAsks, type ValleyEye } from './part';
 import { valleyKit } from './wallKit';
+import { makeWindowLight } from './windowLight';
 
 /**
  * What stands at the doors and in the streets, there only when the car is near: dressing.ts says what it is and what the
@@ -81,7 +82,7 @@ const CORNERS = 14;
 const LATE = 0.5;
 /** How many pools of light there can be at once, and how far off they are lit. */
 const POOLS = { light: 160, full: 320 };
-const LIT = 95;
+const LIT = 106;
 /** The camera minds a scaffold only once the car is this far out from under it, metres. */
 const CLEAR_OF = 3;
 
@@ -255,7 +256,9 @@ export async function makeDress({ land, base, light, obstacles, pace }: ValleyAs
 
   // ---- The light on the ground, and the paints. (One small triangle of each, never seen, so that all of them are made ready while the page loads.)
   const pools = makeLoosePools(light ? POOLS.light : POOLS.full, LIT);
-  object.add(pools.mesh);
+  // (That of the windows reaches further than the things at the doors: it is a matter of its own, windowLight.ts.)
+  const windows = makeWindowLight(lots, land, light);
+  object.add(pools.mesh, windows.mesh);
   let poolsStale = false;
   const atRim = maker.coming({ value: 1 });
   const lates = [0, 1, 2].map(() => {
@@ -349,7 +352,7 @@ export async function makeDress({ land, base, light, obstacles, pace }: ValleyAs
     const load: Load = { things, screens: cell.screens, x, z, reach: Math.max(0, ...[...things, ...cell.screens].map((each) => Math.hypot(each.x - x, each.z - z))) };
     breaking?.take(load);
     for (const ring of rings) obstacles.post(ring);
-    const standing: Standing = { solid: mesh, ink, joined, box, rooms, fresh: true, load, from, rings: [...rings], pools: pools.concat(beforeScreens(cell)), tall: things.flatMap((thing) => scaffoldIn(thing, things) ?? []), late: null };
+    const standing: Standing = { solid: mesh, ink, joined, box, rooms, fresh: true, load, from, rings: [...rings], pools, tall: things.flatMap((thing) => scaffoldIn(thing, things) ?? []), late: null };
     cell.up = standing;
     up.add(cell);
     poolsStale = true;
@@ -365,13 +368,6 @@ export async function makeDress({ land, base, light, obstacles, pace }: ValleyAs
     });
     return wall ? { x: -wall.uz, z: wall.ux } : null;
   };
-  /** The light before a cell's paper screens. */
-  const beforeScreens = (cell: Cell): Pool[] =>
-    (cell.screens ?? []).flatMap(({ x, z, angle, paper }) => {
-      const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
-      return paper.map((each) => laidOn({ x: x + cos * each.x, z: z - sin * each.x, out: { x: sin, z: cos }, half: each.width / 2 + 0.8, reach: 4.6, bright: 0.55, thing: null }, land.height));
-    });
-
   const letGo = (cell: Cell) => {
     const { solid, ink, joined, load, rings, late } = cell.up!;
     object.remove(solid);
@@ -523,7 +519,9 @@ export async function makeDress({ land, base, light, obstacles, pace }: ValleyAs
         lanternsHang(all);
       }
       // (While the sun is still on the street its light is laid over by the lamps' only a little.)
-      pools.update(dt, airUniforms.uLamp.value * (0.32 + 0.68 * airUniforms.uNight.value), eye);
+      const strong = airUniforms.uLamp.value * (0.32 + 0.68 * airUniforms.uNight.value);
+      pools.update(dt, strong, eye);
+      windows.update(dt, strong, eye);
       return next.waiting > 0 || soon?.due === true;
     },
     counts: () => {

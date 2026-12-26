@@ -12,6 +12,7 @@ import { addDaylight } from '../look/daylight';
 import { Grade } from '../look/grade';
 import { mountains } from '../look/horizon';
 import { Hours } from '../look/hour';
+import { lampsOut } from '../look/lamplight';
 import { seasonNow, SEASONS, turnTo, type Season } from '../look/season';
 import { READY } from '../look/readyArt';
 import { addSky, AIR } from '../look/sky';
@@ -41,6 +42,7 @@ import { loadValleyLand } from './valleyLand';
 import { paintValleyMap, makeValleyMap } from './valleyMap';
 import { nearestRoad } from './valleyMapPaint';
 import { everyTap } from './taps';
+import { makeTime, type Held } from './timeOfDay';
 import { makeWading, makeWater } from './water';
 import { makeLastResort, makeWayOut } from './wayOut';
 import { netOf } from './wayTo';
@@ -119,9 +121,8 @@ export interface ValleyWants {
   easy: boolean;
   spins: boolean;
   season: Season;
-  evening: boolean;
-  /** And in the middle of the night. (To look at: nothing in the game makes it night yet.) */
-  night?: boolean;
+  /** The time it is at first (timeOfDay.ts); in the game it is kept, and passes. */
+  time?: { held: Held; at: number };
   pace: Pace;
   /** Only these parts, or all but these: for trying one by itself. */
   only?: string[];
@@ -189,14 +190,11 @@ export async function openValley(asks: ValleyWants) {
     wide.follow(drive.x, drive.y, drive.z, daylight.sun);
   };
   const hours = new Hours(daylight, grade, fog);
-  let hour = asks.evening ? 1 : 0;
   /** Whether the car is out here and the page is the valley's. (By itself it always is.) */
   let out = !asks.home;
-  let evening = hour > 0;
   let season: Season = asks.season;
   turnTo(season, 1);
-  hours.set(hour);
-  if (asks.night) hours.night = 1;
+  const time = makeTime(hours, asks.time ?? { held: 'passes', at: 0 }, { is: !!asks.home, fresh: new URLSearchParams(location.search).has('fresh') });
 
   // Everything that has to come over the network is asked for at once, and then made in its order.
   const { only, without = [] } = asks;
@@ -405,7 +403,7 @@ export async function openValley(asks: ValleyWants) {
   const map = makeValleyMap({ land, drive, base, go, painted: await paintValleyMap(land, pace), found, there: (title) => jobs.say(`Here it is: ${title.replace(/^The /, 'the ')}`) });
   page.appendChild(map.el);
   if (pace.limited) await pace.rest();
-  const jobs = makeJobs({ land, lots: lotsOf(land), drive, scene, camera: chase.camera, base, light, car: car.group, page, cargo: asks.cargo, hand: asks.hand, paid: (sum, job, mark, worth) => (asks.paid?.(sum, job, mark, worth), relabel()), mark: (at) => map.mark(at), evening: (on) => ((evening = on), relabel()), go, mend: () => parts.forEach((part) => part.mend?.()), home: !!asks.home, hidden: () => found.all.filter(({ title }) => !found.has(title)).length, round: asks.round, showSlide: (on) => input.light(on ? 'HANDBRAKE' : null), slides: () => `To slide: steer into a bend and ${wantsTouch() ? 'flick the right thumb to HAND BRAKE' : hasPad() ? 'tap A' : 'tap Space'}.` });
+  const jobs = makeJobs({ land, lots: lotsOf(land), drive, scene, camera: chase.camera, base, light, car: car.group, page, cargo: asks.cargo, hand: asks.hand, paid: (sum, job, mark, worth) => (asks.paid?.(sum, job, mark, worth), relabel()), mark: (at) => map.mark(at), evening: (on) => (time.wants(on), relabel()), go, mend: () => parts.forEach((part) => part.mend?.()), home: !!asks.home, hidden: () => found.all.filter(({ title }) => !found.has(title)).length, round: asks.round, showSlide: (on) => input.light(on ? 'HANDBRAKE' : null), slides: () => `To slide: steer into a bend and ${wantsTouch() ? 'flick the right thumb to HAND BRAKE' : hasPad() ? 'tap A' : 'tap Space'}.` });
   dress?.onBroke.push((what) => jobs.broke(what));
 
   // ---- Every picture is handed to the graphics chip and every shader is made ready now, behind the loading screen or
@@ -421,12 +419,13 @@ export async function openValley(asks: ValleyWants) {
     if (pace.limited) await pace.rest();
     await inPieces(car.road.make(), pace);
   }
-  const later = await readying.all({ camera: chase.camera, car: car.road?.show() ?? car.group, late: () => !!asks.late?.(), evening: (on, then) => {
+  const later = await readying.all({ camera: chase.camera, car: car.road?.show() ?? car.group, late: () => !!asks.late?.() || time.late > 0.5, evening: (on, then) => {
     // (The air is one for the whole page, so it is put back before the garage is drawn.)
-    hours.set(on);
+    hours.wheel(on);
     shades();
     then();
-    hours.set(asks.home && !out ? 0 : hour * hour * (3 - 2 * hour));
+    if (asks.home && !out) hours.wheel(0);
+    else time.again();
   }, finish: () => grade.draw(renderer, scene, chase.camera, airUniforms.uSunWay.value), between: () => void parts.find((part) => part.name === 'water')?.update(eye, 0, Infinity) });
 
   // ---- The page's few buttons: three that are wanted while driving, large enough for a thumb, and the rest behind a fourth.
@@ -481,7 +480,7 @@ export async function openValley(asks: ValleyWants) {
     if (may !== mayGoBack) (mayGoBack = may), relabel();
   };
   if (asks.setUp) button(() => 'Set up the car', () => asks.setUp!(), true);
-  button(() => (evening ? 'Day' : 'Evening'), () => (evening = !evening), true);
+  button(() => time.says(), () => time.press(), true);
   button(() => `Season: ${season}`, () => (season = SEASONS[(SEASONS.indexOf(season) + 1) % 4]), true);
   if (asks.purse) {
     // (What is in the tin at home, and what is on the way to it.)
@@ -662,17 +661,16 @@ export async function openValley(asks: ValleyWants) {
     poseCar(car.group, drive);
     car.setWheels(drive.steer, drive.speed * dt * car.rollPerMetre);
     car.setLean(drive.lean.side, drive.lean.fore);
-    car.made?.lights(dt, hour > 0.4);
-    asks.worn?.(dt, hour);
+    car.made?.lights(dt, airUniforms.uLamp.value > 0.1);
+    asks.worn?.(dt, time.late);
     swayTrees(dt);
     drive.hold = 1 - 0.22 * seasonNow.w;
     flames.update(dt, drive, car.group);
     underfoot.update(drive, dt, car.group);
-    if (hour !== Number(evening)) {
-      hour = THREE.MathUtils.clamp(hour + (evening ? dt : -dt) / 4, 0, 1);
-      hours.set(hour * hour * (3 - 2 * hour));
-    }
-    if (dt > 0 && turnTo(season, dt / 4)) hours.set(hour * hour * (3 - 2 * hour)), wide.anew();
+    // (A delivery that is done, or given up, wants no evening any more.)
+    if (time.wanted && !desk.inHand() && jobs.state().phase === 'idle' && !jobs.state().waits) time.wants(false), relabel();
+    time.update(dt, drive.speed);
+    if (dt > 0 && turnTo(season, dt / 4)) time.again(), wide.anew();
     wallsNear();
     // (Only while the car stands: whoever drives looks where he drives.)
     chase.glance = Math.abs(drive.speed) < 1.5 ? (jobs.look ?? worthALook()) : null;
@@ -779,16 +777,17 @@ export async function openValley(asks: ValleyWants) {
     above: (on: boolean) => (chase.above = on),
     /** Another step of what a computer shows more than a phone (more.ts), at once: for pictures and for what they cost. */
     more: (step: number) => light || setMore(step, true),
+    /** The time at once, and held there: 0 day, 1 evening, 2 night, 3 morning. */
     hour: (t: number) => {
-      evening = t >= 0.5;
+      time.put(t);
       relabel();
-      hours.set((hour = t));
     },
+    time,
     season: (name: Season) => {
       turnTo((season = name), 1);
       wide.anew();
       relabel();
-      hours.set(hour);
+      time.again();
     },
     get building() {
       return building;
@@ -801,7 +800,8 @@ export async function openValley(asks: ValleyWants) {
      * door. It is drawn in a corner of the page's picture and copied into this one: whoever asks draws over it.
      */
     throughTheDoor(eye: THREE.PerspectiveCamera, late: boolean, into: THREE.FramebufferTexture) {
-      hours.set(late ? 1 : 0);
+      time.asSeen(late);
+      lampsOut();
       shades();
       eye.applyMatrix4(new THREE.Matrix4().makeRotationY(gate.heading).setPosition(gate.x, gate.y, gate.z));
       eye.updateMatrixWorld();
@@ -812,7 +812,7 @@ export async function openValley(asks: ValleyWants) {
       inCorner(renderer, into.image.width, into.image.height, () => renderer.render(scene, eye));
       renderer.copyFramebufferToTexture(into);
       if (ring) ring.visible = !!shown;
-      hours.set(0);
+      hours.wheel(0);
     },
     /** Out of the gate, moving as it was when it went out of the garage's door: so far aside, so fast. */
     enter(aside: number, ahead: number, speed: number, steer: number, late: boolean) {
@@ -822,10 +822,8 @@ export async function openValley(asks: ValleyWants) {
       size.set(0, 0);
       renderer.setSize(innerWidth, innerHeight, false);
       chase.shape(innerWidth, innerHeight);
-      evening = late;
-      hour = late ? 1 : 0;
       turnTo(season, 1);
-      hours.set(hour);
+      time.comesOut(late);
       scene.add(car.group);
       car.road?.on();
       const [sin, cos] = [Math.sin(gate.heading), Math.cos(gate.heading)];
@@ -845,7 +843,8 @@ export async function openValley(asks: ValleyWants) {
       // (Home now: it is not to be seen from there through the door.)
       scene.remove(car.group);
       car.road?.off();
-      hours.set(0);
+      hours.wheel(0);
+      lampsOut();
       renderer.info.autoReset = true;
     },
     state: () => ({

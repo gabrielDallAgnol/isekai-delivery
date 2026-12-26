@@ -16,11 +16,14 @@ import { openValley } from '../valley/valley';
  * is in the game yet, and the game's own world (src/world/world.ts) knows nothing of it.
  *
  *   &quality=low|high   a phone's settings, or a desktop's
- *   &hour=evening       start in the evening (or in the night, &hour=night); &season=autumn
+ *   &hour=evening       start in the evening (or in the night, &hour=night, morning, or passes for a time that goes on); &season=autumn
  *   &at=x,z,degrees     start there
  *   &pace=4             make it as it is made behind the garage, so many milliseconds a frame, and say the longest piece of work of each part
  *   &only=terrain,water build only these parts; &without=woods all but these
  */
+
+/** What `&hour` may say. (Day unless it does; and it stays that, but for `passes`.) */
+const HOURS = ['passes', 'day', 'evening', 'night', 'morning'] as const;
 
 /** Say on the loading screen what is being made, and let it be painted before the page is busy again. */
 async function saying(what: string): Promise<void> {
@@ -76,6 +79,7 @@ export async function startValleyLab(asks: URLSearchParams): Promise<void> {
   const giving = () => pace.limited && (pace.give(Number(asks.get('pace')) || 4), requestAnimationFrame(giving));
   giving();
   const season = asks.get('season');
+  const hour = HOURS.indexOf((asks.get('hour') ?? 'day') as (typeof HOURS)[number]);
   await saying('the car');
   const car = await loadCar(base, asks.get('car'));
   if (light) halved(car.group, 1024);
@@ -84,13 +88,13 @@ export async function startValleyLab(asks: URLSearchParams): Promise<void> {
     easy: chosenHandling(asks),
     spins: chosenSpins(asks),
     season: isSeason(season) ? season : 'summer',
-    evening: asks.get('hour') === 'evening' || asks.get('hour') === 'night',
-    night: asks.get('hour') === 'night',
+    time: { held: hour === 0 ? 'passes' : 'day', at: 0 },
     only: asks.get('only')?.split(','),
     without: asks.get('without')?.split(','),
     at: (asks.get('at') ?? '0,150,0').split(',').map(Number),
     say: saying,
   });
+  if (hour > 0) valley.hour(hour - 1);
   valley.scene.add(car.group);
   car.road?.on();
   pace.hurry();
