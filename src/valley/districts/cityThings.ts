@@ -119,7 +119,7 @@ function hungAcross(b: TownBuilder, at: THREE.Matrix4, wide: number, dye: number
 /** Such a cloth as it reaches from the left edge of the street to a metre past its middle. */
 const veil = (dye: number, other = UNDYED): Reach => [{ x: -1.75, make: (b, at) => hungAcross(b, at, 5.2, dye, other), weighs: 130, feet: [[-2.4, 0, 0.12], [2.4, 0, 0.12]], slight: true }];
 /** One after the other, from the left and from the right in turn: whoever dares goes straight through all of them. */
-export const VEILS: Reach[] = [veil(INDIGO), veil(PERSIMMON, INDIGO), veil(MOSS), veil(INDIGO, PERSIMMON), veil(PERSIMMON)];
+export const VEILS: Reach[] = [veil(INDIGO), veil(PERSIMMON, INDIGO), veil(MOSS), veil(INDIGO, PERSIMMON), veil(MOSS, INDIGO)];
 
 /** A dyer's vats, each full of its colour, with a wet cloth hung over them: they reach half across. */
 function vat(b: TownBuilder, at: THREE.Matrix4, dye: number): void {
