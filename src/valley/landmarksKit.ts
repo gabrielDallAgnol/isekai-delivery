@@ -753,14 +753,24 @@ const MIRROR = /* glsl */ `
     float stillRice = step(0.12, vColor.r) * mix(0.42, 1.0, step(0.7, vColor.r));
     if (stillRice > 0.0) {
       vec2 stillRow = vec2(stillAt.x * 0.97 + stillAt.z * 0.24, stillAt.z * 0.97 - stillAt.x * 0.24) / vec2(0.62, 1.05);
-      stillRow.x += 0.5 * floor(stillRow.y);
+      // (How coarse they are is asked before every other row is moved by half a tuft: that step would show as a dotted line.)
       float stillTell = 1.0 - smoothstep(0.25, 0.8, max(fwidth(stillRow.x), fwidth(stillRow.y)));
+      stillRow.x += 0.5 * floor(stillRow.y);
       vec2 stillIn = (fract(stillRow) - 0.5) * vec2(1.0, 1.5);
       float stillGrown = stillRice * (0.55 * uSeason.x + uSeason.y + uSeason.z + 0.22 * uSeason.w);
-      float stillTuft = 1.0 - smoothstep(0.02, 0.10, length(stillIn) - 0.62 * sqrt(stillGrown) * (0.75 + 0.5 * skyHash(floor(stillRow))));
+      float stillOut = length(stillIn);
+#ifdef FINE_RICE
+      // (Close by, on a computer, a tuft is blades that lean out from its middle, and not a round leaf on the water.)
+      float stillTurn = atan(stillIn.y, stillIn.x) + 6.28 * skyHash(floor(stillRow) + 3.0);
+      stillOut *= 1.0 + 0.55 * stillTell * (0.5 + 0.5 * sin(stillTurn * 9.0)) * (0.6 + 0.4 * sin(stillTurn * 4.0 + 1.0)) * smoothstep(0.02, 0.2, stillOut);
+#endif
+      float stillTuft = 1.0 - smoothstep(0.02, 0.10, stillOut - 0.62 * sqrt(stillGrown) * (0.75 + 0.5 * skyHash(floor(stillRow))));
       float stillCover = clamp(mix(min(1.0, stillGrown * (1.0 + 0.9 * (1.0 - stillSquare))), stillTuft, stillTell), 0.0, 1.0);
       vec3 stillLeaf = vec3(0.21, 0.33, 0.075) * uSeason.x + vec3(0.155, 0.27, 0.06) * uSeason.y + vec3(0.50, 0.325, 0.095) * uSeason.z + vec3(0.42, 0.36, 0.25) * uSeason.w;
       stillLeaf *= stillHour * (0.80 + 0.4 * skyNoise(stillAt.xz * vec2(0.5, 1.7))) * mix(1.0, 0.72 + 0.5 * stillTuft, stillTell);
+#ifdef FINE_RICE
+      stillLeaf *= mix(1.0, (0.62 + 0.7 * smoothstep(0.0, 0.45, stillOut)) * (0.84 + 0.32 * step(0.0, sin(stillTurn * 9.0 + 1.6))), stillTell);
+#endif
       stillIs = mix(stillIs, stillLeaf, stillCover);
     }
     // In winter there is ice on it with snow blown over that in patches.
@@ -812,8 +822,9 @@ const GRAZED = THREE.ShaderChunk.lights_fragment_begin.replace(
  * The one material of everything here: the game's cel look with its colours by the corner, its lamps lit in the evening and its falling water falling.
  * With `beyond` it is for a plain version of things: nothing of that is drawn nearer than so many metres, where the real ones are.
  */
-export function kitMaterial(beyond = 0): THREE.MeshToonMaterial {
+export function kitMaterial(beyond = 0, fine = false): THREE.MeshToonMaterial {
   const mat = toonMaterial({ rimStrength: 0.06 });
+  if (fine) mat.defines = { ...mat.defines, FINE_RICE: '' };
   mat.vertexColors = true;
   // (Both sides cast: most things here have no underside, and some are a single sheet. See `shade` for what that asks for.)
   mat.shadowSide = THREE.DoubleSide;
