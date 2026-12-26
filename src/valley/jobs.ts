@@ -10,7 +10,7 @@ import { better, doneIn, figureOf, keepBests, readBests, time, topOf, WAYS, type
 import { asksFor, clock, makeCards, type Finished } from './jobsCards';
 import { desk } from './jobsDesk';
 import { openedBy, SHARES, TOO_LATE, VALLEY_JOBS, valleyJob, type ValleyJob, type ValleyJobName } from './jobsList';
-import { doorAt, HAND_OVER, type DoorPlace } from './jobsPlace';
+import { byTheRoad, doorAt, HAND_OVER, type DoorPlace } from './jobsPlace';
 import { JobThings } from './jobsThings';
 import { ON_BRIDGE, type ValleyLand } from './valleyLand';
 import type { Marked } from './valleyMap';
@@ -116,6 +116,7 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
   const kite = new Kite();
   scene.add(things.group, kite.group);
   const places = new Map<ValleyJobName, { from: DoorPlace; to: DoorPlace }>(VALLEY_JOBS.map((job) => [job.name, { from: doorAt(land, lots, job.from), to: doorAt(land, lots, job.to) }]));
+  const firsts = new Map<ValleyJobName, DoorPlace>(VALLEY_JOBS.flatMap(({ name, first }) => (first ? [[name, byTheRoad(land, first.called, first.x, first.z)] as const] : [])));
   const bests = readBests();
 
   let phase: Phase = 'idle';
@@ -131,6 +132,8 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
   let way: Way | null = null;
   /** Whether the slide going on has touched something. */
   let touched = false;
+  /** The place where the job is done is shown (`first`), and not yet the door. */
+  let there: DoorPlace | null = null;
   /** There is no mark to be had any more, and it has been said. */
   let lost = false;
   /** Somebody who has never taken a load: he is shown where one waits, and has been told so. */
@@ -170,6 +173,14 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
   // (Flown once and pulled in: it has its paper, and is drawn with all else before anybody drives out.)
   fly(VALLEY_JOBS[0].kind, places.get(VALLEY_JOBS[0].name)!.from);
   kite.land();
+  /** The kite, the maps and the line all say where to go now: to where the job is done, if that is not on the way, and then to its door. */
+  const point = (first: DoorPlace | null) => {
+    there = first;
+    const at = first ?? places.get(job.name)!.to;
+    fly(job.kind, at);
+    mark({ x: at.x, z: at.z, title: at.called, way: true });
+    cards.say('to', first ? job.first!.goal : job.goal);
+  };
   const here = () => {
     Object.assign(was, { x: drive.x, z: drive.z, y: drive.y, up: 0, fell: 0 });
     Object.assign(water, { x: 0, z: 0, known: false });
@@ -207,15 +218,15 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
     water.spilt = water.calm = 0;
     things.hang(to.bare ? null : to);
     things.mark(to);
-    fly(job.kind, to);
-    mark({ x: to.x, z: to.z, title: to.called, way: true });
     evening(job.hour !== 'day');
     cards.line(job);
-    cards.say('to', job.goal);
+    point(firsts.get(name) ?? null);
     cards.held(0);
     phase = 'ready';
     line();
-    cards.news(job.load ? 'Roped on. The clock waits for your wheels.' : 'The clock waits for your wheels.');
+    // (Of a clock only where there is one.)
+    const waits = job.kind === 'sideways' ? (job.first ? `First to ${job.first.goal}, where the kite is.` : '') : 'The clock waits for your wheels.';
+    cards.news([job.load && 'Roped on.', waits].filter(Boolean).join(' '));
   };
   const giveUp = () => {
     if (wanted) {
@@ -249,7 +260,7 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
 
   /** The line while driving. */
   const line = () => {
-    const { to } = places.get(job.name)!;
+    const to = there ?? places.get(job.name)!.to;
     const metres = Math.hypot(drive.x - to.x, drive.z - to.z);
     cards.say('far', far(metres));
     const now = markNow();
@@ -301,7 +312,7 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
       paid = pay.sum;
       if (job.kind === 'sideways') rows.push(['Clean slides', `${delivery.slides} of ${job.most}, ${yen(pay.slides)}`], ['Brought there', yen(pay.load)]);
       else {
-        rows.push(['Time', `${time(seconds)}${job.kind === 'careful' ? (seconds <= job.bell! ? ', before the kettle' : ', after the kettle') : ''}`]);
+        rows.push(['Time', `${time(seconds)}${job.kind === 'careful' ? `, ${seconds <= job.bell! ? 'before' : 'after'} ${job.rings ?? 'the kettle'}` : ''}`]);
         const without = Math.round((job.pays * (job.kind === 'clock' ? SHARES[mark] : 1)) / 100) * 100 - pay.load;
         if (job.kind === 'careful' || delivery.whole < 0.995) rows.push(['The load', `${percent()} ${job.unit ?? 'whole'}${without > 0 ? `, minus ${yen(without)}` : ''}`]);
       }
@@ -312,7 +323,11 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
     if (inTime) now.figure = topOf(job.kind, figure, old?.figure);
     else if (old?.figure !== undefined) now.figure = old.figure;
     if (old?.ways) now.ways = { ...old.ways };
-    now.times = (old?.times ?? 0) + (paid > 0 ? 1 : 0);
+    // (Whoever was asked to go sideways and did not once has brought it, and is paid for that: but it opens no further work,
+    // or the salt maker's rake, whose two doors stand side by side, would open it all for driving down the street.)
+    const counts = paid > 0 && !(job.kind === 'sideways' && mark === 3);
+    now.times = (old?.times ?? 0) + (counts ? 1 : 0);
+    if (paid > 0 && !counts && opened().length < VALLEY_JOBS.length) rows.push(['Toward new work', 'counts from the first mark on']);
     if (way) {
       for (const [each, called] of WAYS) {
         const before = old?.ways?.[each];
@@ -387,8 +402,12 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
   });
 
   const told = (news: News) => {
-    if (news.kind === 'slide') cards.news(`Clean slide, ${yen(news.by)}`, true);
-    else if (news.kind === 'knock') touched = true;
+    if (news.kind === 'slide') {
+      cards.news(`Clean slide, ${yen(news.by)}`, true);
+      // (One on the road to the dunes is paid for as well, but the dunes are still where the work is.)
+      if (there && (delivery.slides >= delivery.most || land.cover('sand', drive.x, drive.z) > SANDY)) point(null);
+    }
+    if (news.kind === 'knock') touched = true;
     if (news.kind === 'knock' && job.load && news.by > 0.03) cards.news(job.kind === 'careful' && delivery.whole === 0 ? job.gone! : `A knock: ${percent()} ${job.unit ?? 'whole'}`);
   };
   /** A slide is over that had been held so long, and it was not paid for: why not. */
@@ -435,7 +454,7 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
     here();
     if (phase !== 'on') return;
     delivery.shaken(PUT_BACK);
-    if (job.load && !lost) cards.news(`Put back on the road: ${percent()} whole`);
+    if (job.load && !lost) cards.news(`Put back on the road: ${percent()} ${job.unit ?? 'whole'}`);
   };
 
   /** Idle: the nearest load that waits has its kite up and its ring on the ground, and its paper comes when the car stops there. */
@@ -460,7 +479,7 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
         mark(null);
       }
       // (Until the first one is taken the line says where it is, too, and pressing that opens the list.)
-      if (fresh || wanted) cards.line(near ?? false, true), cards.say('to', wanted ? `${wanted.load ? 'Fetch it' : 'It begins'} at ${wanted.from.called}` : 'A load waits');
+      if (fresh || wanted) cards.line(near ?? false, true), cards.say('to', wanted ? `${wanted.load ? 'Fetch it' : 'It begins'} at ${wanted.from.short ?? wanted.from.called}` : 'A load waits');
     }
     if ((fresh || wanted) && waits) cards.say('far', far(least));
     if (fresh && !wanted && waits && !toldFresh && drive.speed > DRIVES) (toldFresh = true), cards.news('A load waits under the kite. Stop in the ring.', false, 6);
@@ -501,6 +520,8 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
       looked = refused = null;
       things.hang(null);
       leave();
+      // (What was said last on this trip is not the first word of the next.)
+      cards.hush();
       here();
     },
     stepped(dt) {

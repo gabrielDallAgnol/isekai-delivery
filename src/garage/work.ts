@@ -19,10 +19,10 @@ export const inShort = (name: ValleyJobName): string => SHORT[name];
 
 /** What it is, from where to where; what it pays; and what can go wrong with it. */
 function linesOf(job: ValleyJob): string[] {
-  return [`${job.load || 'No load'}, from ${job.from.called} to ${job.to.called}`, ...paysOf(job), ...(job.kind === 'careful' || job.kind === 'trouble' ? [] : [RULES[job.kind]!])];
+  return [`${job.load || 'No load'}, from ${job.from.called} to ${job.to.called}`, ...paysOf(job), ...(job.kind === 'careful' || job.kind === 'trouble' ? [] : [job.rule ?? RULES[job.kind]!])];
 }
 const RULES: Partial<Record<ValleyJob['kind'], string>> = {
-  sideways: 'Knocks cost you',
+  sideways: 'Hold each slide for a moment and touch nothing. Knocks cost you',
   clock: 'The clock starts with your wheels. Too late pays a fifth, and knocks cost you',
 };
 function paysOf(job: ValleyJob): string[] {

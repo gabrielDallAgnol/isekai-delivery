@@ -385,9 +385,14 @@ export async function openValley(asks: ValleyWants) {
   if (asks.home) {
     // (It is beside the map, and a load that is on its way is lost by it: then it has to be pressed twice.)
     let sure = 0;
+    /** The second press is an answer only when the question can have been read: two quick taps are one press by a hurried thumb. */
+    let read = 0;
     const b = button(() => (performance.now() < sure && desk.inHand() ? 'Sure?' : 'Garage'), () => {
-      if (!desk.inHand() || performance.now() < sure) return (sure = 0), asks.home!();
-      sure = performance.now() + 3000;
+      const now = performance.now();
+      if (now < sure && now < read && desk.inHand()) return;
+      if (!desk.inHand() || now < sure) return (sure = 0), asks.home!();
+      sure = now + 3000;
+      read = now + 450;
       // (It stays where it is, and as wide as it was, under the thumb.)
       b.style.minWidth = `${b.offsetWidth}px`;
       jobs.say(`${desk.inHand() === 'the load' ? 'The load stays here' : 'The job is dropped'}. Press again to go home`);
@@ -482,8 +487,14 @@ export async function openValley(asks: ValleyWants) {
     const far = Math.hypot(drive.x - gate.x, drive.z - gate.z);
     if (far > LEFT_HOME) left = true;
     if (!left) return false;
-    if (far < LEFT_HOME && !told) (told = true), jobs.say('Stop under the red gate to go home');
-    return far < HOME_WITHIN && Math.abs(drive.speed) < 0.8;
+    if (far < LEFT_HOME && !told && !desk.inHand()) (told = true), jobs.say('Stop under the red gate to go home');
+    if (far > HOME_WITHIN || Math.abs(drive.speed) > 0.8) return false;
+    if (!desk.inHand()) return true;
+    // (Nobody loses a load by stopping, or by coming to grief, in the gate. It is said once, and the gate takes nobody home
+    // until he has been away from it again: giving the load up in it is not asking to go home.)
+    left = false;
+    jobs.say(`${desk.inHand() === 'the load' ? 'You still have a load' : 'You still have a job'}. The Garage button takes you home`);
+    return false;
   };
 
   // ---- Each frame.

@@ -92,16 +92,16 @@ const CSS = `
 #vj-cards .list { width:min(800px,100%); }
 #vj-cards .list header { display:flex; align-items:center; gap:12px; padding:2px 2px 2px 14px; border-bottom:2px solid var(--ink); } #vj-cards .list header span { flex:1; font-size:13px; }
 #vj-cards .x { width:46px; height:44px; position:relative; flex:none; } #vj-cards .x::before, #vj-cards .x::after { content:""; position:absolute; left:14px; top:20.5px; width:18px; height:3px; background:currentColor; transform:rotate(45deg); } #vj-cards .x::after { transform:rotate(-45deg); }
-#vj-cards .two { display:grid; grid-template-columns:minmax(0,1.28fr) minmax(0,1fr); min-height:0; flex:1; }
+#vj-cards .two { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.06fr); min-height:0; flex:1; }
 #vj-cards .rows { overflow-y:auto; min-height:0; touch-action:pan-y; overscroll-behavior:contain; border-right:2px solid var(--ink); }
-#vj-cards .row { display:grid; grid-template-columns:22px minmax(0,1fr) auto; gap:0 10px; align-items:center; width:100%; min-height:62px; padding:6px 10px 7px 12px; text-align:left; border-bottom:1.5px solid #33261f33; } #vj-cards .row:last-child { border-bottom:0; }
-#vj-cards .row b { display:block; font-size:14.5px; line-height:1.15; } #vj-cards .row em { font-style:normal; font-size:12px; line-height:1.22; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; opacity:.82; margin-top:1px; }
-#vj-cards .row em i { font-style:normal; font-weight:900; } #vj-cards .more { margin:0; padding:9px 14px 12px; font-size:12.5px; line-height:1.3; border-top:1.5px solid #33261f33; opacity:.85; }
+#vj-cards .row { display:grid; grid-template-columns:22px minmax(0,1fr) auto; gap:0 10px; align-items:center; width:100%; min-height:56px; padding:6px 10px 7px 12px; text-align:left; border-bottom:1.5px solid #33261f33; } #vj-cards .row:last-child { border-bottom:0; }
+#vj-cards .row b { display:block; font-size:14.5px; line-height:1.15; } #vj-cards .row em { font-style:normal; font-size:12px; line-height:1.22; opacity:.82; }
+#vj-cards .more { margin:0; padding:9px 14px 12px; font-size:12.5px; line-height:1.3; border-top:1.5px solid #33261f33; opacity:.85; }
 #vj-cards .row .r { text-align:right; font-size:12px; line-height:1.3; } #vj-cards .row .r b { font-size:14px; }
 #vj-cards .row.on { background:#fffaf0; box-shadow:inset 5px 0 0 var(--red); }
 #vj-cards .one { display:flex; flex-direction:column; min-height:0; }
 #vj-cards .words { flex:1 1 auto; min-height:0; overflow-y:auto; touch-action:pan-y; overscroll-behavior:contain; padding:10px 14px 4px; }
-#vj-cards .one .way { font-size:13px; line-height:1.25; margin:3px 0 7px; } #vj-cards .one .rule, #vj-cards .one .yours { font-size:12px; line-height:1.28; margin:7px 0 0; } #vj-cards .one .rule { opacity:.85; } #vj-cards .one .yours { font-weight:900; }
+#vj-cards .one .says { font-size:13px; line-height:1.28; margin:4px 0 5px; } #vj-cards .one .way { font-size:13px; line-height:1.25; margin:3px 0 7px; } #vj-cards .one .rule, #vj-cards .one .yours { font-size:12px; line-height:1.28; margin:7px 0 0; } #vj-cards .one .rule { opacity:.85; } #vj-cards .one .yours { font-weight:900; }
 #vj-cards .marks { display:grid; grid-template-columns:auto 1fr auto; gap:3px 10px; font-size:12.5px; line-height:1.2; align-items:center; } #vj-cards .marks b { display:block; font-size:13px; } #vj-cards .marks span.v { text-align:right; font-weight:900; }
 #vj-cards .do { flex:none; padding:8px 14px 12px; display:flex; gap:8px; flex-wrap:wrap; } #vj-cards .do .main { flex:1 1 auto; } #vj-cards .do .plain { flex:1 1 auto; }
 #vj-cards .one .do > * + *, #vj-cards .one .do > :not(:last-child) { padding-left:11px; padding-right:11px; }
@@ -114,8 +114,8 @@ const CSS = `
 /* (A low page: a phone on its side inside a browser with its bars. Five jobs and the whole of one are seen without scrolling.) */
 @media (max-height:400px) and (min-aspect-ratio:1/1) {
   #vj-cards { padding-top:max(5px,env(safe-area-inset-top)); padding-bottom:max(5px,env(safe-area-inset-bottom)); }
-  #vj-cards .row { min-height:52px; padding-top:4px; padding-bottom:4px; } #vj-cards .row em { -webkit-line-clamp:1; }
-  #vj-cards .one h2 { font-size:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } #vj-cards .one .way { margin:2px 0 5px; } #vj-cards .one .rule, #vj-cards .one .yours { margin-top:5px; }
+  #vj-cards .row { min-height:52px; padding-top:4px; padding-bottom:4px; }
+  #vj-cards .one h2 { font-size:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } #vj-cards .one .says { font-size:12.5px; line-height:1.24; margin:2px 0 3px; } #vj-cards .one .way { font-size:12.5px; margin:2px 0 5px; } #vj-cards .one .rule, #vj-cards .one .yours { margin-top:5px; }
   #vj-cards .one .words { padding-top:7px; } #vj-cards .one .do { padding:6px 12px 8px; } #vj-cards .one .do button { min-height:44px; }
   #vj-cards .end .words { padding-top:9px; } #vj-cards .end .word { font-size:24px; margin-top:4px; } #vj-cards .end .note { margin:3px 0 6px; } #vj-cards .end .do { padding:7px 14px 9px; }
 }
@@ -138,7 +138,7 @@ const CSS = `
 @media (max-width:620px) { #vj-line { gap:7px; } #vj-line .sigil { display:none; } }
 @media (max-aspect-ratio:1/1) {
   #vj-hang { left:12px; right:12px; top:max(calc(140px + env(safe-area-inset-top)), var(--bar, 0px)); }
-  #vj-cards .two { display:flex; flex-direction:column; } #vj-cards .rows { border-right:0; border-bottom:2px solid var(--ink); flex:0 1 auto; } #vj-cards .row em { -webkit-line-clamp:3; } #vj-cards .one { flex:none; max-height:62%; }
+  #vj-cards .two { display:flex; flex-direction:column; } #vj-cards .rows { border-right:0; border-bottom:2px solid var(--ink); flex:0 1 auto; } #vj-cards .one { flex:none; max-height:62%; }
 }
 `;
 
@@ -167,6 +167,8 @@ export interface Cards {
   again(): void;
   /** A few words for a moment, or for so many seconds. */
   news(text: string, good?: boolean, seconds?: number): void;
+  /** Nothing is said any more: neither the news nor a place's name. */
+  hush(): void;
   /** A place's name, quietly, for a while: under everything else that is said, and never in place of it. */
   place(title: string, under: string): void;
   /** Once a frame, for the news and the offer to go away again. */
@@ -242,7 +244,7 @@ export function makeCards(asks: CardsAsks): Cards {
     const got = VALLEY_JOBS.reduce((sum, j) => sum + 3 - (bests[j.name]?.mark ?? 3), 0);
     const rows = jobs.map((j) => {
       const best = bests[j.name];
-      return `<button class="row ${j === job ? 'on' : ''}" data-look="${j.name}">${sigil(j.kind)}<span><b>${j.title}</b><em><i>${j.part}.</i> ${j.says}</em></span><span class="r"><b>${yen(most(j))}</b>${on === j.name ? (taken ? 'taken' : 'on the way') : best ? `${pips(3 - best.mark)}<br>${yen(best.paid)}` : 'not done yet'}</span></button>`;
+      return `<button class="row ${j === job ? 'on' : ''}" data-look="${j.name}">${sigil(j.kind)}<span><b>${j.title}</b><em>${j.part}</em></span><span class="r"><b>${yen(most(j))}</b>${on === j.name ? (taken ? 'taken' : 'on the way') : best ? `${pips(3 - best.mark)}<br>${yen(best.paid)}` : 'not done yet'}</span></button>`;
     }).join('');
     const more = nextOpens(jobs, doneIn(bests));
     const marks = ([0, 1, 2] as const).map((k) => `${pips(3 - k)}<span><b>${job.words[k]}</b>${asksFor(job, k)}</span><span class="v">${paysFor(job, k)}</span>`).join('');
@@ -250,7 +252,7 @@ export function makeCards(asks: CardsAsks): Cards {
     const ways = WAYS.filter(([way]) => best?.ways?.[way] !== undefined).map(([way, called]) => `${called.toLowerCase()} ${time(best!.ways![way]!)}`);
     const yours = best?.figure === undefined ? '' : `<p class="yours">Your best: ${ways.length ? ways.join(', ') : figureOf(job, best.figure)}</p>`;
     const buttons = on === job.name ? `<button class="main" data-do="shut">Drive on</button><button class="plain" data-do="take">${taken ? 'Take me there' : 'Begin again'}</button><button class="plain" data-do="up">Give up</button>` : `<button class="main" data-do="take">${on ? 'Take this instead' : 'Take it'}</button>`;
-    sheet.innerHTML = `<div class="paper list"><header><h2>Deliveries</h2><span>${got} of ${jobs.length * 3} marks</span><button class="x" data-do="shut" aria-label="Close"></button></header><div class="two"><div class="rows">${rows}${more ? `<p class="more">${more}</p>` : ''}</div><div class="one"><div class="words"><h2>${job.title}</h2><p class="way">${job.load ? `<b>${job.load}</b>, from` : 'From'} ${job.from.called} to <b>${job.to.called}</b>.</p><div class="marks">${marks}</div>${on === job.name ? '' : `<p class="rule">${job.rule ?? RULE[job.kind]}</p>`}${yours}</div><div class="do">${buttons}</div></div></div></div>`;
+    sheet.innerHTML = `<div class="paper list"><header><h2>Deliveries</h2><span>${got} of ${jobs.length * 3} marks</span><button class="x" data-do="shut" aria-label="Close"></button></header><div class="two"><div class="rows">${rows}${more ? `<p class="more">${more}</p>` : ''}</div><div class="one"><div class="words"><h2>${job.title}</h2><p class="says">${job.says}</p><p class="way">${job.load ? `<b>${job.load}</b>, from` : 'From'} ${job.from.called} to <b>${job.to.called}</b>.</p><div class="marks">${marks}</div>${on === job.name ? '' : `<p class="rule">${job.rule ?? RULE[job.kind]}</p>`}${yours}</div><div class="do">${buttons}</div></div></div></div>`;
   };
   /** Putting the car there builds everything round it, which takes a moment: the button says so before the page is busy. */
   const take = (name: ValleyJobName, button: HTMLElement) => {
@@ -371,6 +373,12 @@ export function makeCards(asks: CardsAsks): Cards {
       news.classList.toggle('good', good);
       news.classList.add('on');
       since = seconds;
+    },
+    hush() {
+      since = named = 0;
+      waits = false;
+      news.classList.remove('on');
+      place.classList.remove('on');
     },
     place(title, under) {
       place.innerHTML = '<b></b><span></span>';

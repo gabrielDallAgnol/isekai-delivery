@@ -14,7 +14,7 @@ export interface Best {
   /** The best figure it was done in, whatever it paid (`figureOf`); and for the ice, the best time by each way. An older record has neither. */
   figure?: number;
   ways?: Partial<Record<Way, number>>;
-  /** How many times it has been done. An older record does not say: as often as the garage has counted, or once. */
+  /** How many times it has been done, as far as that opens further work. An older record does not say: as often as the garage has counted, or once. */
   times?: number;
 }
 export type Bests = Partial<Record<ValleyJobName, Best>>;
@@ -37,8 +37,9 @@ export function readBests(): Bests {
       if (!Number.isInteger(mark) || !fair(mark) || mark > 3 || !fair(paid)) continue;
       const best: Best = (out[name] = { mark, paid });
       if (fair(figure)) best.figure = figure;
-      const told = times ?? counted[name];
-      best.times = Number.isInteger(told) && fair(told) ? Math.max(1, told) : 1;
+      const whole = (v: unknown): v is number => Number.isInteger(v) && fair(v);
+      // (Its own count may be nought: a load that was brought and nothing done for it. The garage's counts every one.)
+      best.times = whole(times) ? times : whole(counted[name]) ? Math.max(1, counted[name]) : 1;
       for (const [way] of WAYS) if (fair(ways?.[way])) (best.ways ??= {})[way] = ways[way];
     }
   } catch {

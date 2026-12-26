@@ -171,6 +171,7 @@ const CSS = `
 #v-map .aim button { min-height:44px; padding:0 13px; border-radius:8px; box-shadow:inset 0 0 0 1.5px #fff1d688; background:none; color:#fff1d6; font-weight:700; white-space:nowrap; }
 #v-map .tally { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 8px; padding:0 4px; font-size:13px; align-items:baseline; } #v-map .tally b { font-weight:600; } #v-map .tally span { text-align:right; font-variant-numeric:tabular-nums; opacity:.8; }
 #v-map .tally + p { margin:7px 4px 2px; font-size:12px; line-height:1.35; opacity:.8; }
+#v-map .unseen { margin:7px 4px 2px; font-size:12px; line-height:1.35; opacity:.8; } #v-map .unseen:empty { display:none; }
 #v-map .ask .leave { background:none; box-shadow:inset 0 0 0 1.5px #fff1d688; color:#fff1d6; }
 @media (max-aspect-ratio:1/1) {
   #v-map { grid-template:minmax(0,1fr) 41% / 100%; }
@@ -278,7 +279,7 @@ export function makeValleyMap({ land, drive, go, painted = atOnce(paintingMap(la
   big.id = 'v-map';
   big.setAttribute('role', 'dialog');
   big.setAttribute('aria-label', 'Map of the valley');
-  big.innerHTML = '<div class="field"><canvas></canvas><div class="near"><button class="sign" data-do="in" aria-label="Nearer">+</button><button class="sign" data-do="out" aria-label="Further">−</button><button data-do="me">My car</button><button data-do="all">All</button></div><div class="wait"></div><div class="aim" hidden><span></span><button data-do="off">Take off</button><button data-do="now">Be there now</button></div><div class="ask" hidden><span></span><div><button class="leave" data-do="leave">Leave it</button><button data-do="keep"></button></div></div></div><div class="side"><header><span></span><button data-do="shut">Close</button></header><div class="list"></div></div>';
+  big.innerHTML = '<div class="field"><canvas></canvas><div class="near"><button class="sign" data-do="in" aria-label="Nearer">+</button><button class="sign" data-do="out" aria-label="Further">−</button><button data-do="me">My car</button><button data-do="all">All</button></div><div class="wait"></div><div class="aim" hidden><span></span><button data-do="off">Remove mark</button><button data-do="now">Be there now</button></div><div class="ask" hidden><span></span><div><button class="leave" data-do="leave">Leave it</button><button data-do="keep"></button></div></div></div><div class="side"><header><span></span><button data-do="shut">Close</button></header><div class="list"></div></div>';
   const field = big.querySelector<HTMLElement>('.field')!;
   const canvas = big.querySelector('canvas')!;
   const near = big.querySelector<HTMLElement>('.near')!;
@@ -291,10 +292,14 @@ export function makeValleyMap({ land, drive, go, painted = atOnce(paintingMap(la
   if (found) list.append(Object.assign(document.createElement('h3'), { textContent: 'Found' }), tally, Object.assign(document.createElement('p'), { textContent: 'Lookouts, short cuts, and places nobody mentions. They are found by driving there.' }));
   list.append(Object.assign(document.createElement('h3'), { textContent: 'Be there at once' }));
   const g = canvas.getContext('2d')!;
+  /** The lookouts' buttons: one that has not been found is not named here either. */
+  const lookouts: Array<[string, HTMLElement]> = [];
+  const unseen = Object.assign(document.createElement('p'), { className: 'unseen' });
   for (const { title, places } of PLACES) {
     const those = document.createElement('div');
     for (const at of places) {
       const b = document.createElement('button');
+      if (found && at.faces) lookouts.push([at.title, b]);
       b.textContent = at.title;
       b.onclick = () => {
         // (A lookout is stood on, and not the road beside it.)
@@ -304,6 +309,7 @@ export function makeValleyMap({ land, drive, go, painted = atOnce(paintingMap(la
       those.appendChild(b);
     }
     list.append(Object.assign(document.createElement('h3'), { textContent: title }), those);
+    if (found && title === 'Lookouts') list.append(unseen);
   }
   document.body.appendChild(big);
 
@@ -381,6 +387,9 @@ export function makeValleyMap({ land, drive, go, painted = atOnce(paintingMap(la
     if (!on) return fingers.clear();
     says.textContent = whereIs();
     if (found) tally.innerHTML = DISTRICTS.map((d) => [d.title, ...found.of(d.name)] as const).map(([title, have, all]) => `<b>${title}</b><span>${have === all ? 'all found' : `${all - have} left`}</span>`).join('');
+    for (const [title, b] of lookouts) b.hidden = !found!.has(title);
+    const left = lookouts.filter(([, b]) => b.hidden).length;
+    unseen.textContent = left ? `${left === lookouts.length ? left : `${left} more`} to be found. Each is here from then on.` : '';
     sights ??= drawnSights(120);
     wait.textContent = '';
     measure();

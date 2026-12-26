@@ -58,7 +58,7 @@ export function doorAt(land: ValleyLand, lots: Lot[], { called, x, z, alone }: D
   };
 }
 /** In the open: the ring on the near side of the road, and the kite over the place itself. */
-function byTheRoad(land: ValleyLand, called: string, x: number, z: number): DoorPlace {
+export function byTheRoad(land: ValleyLand, called: string, x: number, z: number): DoorPlace {
   const at = land.roadAt(x, z, 80);
   if (!at) return { called, x, z, door: { x, y: land.height(x, z), z }, out: { x: 0, z: 1 }, roof: 3, bare: true };
   const { road, i, t } = at;

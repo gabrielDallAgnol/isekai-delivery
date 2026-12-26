@@ -1,6 +1,6 @@
 import { paintTiles } from '../look/ground';
 import { cutUp, type CutSent, type Slot } from '../garage/art';
-import { BEAT, type HelperAsks, type HelperSays, type Made, type MadeName } from './helper';
+import { BEAT, type HelperAsks, type HelperSays, type LandIsLost, type Made, type MadeName } from './helper';
 import { atlasDrawn } from './housesAtlas';
 import { houseBlocks, type HouseBlock } from './housesBlocks';
 import { lotsOf, type Lot } from './housesPlan';
@@ -52,6 +52,9 @@ async function cutSent(slot: Exclude<Slot, 'room'>, base: string): Promise<CutSe
   return { says, pieces: pieces.map(([name, piece]) => [name, (piece as unknown as OffscreenCanvas).transferToImageBitmap()]) };
 }
 
+/** The land will not come any more: whatever waits for it is left to the page. */
+let landIsLost = (): void => {};
+
 function makers({ who, base, light, land: port }: HelperAsks): { [K in ValleyName]: () => Promise<Made[K]> } {
   /** The land: the one helper reads it, and tells the other. */
   const reading =
@@ -64,6 +67,7 @@ function makers({ who, base, light, land: port }: HelperAsks): { [K in ValleyNam
           }
         )
       : new Promise<ValleyLand>((done, not) => {
+          landIsLost = () => not(new Error('whoever reads the land is gone'));
           port.onmessage = ({ data }: MessageEvent<LandSent | null>) => (data ? done(atOnce(ValleyLand.sent(data))) : not(new Error('there is no land')));
         });
   reading.catch(() => {});
@@ -104,7 +108,8 @@ function makers({ who, base, light, land: port }: HelperAsks): { [K in ValleyNam
 /** What this helper still needs after it has sent it: sent as a copy. */
 const KEPT: MadeName[] = ['land', 'woods'];
 
-self.onmessage = async ({ data }: MessageEvent<HelperAsks>) => {
+self.onmessage = async ({ data }: MessageEvent<HelperAsks | LandIsLost>) => {
+  if ('lost' in data) return landIsLost();
   say({ here: true });
   // (Ended with the worker, when the page has it all.)
   setInterval(() => say({ here: true }), BEAT);
