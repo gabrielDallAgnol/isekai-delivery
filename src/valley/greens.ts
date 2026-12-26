@@ -130,7 +130,7 @@ export class Crown {
     this.sprig = new Sprig(at);
   }
   cloud(x: number, y: number, z: number, wide: number, high: number, seed: number, light = 1, round = 5): this {
-    this.b.add(lend('heart of leaves', heart).scale(wide * 0.68, high * 0.74, wide * 0.68).translate(x, y, z), this.b.flat(this.leafy === NEEDLES ? 0x2f4427 : 0x3b4c26, 0, 0), this.at);
+    this.b.add(lend('heart of leaves', heart).scale(wide * 0.52, high * 0.62, wide * 0.52).translate(x, y, z), this.b.flat(this.leafy === NEEDLES ? 0x2f4427 : 0x3b4c26, 0, 0), this.at);
     this.sprig.pad(this.leafy, x, y, z, wide, high, this.middle, seed, light, round);
     return this;
   }

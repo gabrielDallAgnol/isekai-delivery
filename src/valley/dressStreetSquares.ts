@@ -38,7 +38,7 @@ export function tubPine(b: TownBuilder, at: THREE.Matrix4): void {
   b.add(lid(0.5, 8, 0.52), DARK(b), at, 0, false);
   b.add(bar([0, 0.5, 0], [0.22, 1.7, 0.05], 0.17, 5, 0.12), TIMBER(b), at, LINE);
   b.add(bar([0.22, 1.68, 0.05], [-0.05, 3.0, 0], 0.12, 5, 0.06), TIMBER(b), at, LINE);
-  new Crown(b, at, NEEDLES).cloud(0.72, 1.75, 0.15, 0.86, 0.5, 1, 1.08).cloud(-0.36, 2.42, -0.1, 0.86, 0.52, 4, 1.12).cloud(0.05, 3.12, 0, 0.78, 0.6, 6, 1.2).done();
+  new Crown(b, at, NEEDLES).cloud(0.72, 1.75, 0.15, 0.86, 0.5, 1, 1.08, 6).cloud(-0.36, 2.42, -0.1, 0.86, 0.52, 4, 1.12, 6).cloud(0.05, 3.12, 0, 0.78, 0.6, 6, 1.2, 6).done();
 }
 
 /** A round bed of stones, raised a hand, with gravel in it: what a great tree or a tower stands in (about 130). */

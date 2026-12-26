@@ -50,7 +50,8 @@ export const SWAP_CARD = (one: boolean) =>
     ? `float takes = ${smooth('(how.y * uWoodsNear)', 'at.xyz')};
       vThere = smoothstep(0.0, 0.35, takes);
       vFar = 1.0 - smoothstep(uWoodsFar - 75.0, uWoodsFar - 5.0, cardEye);
-      vTrunk = ${LINE('takes')} - 0.18;`
+      // (One of the old cedars has a trunk of its own, thicker than the one painted here: landmarksMountain.ts.)
+      vTrunk = how.x < 0.5 && at.w > 1.9 ? 2.0 : ${LINE('takes')} - 0.18;`
     : 'vThere = 1.0; vFar = how.y > 0.5 ? smoothstep(uWoodsFar - 120.0, uWoodsFar - 50.0, cardEye) : 1.0; vTrunk = -1.0;';
 /**
  * How deep it lies: from behind the crown to a little before the trunk, metres, and back to where it stands further off. Where

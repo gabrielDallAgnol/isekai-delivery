@@ -458,7 +458,7 @@ export class Kit {
     if (leaves) {
       // (What is left of it is the dark heart, which throws its shadow.)
       this.greens.push(cloud(leaves, new THREE.Matrix4().makeRotationY(this.turn).scale(SCALE.setScalar(this.size)).setPosition(this.ox, this.oy, this.oz), this.size, x, y, z, r, h, seed));
-      [c, low, r, h, n] = [low, HEART, r * 0.68, h * 0.74, 6];
+      [c, low, r, h, n] = [low, HEART, r * 0.56, h * 0.66, 6];
     }
     const was = this.inked;
     this.inked = 0;
