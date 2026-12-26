@@ -1,5 +1,6 @@
 // What is seen to CHANGE while one drives fast: shadows that begin, trees that become others, things that appear. Under a minute:
 //   PLAY_PORT=5823 npm run play -- "?valley&quality=low" size=480x222 run=scripts/runs/valley_steady.js
+// &every=5 goes in steps five times as long: more road in the same time, and only what changes at once is seen by it.
 // &which=2,4 for some of the places; &long=200 for more of the road, metres; &from=300 to begin elsewhere on it; &hour=evening; &shots keeps, for each
 // place, the frame in which most changed: as it was, as it became, and where (scratch/shots/steady_ring.jpg).
 //
@@ -15,9 +16,9 @@ const PLACES = [
 ];
 const which = (asked.get('which') ?? '1,2,3,4,5').split(',').map(Number);
 const LONG = Number(asked.get('long') ?? 60);
-const STEP = (200 / 3.6 / 60) * 2;
+const STEP = (200 / 3.6 / 60) * 2 * Number(asked.get('every') ?? 1);
 /** Seconds for all of it. */
-const MOST = Number(asked.get('most') ?? 55);
+const MOST = Number(asked.get('most') ?? 35);
 /** More than this much of the picture in one step is a change that is seen, in hundredths. */
 const SEEN = 0.3;
 const { renderer, scene, chase, daylight, eye, parts, drive, car } = g;
@@ -88,12 +89,14 @@ for (const k of which) {
     chase.snap(x, z, h);
     chase.update(0);
     chase.camera.updateMatrixWorld();
-    // Only the camera has gone on; everything else is as it was for the last frame.
-    picture(was, false);
     const { camera } = chase;
     camera.getWorldDirection(way);
     const long = Math.hypot(way.x, way.z) || 1;
     Object.assign(eye, { x: camera.position.x, y: camera.position.y, z: camera.position.z, dx: way.x / long, dz: way.z / long, speed: STEP * 30 });
+    // (The ground is laid for each frame anew, just as wide as the picture: it goes with the camera.)
+    for (const part of parts) if (part.name === 'terrain') part.update(eye, 0, Infinity);
+    // Only the camera has gone on; everything else is as it was for the last frame.
+    picture(was, false);
     g.shadesAt();
     picture(shaded, true);
     for (const part of parts) part.update(eye, 0, Infinity);

@@ -28,7 +28,7 @@ const TURNS = 0.99995;
 /** From how far off the shadows grow faint and where they end: shares of its reach. (Both hold wherever the eye has strayed to.) */
 const FADES = [0.6, 0.86];
 /** The rim of the fine shadows' ground, over which they pass into the wide ones: shares of its half width. */
-const RIM = [0.78, 0.97];
+const RIM = [0.68, 0.97];
 /** The sun's eye stands so far back, metres: hills are in front of it, too. */
 const BACK = 450;
 

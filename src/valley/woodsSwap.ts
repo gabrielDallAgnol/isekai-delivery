@@ -19,7 +19,7 @@ import { woodsUniforms } from './woodsLook';
  */
 
 /** The crossing begins at this share of the way to where the shape ends, and is over so many metres before that. */
-const FROM = 0.55;
+const FROM = 0.6;
 const DONE = 6.5;
 /** From where on, of a tree that is a shape up to `ends`, it is drawn as one that is crossing: the lists are made anew only every five metres. */
 export const crossesFrom = (ends: number): number => ends * FROM - 6;
