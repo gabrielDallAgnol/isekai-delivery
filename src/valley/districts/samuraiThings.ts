@@ -226,8 +226,8 @@ export function pineOver(b: TownBuilder, at: THREE.Matrix4, seed = 0): void {
   new Crown(b, at, NEEDLES, [0, 1])
     .cloud(s * 1.6, 3.5, 3.5, 1.25, 0.5, seed, 0.96)
     .cloud(s * 0.35, 3.9, 2.1, 1.15, 0.48, seed + 2)
-    .cloud(-s * 1.0, 4.5, -0.1, 1.4, 0.55, seed + 3)
-    .cloud(s * 0.3, 5.3, -0.3, 1.3, 0.62, seed + 5, 1.06)
+    .cloud(-s * 1.0, 4.25, -0.1, 1.4, 0.55, seed + 3)
+    .cloud(s * 0.3, 4.95, -0.3, 1.35, 0.66, seed + 5, 1.06)
     .done();
 }
 /** A persimmon tree, whose boughs hang over with what nobody has picked: green until the autumn, and then the brightest thing in the street (560). */
@@ -240,7 +240,7 @@ export function persimmonOver(b: TownBuilder, at: THREE.Matrix4, seed = 0): void
   new Crown(b, at, LEAVES, [0, 1])
     .cloud(s * 1.35, 4.15, 2.6, 1.15, 0.62, seed + 1)
     .cloud(-s * 1.2, 4.5, 1.95, 1.05, 0.62, seed + 4)
-    .cloud(-s * 0.1, 5.3, -0.4, 1.35, 0.85, seed + 6, 1.06)
+    .cloud(-s * 0.1, 4.85, -0.3, 1.6, 0.95, seed + 6, 1.06)
     .done();
   const fruit = b.leaves(0x8fa444, 0xf07a16);
   for (const [x, y, z] of [[1.75, 3.45, 3.3], [1.35, 3.62, 2.75], [0.75, 3.75, 2.3], [1.65, 3.8, 1.7], [-1.5, 3.62, 2.75], [-1.1, 3.8, 2.2], [-1.7, 4.0, 1.5], [0.1, 4.2, 1.1]]) b.add(lend('fruit', () => new THREE.OctahedronGeometry(0.17).scale(1, 0.82, 1)).translate(s * x, y, z), fruit, at, LINE);

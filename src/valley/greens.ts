@@ -51,6 +51,8 @@ export interface Leafy {
   long: number;
 }
 export const NEEDLES: Leafy = { kind: PINE, names: ['pine'], long: 1.48 };
+/** Twigs of cedar clipped round. */
+export const CLIPPED: Leafy = { kind: PINE, names: ['broadA', 'broadB'], long: 1 };
 export const LEAVES: Leafy = { kind: BROAD, names: ['broadA', 'broadB'], long: 1.1 };
 export const RED_LEAVES: Leafy = { kind: MAPLE, names: ['maple'], long: 1.3 };
 export const CANE: Leafy = { kind: BAMBOO, names: ['bamboo'], long: 1.05 };
