@@ -5,7 +5,7 @@ import { bayStakes, boatSlip, ropeRocks, saltYard, sandCloth, sandPine, sandRibs
 import { longFall, mileMound, stageTemple } from './landmarksHills';
 import { C, chance, Kit, type Paint, type Point, type RoofPaints } from './landmarksKit';
 import { foamRound } from './waterFoam';
-import { cliffFire, logSlide, ropeCedars, snowCutting } from './landmarksMountain';
+import { cliffFire, logSlide, mountainGate, ropeCedars, snowCutting } from './landmarksMountain';
 import { offRoad, type Site } from './landmarksSites';
 import { festivalStage, goldPond, pagodaCourt } from './landmarksTemples';
 import { cairns, iceJetty, springField } from './landmarksSprings';
@@ -512,6 +512,7 @@ export const SIGHT_KINDS: Record<string, SightKind> = {
   shrine_gate_north: { make: (k, far) => (far ? k.shrineGate(5.6, 11.5, 0.46, 0) : gateOverRoad(k, 5.6, 11.5, 0.46, true)), sees: 380, far: true },
   rope_cedars: { make: (k) => ropeCedars(k), sees: 420 },
   snow_cutting: { make: snowCutting, sees: 420 },
+  mountain_gate: { make: mountainGate, sees: 420, far: true },
   log_slide: { make: (k) => logSlide(k), sees: 420 },
   cliff_fire: { make: cliffFire, sees: 520, far: true },
   spear_stand: { make: (k) => spearStand(k), sees: 420 },

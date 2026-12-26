@@ -1,5 +1,5 @@
 import { C, chance, Kit, paint, type Paint, type Point } from './landmarksKit';
-import { BARK } from './landmarksWalls';
+import { BARK, patch, whiteWall } from './landmarksWalls';
 import { CEDARS, CUTTING, type Site } from './landmarksSites';
 import type { ValleyLand, ValleyRoad } from './valleyLand';
 
@@ -7,7 +7,7 @@ import type { ValleyLand, ValleyRoad } from './valleyLand';
  * What the long roads of the north are remembered by, one thing to a stretch, each seen from far down the road it stands on:
  * the two old cedars with a rope between them, where the wood ends and the moor begins; the deep cutting through the snow on
  * the north side of the white mountain; the woodcutters' slide, down which the trunks go over the road; and the fire on
- * its tower at the end of the long straight under the cliffs.
+ * its tower at the end of the long straight under the cliffs. And one in the south: the gate at the foot of the shrine touge.
  */
 
 /** A road's own line from so far along it to so far, a place every few metres. */
@@ -176,6 +176,8 @@ export function* snowCutting(k: Kit, _far: boolean, _site: Site, land: ValleyLan
 
 // ---- The woodcutters' slide.
 
+/** Fire is a lamp in the evening, and orange by day. */
+const FLAME = paint(0xf28a3a, 0);
 const LOG = paint(0x9a7550);
 const LOG_END = paint(0xd9bd8c);
 
@@ -239,6 +241,50 @@ export function logSlide(k: Kit): void {
   k.stopBox(yard, 0, 2.5, 3.6);
 }
 
+// ---- The gate at the foot of the shrine touge.
+
+/**
+ * The outer gate of the temple on its stilts, two storeys of old timber over the road with a roof of bark: the way down
+ * through the cedars ends in it, and whoever comes by on the valley ring sees that something begins here.
+ */
+export function mountainGate(k: Kit, far: boolean): void {
+  const [open, deep, first, second] = [6.7, 2.7, 6, 3];
+  // Six posts on stone feet, three to a side, and what binds them.
+  for (const s of [1, -1]) {
+    if (far) k.box(C.timberDark, 1.6, first, deep * 2, s * (open + 0.6), 0, 0);
+    else {
+      for (const z of [-deep, 0, deep]) {
+        k.taper(C.stone, 1.5, 1.5, 1.15, 1.15, 0.9, s * (open + 0.6), -0.45, z);
+        k.rod(C.timber, 0.42, 0.38, first - 0.4, s * (open + 0.6), 0.4, z, 9, false);
+      }
+      for (const y of [1.6, first - 1.1]) k.box(C.timberDark, 0.34, 0.42, deep * 2 + 1.2, s * (open + 0.6), y, 0, 0, true);
+      k.box(C.timberDark, 0.16, 2.9, deep * 2, s * (open + 0.6), 1.9, 0);
+      // The gate's own wall goes on into the wood for a few steps on either side.
+      whiteWall(k, s * (open + 1.1), 0, s * (open + 7), 0, 2.4);
+      // A lantern as large as a man hangs before each side, toward both ways one can come.
+      for (const z of [-1, 1]) k.paperLantern(s * (open - 0.5), first - 2.5, z * (deep + 0.75), 0.62, 1.7, 10);
+    }
+    k.stopBox(s * (open + 0.6), 0, 0.75, deep + 0.6, 0, true);
+  }
+  for (const z of [-deep, deep]) {
+    k.box(C.timber, open * 2 + 4.4, 0.62, 0.46, 0, first - 0.75, z, 0, true);
+    if (!far) k.box(C.timberPale, open * 2 + 3.2, 0.3, 0.36, 0, first - 1.5, z, 0, true);
+  }
+  // The gallery that goes round the room over the road, and the room.
+  k.box(C.timberPale, open * 2 + 4.6, 0.3, deep * 2 + 2.6, 0, first, 0, 0, true);
+  const [w, d] = [open + 0.7, deep - 0.3];
+  k.box(C.ivory, w * 2, second, d * 2, 0, first + 0.3, 0);
+  if (!far)
+    for (const s of [0, Math.PI])
+      k.within(0, 0, 0, s, () => {
+        for (const x of [-1, -0.6, -0.2, 0.2, 0.6, 1]) patch(k, C.timber, x * (w - 0.18), first + 0.3, d + 0.05, 0.36, second);
+        for (const x of [-0.8, -0.4, 0, 0.4, 0.8]) patch(k, x ? C.lamp : C.timberDark, x * (w - 0.18), first + 0.95, d + 0.04, w * 0.27, 1.5);
+        for (const y of [0.55, 1.05]) k.rail(C.red, [-w - 1, first + 0.2 + y, deep + 1.15], [w + 1, first + 0.2 + y, deep + 1.15], 0.13, 0.13);
+        for (let i = 0; i <= 8; i++) k.box(C.red, 0.15, 1.15, 0.15, (i / 4 - 1) * (w + 1), first + 0.3, deep + 1.15);
+      });
+  k.hipGable({ w: w + 2.7, d: d + 2.6, y: first + 0.3 + second, rise: 4.4, wallW: w, wallD: d, curl: 0.9, cols: far ? 2 : 8, thick: 0.42 }, BARK, C.timber);
+}
+
 // ---- The fire over the cliffs.
 
 /**
@@ -283,7 +329,7 @@ export function cliffFire(k: Kit, far: boolean): void {
   // The basket: iron ribs that open upward, and the fire in it.
   k.rod(C.iron, 0.24, 0.3, 1.1, 0, FLOOR + 0.3, 0, far ? 4 : 7);
   k.rod(C.iron, 0.4, 1.15, 0.8, 0, FLOOR + 1.4, 0, far ? 5 : 9, false);
-  k.rod(C.lamp, 0.95, 0.12, 2.1, 0, FLOOR + 1.9, 0, far ? 4 : 7, false, 0.15, -0.1);
+  k.rod(FLAME, 1.05, 0.1, 2.7, 0, FLOOR + 1.9, 0, far ? 4 : 7, false, 0.25, -0.15);
   if (!far) {
     for (let i = 0; i < 9; i++) {
       const a = (i / 9) * Math.PI * 2;

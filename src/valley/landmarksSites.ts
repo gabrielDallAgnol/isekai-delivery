@@ -144,6 +144,8 @@ const OVER: Array<[string, string, number, number, number, number]> = [
   ['hide_canal', 'Along the canal', 454, -960, 4.4, 9],
   // Two old cedars where the wood ends and the moor begins, and the slide on which the woodcutters' trunks go over the road.
   ['rope_cedars', 'The white mountain road', -1260, -1829, 14, 8],
+  // The outer gate of the temple on its stilts, at the lower end of the shrine touge.
+  ['mountain_gate', 'The shrine touge', -1191, 970, 14, 4],
   ['log_slide', 'The cliff road', 518, -2255, 11, 5],
 ];
 
