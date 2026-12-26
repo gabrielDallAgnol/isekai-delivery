@@ -56,6 +56,14 @@ function sliderFor(route) {
   }
   const swing = route.name === 'umbrellas' ? line.findIndex((p) => p.z < -532) : -1;
   if (swing > 0) corners.push({ i: swing, turn: -1, way: way(swing), swing: true });
+  // (`swings`: on any straight with room for it he does as on the avenue, well away from the corners.)
+  if (route.swings)
+    for (let i = 14; i < line.length - 34; i++) {
+      if (corners.some((c) => Math.abs(c.i - i) < 34)) continue;
+      const stretch = line.slice(i - 8, i + 28);
+      if (Math.abs(wrap(way(i + 26) - way(i - 8))) > 0.22 || stretch.some((p, k) => p.half < (route.wide ?? 4.2) || Math.abs(wrap(way(i - 8 + k) - way(i))) > 0.3)) continue;
+      corners.push({ i, turn: -1, way: way(i), swing: true });
+    }
   corners.sort((a, b) => a.i - b.i);
   let now = null;
   return () => {
@@ -64,7 +72,9 @@ function sliderFor(route) {
     const next = corners[0];
     if (next?.swing && next.i - follow.at < 20) {
       const ahead = line[follow.at + 8];
-      asked = route.name === 'rake' ? follow.to(ahead.x, ahead.z, 17) : follow.to(ahead.x - 5.5, ahead.z, 21);
+      // (From the left side of the street, since he swings her to the right.)
+      const [left, h] = [Math.min(3.4, ahead.half - 1.7), way(next.i)];
+      asked = route.name === 'rake' ? follow.to(ahead.x, ahead.z, 17) : route.swings ? follow.to(ahead.x - Math.cos(h) * left, ahead.z + Math.sin(h) * left, route.pace ?? 14) : follow.to(ahead.x - 5.5, ahead.z, 21);
     }
     if (!now && next && drive.speed > 9 && (next.i - follow.at) * 2 < (next.swing ? 2 : drive.speed * 0.85 - 3)) now = { ...corners.shift(), t: 0, done: false };
     if (!now) return asked;
@@ -102,6 +112,48 @@ function wreckerFor(route, sees) {
         if (post.soft && !left.has(post) && along > 6 && along < 26 && Math.abs(dx * fz - dz * fx) < along * sees && (!aim || along < aim.along)) (aim = post), (aim.along = along), (tried = 0);
       }
     return aim ? follow.to(aim.x, aim.z, 14) : asked;
+  };
+}
+/**
+ * One who has a whole part of the valley to be let loose in, and no street of his own: he follows a way that goes round
+ * what stands there (valley_board.js), takes whatever can break within reach on the way, and turns round between the
+ * houses where it leads back.
+ */
+function roamerFor(route, sees) {
+  const follow = followerFor(route, 8, 17);
+  const { counts, bell } = valleyJob(route.name);
+  const there = (x, z) => x > counts.x[0] && x < counts.x[1] && z > counts.z[0] && z < counts.z[1];
+  const left = new Set();
+  let [aim, tried, turning] = [null, 0, null];
+  return () => {
+    const asked = follow.go();
+    const [fx, fz] = [-Math.sin(drive.heading), -Math.cos(drive.heading)];
+    const { line } = route;
+    // (Where the way leads a few metres on, beside where the nose points.)
+    const on = line[Math.min(line.length - 1, follow.at + 5)];
+    const off = wrap(Math.atan2(-(on.x - drive.x), -(on.z - drive.z)) - drive.heading);
+    if (!turning && Math.abs(off) > 1.9 && Math.abs(drive.speed) < 9) turning = { back: true, t: 0, gone: 0 };
+    if (turning) {
+      if (Math.abs(off) < 0.6 || turning.all > 9) turning = null;
+      else {
+        turning.t += DT;
+        turning.all = (turning.all ?? 0) + DT;
+        turning.gone += Math.abs(drive.speed) * DT;
+        if (turning.gone > 2.6 || (turning.t > 0.8 && Math.abs(drive.speed) < 0.2)) turning = { back: !turning.back, t: 0, gone: 0, all: turning.all };
+        const hand = -Math.sign(off);
+        if (turning.back) return drive.speed > 0.3 ? { ...REST, brake: 1, steer: hand } : { ...REST, brake: drive.speed < -3 ? 0 : 0.8, steer: -hand };
+        return drive.speed < -0.3 ? { ...REST, throttle: 0.8, steer: -hand } : { ...REST, throttle: drive.speed > 3 ? 0 : 0.7, steer: hand };
+      }
+    }
+    if (aim && ((tried += DT) > 2 || !obstacles.nearPosts.includes(aim) || (aim.x - drive.x) * fx + (aim.z - drive.z) * fz < 1)) left.add(aim), (aim = null);
+    const way = line[follow.at];
+    if (!aim && Math.hypot(way.x - drive.x, way.z - drive.z) < 4 && jobs.state().seconds < bell - 5 - ((line.length - follow.at) * 2) / 18)
+      for (const post of obstacles.nearPosts) {
+        const [dx, dz] = [post.x - drive.x, post.z - drive.z];
+        const along = dx * fx + dz * fz;
+        if (post.soft && !left.has(post) && there(post.x, post.z) && along > 5 && along < 24 && Math.abs(dx * fz - dz * fx) < along * sees && (!aim || along < aim.along)) (aim = post), (aim.along = along), (tried = 0);
+      }
+    return aim ? follow.to(aim.x, aim.z, 13) : asked;
   };
 }
 /** One who minds the bowls: as the steady one, but no faster than this over the five arches. */
@@ -153,5 +205,5 @@ function levelFor(route) {
     return follow.to(ahead.x, ahead.z, Math.min(may[Math.min(line.length - 1, at + 2)], Math.sqrt(2 * STOPS * Math.max(0, left - 1)) + 1));
   };
 }
-return { followerFor, sliderFor, wreckerFor, gentleFor, levelFor, minderFor };
+return { followerFor, sliderFor, wreckerFor, gentleFor, levelFor, minderFor, roamerFor };
 }

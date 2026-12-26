@@ -14,7 +14,7 @@ const { DT, REST, driversOn, wrap } = await import('/scripts/runs/lib/valley_dri
 const { wayBy } = await import('/scripts/runs/lib/valley_ways.js');
 const { drive, jobs, obstacles } = g;
 const build = plain();
-const { sliderFor, wreckerFor, minderFor } = driversOn(g, build);
+const { sliderFor, wreckerFor, roamerFor, minderFor } = driversOn(g, build);
 const lines = [];
 const ALL = Object.entries(LOADS).flatMap(([load, about]) => about.ways.map((way) => ({ load, about, way, key: `${load}:${way}` })));
 
@@ -57,19 +57,23 @@ function roundOf(job, from, to) {
     }
   const stops = [from];
   let here = from;
-  let left = job.bell * 11.5 - Math.hypot(to.x - from.x, to.z - from.z);
+  let nose = null;
+  let left = job.bell * 11 - Math.hypot(to.x - from.x, to.z - from.z);
   while (piles.size) {
     let best = null;
     for (const [key, pile] of piles) {
       const far = Math.hypot(pile.x - here.x, pile.z - here.z) * 1.15;
       const home = Math.hypot(pile.x - to.x, pile.z - to.z) - Math.hypot(here.x - to.x, here.z - to.z);
       if (far + home > left) continue;
-      const worth = pile.those.size / (far + 25);
+      // (Nobody likes to turn round in a lane.)
+      const back = nose && (pile.x - here.x) * nose.x + (pile.z - here.z) * nose.z < 0 ? 60 : 0;
+      const worth = pile.those.size / (far + 25 + back);
       if (!best || worth > best.worth) best = { key, pile, far, home, worth };
     }
     if (!best) break;
     left -= best.far + best.home;
     piles.delete(best.key);
+    nose = { x: best.pile.x - here.x, z: best.pile.z - here.z };
     here = { x: best.pile.x, z: best.pile.z, past: true };
     stops.push(here);
   }
@@ -99,17 +103,36 @@ function deliver(name, by) {
   drive.heading = leads;
   const pilotFor = (route) => {
     route.name = name;
-    return by === 'slides' ? sliderFor(route) : by === 'wrecker' ? wreckerFor(route, 0.34) : by === 'passer' ? wreckerFor(route, 0.09) : by === 'minds' ? minderFor(route) : driverFor(build, route, skillNamed(by));
+    route.swings = by === 'swings';
+    if (asks.get('pace')) route.pace = Number(asks.get('pace'));
+    return by === 'slides' || by === 'swings' ? sliderFor(route) : by === 'wrecker' ? wreckerFor(route, 0.34) : by === 'greedy' ? roamerFor(route, 0.34) : by === 'greedier' ? roamerFor(route, 0.55) : by === 'passer' ? roamerFor(route, 0.09) : by === 'minds' ? minderFor(route) : driverFor(build, route, skillNamed(by));
   };
   let leg = 0;
   let pilot = pilotFor(ways[0]);
+  // (After the first door he may have the way behind him: he turns round between the houses, forward and back, as anybody has to.)
+  let turning = null;
+  const turned = () => {
+    const { line: next } = ways[leg];
+    const on = next[Math.min(next.length - 1, 5)];
+    const left = wrap(Math.atan2(-(on.x - next[0].x), -(on.z - next[0].z)) - drive.heading);
+    if (Math.abs(left) < 0.6) return null;
+    turning.t += DT;
+    // (Two metres forward, two metres back, at a walk: nobody touches a wall with a screen on the roof.)
+    turning.gone += Math.abs(drive.speed) * DT;
+    if (turning.gone > 1.9 || (turning.t > 1 && Math.abs(drive.speed) < 0.2)) turning = { back: !turning.back, t: 0, gone: 0 };
+    const hand = -Math.sign(left);
+    if (turning.back) return drive.speed > 0.3 ? { ...REST, brake: 1, steer: hand } : { ...REST, brake: drive.speed < -1.8 ? 0 : 0.5, steer: -hand };
+    return drive.speed < -0.3 ? { ...REST, throttle: 0.8, steer: -hand } : { ...REST, throttle: drive.speed > 1.8 ? 0 : 0.4, steer: hand };
+  };
   let [said, whole, still, backs, top, at] = [null, 1, 0, -2, 0, null];
   const knocks = [];
   for (let t = 0; t < 460; t += DT) {
-    hands = pilot(drive);
+    const turns = turning && turned();
+    if (turning && !turns) (turning = null), (pilot = pilotFor(ways[leg]));
+    hands = turns ?? pilot(drive);
     const goal = leg < legs.length - 1 ? first : to;
     const there = Math.hypot(drive.x - goal.x, drive.z - goal.z) < 3.4;
-    still = Math.abs(drive.speed) < 0.7 && t > 2 && !there ? still + DT : 0;
+    still = Math.abs(drive.speed) < 0.7 && t > 2 && !there && !turning ? still + DT : 0;
     if (still > 0.8 && backs < -1.5) backs = 1.3;
     if ((backs -= DT) > 0) hands = { ...REST, brake: 1, steer: -hands.steer };
     g.step(DT, false);
@@ -117,7 +140,7 @@ function deliver(name, by) {
     said = jobs.state();
     if (said.phase === 'done' || said.phase === 'idle') break;
     // (The first door has had its half: on to the second.)
-    if (leg < legs.length - 1 && !said.first) (leg += 1), (pilot = pilotFor(ways[leg]));
+    if (leg < legs.length - 1 && !said.first) (leg += 1), (turning = { back: false, t: 0, gone: 0 });
     if (said.whole < whole - 0.004) knocks.push(`${Math.round(drive.x)},${Math.round(drive.z)}`);
     whole = said.whole;
     at = [Math.round(drive.x), Math.round(drive.z)];
@@ -135,7 +158,7 @@ function deliver(name, by) {
 }
 
 /** Who drives what kind. */
-const DRIVERS = { clock: ['careful', 'steady', 'quick'], whole: ['minds'], level: ['minds'], slides: ['slides'], wreck: ['wrecker', 'passer'] };
+const DRIVERS = { clock: ['careful', 'steady', 'quick'], whole: ['minds'], level: ['minds'], slides: ['slides', 'swings'], wreck: ['greedy', 'greedier', 'wrecker'] };
 if (asks.has('measure')) {
   board.draft.on = true;
   const those = ALL.filter(({ key, load }) => (!asks.has('new') || !LEGS[key]) && (!asks.get('load') || asks.get('load').split(',').includes(load)));
@@ -150,9 +173,11 @@ if (asks.has('measure')) {
     const kind = about.sort === 'doors' ? about.by : about.sort;
     const runs = DRIVERS[kind].map((by) => deliver(`day:1:${key}`, by));
     const said = runs.map((r) => (r.done ? `${r.by} ${r.seconds} s ${Math.round(r.whole * 100)}%${r.slides ? ` ${r.slides} slides` : ''}${r.down ? ` ${r.down} down` : ''}${r.knocks.length ? ` (${r.knocks.slice(0, 5).join(' ')})` : ''}` : `${r.by} NOT FINISHED ${r.why}`)).join('; ');
-    const [a, b, c] = runs;
-    const numbers = runs.every((r) => r.done) && [a.turn, a.metres, ...(kind === 'clock' ? [a.seconds, b.seconds, c.seconds] : kind === 'slides' ? [a.slides, a.seconds] : kind === 'wreck' ? [a.down, a.seconds, b.down] : [a.seconds, a.whole])];
-    lines.push(`${key} ${a.metres} m, tight ${a.tight}: ${said}${numbers ? `\nLEG ${key} ${JSON.stringify(numbers)}` : `\nNOLEG ${key}`}`);
+    // (Of slides and of trouble the best of them counts, and that one of them gets there: they are only a machine's hands.)
+    const best = (of) => runs.filter((r) => r.done).sort((p, q) => q[of] - p[of])[0];
+    const [a, b, c] = kind === 'slides' ? [best('slides')] : kind === 'wreck' ? [best('down')] : runs;
+    const numbers = (kind === 'slides' || kind === 'wreck' ? !!a : runs.every((r) => r.done)) && [a.turn, a.metres, ...(kind === 'clock' ? [a.seconds, b.seconds, c.seconds] : kind === 'slides' ? [a.slides, a.seconds] : kind === 'wreck' ? [a.down, a.seconds] : [a.seconds, a.whole])];
+    lines.push(`${key} ${runs[0].metres} m, tight ${runs[0].tight}: ${said}${numbers ? `\nLEG ${key} ${JSON.stringify(numbers)}` : `\nNOLEG ${key}`}`);
   }
   return lines.join('\n');
 }
@@ -225,7 +250,7 @@ for (const { key, about } of ALL.filter((each) => LEGS[each.key])) {
   const stops = key.split(':')[1].split('>');
   const kind = about.sort === 'doors' ? about.by : about.sort;
   const leg = LEGS[key];
-  const seconds = kind === 'clock' ? leg[3] : kind === 'slides' ? leg[3] : kind === 'wreck' ? about.bell * 0.85 : leg[2];
+  const seconds = kind === 'clock' ? leg[3] : kind === 'slides' ? Math.min(leg[3], leg[1] / 15 + 6) : kind === 'wreck' ? about.bell * 0.85 : leg[2];
   const rate = full(job) / minutes(job, placeOf[stops[0]], placeOf[stops.at(-1)], seconds) / (about.rare ? 1.35 : 1);
   rates.push(rate);
   check(rate > low * 0.97 && rate < high * 1.03, `${key} pays ¥${Math.round(rate)} a minute, and the written ones ¥${Math.round(low)} to ¥${Math.round(high)}`);
@@ -234,7 +259,7 @@ for (const { key, about } of ALL.filter((each) => LEGS[each.key])) {
   if (kind === 'whole') check(leg[3] >= 0.94, `${key}: whoever minds it has ${leg[3]} of it left`);
   if (kind === 'level') check(leg[3] >= 0.9, `${key}: whoever minds it has ${leg[3]} of it left`);
   if (kind === 'slides') check(a >= 3, `${key}: there are only ${a} slides in it`);
-  if (kind === 'wreck') check(a >= 60 && job.marks[2] >= 10, `${key}: there is only ${a} to be brought down`);
+  if (kind === 'wreck') check(a >= 25 && c >= 5, `${key}: there is only ${a} to be brought down`);
   if (job.kind !== 'trouble') check(leg[1] > 450 && (job.bell ?? job.marks[2]) < 300, `${key}: ${leg[1]} m, ${job.bell ?? job.marks[2]} s`);
 }
 lines.push(`by the minute, out of the gate and home again: the eleven ¥${Math.round(low)} to ¥${Math.round(high)}, the day's ¥${Math.round(Math.min(...rates))} to ¥${Math.round(Math.max(...rates))} (a rare one a third more)`);

@@ -55,10 +55,12 @@ function asked(sort: Sort, by: 'whole' | 'clock' | undefined, leg: number[]): { 
   // (Whoever minds the load: his time. What was left of it is there to be looked at, and is asked for by the run.)
   if (kind === 'whole') return { marks: [0.94, 0.8, 0.5], seconds: a, bell: Math.ceil(a * BELL) };
   if (kind === 'level') return { marks: [0.9, 0.75, 0.5], seconds: a, bell: Math.ceil(a * BELL) };
-  // (Slides, and the seconds they took.)
-  if (kind === 'slides') return { marks: [a, Math.max(2, Math.ceil(a / 2)), 1], seconds: b };
-  // (What a greedy one brings down, and the seconds he had.)
-  return { marks: [nearest(a, 5), nearest(a * 0.5, 5), nearest(a * 0.22, 5)], seconds: b };
+  // (Slides, never more than five for the best mark; and the seconds, without what he needed to come off a wall.)
+  const best = Math.min(5, a);
+  if (kind === 'slides') return { marks: [best, Math.ceil(best / 2), 1], seconds: Math.min(b, leg[1] / 15 + 6) };
+  // (What the greediest of three brings down who all look for it, and the seconds he had. It is luck, too, what a cart takes with it: so the best mark is two thirds of that, and never more than a hundred.)
+  const down = Math.min(100, a * 0.66);
+  return { marks: [nearest(down, 5), nearest(down * 0.5, 5), nearest(down * 0.2, 5)], seconds: b };
 }
 
 const KIND = { whole: 'careful', level: 'careful', clock: 'clock', slides: 'sideways', wreck: 'trouble' } as const;

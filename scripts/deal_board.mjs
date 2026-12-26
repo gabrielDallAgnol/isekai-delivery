@@ -1,4 +1,4 @@
-// node scripts/deal_board.mjs what_the_runs_said.txt ...   Writes the two files of the day's board that nobody writes by hand: src/valley/boardLegs.ts, the figures of its ways, from the lines that scripts/runs/valley_board.js says with &measure (new ones in the place of the old, those of ways that are no longer there left out); and src/valley/boardDays.ts, which five there are on which day, two years of them. Without a file it only deals.
+// node scripts/deal_board.mjs what_the_runs_said.txt ...   Writes the two files of the day's board that nobody writes by hand: src/valley/boardLegs.ts, the figures of its ways, from the lines that scripts/runs/valley_board.js says with &measure (new ones in the place of the old, those of ways that are no longer there left out); and src/valley/boardDays.ts, which five there are on which day, two years of them. Without a file it only deals; with --figures among them it writes only the first of the two.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -20,7 +20,7 @@ const FILE = 'src/valley/boardLegs.ts';
 const had = fs.existsSync(FILE) ? fs.readFileSync(FILE, 'utf8') : '';
 const read = (name) => Object.fromEntries([...(had.split(`export const ${name}`)[1] ?? '').split('\n};')[0].matchAll(/^ {2}'?([\w:>]+)'?: (\[[^\]]*\]),$/gm)].map(([, key, numbers]) => [key, JSON.parse(numbers)]));
 const [legs, trips] = [read('LEGS'), read('TRIPS')];
-for (const file of process.argv.slice(2))
+for (const file of process.argv.slice(2).filter((name) => name !== '--figures'))
   for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
     const [what, key, numbers] = line.split(' ');
     if (what === 'LEG') legs[key] = JSON.parse(numbers).map((n) => Math.round(n * 100) / 100);
@@ -44,9 +44,8 @@ ${places.filter((name) => trips[name]).map((name) => `  ${name}: [${trips[name].
 /**
  * Each way: which way its street leads out of the ring, in degrees as the car's heading has them; its metres by road; and
  * then, against the clock, the seconds of the careful, the ordinary and the quick driver; for what has to arrive whole or
- * level, the seconds of one who minds it, and how much of it he had left; sideways, the clean slides of the bench's
- * slider and his seconds; and of trouble, what a greedy one brought down, his seconds, and what one did who took only
- * what stood in his way.
+ * level, the seconds of one who minds it, and how much of it he had left; sideways, the clean slides of the better of two
+ * sliders and his seconds; and of trouble, what the greediest of three brought down, and his seconds.
  */
 export const LEGS: Record<string, number[]> = {
 ${able.map((key) => `  '${key}': [${legs[key].join(', ')}],`).join('\n')}
@@ -54,6 +53,7 @@ ${able.map((key) => `  '${key}': [${legs[key].join(', ')}],`).join('\n')}
 `,
 );
 console.log(`${able.length} of ${ways.length} ways, ${places.filter((name) => trips[name]).length} of ${places.length} places. Without figures: ${ways.filter((key) => !legs[key]).join(' ') || 'none'}`);
+if (process.argv.includes('--figures')) process.exit();
 
 // ---- The days.
 /**

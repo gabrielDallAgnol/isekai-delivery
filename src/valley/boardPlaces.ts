@@ -1,7 +1,7 @@
 import type { Door } from './jobsList';
 
 /**
- * WHERE THE DAY'S BOARD FETCHES AND BRINGS (board.ts): sixty doors, each with a line about whoever is behind it. A
+ * WHERE THE DAY'S BOARD FETCHES AND BRINGS (board.ts): some sixty doors, each with a line about whoever is behind it. A
  * delivery says what its load says (boardLoads.ts) and then this line, so that the same load to another door is another
  * delivery. Nobody is seen at a door yet, so no line speaks of somebody standing there.
  *
