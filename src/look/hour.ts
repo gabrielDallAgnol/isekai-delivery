@@ -23,6 +23,8 @@ interface Hour {
   shade: number;
   /** 0 a few clouds .. 1 covered. */
   overcast: number;
+  /** The air on the sun's side. */
+  gold: number;
   /** The sun's light, warm; and how much of it. */
   sun: number;
   sunPower: number;
@@ -32,41 +34,39 @@ interface Hour {
   fill: number;
 }
 /** Each season's day and evening. */
-const LIGHT: Record<Season, { day: Hour; evening: Hour; gold: number }> = {
+const LIGHT: Record<Season, { day: Hour; evening: Hour }> = {
   // Soft and milky, with rose in the far air.
   spring: {
-    day: { low: 0xd3d2e2, high: 0x5f9ade, cloud: 0xfffaf6, shade: 0xcfcce0, overcast: 0.24, sun: 0xffe6c4, sunPower: 4.3, above: 0x9cacee, below: 0x8e6e60, fill: 2.05 },
-    evening: { low: 0xe6a2aa, high: 0x7086c6, cloud: 0xe2b0bc, shade: 0x9a84b4, overcast: 0.16, sun: 0xffbe80, sunPower: 3.2, above: 0xb8b2ea, below: 0x8f6256, fill: 1.95 },
-    gold: 0xffc48c,
+    day: { low: 0xd3d2e2, high: 0x5f9ade, cloud: 0xfffaf6, shade: 0xcfcce0, overcast: 0.24, gold: 0xfff0e4, sun: 0xffead0, sunPower: 4.3, above: 0x9cacee, below: 0x8e6e60, fill: 2.05 },
+    evening: { low: 0xe6a2aa, high: 0x7086c6, cloud: 0xe2b0bc, shade: 0x9a84b4, overcast: 0.16, gold: 0xffc48c, sun: 0xffbe80, sunPower: 3.2, above: 0xb8b2ea, below: 0x8f6256, fill: 1.95 },
   },
   summer: {
-    day: { low: 0xbcd2e8, high: 0x3f7fd0, cloud: 0xfffbf2, shade: 0xbfcae2, overcast: 0.2, sun: 0xffe2b4, sunPower: 4.3, above: 0x93a7ee, below: 0x876a56, fill: 2.05 },
-    evening: { low: 0xdb9c94, high: 0x5b78bb, cloud: 0xd49ca4, shade: 0x8c78aa, overcast: 0.14, sun: 0xffb866, sunPower: 3.3, above: 0xa9b0e6, below: 0x8a5c4c, fill: 1.9 },
-    gold: 0xffbe7c,
+    day: { low: 0xc2d8ee, high: 0x3a7ad2, cloud: 0xfffbf2, shade: 0xbfcae2, overcast: 0.2, gold: 0xf6f3ea, sun: 0xffe8c4, sunPower: 4.3, above: 0x99abec, below: 0x876a56, fill: 2.05 },
+    evening: { low: 0xdb9c94, high: 0x5b78bb, cloud: 0xd49ca4, shade: 0x8c78aa, overcast: 0.14, gold: 0xffbe7c, sun: 0xffb866, sunPower: 3.3, above: 0xa9b0e6, below: 0x8a5c4c, fill: 1.9 },
   },
   // High and clear, and a yellower sun.
   autumn: {
-    day: { low: 0xccd2d8, high: 0x3873c8, cloud: 0xfff6e6, shade: 0xc2c6da, overcast: 0.12, sun: 0xffd89c, sunPower: 4.6, above: 0x93a6ec, below: 0x8e6844, fill: 1.95 },
-    evening: { low: 0xd88c72, high: 0x526eb4, cloud: 0xd49684, shade: 0x86709c, overcast: 0.2, sun: 0xffaa54, sunPower: 3.4, above: 0xa4a6dc, below: 0x8f5436, fill: 1.85 },
-    gold: 0xffb468,
+    day: { low: 0xccd2d8, high: 0x3873c8, cloud: 0xfff6e6, shade: 0xc2c6da, overcast: 0.12, gold: 0xfff0d2, sun: 0xffdeac, sunPower: 4.6, above: 0x93a6ec, below: 0x8e6844, fill: 1.95 },
+    evening: { low: 0xd88c72, high: 0x526eb4, cloud: 0xd49684, shade: 0x86709c, overcast: 0.2, gold: 0xffb468, sun: 0xffaa54, sunPower: 3.4, above: 0xa4a6dc, below: 0x8f5436, fill: 1.85 },
   },
   // Pale and close, the light coming up off the snow as much as down.
   winter: {
-    day: { low: 0xc6d4e6, high: 0x7ba0d4, cloud: 0xf8faff, shade: 0xb0bcd6, overcast: 0.5, sun: 0xffeccc, sunPower: 3.3, above: 0x9fb2ee, below: 0x8a8ea0, fill: 1.9 },
-    evening: { low: 0xc8a0b6, high: 0x5c76b8, cloud: 0xc4aac4, shade: 0x8480b0, overcast: 0.3, sun: 0xffc08c, sunPower: 2.9, above: 0xb6b8dc, below: 0x9a8494, fill: 1.7 },
-    gold: 0xffc9a4,
+    day: { low: 0xc6d4e6, high: 0x7ba0d4, cloud: 0xf8faff, shade: 0xb0bcd6, overcast: 0.5, gold: 0xfdf4ec, sun: 0xffeed6, sunPower: 3.3, above: 0xb4c2ea, below: 0x9092a0, fill: 1.9 },
+    evening: { low: 0xc8a0b6, high: 0x5c76b8, cloud: 0xc4aac4, shade: 0x8480b0, overcast: 0.3, gold: 0xffc9a4, sun: 0xffc08c, sunPower: 2.9, above: 0xb6b8dc, below: 0x9a8494, fill: 1.7 },
   },
 };
 /**
  * The night, the same in every season. `sun` is the moon's light; `sunPower` is low, since what a night is seen by is
  * the sky's own blue from above (`fill`) and the lamps.
  */
-const NIGHT: Hour = { low: 0x263a68, high: 0x0b1436, cloud: 0x2a3b6a, shade: 0x1c2950, overcast: 0.22, sun: 0xa8c0ff, sunPower: 1.0, above: 0x6f8cdc, below: 0x252c52, fill: 0.9 };
+const NIGHT: Hour = { low: 0x263a68, high: 0x0b1436, cloud: 0x2a3b6a, shade: 0x1c2950, overcast: 0.22, gold: 0x3f5c9c, sun: 0xa8c0ff, sunPower: 1.0, above: 0x6f8cdc, below: 0x252c52, fill: 0.9 };
 
 /** What is the same in every season. */
 interface Time {
   /** The four tones of the cel light (toon.ts). */
   bands: Bands;
+  /** How soft a shadow's edge is: 1 is a hand's width under the day's sun. (A low sun draws it out along the ground.) */
+  soft: number;
   /** The air by distance: from how many metres on, how many until it is well there, how much it can take at the most, and how high up (metres) it is thin. */
   air: { from: number; over: number; most: number; high: number };
   /** Mist on the low ground. */
@@ -79,16 +79,18 @@ interface Time {
 }
 const TIME: Record<'day' | 'evening' | 'night', Time> = {
   day: {
-    bands: { light: [0.12, 0.2, 0.74, 1], full: 0.7 },
+    bands: { light: [0.09, 0.15, 0.56, 0.8], full: 0.7 },
+    soft: 1,
     air: { from: 40, over: 320, most: 0.68, high: 150 },
     mist: 0,
-    warm: 0.3,
+    warm: 0.45,
     rim: 0.3,
     look: { dark: [0.012, 0.012, 0.04], light: [1.03, 1.01, 0.96], colour: 1.16, contrast: 0.16, corners: 0.2, glow: 0.5 },
   },
   evening: {
     bands: { light: [0.17, 0.33, 0.885, 1], full: 0.75 },
-    air: { from: 60, over: 600, most: 0.4, high: 110 },
+    soft: 0.55,
+    air: { from: 60, over: 600, most: 0.32, high: 90 },
     mist: 0.55,
     warm: 1,
     rim: 1,
@@ -96,6 +98,7 @@ const TIME: Record<'day' | 'evening' | 'night', Time> = {
   },
   night: {
     bands: { light: [0.275, 0.44, 0.84, 1], full: 0.75 },
+    soft: 1,
     air: { from: 60, over: 600, most: 0.3, high: 110 },
     mist: 0.385,
     warm: 1,
@@ -145,13 +148,13 @@ export class Hours {
     this.season.copy(seasonNow);
     const n = this.dark;
     const late = new THREE.Color();
-    const mix = (key: 'low' | 'high' | 'cloud' | 'shade' | 'sun' | 'above' | 'below', into: THREE.Color) => seasonColour(into, parts((l) => l.day[key])).lerp(seasonColour(late, parts((l) => l.evening[key])), t).lerp(late.set(NIGHT[key]), key === 'sun' ? Math.round(n) : n);
+    const mix = (key: 'low' | 'high' | 'cloud' | 'shade' | 'gold' | 'sun' | 'above' | 'below', into: THREE.Color) => seasonColour(into, parts((l) => l.day[key])).lerp(seasonColour(late, parts((l) => l.evening[key])), t).lerp(late.set(NIGHT[key]), key === 'sun' ? Math.round(n) : n);
     const between = (key: 'overcast' | 'sunPower' | 'fill') => {
       const now = SEASONS.reduce((sum, name, i) => sum + seasonNow.getComponent(i) * (LIGHT[name].day[key] + (LIGHT[name].evening[key] - LIGHT[name].day[key]) * t), 0);
       return now + (NIGHT[key] - now) * n;
     };
     mix('low', airUniforms.uSkyLow.value);
-    seasonColour(airUniforms.uAirSun.value, parts((l) => l.gold));
+    mix('gold', airUniforms.uAirSun.value);
     /** A number that every season has the same, at this hour. */
     const now = (of: (time: Time) => number) => THREE.MathUtils.lerp(THREE.MathUtils.lerp(of(TIME.day), of(TIME.evening), t), of(TIME.night), n);
     this.fog?.color.copy(airUniforms.uSkyLow.value);
@@ -182,13 +185,13 @@ export class Hours {
     airUniforms.uMoonWay.value.copy(MOON);
     // (The light along an edge is the sun's gold until the sun is gone, and then the moon's silver.)
     airUniforms.uSunEdge.value.set(n < 0.5 ? 0xffb060 : 0x7fa0f0).multiplyScalar(n > 0 ? lit : 1);
-    if (n > 0) airUniforms.uAirSun.value.lerp(late.set(0x3f5c9c), n);
     this.daylight.turn(way);
     mix('sun', this.daylight.sun.color);
     this.daylight.sun.intensity = (n < 0.5 ? between('sunPower') : NIGHT.sunPower) * lit;
     mix('above', this.daylight.sky.color);
     mix('below', this.daylight.sky.groundColor);
     this.daylight.sky.intensity = between('fill');
+    this.daylight.sun.shadow.radius = now((time) => time.soft);
     setBands({ light: [0, 1, 2, 3].map((k) => now((time) => time.bands.light[k])) as Bands['light'], full: now((time) => time.bands.full) });
     if (n > 0) this.grade.set(lookBetween(TIME.day.look, TIME.evening.look, t), TIME.night.look, n);
     else this.grade.set(TIME.day.look, TIME.evening.look, t);

@@ -56,7 +56,7 @@ vec3 skyAt(vec3 d) {
   c = mix(c, vec3(0.80, 0.36, 0.33), uGolden * (1.0 - uNight) * 0.5 * exp(-(up - 0.3) * (up - 0.3) / 0.035));
   // By day it is brighter and warmer about the sun, which itself is seldom in the picture.
   float toward = max(dot(d, uSunWay), 0.0);
-  c += vec3(1.0, 0.86, 0.62) * (0.16 * pow(toward, 5.0) + 0.3 * pow(toward, 60.0)) * (1.0 - uOvercast * 0.95) * (1.0 - uGolden);
+  c += vec3(1.0, 0.92, 0.78) * (0.14 * pow(toward, 5.0) + 0.3 * pow(toward, 60.0)) * (1.0 - uOvercast * 0.95) * (1.0 - uGolden);
   // The painted clouds: how far a place is inside one, how much it looks up and how much to the right, and the thin
   // ones high above. They go round once in an hour; and their edges are frayed by a second, closer look at the same picture.
   vec2 at = vec2(atan(d.x, -d.z) * 0.3183099 + uSkyTime * 0.00055, d.y * 1.3333);
@@ -65,7 +65,6 @@ vec3 skyAt(vec3 d) {
   float above = 1.0 - smoothstep(0.86, 1.0, at.y);
   float inside = heap.r + 0.05 * fray + 0.24 * uOvercast - 0.02;
   float cover = smoothstep(0.485, 0.525, inside) * above;
-  float n = inside;
   float high = 0.75 * smoothstep(0.52, 0.86, heap.a) * smoothstep(0.24, 0.5, at.y) * above * (1.0 - cover);
   float dressed = uNight * uStars;
   float moon = max(dot(d, uMoonWay), 0.0);
@@ -86,11 +85,12 @@ vec3 skyAt(vec3 d) {
   // Two tones, as a painter lays them: the side that has the sun, and the side that has none, with one soft edge between.
   float sunward = dot(vec2(-uSunWay.z, uSunWay.x), vec2(d.x, -d.z)) > 0.0 ? -1.0 : 1.0;
   float turned = (heap.g - 0.5) * 1.6 + (heap.b - 0.5) * 1.3 * sunward * (1.0 - 0.6 * pow(toward, 3.0)) + 0.16 * fray;
-  vec3 cloud = mix(uCloudShade, uCloud, smoothstep(-0.30, 0.02, turned));
-  // An evening sun lights them from below: gold along the thin edges on its side, rose further off. At night it is
+  float bright = smoothstep(-0.30, 0.02, turned);
+  vec3 cloud = mix(uCloudShade, uCloud, bright);
+  // An evening sun gilds that same side, the more the nearer they stand to it, and is rose further off. At night it is
   // the moon that does it, in silver, and only near itself.
   float lit = uGolden * mix(0.25 + 0.75 * pow(0.5 + 0.5 * dot(d, uSunWay), 4.0), 0.06 + 0.94 * pow(moon, 5.0), uNight);
-  cloud = mix(cloud, uCloudLit, lit * (1.0 - 0.75 * smoothstep(0.52, 0.80, n)));
+  cloud = mix(cloud, uCloudLit, lit * (0.12 + 0.88 * bright) * mix(0.8, 1.0, uNight));
   c = mix(c, mix(uCloud, uCloudLit, lit), high * 0.6);
   // (Low down they stand behind a good deal of air.)
   c = mix(c, mix(airAt(d), cloud, 0.35 + 0.65 * smoothstep(0.0, 0.24, d.y)), cover * smoothstep(-0.005, 0.03, d.y) * 0.96);
