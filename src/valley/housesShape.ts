@@ -399,7 +399,7 @@ function addRow(to: Pieces, lot: Lot): void {
       const their = roofOf(by!);
       if (Math.max(high - their.wall, ridge - their.ridge) > 0.04) {
         const step = (a: number, b: number, mine: number, mine2: number, his: number, his2: number) => {
-          const [p, q, r, s] = [at(side, 0, a, Math.min(his, mine)), at(side, 0, b, Math.min(his2, mine2)), at(side, 0, b, mine2), at(side, 0, a, mine)];
+          const [p, q, r, s] = [at(side, 0, a, Math.min(his, mine)), at(side, 0, b, Math.min(his2, mine2)), at(side, 0, b, mine2 - SUNK), at(side, 0, a, mine - SUNK)];
           if (side) to.quad(p, q, r, s, GABLE.bare, wall);
           else to.quad(q, p, s, r, GABLE.bare, wall);
         };
@@ -444,10 +444,10 @@ function addRow(to: Pieces, lot: Lot): void {
   }
   // (Its back: known from far off where one can look at it. The rest are for a car that has found its way into the yard.)
   const fair = lot.backSeen && lot.floors > 1 && lot.side === 'plain';
-  const mids = fair ? level + PENT + 0.1 : high;
+  const mids = fair ? level + PENT + 0.1 : high - SUNK;
   to.quad(at(1, 0, lot.deep, y[2] - FOOT), at(0, 0, lot.deep, y[3] - FOOT), at(0, 0, lot.deep, mids), at(1, 0, lot.deep, mids), facePlace(lot.side === 'store' ? 'store' : fair ? 'plain' : 'boards', lot.wide, again(seed, 10)), wall, lot.backSeen);
   // (Two floors that can be looked at from behind, across a square, are drawn as two.)
-  if (fair) to.quad(at(1, 0, lot.deep, mids), at(0, 0, lot.deep, mids), at(0, 0, lot.deep, high), at(1, 0, lot.deep, high), facePlace('lattice', lot.wide, again(seed, 12)), wall, true);
+  if (fair) to.quad(at(1, 0, lot.deep, mids), at(0, 0, lot.deep, mids), at(0, 0, lot.deep, high - SUNK), at(1, 0, lot.deep, high - SUNK), facePlace('lattice', lot.wide, again(seed, 12)), wall, true);
 
   // A cloth over the front.
   if (lot.cloth !== undefined) {
@@ -590,6 +590,6 @@ function addFree(to: Pieces, lot: Lot): void {
     drop(r0, c[0]);
   }
   // (And the shade under its front.)
-  to.quad(at(0, 0, high - 0.02), at(wide, 0, high - 0.02), [c[1][0], eave, c[1][2]], [c[0][0], eave, c[0][2]], TRIM.beam, SOFFIT);
+  to.quad(at(0, 0, high - SUNK), at(wide, 0, high - SUNK), [c[1][0], eave, c[1][2]], [c[0][0], eave, c[0][2]], TRIM.beam, SOFFIT);
   if (lot.cloth !== undefined) to.quad(at(wide * 0.2, -0.6, eave - 0.7), at(wide * 0.8, -0.6, eave - 0.7), at(wide * 0.8, -0.6, eave), at(wide * 0.2, -0.6, eave), TRIM.cloth, DYES[lot.cloth]);
 }
