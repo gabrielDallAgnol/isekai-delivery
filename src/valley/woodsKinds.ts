@@ -246,13 +246,14 @@ const ROCK_GREY: Rgb = [0.2, 0.195, 0.185];
 const dim = (c: Rgb, v: number): Rgb => [c[0] * v, c[1] * v, c[2] * v];
 
 /** Tall and close, its sprays hanging in storeys, the lowest wide and dark and the top a light point. */
-function cedar(): THREE.BufferGeometry {
+function* cedar(): Steps<THREE.BufferGeometry> {
   const s = new Shape();
   s.ribbon([[0, -0.6, 0], [0, 0.35, 0], [0, 1.5, 0], [0, 8, 0]], [0.72, 0.53, 0.42, 0.3], [dim(CEDAR_BARK, 0.6), dim(CEDAR_BARK, 0.95), dim(CEDAR_BARK, 1.15), dim(CEDAR_BARK, 0.5)]);
   s.roots(0.44, CEDAR_BARK, 3, 0.75);
   s.heart([0, 6.2, 0], 1.75, 10.6, 0.46, 5, 1.6);
   const storeys: Array<[number, number, number, number]> = [[4.9, 2.35, 6, 3.3], [6.5, 2.5, 6, 3.4], [8.2, 2.25, 6, 3.25], [9.9, 1.95, 6, 2.9], [11.6, 1.6, 5, 2.7], [13.2, 1.25, 5, 2.35], [14.7, 0.9, 4, 2.05], [16.1, 0.55, 3, 1.8], [17.6, 0.12, 2, 1.65]];
-  storeys.forEach(([y, out, many, size], k) => {
+  yield;
+  for (const [k, [y, out, many, size]] of storeys.entries()) {
     for (let i = 0; i < many; i++) {
       const own = (n: number) => chance(k, i, n + 11);
       const a = ((i + (k % 2) * 0.5 + 0.35 * (own(1) - 0.5)) / many) * Math.PI * 2;
@@ -261,15 +262,16 @@ function cedar(): THREE.BufferGeometry {
       const light = (0.82 + 0.05 * k) * (0.92 + 0.16 * own(3));
       const high = size * (0.92 + 0.2 * own(4));
       s.bough([c * r, y + 0.5 * (own(5) - 0.5), q * r], high * 0.98, high, [c, 0.42 + 0.05 * k, q], i % 2 ? 'cedarA' : 'cedarB', light * 0.8, light * 1.2, (own(6) - 0.5) * 0.2, own(7) > 0.5);
+      if (i % 3 === 2) yield;
     }
-  });
+  }
   // (What grows in its shade about its foot: a cedar wood seen from the road is then no row of poles.)
   for (const [x, z, size, at] of [[0.95, 0.5, 1.9, 0.55], [-0.85, 0.75, 1.6, 0.42], [-0.15, -1.05, 2.0, 0.6]]) s.bough([x, at, z], size * 1.3, size, [x * 0.6, 0.6, z * 0.6], x > 0 ? 'broadA' : 'broadB', 0.92, 0.4, 0, z > 0.6, 1, [1.55, 1.12, 0.62]);
   return s.done();
 }
 
 /** A red pine: a trunk that bends, grey at its foot and orange above, and flat clouds of needles one over the other. */
-function pine(): THREE.BufferGeometry {
+function* pine(): Steps<THREE.BufferGeometry> {
   const s = new Shape();
   const up: P[] = [[0, -0.6, 0], [0.2, 1, 0.05], [0.4, 3.2, 0.1], [-0.3, 5.8, -0.2], [0.5, 8.8, 0.2]];
   s.ribbon(up, [0.62, 0.38, 0.29, 0.22, 0.1], [dim(PINE_FOOT, 0.7), PINE_FOOT, dim(RED_BARK, 0.95), dim(RED_BARK, 1.35), dim(RED_BARK, 1.2)]);
@@ -277,7 +279,8 @@ function pine(): THREE.BufferGeometry {
   const crown: P = [0, 5.6, 0];
   const pads: Array<[P, number, number, P]> = [[[2.75, 5.5, 0.8], 1.75, 0.6, [0.2, 4.2, 0]], [[-2.7, 6.7, -0.8], 1.85, 0.62, [-0.2, 5.4, -0.1]], [[1.5, 7.5, -1.7], 1.7, 0.6, [0, 6.4, 0]], [[-0.7, 7.9, 1.7], 1.75, 0.6, [0, 6.9, 0]], [[1.9, 8.9, 0.7], 1.5, 0.58, [0.4, 8, 0.1]], [[-0.2, 9.8, -0.1], 1.75, 0.78, [0.5, 8.6, 0.2]]];
   pads.forEach(([p, wide, high]) => s.heart([p[0], p[1] + 0.05, p[2]], wide * 0.8, high * 0.7, 0.44, 4, high * 0.34));
-  pads.forEach(([p, wide, high, from], k) => {
+  yield;
+  for (const [k, [p, wide, high, from]] of pads.entries()) {
     if (k < 5) s.tube([from, [p[0], p[1] - high * 0.35, p[2]]], [0.13, 0], 3, dim(RED_BARK, 1.1), 0.9);
     for (let i = 0; i < 8; i++) {
       const own = (n: number) => chance(31 + k, i, n);
@@ -288,13 +291,14 @@ function pine(): THREE.BufferGeometry {
       const size = wide * (1.12 + 0.2 * own(3));
       const light = (top ? 1.12 : 0.9) * (0.93 + 0.03 * k) * (0.94 + 0.12 * own(4));
       s.bough(at, size * 1.45, size * 0.98, [Math.cos(a) * (top ? 0.35 : 0.8) + (at[0] - crown[0]) * 0.12, 0.85, Math.sin(a) * (top ? 0.35 : 0.8) + (at[2] - crown[2]) * 0.12], 'pine', light * 1.2, light * 0.7, (own(5) - 0.5) * 0.16, own(6) > 0.5);
+      if (i % 4 === 3) yield;
     }
-  });
+  }
   return s.done();
 }
 
 /** A round-headed tree: how high it forks, how wide the whole is, and its heads of leaves (which way each stands out, how far, how high, how large). */
-function round(seed: number, high: number, fork: number, wide: number, heads: Array<[number, number, number, number]>, bark: Rgb, squash: number, look: Head): THREE.BufferGeometry {
+function* round(seed: number, high: number, fork: number, wide: number, heads: Array<[number, number, number, number]>, bark: Rgb, squash: number, look: Head): Steps<THREE.BufferGeometry> {
   const s = new Shape();
   const lean = (chance(seed, 1, 1) - 0.5) * 0.9;
   s.ribbon([[0, -0.6, 0], [lean * 0.15, fork * 0.3, 0.02], [lean * 0.4, fork, 0.1], [lean, high * 0.72, 0]], [0.062 * high, 0.036 * high, 0.027 * high, 0.012 * high], [dim(bark, 0.65), bark, dim(bark, 1.1), dim(bark, 0.6)]);
@@ -304,15 +308,17 @@ function round(seed: number, high: number, fork: number, wide: number, heads: Ar
   const lights = heads.map(([, , y]) => (look.tone ?? 1) * (0.84 + (0.3 * (y - 0.5)) / 0.35));
   // (All the hearts before any bough: what is behind one is then never painted.)
   heads.forEach(([, , , r], k) => s.heart(places[k], r * 0.74, r * squash * 0.74, 0.5 * lights[k], 4));
-  heads.forEach(([, , , r], k) => {
+  yield;
+  for (const [k, [, , , r]] of heads.entries()) {
     const at = places[k];
     if (k < 3) s.tube([[lean * 0.4, fork * 0.92, 0.1], [at[0] * 0.85, at[1] - r * 0.25, at[2] * 0.85]], [0.019 * high, 0], 3, dim(bark, 0.95), 0.9);
     s.head(at, r, r * squash, crown, seed + k, { ...look, tone: lights[k] });
-  });
+    yield;
+  }
   return s.done();
 }
 
-function willow(): THREE.BufferGeometry {
+function* willow(): Steps<THREE.BufferGeometry> {
   const s = new Shape();
   s.ribbon([[0, -0.6, 0], [0.1, 0.9, 0], [0.3, 3.2, 0], [-0.1, 6.2, 0.1]], [0.6, 0.36, 0.26, 0.14], [dim(BARK, 0.65), BARK, dim(BARK, 1.1), dim(BARK, 0.7)]);
   s.roots(0.34, BARK, 7, 0.9);
@@ -320,6 +326,7 @@ function willow(): THREE.BufferGeometry {
   const crown: P = [0, 4.6, 0];
   s.heart([0, 6.25, 0], 1.74, 1.07, 0.5, 6);
   s.head([0, 6.25, 0], 2.35, 1.45, crown, 71, { many: 13, size: 0.92, names: ['cherry', 'broadB'], tone: 1.02, low: 0.05 });
+  yield;
   // Its branches hang: curtains in three rounds, the outer ones nearly to the ground, light where they end.
   for (let i = 0; i < 38; i++) {
     const own = (n: number) => chance(7, i, n);
@@ -331,12 +338,13 @@ function willow(): THREE.BufferGeometry {
     const [top, foot] = [[6.9, 6.7, 6.1][ring] - 0.5 * own(3), [2.7, 1.7, 1.0][ring] + 1.3 * own(4)];
     const light = [0.62, 0.86, 1.06][ring] * (0.92 + 0.16 * own(5));
     s.bough([c * r, (top + foot) / 2, q * r], 1.6 + 0.3 * own(6), top - foot, [c, 0.3, q], 'willow', light * 0.92, light * 1.16, 0, own(7) > 0.5);
+    if (i % 5 === 4) yield;
   }
   return s.done();
 }
 
 /** A stand of bamboo: many thin poles, green all their length, that bow apart under their own leaves. */
-function bamboo(): THREE.BufferGeometry {
+function* bamboo(): Steps<THREE.BufferGeometry> {
   const s = new Shape();
   for (let i = 0; i < 12; i++) {
     const own = (n: number) => chance(9, i, n);
@@ -361,6 +369,7 @@ function bamboo(): THREE.BufferGeometry {
       const light = (0.6 + 0.62 * t) * (0.9 + 0.2 * n(4));
       s.bough([p[0] + Math.cos(b) * out, p[1] - 0.25, p[2] + Math.sin(b) * out], size, size, [c * 0.8 + Math.cos(b) * 0.5, 0.25 + 0.6 * (t - 0.5), q * 0.8 + Math.sin(b) * 0.5], 'bamboo', light * 1.05, light * 0.95, (n(5) - 0.5) * 0.5, n(6) > 0.5);
     }
+    yield;
   }
   return s.done();
 }
@@ -626,7 +635,7 @@ function tea(): THREE.BufferGeometry {
 }
 /** Every kind's shape, in the order of KINDS. */
 export function* buildKinds(): Steps<THREE.BufferGeometry[]> {
-  const make: Record<KindName, () => THREE.BufferGeometry> = {
+  const make: Record<KindName, () => THREE.BufferGeometry | Steps<THREE.BufferGeometry>> = {
     cedar,
     pine,
     broad: () => round(41, 10.5, 3.2, 3.0, [[0.03, 0.62, 0.53, 2.0], [0.37, 0.62, 0.55, 2.0], [0.7, 0.62, 0.51, 2.05], [0.2, 0.36, 0.7, 2.0], [0.7, 0.34, 0.72, 1.95], [0.45, 0.04, 0.82, 1.85]], BARK, 0.84, { names: ['broadA', 'broadB'], size: 1.14, many: 9 }),
@@ -648,7 +657,8 @@ export function* buildKinds(): Steps<THREE.BufferGeometry[]> {
   };
   const all: THREE.BufferGeometry[] = [];
   for (const name of KINDS) {
-    all.push(make[name]());
+    const made = make[name]();
+    all.push('next' in made ? yield* made : made);
     yield;
   }
   return all;
