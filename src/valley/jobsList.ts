@@ -188,7 +188,7 @@ export const VALLEY_JOBS: ValleyJob[] = [
     name: 'rake', kind: 'sideways', tag: 'ON THE SAND', title: 'The salt maker’s rake', load: 'A broken rake',
     says: 'His rake is broken and the sand wants turning. He has seen you corner, and thinks you will do.',
     from: { called: 'the salt maker', x: 982, z: 826 }, to: { called: 'the rake mender', x: 1076, z: 841 }, first: { called: 'Slide here', goal: 'the dunes', x: 1186, z: 1190 }, goal: 'the mender', faces: { x: 1, z: 0 }, part: 'The coast', after: 5, sand: true,
-    rule: 'Slide on the dunes, south of the village. Each clean slide pays: held for a moment, and gathered up without touching anything. Never twice in one place.',
+    rule: 'Slide on the dunes, south of the village: hold each one for a moment, touch nothing, and never twice in one place.',
     pays: 4000, slide: 4500, most: 8, tender: 0.3, hour: 'day', marks: MARKS.rake,
     words: ['Raked to the sea', 'Good straight furrows', 'A scratch', 'Just driven on'],
     notes: ['Best I have seen it. I shall not mend the rake.', 'It will do for half the salt.'],

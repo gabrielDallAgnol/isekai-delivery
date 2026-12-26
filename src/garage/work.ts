@@ -22,7 +22,7 @@ function linesOf(job: ValleyJob): string[] {
   return [`${job.load || 'No load'}, from ${job.from.called} to ${job.to.called}`, ...paysOf(job), ...(job.kind === 'careful' || job.kind === 'trouble' ? [] : [job.rule ?? RULES[job.kind]!])];
 }
 const RULES: Partial<Record<ValleyJob['kind'], string>> = {
-  sideways: 'A slide counts when it is held for a moment and gathered up without touching anything. Knocks cost you',
+  sideways: 'Hold each slide for a moment and touch nothing. Knocks cost you',
   clock: 'The clock starts with your wheels. Too late pays a fifth, and knocks cost you',
 };
 function paysOf(job: ValleyJob): string[] {
