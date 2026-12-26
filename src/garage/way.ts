@@ -29,8 +29,9 @@ export interface WayAsks {
   /** What the car wears that moves: once a frame on the road, after it has been leant. `evening` is 0 by day and 1 at dusk; `roll` is how far its springs let it lean. */
   worn(dt: number, evening: number, roll: number): void;
   purse(): string;
-  hand(job: ValleyJob | null): void;
-  paid(sum: number, job: ValleyJob, mark: number): void;
+  hand(job: ValleyJob | null, loaded?: boolean): void;
+  paid(sum: number, job: ValleyJob, mark: number, worth: number): void;
+  round(text: string): void;
   coins(sum: number): void;
   /** How large the view through the open door is drawn, and whether it is evening out there, for the job in hand. */
   view: { width: number; height: number };

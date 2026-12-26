@@ -39,7 +39,11 @@ The owner, December 2026: "yes, connect the garage to the new valley", and "also
 
 A whole trip is out of the garage, to the load, to its door and home by road, by the ordinary driver in a car with the first parts in it; the pay is for the best mark with nothing knocked. Knocks take less off than they did, because what a bend taken a little wide cost was more than the difference between two marks.
 
-**What there is still to find** is said on the large map: how much is left in each part of the valley, and one sentence about the next of it, as somebody who lives there might put it. There is no mark for it.
+**The second time (26 December 2026).** The price is for the whole trip, so it is paid in full to whoever makes the whole trip: the first time in any case, and after that whenever he has come to the load by himself, out of the garage or from another delivery. "Again" on the paper and "Take me there" under Jobs put the car at the load and leave out the longer half: that pays 15% of what the run was worth and all of what it was better than the best so far (`paysAgain` in `src/valley/jobsList.ts`). Before that, the eggs done four times over with "Again" paid ¥153,600 in three minutes; now each such run pays about ¥4,000 to 6,000. Whatever an earlier run has knocked over stands there again when a delivery begins.
+
+**What there is still to find** is said on the large map: how much is left in each part of the valley, and one sentence about the next of it, as somebody who lives there might put it. There is no mark for it. A lookout pays ¥2,500, a hidden place ¥4,000, and the last find of a district ¥8,000 on top (`src/valley/found.ts`): about ¥115,000 in all, since a minute of looking has to be worth something beside a minute of delivering.
+
+**A gift that was put off** with "Later" is an orange mark with a number in the Garage, at the place where it would go. When several came at once, one leads on to the next.
 
 **Somebody new is told one thing at a time**, in one box under the amber line (`lead` in `src/valley/jobs.ts`): how the car is driven until the pedal has been found, then to follow the orange line on the small map, then to stop in the ring. At the first job for slides it is how a slide is done, and that side of the stick shines until there was a clean one. News comes before all of it. The first papers say that the money is his at home; there the first money points at Car, which opens on the parts until one has been bought, with a price on each that can be paid for.
 
@@ -258,6 +262,8 @@ Nine kinds, three stages each, from ¥3,000 to ¥58,000; the best of everything 
 The bottle lies in the boot, which opens when nitro is chosen. Its place in the garage is the floor at the rack's left end, because the shelves are full. Its picture is a stand-in drawn in code until [prompt 9](#9-the-nitro-bottle) is drawn.
 
 **The differential and the turbo were made stronger the same day**, because the [test bench](bench.md) said that neither was worth its price. The three differentials now deepen a slide by 13, 18 and 26% (they were 2, 4 and 6; street handling was [changed again](town.md#a-tap-is-a-drift) since, which doubled it), and the three turbos shorten 60 to 120 km/h by 18, 34 and 47% (9, 17 and 26).
+
+**The two-way differential gives back what the best tyres take (26 December 2026).** With everything on the car she went sideways later and less far than as she was found (0.40 s and 46° for 0.34 s and 52°), and the third differential was no better than the second. It now lets the nose bite, eases the tail and makes the handbrake throw it out: the slide is 24% deeper with it alone (the second: 13%), and the car with everything is sideways after 0.35 s, goes to 54° and keeps every slide through a correction (it was 96 in a hundred). The first stages of steering and weight are half as strong again, since neither could be felt. By the bench: nothing odd in any part, and the car with everything rates 125.0 (it was 123.9).
 
 Measured on flat, open ground with the same hands on the same pedals:
 

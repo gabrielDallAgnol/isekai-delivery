@@ -32,7 +32,7 @@ function paysOf(job: ValleyJob): string[] {
 }
 /** The three marks of a job, with what is paid from each on, unless it is paid slide by slide: they stand side by side, which leaves a phone's screen room for the rest. */
 const ratesOf = (job: ValleyJob): Array<[string, string]> | undefined =>
-  job.kind === 'careful' ? ([0, 1, 2] as const).map((k) => [asksFor(job, k), `from ${yen(Math.round((job.pays * job.marks![k]) / 100) * 100)}`]) : job.kind === 'clock' || job.kind === 'trouble' ? job.marks!.map((mark, k) => [job.kind === 'clock' ? `Under ${clock(mark)}` : `${mark} pots`, yen(job.pays * SHARES[k])]) : undefined;
+  job.kind === 'careful' ? ([0, 1, 2] as const).map((k) => [asksFor(job, k), `from ${yen(Math.round((job.pays * job.marks![k]) / 100) * 100)}`]) : job.kind === 'clock' || job.kind === 'trouble' ? job.marks!.map((mark, k) => [job.kind === 'clock' ? `Under ${clock(mark)}` : `${mark} pots`, yen(Math.round((job.pays * SHARES[k]) / 100) * 100)]) : undefined;
 
 export const WORK: Job[] = OLD_TOWN
   ? JOBS

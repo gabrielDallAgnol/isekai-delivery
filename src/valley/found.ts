@@ -19,8 +19,14 @@ export interface Find {
   z: number;
   district: DistrictName;
 }
-/** What lies there for whoever comes first, yen: all of them together are about a good evening's deliveries. */
-export const COINS: Record<FindKind, number> = { lookout: 800, secret: 1200, cut: 0 };
+/**
+ * What lies there for whoever comes first, yen; and what the last one of a district pays on top. A place takes half a
+ * minute to a minute and a half to drive to, and longer to find, and a delivery pays some ten thousand a minute: so the
+ * nineteen places come to ¥67,000 and the six districts to ¥48,000, which is about three good deliveries. (They were a
+ * third of that, and looking for one was a loss.)
+ */
+export const COINS: Record<FindKind, number> = { lookout: 2500, secret: 4000, cut: 0 };
+export const ALL_FOUND = 8000;
 
 /** One of the temples' own, which is no hiding place: the bend of the cherry climb with the five roofs and the white mountain in one look. */
 const CHERRY_SEAT = { title: 'The cherry seat', x: 562, z: -1480 };
@@ -82,7 +88,7 @@ function read(all: Find[]): Set<string> {
   }
 }
 
-export function makeFound(land: ValleyLand, drive: LabDrive, tell: (find: Find, coins: number) => void): Found {
+export function makeFound(land: ValleyLand, drive: LabDrive, tell: (find: Find, coins: number, all: boolean) => void): Found {
   const place = (kind: FindKind) => ({ title, x, z }: { title: string; x: number; z: number }): Find => ({ title, kind, x, z, district: RATHER[title] ?? districtAt(x, z).name });
   const cuts = land.roads.filter((road) => road.kind === 'cut');
   const all: Find[] = [
@@ -101,7 +107,7 @@ export function makeFound(land: ValleyLand, drive: LabDrive, tell: (find: Find, 
     } catch {
       // (A browser that keeps nothing: it lasts as long as the page.)
     }
-    tell(what, COINS[what.kind]);
+    tell(what, COINS[what.kind], all.every((f) => f.district !== what.district || found.has(f.title)));
   };
 
   let since = 0;

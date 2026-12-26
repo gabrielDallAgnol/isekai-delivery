@@ -170,13 +170,15 @@ export const KINDS: Kind[] = [
     stages: [
       { title: 'Tightened differential', says: 'Both rear wheels start to push together.', price: 8000, tune: { hold: 1.2, push: 1.04, rear: 1.01 } },
       { title: 'Plate differential', says: 'The tail can go further out before it spins.', price: 19000, tune: { hold: 1.3, push: 1.07, front: 1.01, rear: 1.01 } },
-      { title: 'Two-way differential', says: 'Hold the slide as long as there is road.', price: 36000, tune: { hold: 1.5, push: 1.1, front: 1.02, rear: 1.02 } },
+      // (It gives back what the best tyres and springs take: with everything on the car she went sideways later and less far
+      // than as she was found. The nose bites and the tail is let go a little, and the handbrake throws it out at once.)
+      { title: 'Two-way differential', says: 'The tail comes out at once, and further, and stays.', price: 36000, tune: { hold: 1.5, push: 1.12, front: 1.05, rear: 0.97, handbrake: 1.15 } },
     ],
   },
   {
     name: 'steering', title: 'Steering', stock: 'The old steering box', where: 'nose', bolts: 3,
     stages: [
-      { title: 'Firm bushes', says: 'The nose follows your hands sooner.', price: 5000, tune: { quick: 1.2, turnIn: 1.03 } },
+      { title: 'Firm bushes', says: 'The nose follows your hands sooner.', price: 5000, tune: { quick: 1.3, turnIn: 1.045 } },
       { title: 'Quick rack', says: 'Less hand for more turn.', price: 12000, tune: { quick: 1.45, turnIn: 1.07 } },
       { title: 'Rally rack', says: 'She turns when you think it.', price: 24000, tune: { quick: 1.75, turnIn: 1.12 } },
     ],
@@ -184,7 +186,7 @@ export const KINDS: Kind[] = [
   {
     name: 'shell', title: 'Weight', stock: 'Everything she left the factory with', where: 'tail', bolts: 5,
     stages: [
-      { title: 'Back seat out', says: 'A little quicker at everything.', price: 3000, tune: { push: 1.04, brakes: 1.03, quick: 1.05 } },
+      { title: 'Back seat out', says: 'A little quicker at everything.', price: 3000, tune: { push: 1.06, brakes: 1.045, quick: 1.075 } },
       { title: 'Stripped inside', says: 'Lighter to start, stop and turn.', price: 14000, tune: { push: 1.08, brakes: 1.06, quick: 1.1, front: 1.02 } },
       { title: 'Light panels', says: 'As light as she will ever be.', price: 38000, tune: { push: 1.14, brakes: 1.1, quick: 1.16, front: 1.03, rear: 1.02 } },
     ],

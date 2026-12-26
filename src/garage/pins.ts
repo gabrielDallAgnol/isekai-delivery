@@ -19,6 +19,8 @@ export interface Pin {
   /** Something is there already, and is his; or something is being tried there and is in the basket. */
   has?: boolean;
   tries?: boolean;
+  /** How many things of his have no place yet and would go here. */
+  waits?: number;
 }
 
 export const PIN_CSS = `
@@ -34,9 +36,12 @@ export const PIN_CSS = `
 #g-pins .mark { position:relative; width:22px; height:22px; border-radius:50%; background:#f3e8cf; box-shadow:0 0 0 1.5px #231a16,0 2px 5px 1px rgba(28,20,16,.5); }
 #g-pins .mark::before, #g-pins .mark::after { content:""; position:absolute; left:6px; top:10px; width:10px; height:2px; background:#231a16; } #g-pins .mark::after { transform:rotate(90deg); }
 #g-pins .has .mark::before, #g-pins .tries .mark::before { left:6px; top:6px; width:10px; height:10px; border-radius:50%; } #g-pins .has .mark::after, #g-pins .tries .mark::after { content:none; } #g-pins .tries .mark::before { background:#c8412f; }
+#g-pins .mark i { position:absolute; inset:0; font:900 13px/22px "Zen Maru Gothic",sans-serif; text-align:center; color:#231a16; } #g-pins .waits .mark { width:26px; height:26px; background:#f2992b; box-shadow:0 0 0 2px #231a16,0 0 0 4.5px #ffd892,0 2px 6px 4px rgba(28,20,16,.5); } #g-pins .waits .mark i { line-height:26px; } #g-pins .waits .mark::before, #g-pins .waits .mark::after { content:none!important; }
 #g-pins .name { position:absolute; top:calc(50% + 14px); color:#fff6e2; font-size:12px; font-weight:900; text-shadow:0 0 3px #1c1410,0 0 3px #1c1410,0 1px 4px #1c1410,0 0 7px #1c1410; }
 #g-pins .more { top:50%; height:72px; margin-top:-36px; background:rgba(26,18,14,.88); border-radius:0 4px 4px 0; width:34px; min-width:0; } #g-pins .more.right { left:auto; right:0; border-radius:4px 0 0 4px; }
 #g-pins .more::before { content:""; width:10px; height:10px; border-left:3px solid #fbeed3; border-bottom:3px solid #fbeed3; transform:translateX(3px) rotate(45deg); } #g-pins .more.right::before { transform:translateX(-3px) rotate(225deg); }
+/* (On an upright phone what waits may lie beside the picture.) */
+#g-pins .to-waits::before { border-color:#f2992b; }
 @media (hover:hover) { #g-pins button:hover .word { background:#3a2a21; } #g-pins button:hover .mark { transform:scale(1.15); } }
 @media (prefers-reduced-motion:reduce) { #g-pins { animation:none; } }
 `;
@@ -65,7 +70,7 @@ export class Pins {
 
   /** Show these. The same ones again only have their marks put right. */
   set(pins: Pin[]): void {
-    const key = pins.map((p) => p.name + p.act + (p.note ?? '')).join();
+    const key = pins.map((p) => p.name + p.act + (p.note ?? '') + (p.waits || '')).join();
     if (key !== this.key) {
       this.key = key;
       this.lines.replaceChildren();
@@ -75,7 +80,7 @@ export class Pins {
         const button = document.createElement('button');
         button.dataset.act = pin.act;
         button.dataset.with = pin.name;
-        button.innerHTML = pin.lead ? `<span class="word">${pin.title}${pin.note ? `<small>${pin.note}</small>` : ''}</span>` : `<span class="mark"></span><span class="name">${pin.title}</span>`;
+        button.innerHTML = pin.lead ? `<span class="word">${pin.title}${pin.note ? `<small>${pin.note}</small>` : ''}</span>` : `<span class="mark">${pin.waits ? `<i>${pin.waits}</i>` : ''}</span><span class="name">${pin.title}</span>`;
         const one: Shown = { pin, button, half: 0, x: NaN };
         if (pin.lead) {
           one.dot = Object.assign(document.createElement('span'), { className: 'dot' });
@@ -94,8 +99,8 @@ export class Pins {
     pins.forEach((pin, i) => {
       const one = this.shown[i];
       one.pin = pin;
-      one.button.className = pin.tries ? 'tries' : pin.has ? 'has' : '';
-      one.button.setAttribute('aria-label', `${pin.title}${pin.note ? `, ${pin.note}` : ''}${pin.tries ? ', being tried' : pin.has ? ', yours' : ''}`);
+      one.button.className = pin.tries ? 'tries' : pin.waits ? 'waits' : pin.has ? 'has' : '';
+      one.button.setAttribute('aria-label', `${pin.title}${pin.note ? `, ${pin.note}` : ''}${pin.tries ? ', being tried' : pin.waits ? `, ${pin.waits} of yours to put here` : pin.has ? ', yours' : ''}`);
     });
     for (const one of this.shown) one.half = one.button.offsetWidth / 2;
   }
@@ -136,15 +141,16 @@ export class Pins {
       });
     }
     const beyond = [false, false];
+    const waits = [false, false];
     for (const s of this.shown) {
       if (s.pin.lead) continue;
       const { x, y } = onPage(s.pin.at());
-      if (x < free.left - 4) beyond[0] = true;
-      if (x > free.right + 4) beyond[1] = true;
+      if (x < free.left - 4) (beyond[0] = true), (waits[0] ||= !!s.pin.waits);
+      if (x > free.right + 4) (beyond[1] = true), (waits[1] ||= !!s.pin.waits);
       const out = x < free.left - 4 || x > free.right + 4 || y > free.bottom || y < free.top;
       s.button.style.visibility = out ? 'hidden' : '';
       if (!out) s.button.style.transform = `translate(${(Math.min(free.right - 24, Math.max(free.left + 24, x)) - s.half).toFixed(1)}px,${(Math.min(free.bottom - 34, Math.max(free.top + 24, y)) - 22).toFixed(1)}px)`;
     }
-    this.more.forEach((b, i) => (b.style.display = beyond[i] ? 'flex' : 'none'));
+    this.more.forEach((b, i) => ((b.style.display = beyond[i] ? 'flex' : 'none'), b.classList.toggle('to-waits', waits[i])));
   }
 }

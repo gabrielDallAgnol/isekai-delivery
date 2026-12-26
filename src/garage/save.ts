@@ -26,8 +26,9 @@ export interface Save {
   money: number;
   /** Earned out in the valley and not yet brought home: what is in his pocket, who it is from, and anything given with it. */
   owed: { pay: number; words: string; loads: Record<string, number>; gifts: DecorName[] } | null;
-  /** The job that has been taken. */
+  /** The job that has been taken; and whether its load was on the car when this was written. A phone may drop the page on the way: the load is then where it came from, and he is told so (garageLab.ts). */
   job: string | null;
+  loaded: boolean;
   /** How many times each of the computer's jobs has been done well, and the most each has paid. */
   done: Partial<Record<string, number>>;
   best: Partial<Record<string, number>>;
@@ -52,7 +53,7 @@ export const KEY = 'isekai-garage-2';
 const OLD = 'isekai-garage-1';
 
 export const freshCar = (): CarSave => ({ bought: {}, fitted: {}, dials: {}, setups: Array.from({ length: OWN_SETUPS }, () => null), wears: { ...BARE }, stance: { ...LEVEL }, owned: [] });
-export const fresh = (): Save => ({ money: 3000, owed: null, job: null, done: {}, best: {}, errands: {}, car: 'coupe', cars: { coupe: freshCar() }, owned: [], decor: [], hung: {}, trips: 0, seen: -1, finds: { at: -1, names: [] }, games: {}, wall: 'dusk' });
+export const fresh = (): Save => ({ money: 3000, owed: null, job: null, loaded: false, done: {}, best: {}, errands: {}, car: 'coupe', cars: { coupe: freshCar() }, owned: [], decor: [], hung: {}, trips: 0, seen: -1, finds: { at: -1, names: [] }, games: {}, wall: 'dusk' });
 
 export const owns = (save: Save, look: LookName, name: string): boolean => isFree(look, name) || (LOOKS[look].shared ? save.owned : save.cars[save.car]!.owned).includes(key(look, name));
 /** (A second colour is a paint like any other: bought once.) */
@@ -84,6 +85,7 @@ export function readSave(): Save {
     for (const name of Array.isArray(gifts) ? gifts : [keepsake]) if (decorNamed(name as string)) save.owed.gifts.push(decorNamed(name as string)!.name);
   }
   save.job = WORK.find((j) => j.name === from.job)?.name ?? null;
+  save.loaded = !!save.job && from.loaded === true;
   if (isObject(from.done)) for (const name of EVER) if (sum(from.done[name])) save.done[name] = sum(from.done[name]);
   if (isObject(from.best)) for (const name of EVER) if (sum(from.best[name])) save.best[name] = sum(from.best[name]);
   if (isObject(from.errands)) for (const errand of ERRANDS) if (sum(from.errands[errand.name])) save.errands[errand.name] = sum(from.errands[errand.name]);
