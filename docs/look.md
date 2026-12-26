@@ -62,8 +62,21 @@ Every number of a day, an evening and a night stands in two tables at the head o
 | Walls take shadows by day | Only the side that has the sun looks for them. The eaves' shade drawn on the walls is kept: on the sunny side it lies where the real one falls. | `LOW_SUN`, `toon.ts` |
 | Soft shadow edges | Four looks at fixed places in place of three.js's five thrown about at random: smoother, cheaper, and no grain that crawls. They fade out over the outer half of the ground that has shadows. | `softShadows`, `daylight.ts` |
 | Air in steps | From 40 m on it takes a thing's contrast and turns it to the colour of the sky's foot, fast at first and ever more slowly, less the higher up. | `uAir`, `air.ts` |
-| Clouds | Heaps with round tops, a level foot, a lit and a shaded side, painted once by the graphics chip into one small picture. For each dot of the sky that is two looks at a picture where it was four layers of noise, worked out anew each time. | `paintClouds`, `sky.ts` |
+| Clouds | Heaps with a level foot, a lit and a shaded side, painted once by the graphics chip into one small picture. For each dot of the sky that is two looks at a picture where it was four layers of noise, worked out anew each time. | `paintClouds`, `sky.ts` |
 | The garage | Knows no hour: whoever draws the room calls `indoors()` first, and the next hour that is set takes everything out of doors again. Its very soft shadow keeps three.js's own way, for four looks that far apart would show. | `hour.ts`, `daylight.ts` |
 | Development | Shade is lifted a little toward blue, whites stay white. No glow by day: side by side nobody could tell which picture had it. No shade in creases worked out from the depth: the depth is thrown away before the picture is copied, and keeping it is expected to cost a phone a good deal (reasoned, not measured). | `grade.ts` |
 
 What it costs, by day, against the day before it (no graphics chip, the least of 30 pictures, three runs of each in turn, 640 by 296): 232 to 239 ms, 148 to 154 ms and 228 to 228 ms at three places, so up to four or five in a hundred more. The clouds are painted once, with the garage's first picture: about 215 ms on the same machine, on which one picture of the garage takes 55.
+
+## Ground, cloth, wood and stone
+
+| What | How | Where |
+|---|---|---|
+| Sand | Two pale tones in broad sweeps, a light and a cool side to each dune, and fine ripples in long fields. | `terrainSkin.ts` |
+| Country roads | A pale track on calm earth, with soft wide washes. The stains with a hard edge are only in the streets. | `terrainSkin.ts` |
+| Open country | Green and straw in large patches, warm where the slope has the sun and cool where it has none. Where the plan has a wood but no tree stands there is grass, not leaf mould. | `terrainSkin.ts` |
+| Dyes | Every dye is taken toward unbleached cloth, but indigo hardly at all: brown in blue is lilac. A new cloth goes through `inCloth`. | `src/look/dyes.ts` |
+| Planks of a bridge | `C.deck` and `C.deckOld`: two boards to a face, three tones, worn pale in the middle. | `landmarksPaint.ts` |
+| Stone | Washes over many blocks, a hewn edge to each, and a dark wet foot on all that stands in the moats, the harbour or under the avenue's bridge. | `landmarksPaint.ts` |
+| The soft dark at the foot of things | A few triangles flat on the ground, worked out when a thing is made. Those of what can break belong to its own corners and go with it. Faded out at 62 m. | `dressFoot.ts`, `landmarksFoot.ts` |
+| Clouds | Three great masses, a low bank far off, and long slivers high up. | `HEAPS`, `sky.ts` |
