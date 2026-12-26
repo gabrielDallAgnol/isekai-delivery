@@ -30,7 +30,7 @@ const roomFor = (corners: number): Omit<Tones, 'geo' | 'length'> => ({ position:
 const SETS = Object.fromEntries((['frame', 'slat', 'ink', 'stone', 'board'] as const).map((tone) => [tone, { ...roomFor(1024), length: 0, geo: new THREE.BufferGeometry() }])) as Record<Tone, Tones>;
 
 /** What each tone makes of the drawn boards: how much of their red, green and blue is left. */
-const OWN: Record<Tone, readonly [number, number, number]> = { frame: [0.8, 0.74, 0.71], slat: [0.97, 0.87, 0.78], board: [1, 0.96, 0.9], stone: [1, 1, 1], ink: [1, 1, 1] };
+const OWN: Record<Tone, readonly [number, number, number]> = { frame: [0.94, 0.82, 0.74], slat: [1, 0.88, 0.76], board: [1, 0.96, 0.9], stone: [1, 1, 1], ink: [1, 1, 1] };
 
 /**
  * Flat faces in one wall's own place: x along the wall from its left, y the height in the world, z out from it. Without a
@@ -93,7 +93,7 @@ class Faces {
   private dark(y: number): number {
     if (!this.wall) return 1;
     const up = Math.min(1, Math.max(0, (y - this.wall[0]) / (this.wall[1] - this.wall[0] || 1)));
-    return up > 0.45 ? 1 - 0.46 * ((up - 0.45) / 0.55) ** 1.2 : 0.76 + 0.24 * (up / 0.45);
+    return up > 0.45 ? 1 - 0.27 * ((up - 0.45) / 0.55) ** 1.2 : 0.8 + 0.2 * (up / 0.45);
   }
   /**
    * A piece from x0 to x1 and y0 to y1 that stands `out` from the wall (or from `from`): its front, and those of its

@@ -8,17 +8,21 @@ import { gable, lampion } from './dressStreetThings';
  * The few large things that only a square or a river bank has: what one steers by. Made as dressStreetThings.ts says.
  */
 
-/** A pad of pine needles: a flat clump, uneven at its edge, lit as one round thing. */
+/** A pad of pine needles: a flat clump, uneven at its edge, lit as one round thing: bright where the sky is on it, and a deep cool green below. */
 function needles(b: TownBuilder, at: THREE.Matrix4, x: number, y: number, z: number, wide: number, high: number, seed: number): void {
-  const geo = lend('needles', () => new THREE.SphereGeometry(1, 9, 4));
-  const p = geo.getAttribute('position');
+  const geo = lend('needles', () => new THREE.SphereGeometry(1, 11, 5).setAttribute('tint', new THREE.BufferAttribute(new Float32Array(3 * 72), 3)));
+  const [p, tint] = [geo.getAttribute('position'), geo.getAttribute('tint')];
   for (let i = 0; i < p.count; i++) {
     // (The first and last corner of each ring are one place, and must be moved alike.)
     const turn = Math.atan2(p.getZ(i), p.getX(i));
-    const out = 1 + 0.16 * Math.sin(turn * 3 + seed) + 0.09 * Math.sin(turn * 5 + seed * 2.3);
-    p.setXYZ(i, p.getX(i) * out * wide + x, Math.max(-0.55, p.getY(i)) * high + y, p.getZ(i) * out * wide + z);
+    const out = 1 + 0.15 * Math.sin(turn * 3 + seed) + 0.1 * Math.sin(turn * 5 + seed * 2.3);
+    const up = Math.max(-0.55, p.getY(i));
+    const clump = 0.09 * Math.sin(turn * 4 + seed * 3.1 + up * 5);
+    const light = THREE.MathUtils.clamp(0.62 + 0.5 * up + clump, 0.36, 1);
+    tint.setXYZ(i, light * light, light, 0.3 + 0.55 * light);
+    p.setXYZ(i, p.getX(i) * out * wide + x, up * high * (1 + clump) + y, p.getZ(i) * out * wide + z);
   }
-  b.add(geo, b.flat(0x4d7240, 0.06, 0.06), at, 0.05);
+  b.add(geo, b.flat(0x86a64e, 0.05, 0.1), at, 0.035);
 }
 
 /** A great pine that has stood in its square for two hundred years: a leaning trunk, needles in broad pads, props under its longest arm (about 1000). */

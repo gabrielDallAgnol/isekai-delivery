@@ -198,19 +198,19 @@ function* filled(g: G, colour: string, wide: number, high: number): Steps<void> 
 
 /** What is laid over the clean drawing at the end (housesAge.ts): for each row the shade of its eaves, the soil at its foot, how unevenly it is painted. */
 const AGES: Age[] = (() => {
-  const posts: Age['posts'] = [2 * PX, 0.1 * PX, 0.42];
+  const posts: Age['posts'] = [2 * PX, 0.1 * PX, 0.36];
   const row = (name: RowName, how: Omit<Age, 'x' | 'y' | 'w' | 'h'>, from = 0, to = 12): Age => ({ x: from * 2 * PX, y: ROWS[name].y, w: (to - from) * 2 * PX, h: ROWS[name].h, ...how });
   return [
-    row('shop', { wash: 0.6, eave: [0.62, 0.72], soil: [0.2, 0.6], posts }),
-    row('plain', { wash: 0.7, eave: [0.62, 0.72], soil: [0.24, 0.7], posts }),
-    row('store', { wash: 0.75, eave: [0.3, 0.55], soil: [0.3, 0.75] }),
-    row('nagaya', { wash: 0.7, eave: [0.5, 0.66], soil: [0.24, 0.7] }),
-    row('lattice', { wash: 0.75, eave: [0.7, 0.72], soil: [0.12, 0.25], posts }),
-    row('paper', { wash: 0.45, eave: [0.66, 0.7], posts }),
-    row('boards', { wash: 0.9, eave: [0.5, 0.6], soil: [0.3, 0.7], posts }, 0, 9),
-    row('boards', { wash: 0.7 }, 9, 12),
-    row('plasterWall', { wash: 0.75, eave: [0.42, 0.6], soil: [0.34, 0.75] }),
-    row('templeWall', { wash: 0.75, eave: [0.42, 0.6], soil: [0.34, 0.7] }),
+    row('shop', { wash: 0.6, eave: [0.55, 0.45], soil: [0.2, 0.5], posts }),
+    row('plain', { wash: 0.75, eave: [0.55, 0.45], soil: [0.24, 0.55], posts }),
+    row('store', { wash: 0.85, eave: [0.34, 0.5], soil: [0.2, 0.3] }),
+    row('nagaya', { wash: 0.75, eave: [0.45, 0.52], soil: [0.24, 0.55] }),
+    row('lattice', { wash: 0.85, eave: [0.62, 0.48], soil: [0.12, 0.2], posts }),
+    row('paper', { wash: 0.45, eave: [0.6, 0.52], posts }),
+    row('boards', { wash: 0.9, eave: [0.45, 0.4], soil: [0.3, 0.55], posts }, 0, 9),
+    row('boards', { wash: 0.75 }, 9, 12),
+    row('plasterWall', { wash: 0.85, eave: [0.4, 0.52], soil: [0.34, 0.6] }),
+    row('templeWall', { wash: 0.8, eave: [0.4, 0.5], soil: [0.34, 0.55] }),
     row('tile', { wash: 0.75, moss: 0.62 }),
     row('shingle', { wash: 0.8, moss: 0.75 }),
     row('thatch', { wash: 0.8, moss: 0.8 }),
@@ -409,19 +409,6 @@ function* draw(g: G, kit: WallKit, straw: HTMLCanvasElement): Steps<Lit[]> {
     g.restore();
   }
   const wash = (...how: Parameters<typeof washing>) => atOnce(washing(...how));
-  /** Where the plaster is thin and the clay under it shows warm: no edge to it, or it would be a thing that hangs on the wall. */
-  const bare = (x: number, y: number, r: number) => {
-    for (const [size, tone] of [[2.1, 'rgba(178,122,72,.2)'], [1.4, 'rgba(168,112,66,.26)'], [0.8, 'rgba(150,98,58,.34)']] as Array<[number, string]>) {
-      g.beginPath();
-      for (let k = 0; k < 9; k++) {
-        const [a, far] = [(k / 9) * Math.PI * 2, r * size * between(0.7, 1.1)];
-        g.lineTo(x + Math.cos(a) * far * 1.5, y + Math.sin(a) * far * 0.7);
-      }
-      g.closePath();
-      g.fillStyle = tone;
-      g.fill();
-    }
-  };
   /** Fitted stones along the foot of a wall, no two alike. */
   const stones = (x: number, y: number, w: number, h: number) => {
     box(x, y, w, h, '#4b4744', 0);
@@ -501,8 +488,8 @@ function* draw(g: G, kit: WallKit, straw: HTMLCanvasElement): Steps<Lit[]> {
       // Under the beam over the doors all of it lies back; a door is a dark board and a screen pale paper.
       const from = y + h * 0.215;
       if (kind === 'door') {
-        fade(x0, from, w, h * 0.785, 'rgba(40,22,20,.52)', 'rgba(60,34,26,.12)');
-        deepen(x0, from, w, h * 0.78, 0.6, 7);
+        fade(x0, from, w, h * 0.785, 'rgba(40,22,20,.34)', 'rgba(110,60,34,.1)');
+        deepen(x0, from, w, h * 0.78, 0.46, 7);
       } else if (kind === 'shoji') {
         deepen(x0, from, w, h * 0.55, 0.42, 6);
         fade(x0, y + h * 0.78, w, h * 0.22, 'rgba(40,22,20,.3)', 'rgba(40,22,20,.05)');
@@ -510,10 +497,9 @@ function* draw(g: G, kit: WallKit, straw: HTMLCanvasElement): Steps<Lit[]> {
         under(x0, from, w, h * 0.16, 0.5);
         if (kind === 'plaster') {
           runs(x0 + 4, y + h * 0.26, w - 8, h * 0.3);
-          if (i === 5) bare(x0 + w * 0.72, y + h * 0.5, 7);
         }
         // (The boards under the sill.)
-        fade(x0, y + h * 0.66, w, h * 0.34, 'rgba(40,22,20,.42)', 'rgba(60,34,26,.1)');
+        fade(x0, y + h * 0.66, w, h * 0.34, 'rgba(40,22,20,.32)', 'rgba(110,60,34,.1)');
       }
       yield;
     }
@@ -599,13 +585,13 @@ function* draw(g: G, kit: WallKit, straw: HTMLCanvasElement): Steps<Lit[]> {
       else {
         bay(kind === 's' ? 'shoji' : 'door', 0, i, y, h, kind === 's' ? 0.67 : 1);
         if (kind === 's') lit.push({ x: x0, y: y + h * 0.28, w, h: h * 0.5, strong: 1 });
-        else fade(x0, y + h * 0.2, w, h * 0.8, 'rgba(40,22,20,.5)', 'rgba(60,34,26,.12)');
-        deepen(x0, y + h * 0.2, w, h * 0.7, kind === 's' ? 0.42 : 0.6, 7);
+        else fade(x0, y + h * 0.2, w, h * 0.8, 'rgba(40,22,20,.32)', 'rgba(110,60,34,.1)');
+        deepen(x0, y + h * 0.2, w, h * 0.7, kind === 's' ? 0.36 : 0.46, 7);
       }
       timber(i * BAY, y + h * 0.16, BAY, h * 0.045, '#6a4b37');
       yield;
     }
-    posts(y, h, 0, 12, 'rgba(40,24,18,.22)');
+    posts(y, h, 0, 12, 'rgba(60,34,20,.12)');
     box(0, y, WIDE, h * 0.05, '#54402f', 1);
   }
   yield;
@@ -634,7 +620,7 @@ function* draw(g: G, kit: WallKit, straw: HTMLCanvasElement): Steps<Lit[]> {
       g.fill();
     }
     yield;
-    for (const [off, wide, ink] of [[1.5, 3, 'rgba(22,18,30,.55)'], [0, 2.7, '#d8d2c4'], [-0.7, 0.9, '#f7f2e6']] as Array<[number, number, string]>)
+    for (const [off, wide, ink] of [[1.5, 3, 'rgba(22,18,30,.55)'], [0, 2.8, '#e6e2d8'], [-0.7, 1, '#fffcf4']] as Array<[number, number, string]>)
       for (let x = -net * 3; x < WIDE + net * 3; x += net) {
         line(x, head + off, x + foot, y + h + off, wide, ink);
         line(x + foot, head + off, x, y + h + off, wide, ink);
@@ -692,7 +678,7 @@ function* draw(g: G, kit: WallKit, straw: HTMLCanvasElement): Steps<Lit[]> {
       } else if (i % 4 === 1) {
         line(i * BAY, y + h * 0.1, i * BAY, head - 3, 0.6, 'rgba(120,112,104,.5)');
         runs(i * BAY + 4, y + h * 0.05, BAY - 8, h * 0.34);
-      } else bare(mid + between(-8, 8), head - between(12, 22), 6);
+      }
       if (i % 4 === 3) yield;
     }
   }
@@ -801,8 +787,7 @@ function* draw(g: G, kit: WallKit, straw: HTMLCanvasElement): Steps<Lit[]> {
           fade(x + 0.6, y + h * 0.42, 3.4, h * 0.24, 'rgba(150,104,66,0)', 'rgba(150,104,66,.55)');
         }
         runs(x0 + BAY * 0.16, y + h * 0.68, BAY * 0.7, h * 0.2);
-        if (i % 6 === 2) bare(x0 + BAY * 0.84, y + h * 0.78, 6);
-      }
+              }
       if (i % 3 === 2) yield;
     }
     posts(y, h, 0, 12);
@@ -847,8 +832,8 @@ function* draw(g: G, kit: WallKit, straw: HTMLCanvasElement): Steps<Lit[]> {
     for (let i = 0; i < 9; i++) {
       if (i % 4 === 1) {
         bay('door', 0, i, y + h * 0.16, h * 0.84, 1, 0.26, 1);
-        fade(i * BAY, y + h * 0.16, BAY, h * 0.84, 'rgba(40,22,20,.46)', 'rgba(60,34,26,.1)');
-        deepen(i * BAY + post / 2, y + h * 0.16, BAY - post, h * 0.84, 0.6, 8);
+        fade(i * BAY, y + h * 0.16, BAY, h * 0.84, 'rgba(40,22,20,.2)', 'rgba(150,90,50,.12)');
+        deepen(i * BAY + post / 2, y + h * 0.16, BAY - post, h * 0.84, 0.42, 8);
         timber(i * BAY, y + h * 0.125, BAY, 5, '#74604f');
       } else if (i % 4 === 3) {
         const x0 = i * BAY + BAY * 0.25;
@@ -894,7 +879,6 @@ function* draw(g: G, kit: WallKit, straw: HTMLCanvasElement): Steps<Lit[]> {
     const { y, h } = ROWS.plasterWall;
     yield* washing(0, y, WIDE, h * 0.62, '#f1ebdc', ['rgba(214,204,182,.2)', 'rgba(255,253,246,.24)', 'rgba(190,186,180,.14)'], 260);
     for (let k = 0; k < 9; k++) runs(rand() * WIDE, y + h * 0.06, between(30, 80), h * 0.44, k % 3 ? '110,96,84' : '92,60,38');
-    for (let k = 0; k < 3; k++) bare((k + between(0.2, 0.8)) * (WIDE / 3), y + h * between(0.4, 0.48), 5);
     yield* boarding(0, y + h * 0.56, WIDE, h * 0.3, BAY / 6, ['#4b4039', '#3d3430', '#594c43', '#443a36', '#65564a'], 'upright');
     timber(0, y + h * 0.535, WIDE, 3.8, '#6d5a4b', 0.9);
     under(0, y + h * 0.535 + 3.8, WIDE, 6, 0.55);

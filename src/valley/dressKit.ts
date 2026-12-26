@@ -338,7 +338,7 @@ export class DressKit implements Maker {
           turnInto(this.welded, n, line && welded ? welded : normal, k * 3, 1, line);
           const q = this.painted.length;
           let [ownRed, ownGreen, ownBlue] = [red, green, blue];
-          if (tint) (ownRed *= tint[k * 3]), (ownGreen *= tint[k * 3 + 1]), (ownBlue *= tint[k * 3 + 2]);
+          if (tint) (ownRed *= Math.min(1, tint[k * 3])), (ownGreen *= Math.min(1, tint[k * 3 + 1])), (ownBlue *= Math.min(1, tint[k * 3 + 2]));
           else if (formed) {
             // What looks up is lighter, what looks down lies in shade, and everything is darker where it stands on the ground.
             const up = cloth ? 0 : this.normal.data[this.normal.length - 3] / 127;

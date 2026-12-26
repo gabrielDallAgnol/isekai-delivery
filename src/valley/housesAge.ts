@@ -99,7 +99,8 @@ export function* aged(g: CanvasRenderingContext2D, scale: number, ages: Age[]): 
           // (Where a wash has dried its edge is a little darker than its middle.)
           const edge = Math.abs(cloud - 0.5);
           if (edge < 0.012) k *= 1 - 0.09 * wash * (1 - edge / 0.012);
-          const warm = wash * 0.09 * (b - 0.5);
+          // (Thin places let the warm clay through, thick ones are paler and cooler.)
+          const warm = wash * 0.15 * (0.62 - a);
           let [red, green, blue] = [d[i] * k * (1 + warm), d[i + 1] * k, d[i + 2] * k * (1 - warm)];
           if (moss) {
             const grown = moss * step(0.56, 0.78, 0.4 * a + 0.4 * b + 0.2 * c + 0.2 * (down - 0.6));

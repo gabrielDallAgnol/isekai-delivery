@@ -296,7 +296,8 @@ export class Kit {
    * because over every white wall there is an eave; what looks up has all the light and what looks down hardly any.
    */
   private formed(ny: number, high: number, tone: Paint): readonly [foot: number, head: number] {
-    // (Lamps, leaves, water and the ground have their own ways.)
+    // (A paper window: its light stands on the floor behind it. Leaves, water and the ground have their own ways.)
+    if (tone === C.lamp && high > 0.45 && Math.abs(ny) < 0.3) return [1.02, 0.7];
     if (tone[3] < 0.97) return EVEN;
     if (ny > 0.55) return UP;
     if (ny < -0.3) return DOWN;
@@ -771,8 +772,9 @@ const DRAWN = /* glsl */ `
       // (Light on the upper edge of each block and dark on its lower one, and no two of one grey.)
       diffuseColor.rgb *= 1.0 + drawnSee * (0.44 * (drawnTone - 0.5) + 0.3 * (drawnAt.y - 0.5) - 0.5 * (1.0 - smoothstep(0.5, 1.6, min(drawnEdge.x, drawnEdge.y))));
       diffuseColor.rgb *= mix(vec3(1.0), vec3(1.05, 1.0, 0.92), fract(drawnTone * 7.0));
-    } else if (vColor.a > 0.996 && min(drawnSize.x, drawnSize.y) > 0.8) {
-      // A plain wall: its paint lies thicker here and thinner there, and rain has drawn it down.
+    }
+    if ((vColor.a > 0.996 || (vColor.a > 0.97 && vColor.a < 0.98)) && min(drawnSize.x, drawnSize.y) > 0.5) {
+      // A plain wall, or stone: it is paler here and damper there, and rain has drawn that down.
       vec3 washAt = cameraPosition + vAirWay;
       float washLies = skyNoise(vec2((washAt.x + washAt.z) * 0.62, washAt.y * 0.34 + 0.4 * (washAt.x - washAt.z)));
       diffuseColor.rgb *= mix(vec3(0.84, 0.82, 0.80), vec3(1.07, 1.06, 1.04), smoothstep(0.28, 0.66, washLies));
