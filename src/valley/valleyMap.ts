@@ -1,5 +1,5 @@
 import type { LabDrive } from '../car/labDrive';
-import { districtAt, DISTRICTS, QUARTERS, SIGHTS, VALLEY, VIEWS, WILDS, type PlaceName } from '../map/valley';
+import { districtAt, DISTRICTS, QUARTERS, SIGHTS, VALLEY, VIEWS, WILDS, type DistrictName, type PlaceName } from '../map/valley';
 import { drawnSights } from '../map/sights';
 import type { Found } from './found';
 import { helped } from './helper';
@@ -7,6 +7,7 @@ import { desk } from './jobsDesk';
 import type { Pace } from './pace';
 import { atOnce, paced, type Work } from './paceWork';
 import type { ValleyLand } from './valleyLand';
+import { WayLine } from './wayLine';
 import { wayTo, type WayThere } from './wayTo';
 import { AIM_PAINT, drawDot, drawFound, drawGoal, drawLand, drawUnfound, drawWay, GOAL_PAINT, goalSvg, INK, LOOKOUT_PAINT, makeInk, makeSheet, type MapInk, nearestRoad, PAPER, SECRET_PAINT, WAITS_PAINT } from './valleyMapPaint';
 
@@ -32,7 +33,7 @@ export interface Marked {
   z: number;
   title: string;
   waits?: boolean;
-  /** It is his own business to get there, and the way is shown: the load in hand, or the one he means to fetch. */
+  /** The way there is shown: with the load in hand, or to the one he means to fetch. */
   way?: boolean;
 }
 export interface ValleyMap {
@@ -103,6 +104,8 @@ interface Quick {
   faces?: boolean;
 }
 const quick = (title: string, x: number, z: number, dx: number, dz: number, road?: string): Quick => ({ title, x, z, to: { x: x + dx, z: z + dz }, road });
+/** The red gate, as a sign for home. */
+const HOME_SIGN = '<svg viewBox="-12 -12 24 24" width="24" height="24"><g fill="none" stroke-linecap="round" stroke="#fffaf0" stroke-width="5.4"><path d="M-6.5-5Q0-3.6 6.5-5M-4.8-.6H4.8M-4-4.4V6M4-4.4V6"/></g><g fill="none" stroke-linecap="round" stroke="#b8321f" stroke-width="2.3"><path d="M-6.5-5Q0-3.6 6.5-5M-4.8-.6H4.8M-4-4.4V6M4-4.4V6"/></g></svg>';
 const PLACES: Array<{ title: string; places: Quick[] }> = [
   { title: 'Lookouts', places: VIEWS.map((v) => ({ title: v.title, x: v.x, z: v.z, to: v.to, faces: true })) },
   {
@@ -143,7 +146,7 @@ const PLACES: Array<{ title: string; places: Quick[] }> = [
 
 const CSS = `
 #v-mini { position:fixed; top:calc(8px + env(safe-area-inset-top)); right:calc(8px + env(safe-area-inset-right)); z-index:4; padding:0; margin:0; border:0; border-radius:50%; background:${PAPER}; overflow:hidden; cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent; contain:strict; }
-#v-mini canvas { position:absolute; left:0; top:0; transform-origin:0 0; will-change:transform; }
+#v-mini canvas { position:absolute; left:0; top:0; transform-origin:0 0; will-change:transform; } #v-mini canvas.way { width:100%; height:100%; will-change:auto; }
 #v-mini svg { position:absolute; pointer-events:none; }
 #v-mini i { position:absolute; inset:0; border-radius:50%; box-shadow:inset 0 0 0 ${RIM}px ${INK}, inset 0 0 0 ${RIM + 1.5}px #d9b566; }
 #v-mini b { position:absolute; left:50%; top:50%; width:16px; height:16px; margin:-8px; border-radius:50%; background:${INK}; color:#fff1d6; font:800 12px/16px ui-sans-serif,system-ui,sans-serif; text-align:center; will-change:transform; }
@@ -173,8 +176,10 @@ const CSS = `
 #v-map .aim { position:absolute; left:50%; bottom:12px; transform:translateX(-50%); width:max-content; max-width:calc(100% - 20px); box-sizing:border-box; padding:8px 8px 8px 14px; border-radius:10px; background:${INK}; color:#fff1d6; display:flex; align-items:center; gap:8px; } #v-map .aim[hidden] { display:none; }
 #v-map .aim span { min-width:0; font-size:13px; line-height:1.25; } #v-map .aim b { display:block; font-size:15px; }
 #v-map .aim button { min-height:44px; padding:0 13px; border-radius:8px; box-shadow:inset 0 0 0 1.5px #fff1d688; background:none; color:#fff1d6; font-weight:700; white-space:nowrap; }
-#v-map .tally { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 8px; padding:0 4px; font-size:13px; align-items:baseline; } #v-map .tally b { font-weight:600; } #v-map .tally span { text-align:right; font-variant-numeric:tabular-nums; opacity:.8; }
-#v-map .tally + p { margin:7px 4px 2px; font-size:12px; line-height:1.35; opacity:.8; }
+#v-map .tally { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; }
+#v-map .tally button { min-width:0; padding:4px 8px; font-size:12px; line-height:1.3; } #v-map .tally b, #v-map .tally span { display:block; } #v-map .tally span { font-variant-numeric:tabular-nums; opacity:.75; }
+#v-map .tally button[aria-pressed=true] { background:${INK}; color:#fff1d6; }
+#v-map .tally + p { min-height:3.9em; margin:7px 4px 2px; font-size:13px; line-height:1.3; }
 #v-map .unseen { margin:7px 4px 2px; font-size:12px; line-height:1.35; opacity:.8; } #v-map .unseen:empty { display:none; }
 #v-map .ask .leave { background:none; box-shadow:inset 0 0 0 1.5px #fff1d688; color:#fff1d6; }
 @media (max-aspect-ratio:1/1) {
@@ -182,7 +187,8 @@ const CSS = `
   #v-map .near { flex-direction:row; }
   #v-map .side { border-left:0; border-top:2px solid ${INK}; }
   #v-map .list div:not(.tally) { flex-direction:row; flex-wrap:wrap; }
-  #v-map .tally { grid-template-columns:repeat(2,minmax(0,1fr) auto); column-gap:10px; }
+  #v-map .tally { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  #v-map .tally + p { min-height:2.6em; }
 }
 `;
 
@@ -219,7 +225,17 @@ export function makeValleyMap({ land, drive, go, painted = atOnce(paintingMap(la
   const pin = document.createElement('span');
   pin.innerHTML = goalSvg(AIM_PAINT);
   pin.hidden = true;
-  el.append(sheet, document.createElement('i'), north, pin, goal);
+  // (Home, small, for whoever has nothing else to go by: the way back is found without the large map.)
+  const home = document.createElement('span');
+  home.innerHTML = HOME_SIGN;
+  const red = SIGHTS.find((sight) => sight.name === 'red_gate')!;
+  // (The sheet under it is one picture that is only moved. The way is drawn over it, on a canvas no larger than the map itself.)
+  const line = new WayLine(land, drive);
+  const over = document.createElement('canvas');
+  over.className = 'way';
+  const pen = over.getContext('2d')!;
+  let drawnOver = false;
+  el.append(sheet, over, document.createElement('i'), north, home, pin, goal);
   el.insertAdjacentHTML('beforeend', `<svg viewBox="-10 -10 20 20" width="20" height="20"><path d="M0-8 6 7 0 3.6-6 7Z" fill="#e0402c" stroke="#fffaf0" stroke-width="2.4" stroke-linejoin="round" paint-order="stroke"/></svg>`);
   const arrow = el.lastElementChild as SVGElement;
   let size = 0;
@@ -232,6 +248,7 @@ export function makeValleyMap({ land, drive, go, painted = atOnce(paintingMap(la
     const sideways = innerWidth > innerHeight;
     size = Math.round(innerWidth >= 1500 && innerHeight >= 940 ? 216 : innerWidth > 1100 && innerHeight > 560 ? 176 : sideways ? Math.min(132, Math.max(84, innerHeight - 214)) : 124);
     el.style.width = el.style.height = `${size}px`;
+    over.width = over.height = Math.round(size * Math.min(2, devicePixelRatio || 1));
     arrow.style.left = `${size / 2 - 10}px`;
     arrow.style.top = `${size / 2 + (size / 2) * LOW - 10}px`;
     last.x = Infinity;
@@ -252,6 +269,7 @@ export function makeValleyMap({ land, drive, go, painted = atOnce(paintingMap(la
     // (By where the car is going, and a little late: a slide would else swing the whole map.)
     const off = drive.follow - turn;
     turn += Math.atan2(Math.sin(off), Math.cos(off)) * Math.min(1, dt * 7);
+    if (line.update(dt)) anew = true;
     if (!anew && Math.hypot(drive.x - last.x, drive.z - last.z) < 0.3 && Math.abs(turn - last.turn) < 0.004 && Math.abs(reach - last.reach) < 0.3) return;
     anew = false;
     Object.assign(last, { x: drive.x, z: drive.z, turn, reach });
@@ -259,10 +277,31 @@ export function makeValleyMap({ land, drive, go, painted = atOnce(paintingMap(la
     const scale = (mid - RIM) / reach / SHEET;
     sheet.style.transform = `translate(${mid}px,${mid + mid * LOW}px) rotate(${turn.toFixed(4)}rad) scale(${scale.toFixed(4)}) translate(${((land.x0 - drive.x) * SHEET).toFixed(2)}px,${((land.z0 - drive.z) * SHEET).toFixed(2)}px)`;
     north.style.transform = `translate(${(Math.sin(turn) * (mid - 9)).toFixed(1)}px,${(-Math.cos(turn) * (mid - 9)).toFixed(1)}px)`;
+    drawOver(mid, scale * SHEET);
     if (marked) onRim(goal, marked);
+    onRim(home, red);
     if (!aim) return;
     onRim(pin, aim);
     if (Math.hypot(aim.x - drive.x, aim.z - drive.z) < ARRIVED) there?.(aim.title), aimAt(null);
+  };
+  /** The way to where the load goes, or else to his own mark. */
+  const drawOver = (mid: number, metre: number) => {
+    if (drawnOver) pen.setTransform(1, 0, 0, 1, 0, 0), pen.clearRect(0, 0, over.width, over.height);
+    drawnOver = false;
+    if (!line.shows) return;
+    const sharp = over.width / size;
+    const [cos, sin] = [Math.cos(turn) * metre * sharp, Math.sin(turn) * metre * sharp];
+    const [cx, cy] = [mid * sharp, (mid + mid * LOW) * sharp];
+    pen.setTransform(cos, sin, -sin, cos, cx - drive.x * cos + drive.z * sin, cy - drive.x * sin - drive.z * cos);
+    if (!line.trace(pen, reach * 1.45)) return;
+    drawnOver = true;
+    pen.lineJoin = pen.lineCap = 'round';
+    // (The highway is painted much like a load that waits: so the way to one has a dark edge, as its mark has.)
+    for (const [wide, colour] of [[6, marked?.way && marked.waits ? INK : '#fffaf0'], [3.4, marked?.way ? (marked.waits ? WAITS_PAINT : GOAL_PAINT) : AIM_PAINT]] as const) {
+      pen.lineWidth = wide / metre;
+      pen.strokeStyle = colour;
+      pen.stroke();
+    }
   };
   /** Where a place is on the page, from the round map's own middle; if that is past the rim, on the rim, straight on from the car. */
   const onRim = (mark: HTMLElement, at: { x: number; z: number }) => {
@@ -293,7 +332,13 @@ export function makeValleyMap({ land, drive, go, painted = atOnce(paintingMap(la
   const says = big.querySelector<HTMLElement>('header span')!;
   const about = big.querySelector<HTMLElement>('.aim')!;
   const tally = Object.assign(document.createElement('div'), { className: 'tally' });
-  if (found) list.append(Object.assign(document.createElement('h3'), { textContent: 'Found' }), tally, Object.assign(document.createElement('p'), { textContent: 'Lookouts, short cuts, and places nobody mentions. They are found by driving there.' }));
+  const whisper = document.createElement('p');
+  if (found) list.append(Object.assign(document.createElement('h3'), { textContent: 'Still to be found' }), tally, whisper);
+  /** How much there is left to find in each district, and of the one he is in, or has pressed, what is said there. */
+  const count = (of: DistrictName) => {
+    tally.innerHTML = DISTRICTS.map((d) => [d, ...found!.of(d.name)] as const).map(([d, have, all]) => `<button data-do="ask" data-with="${d.name}" aria-pressed="${d.name === of}"><b>${d.title}</b><span>${have === all ? 'all found' : `${all - have} left`}</span></button>`).join('');
+    whisper.textContent = found!.whisper(of) ?? 'Nothing here that you have not seen.';
+  };
   list.append(Object.assign(document.createElement('h3'), { textContent: 'Be there at once' }));
   const g = canvas.getContext('2d')!;
   /** The lookouts' buttons: one that has not been found is not named here either. */
@@ -345,8 +390,10 @@ export function makeValleyMap({ land, drive, go, painted = atOnce(paintingMap(la
     const district = districtAt(aim.x, aim.z).title;
     about.querySelector('span')!.innerHTML = `<b>${aim.title}</b>${district}${far ? `, ${far < 950 ? `${Math.max(1, Math.round(far / 50)) * 50} m` : `${(far / 1000).toFixed(1)} km`} by road` : ''}`;
   };
+  const leads = () => line.set(marked?.way ? marked : aim);
   const aimAt = (at: typeof aim) => {
     aim = at;
+    leads();
     pin.hidden = !at;
     anew = true;
     if (open) findWays();
@@ -396,7 +443,7 @@ export function makeValleyMap({ land, drive, go, painted = atOnce(paintingMap(la
     panned = false;
     if (!on) return fingers.clear();
     says.textContent = whereIs();
-    if (found) tally.innerHTML = DISTRICTS.map((d) => [d.title, ...found.of(d.name)] as const).map(([title, have, all]) => `<b>${title}</b><span>${have === all ? 'all found' : `${all - have} left`}</span>`).join('');
+    if (found) count(districtAt(drive.x, drive.z).name);
     for (const [title, b] of lookouts) b.hidden = !found!.has(title);
     const left = lookouts.filter(([, b]) => b.hidden).length;
     unseen.textContent = left ? `${left === lookouts.length ? left : `${left} more`} to be found. Each is here from then on.` : '';
@@ -435,11 +482,13 @@ export function makeValleyMap({ land, drive, go, painted = atOnce(paintingMap(la
   };
 
   big.addEventListener('click', (e) => {
-    const does = (e.target as HTMLElement).closest<HTMLElement>('[data-do]')?.dataset.do;
+    const button = (e.target as HTMLElement).closest<HTMLElement>('[data-do]');
+    const does = button?.dataset.do;
     if (does === 'in' || does === 'out') nearer(does === 'in' ? 1.6 : 1 / 1.6);
     else if (does === 'me') look(drive.x, drive.z, Math.max(eye.scale, 0.42));
     else if (does === 'all') look(0, 0, 0);
     else if (does === 'shut') show(false);
+    else if (does === 'ask') count(button!.dataset.with as DistrictName);
     else if (does === 'keep') (asked = null), (ask.hidden = true), (about.hidden = !aim);
     else if (does === 'off') aimAt(null);
     else if (does === 'now' && aim) jump(nearestRoad(land, aim.x, aim.z, { x: -Math.sin(drive.heading), z: -Math.cos(drive.heading) }), aim.title);
@@ -744,7 +793,9 @@ export function makeValleyMap({ land, drive, go, painted = atOnce(paintingMap(la
     show,
     mark(at) {
       marked = at;
+      leads();
       goal.hidden = !at;
+      home.hidden = !!at && (!!at.way || !at.waits);
       if (at) goal.innerHTML = goalSvg(at.waits ? WAITS_PAINT : GOAL_PAINT);
       anew = true;
       if (open) findWays();

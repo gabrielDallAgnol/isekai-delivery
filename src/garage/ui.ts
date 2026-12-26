@@ -406,6 +406,10 @@ export class Ui {
     this.toast.style.display = 'block';
     this.toastFor = seconds;
   }
+  /** Whether nothing is being said. */
+  get quiet(): boolean {
+    return this.toastFor <= 0;
+  }
   /** Nothing more of what was last said. */
   hush(): void {
     this.toastFor = 0;

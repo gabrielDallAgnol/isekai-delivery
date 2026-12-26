@@ -23,20 +23,22 @@ function linesOf(job: ValleyJob): string[] {
 }
 const RULES: Partial<Record<ValleyJob['kind'], string>> = {
   sideways: 'Hold each slide for a moment and touch nothing. Knocks cost you',
-  clock: 'The clock starts with your wheels. Too late pays a fifth, and knocks cost you',
+  clock: 'The clock starts when you drive off. Knocks cost you, and so does being late',
 };
 function paysOf(job: ValleyJob): string[] {
   if (job.kind === 'careful') return [`Up to ${yen(job.pays)}. ${job.rule}`];
-  if (job.kind === 'sideways') return [`${yen(job.slide)} a clean slide, up to ${job.most}`, `${yen(job.pays)} for arriving`];
-  const marks = job.marks!.map((mark, k) => `${job.words[k]}: ${job.kind === 'clock' ? `under ${clock(mark)}` : `${mark} pots’ worth`}, ${yen(job.pays * SHARES[k])}`);
-  return job.rule && job.kind === 'trouble' ? [...marks, job.rule] : marks;
+  if (job.kind === 'sideways') return [`${yen(job.slide)} a clean slide, up to ${job.most}, and ${yen(job.pays)} for arriving`];
+  return job.rule && job.kind === 'trouble' ? [job.rule] : [];
 }
+/** The three marks of a job that is paid by them: they stand side by side, which leaves a phone's screen room for the rest. */
+const ratesOf = (job: ValleyJob): Array<[string, string]> | undefined =>
+  job.kind === 'clock' || job.kind === 'trouble' ? job.marks!.map((mark, k) => [job.kind === 'clock' ? `Under ${clock(mark)}` : `${mark} pots`, yen(job.pays * SHARES[k])]) : undefined;
 
 export const WORK: Job[] = OLD_TOWN
   ? JOBS
   : VALLEY_JOBS.map((job) => ({
       name: job.name, kind: job.kind, title: job.title, load: job.load, to: `${job.to.called}, from ${job.from.called}`, door: {}, who: '', tag: job.tag, asks: job.says,
-      pays: job.pays, slide: job.slide, most: job.most, tender: job.tender, hour: job.hour, water: false, keepsake: KEEPSAKES[job.name] ?? null, marks: job.marks, lines: linesOf(job),
+      pays: job.pays, slide: job.slide, most: job.most, tender: job.tender, hour: job.hour, water: false, keepsake: KEEPSAKES[job.name] ?? null, marks: job.marks, lines: linesOf(job), rates: ratesOf(job),
     }));
 /**
  * What is on the board now: the jobs that are to be had, the near ones first, as the valley itself has them

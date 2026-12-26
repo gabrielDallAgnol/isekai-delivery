@@ -6,7 +6,8 @@ import { Kite } from '../garage/kite';
 import { SQUARES } from '../map/valley';
 import type { Broke } from './dressing';
 import type { Lot } from './housesPlan';
-import { better, doneIn, figureOf, keepBests, readBests, time, topOf, WAYS, type Best, type Way } from './jobsBest';
+import { heardOf } from '../kept';
+import { better, BESTS, doneIn, figureOf, keepBests, readBests, time, topOf, WAYS, type Best, type Way } from './jobsBest';
 import { asksFor, clock, makeCards, type Finished } from './jobsCards';
 import { desk } from './jobsDesk';
 import { openedBy, SHARES, TOO_LATE, VALLEY_JOBS, valleyJob, type ValleyJob, type ValleyJobName } from './jobsList';
@@ -21,7 +22,7 @@ import type { Marked } from './valleyMap';
  * What a delivery is worth is counted as the garage counts it (garage/delivery.ts), by each small step of the car.
  *
  * It goes through four states: `idle` (nothing on the roof; the kite flies over a load that waits near by, if one does),
- * `ready` (loaded, and the clock not yet running: it waits for the wheels to turn), `on`, and `done` (handed in and
+ * `ready` (loaded, and nothing counted yet: that waits until the car has driven off, `OFF`), `on`, and `done` (handed in and
  * counted, the paper about to be shown). Whatever happens to the car, one of these is still true: a car that is put back
  * on the road keeps its load, a little shaken; one that the map takes somewhere has left its load behind (jobsDesk.ts).
  */
@@ -87,6 +88,8 @@ const LOOKS = 0.1;
 const NEAR_BY = 0.5;
 /** A load that waits is shown from this far, metres. */
 const WAITS_WITHIN = 420;
+/** Whoever goes on to the next one and has further to it than this is told that he may be put there, metres. */
+const A_LONG_WAY = 1000;
 /** Seconds from the hand-over to the paper: time to see the door slide. */
 const PAPER_AFTER = 1.3;
 /**
@@ -109,6 +112,19 @@ const SPILLS = 0.0107;
 /** How much of the ground has to be sand for it to be as good as a road. */
 const SANDY = 0.35;
 
+/**
+ * So far from where it was loaded the car has driven off, metres, and all that is counted begins. Whoever has fetched a
+ * load often stands with its nose the wrong way in a narrow street, and turning round there takes an ordinary driver eight
+ * seconds: on the clock, that was the eel's two better marks gone before he had set out.
+ */
+const OFF = 9;
+/** And so far while his way still lies behind him, or he is on the other side of the ring from it: he has driven on to turn where it is wider. */
+const OFF_BEHIND = 25;
+/** Trouble: so many times straight across is the way out of it, and so fast it is driven, m/s; with that and so many seconds more left before the bell he is told to go. */
+const ROUND = 1.3;
+const LEAVES = 20;
+const IN_HAND = 4;
+
 type Phase = 'idle' | 'ready' | 'on' | 'done';
 
 export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening, go, mend, page, cargo, hand, paid }: JobsAsks): Jobs {
@@ -118,6 +134,12 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
   const places = new Map<ValleyJobName, { from: DoorPlace; to: DoorPlace }>(VALLEY_JOBS.map((job) => [job.name, { from: doorAt(land, lots, job.from), to: doorAt(land, lots, job.to) }]));
   const firsts = new Map<ValleyJobName, DoorPlace>(VALLEY_JOBS.flatMap(({ name, first }) => (first ? [[name, byTheRoad(land, first.called, first.x, first.z)] as const] : [])));
   const bests = readBests();
+  /** Written by another page of the game: what was done there is done here as well. */
+  heardOf(BESTS, () => {
+    for (const name of Object.keys(bests) as ValleyJobName[]) delete bests[name];
+    Object.assign(bests, readBests());
+    sinceNear = NEAR_BY;
+  });
 
   let phase: Phase = 'idle';
   let job: ValleyJob = VALLEY_JOBS[0];
@@ -136,6 +158,10 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
   let there: DoorPlace | null = null;
   /** There is no mark to be had any more, and it has been said. */
   let lost = false;
+  /** Trouble: he has been told that it is time to go. */
+  let hurried = false;
+  /** Trouble: the way over is shown. */
+  let over = false;
   /** Somebody who has never taken a load: he is shown where one waits, and has been told so. */
   let fresh = Object.keys(bests).length === 0;
   let toldFresh = false;
@@ -159,12 +185,20 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
   /** The jobs that are to be had by now. */
   const opened = () => openedBy(doneIn(bests), (name) => !!bests[name] || name === wanted?.name || (phase !== 'idle' && name === job.name));
 
-  /** The one after this, of those that are open: the first that has never been done, or simply the next. */
+  /** From the car to where a load waits, straight across. */
+  const from = (name: ValleyJobName) => Math.hypot(drive.x - places.get(name)!.from.x, drive.z - places.get(name)!.from.z);
+  /**
+   * The one after this, of those that are open: the next that has never been done, which begins near where this one ends
+   * (jobsList.ts). When all have been, it is the nearest of those that have a mark left to be had, or simply the nearest.
+   */
   const nextOf = (name: ValleyJobName | null): ValleyJobName => {
     const open = opened();
-    const from = open.findIndex((j) => j.name === name) + 1;
-    const those = [...open.slice(from), ...open.slice(0, from)].filter((j) => j.name !== name);
-    return (those.find((j) => !bests[j.name]) ?? those[0]).name;
+    const after = open.findIndex((j) => j.name === name) + 1;
+    const those = [...open.slice(after), ...open.slice(0, after)].filter((j) => j.name !== name);
+    const fresh = those.find((j) => !bests[j.name]);
+    if (fresh) return fresh.name;
+    const left = those.filter((j) => bests[j.name]!.mark > 0);
+    return (left.length ? left : those).reduce((a, b) => (from(b.name) < from(a.name) ? b : a)).name;
   };
   const fly = (kind: ValleyJob['kind'], at: DoorPlace) => {
     // (Its string is tied to the lantern's arm, at the left of the door.)
@@ -173,12 +207,17 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
   // (Flown once and pulled in: it has its paper, and is drawn with all else before anybody drives out.)
   fly(VALLEY_JOBS[0].kind, places.get(VALLEY_JOBS[0].name)!.from);
   kite.land();
+  /** On the maps. Whoever is out for trouble is not shown the way over to the other side until he has made enough of it, or has to go. */
+  const onMap = () => {
+    const at = there ?? places.get(job.name)!.to;
+    mark({ x: at.x, z: at.z, title: at.called, way: job.kind !== 'trouble' || over });
+  };
   /** The kite, the maps and the line all say where to go now: to where the job is done, if that is not on the way, and then to its door. */
   const point = (first: DoorPlace | null) => {
     there = first;
     const at = first ?? places.get(job.name)!.to;
     fly(job.kind, at);
-    mark({ x: at.x, z: at.z, title: at.called, way: true });
+    onMap();
     cards.say('to', first ? job.first!.goal : job.goal);
   };
   const here = () => {
@@ -205,13 +244,13 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
     wanted = null;
     job = valleyJob(name)!;
     hand?.(job);
-    const { from, to } = places.get(name)!;
+    const { from: at, to } = places.get(name)!;
     // (Taken while standing in its ring, it is only loaded.)
-    if (Math.hypot(drive.x - from.x, drive.z - from.z) > HAND_OVER || Math.abs(drive.speed) > 0.8) go(from.x, from.z, Math.atan2(-job.faces.x, -job.faces.z));
+    if (from(name) > HAND_OVER || Math.abs(drive.speed) > 0.8) go(at.x, at.z, Math.atan2(-job.faces.x, -job.faces.z));
     if (job.kind === 'trouble') mend?.();
     delivery = new DeliveryOf(job, cargo?.() ?? 1);
     down = off = 0;
-    short = bridge = touched = lost = fresh = false;
+    short = bridge = touched = lost = hurried = over = fresh = false;
     refused = looked = way = null;
     here();
     things.carry(name);
@@ -224,9 +263,10 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
     cards.held(0);
     phase = 'ready';
     line();
-    // (Of a clock only where there is one.)
-    const waits = job.kind === 'sideways' ? (job.first ? `First to ${job.first.goal}, where the kite is.` : '') : 'The clock waits for your wheels.';
-    cards.news([job.load && 'Roped on.', waits].filter(Boolean).join(' '));
+    // (Of a clock only where there is one; and of turning round only to whoever has the way behind him.)
+    const behind = nose() < -0.2;
+    const waits = job.kind === 'sideways' ? (job.first ? `First to ${job.first.goal}, where the kite is.` : 'Every clean slide is paid.') : job.kind === 'trouble' ? 'Break what you can before the bell.' : behind ? 'Turn round, the clock waits.' : 'The clock starts when you drive off.';
+    cards.news([job.load && 'Roped on.', waits].filter(Boolean).join(' '), false, 4);
   };
   const giveUp = () => {
     if (wanted) {
@@ -283,6 +323,8 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
     cards.say('count', count);
     cards.say('left', says || (left < Infinity ? clock(Math.ceil(left)) : ''));
     cards.got(3 - now, left < 6, whole < (job.kind === 'clock' ? 0.9 : 0.6));
+    if (job.kind === 'trouble' && !hurried && now < 3 && left < (metres * ROUND) / LEAVES + IN_HAND) (hurried = true), cards.news(`Time to go: ${job.counts!.out.toLowerCase()} before the bell`, false, 3.5);
+    if (job.kind === 'trouble' && !over && (now < 3 || hurried)) (over = true), onMap();
     // Nothing more to be had from this go: it is said once, and there is a quick way to begin again.
     if (job.name === 'bowls') things.carry(whole < job.marks![2] ? 'pieces' : 'bowls');
     const nothing = (job.kind === 'careful' || job.kind === 'clock') && (now === 3 || whole === 0);
@@ -292,7 +334,7 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
     }
     lost ||= nothing;
   };
-  const far = (metres: number) => `${metres > 100 ? Math.round(metres / 10) * 10 : Math.round(metres)} m`;
+  const far = (metres: number) => (metres >= 1000 ? `${(metres / 1000).toFixed(1)} km` : `${metres > 100 ? Math.round(metres / 10) * 10 : Math.round(metres)} m`);
 
   /** What it came to: counted and kept at once, whatever is done before its paper is seen. */
   const counted = (inTime: boolean): Finished => {
@@ -367,12 +409,30 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
     phase = 'idle';
     refused = null;
     sinceNear = 0;
-    cards.finish(result!, nextOf(job.name));
+    const next = nextOf(job.name);
+    cards.finish(result!, valleyJob(next)!, far(from(next)));
   };
 
+  /** One that is wanted: its load is fetched where it waits. `on`: from here, and not out of the garage. */
+  const fetch = (name: ValleyJobName | null, on = false) => {
+    leave();
+    refused = null;
+    wanted = name && valleyJob(name)!;
+    if (!wanted) return;
+    evening(wanted.hour !== 'day');
+    sinceNear = 0;
+    lookNear();
+    const metres = from(wanted.name);
+    cards.news(on && metres > A_LONG_WAY ? 'A long way. Jobs can take you there.' : 'Follow the kite, and stop in its ring.', false, 5);
+  };
   const cards = makeCards({
     page,
     take: begin,
+    // (The next one is driven to, like one that was taken at home: the paper has said how far that is.)
+    next(name) {
+      fetch(name, true);
+      hand?.(wanted);
+    },
     giveUp,
     show: () => show(true),
     shut() {
@@ -449,6 +509,13 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
     }
   };
   /** The car is not where its last step left it: it was put back on the road. (What the map does is told beforehand: desk.carriedOff.) */
+  /** How far the car's nose points along the way out of the ring: 1 along it, -1 against it. */
+  const nose = () => -Math.sin(drive.heading) * job.faces.x - Math.cos(drive.heading) * job.faces.z;
+  /** Whether he has set out: turned round, if he had to, and on that side of the ring that the way leads out of. */
+  const setOut = () => {
+    const { x, z } = places.get(job.name)!.from;
+    return nose() > 0.3 && (drive.x - x) * job.faces.x + (drive.z - z) * job.faces.z > 0;
+  };
   const carried = () => {
     delivery.moved();
     here();
@@ -472,16 +539,19 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
         const { from } = places.get(near.name)!;
         things.mark(from, 0xf0b04a);
         fly(near.kind, from);
-        mark({ x: from.x, z: from.z, title: wanted ? near.load || near.title : 'A load waits', waits: true, way: !!wanted });
+        mark({ x: from.x, z: from.z, title: wanted ? near.load || near.title : near.title, waits: true, way: !!wanted || fresh });
       } else {
         things.mark(null);
         kite.land();
         mark(null);
       }
-      // (Until the first one is taken the line says where it is, too, and pressing that opens the list.)
-      if (fresh || wanted) cards.line(near ?? false, true), cards.say('to', wanted ? `${wanted.load ? 'Fetch it' : 'It begins'} at ${wanted.from.short ?? wanted.from.called}` : 'A load waits');
+      // (Of one that has never been done the line says where it is, too, and pressing that opens the list. One that has been
+      // has its kite and its ring, and no words.)
+      const told = !!near && (!!wanted || !bests[near.name]);
+      cards.line(told ? near! : false, true);
+      if (told) cards.say('to', wanted ? `${wanted.load ? 'Fetch it' : 'It begins'} at ${wanted.from.short ?? wanted.from.called}` : waits!.load ? 'A load waits' : 'There is work');
     }
-    if ((fresh || wanted) && waits) cards.say('far', far(least));
+    if (waits && (wanted || !bests[waits.name])) cards.say('far', far(least));
     if (fresh && !wanted && waits && !toldFresh && drive.speed > DRIVES) (toldFresh = true), cards.news('A load waits under the kite. Stop in the ring.', false, 6);
     if (refused && least > HAND_OVER * 2) refused = null;
     if (waits && waits !== refused && least < HAND_OVER && Math.abs(drive.speed) < 0.8) {
@@ -503,15 +573,9 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
     begin,
     giveUp,
     fetch(name) {
-      leave();
-      refused = looked = null;
-      wanted = (name && valleyJob(name)) || null;
+      looked = null;
+      fetch(name && valleyJob(name) ? (name as ValleyJobName) : null);
       last = null;
-      if (!wanted) return;
-      evening(wanted.hour !== 'day');
-      sinceNear = 0;
-      lookNear();
-      cards.news(`${wanted.load ? 'It waits' : 'It begins'} at ${wanted.from.called}: follow the kite.`, false, 5);
     },
     say: (text) => cards.news(text, false, 4),
     place: (title, under) => cards.place(title, under),
@@ -529,8 +593,10 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
       const far = Math.hypot(drive.x - was.x, drive.z - was.z);
       if (far > 1 + Math.abs(drive.speed) * dt * 3) return carried();
       if (phase === 'ready') {
-        if (Math.abs(drive.speed) < 0.4) return;
+        if (from(job.name) < (setOut() ? OFF : OFF_BEHIND)) return here();
         phase = 'on';
+        // (Before that it was only being turned round.)
+        delivery.moved();
       }
       if ((sinceLook += dt) >= LOOKS) (sinceLook = 0), lookRound();
       const { sliding, slides } = delivery;
@@ -583,6 +649,8 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
       cards.update(dt);
     },
     broke({ worth, x, z }) {
+      // (Whoever breaks something before he has driven off has begun.)
+      if (phase === 'ready' && job.kind === 'trouble') (phase = 'on'), here();
       if (phase !== 'on' || job.kind !== 'trouble' || x < job.counts!.x[0] || x > job.counts!.x[1] || z < job.counts!.z[0] || z > job.counts!.z[1]) return;
       const before = markNow();
       down += worth;

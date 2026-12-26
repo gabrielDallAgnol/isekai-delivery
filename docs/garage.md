@@ -16,9 +16,32 @@ The owner, December 2026: "yes, connect the garage to the new valley", and "also
 
 1. **The computer** has the valley's deliveries: five near by, and six further out that open one after another as others are done, with a sentence that says what opens the next (`src/garage/work.ts` makes its rows from `src/valley/jobsList.ts`). Taking one does not put it on the roof: its load waits in the valley.
 2. **Drive.** The car turns to the door while the door flies up, pulls away by itself, and comes out under the red gate.
-3. **The load** has a kite over it. Stopping in the ring ropes it on, and the clock waits for the wheels. The valley's own Jobs button still takes any of them, from anywhere.
+3. **The load** has a kite over it. Stopping in the ring ropes it on, and the clock waits until the car has driven off: turning round in a narrow street costs nothing. The small map shows the way there and then the way to the door, along the roads. The valley's own Jobs button still takes any of them, from anywhere.
 4. **Home** is standing still under the red gate, or the Garage button. Driving through the gate is only driving: the road goes on south. With a load on the roof only the button takes one home, and it asks first: the load is left behind, and its job stays taken.
-5. **Paid at home**, as before. The first good delivery of the tea bowls, the eel and the umbrellas each brings a keepsake.
+5. **Or on to the next.** The paper names one more and says how far off its load is. Next leads there; it carries nobody off, and Jobs still can.
+6. **Paid at home**, as before. The first good delivery of the tea bowls, the eel and the umbrellas each brings a keepsake.
+
+**One long round (26 December 2026).** The whole of it was played by the bench's drivers on a phone's page, with taps for the buttons: an ordinary one, a quick one, and one who errs, who steers the wrong way now and then, brakes late and stops to look at the map. Going home by road after every delivery it had been 34 minutes for the eleven, and a third of that was driving home over the same streets; the further ones opened in an order that crossed the valley each time, and paid less for a minute than those next door. Now each begins near where the last one ends, and going on from one to the next is 20 to 22 minutes, with a new one to be had every minute or two until all are open, after about ten.
+
+| | Whole trip | Pays | For a minute | Before |
+|---|---|---|---|---|
+| Tea bowls | 1:40 | ¥14,000 | ¥8,400 | ¥8,400 |
+| Eel | 1:30 | ¥15,000 | ¥10,000 | ¥12,000 |
+| Umbrellas | 2:25 | ¥22,000 | ¥9,100 | ¥7,500 |
+| Room for the pickles | 1:57 | ¥18,000 | ¥9,200 | ¥10,300 |
+| Ice | 2:42 | ¥24,000 | ¥8,900 | ¥9,600 |
+| The storm | 3:44 | ¥37,000 | ¥9,900 | ¥7,500 |
+| The candle | 3:04 | ¥32,000 | ¥10,400 | ¥7,200 |
+| The loud letter | 3:13 | ¥31,000 | ¥9,600 | ¥6,500 |
+| Eggs | 4:15 | ¥42,000 | ¥9,900 | ¥5,700 |
+| The carp | 3:48 | ¥39,000 | ¥10,300 | ¥6,800 |
+| The rake | 4:49 | ¥49,000 | ¥10,200 | ¥8,300 |
+
+A whole trip is out of the garage, to the load, to its door and home by road, by the ordinary driver in a car with the first parts in it; the pay is for the best mark with nothing knocked. Knocks take less off than they did, because what a bend taken a little wide cost was more than the difference between two marks.
+
+**What there is still to find** is said on the large map: how much is left in each part of the valley, and one sentence about the next of it, as somebody who lives there might put it. There is no mark for it.
+
+**Kept, or not.** With the game open twice, each page hears of what was earned and bought in the other (`src/kept.ts`). A browser that keeps nothing is played in just as well, and it is said once, at home.
 
 The car is the one that stands in the garage: its parts, its turbo, its springs under the load, its paint, and the ECU, which can be opened on the road under More.
 

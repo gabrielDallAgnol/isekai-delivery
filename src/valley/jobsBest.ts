@@ -1,7 +1,7 @@
 import { VALLEY_JOBS, type ValleyJob, type ValleyJobName } from './jobsList';
 
 /** The best each job has been done, kept in the browser under one key. The garage's save is not touched. */
-const KEY = 'isekai-valley-jobs';
+export const BESTS = 'isekai-valley-jobs';
 /** The garage's own save, which counts the better marks of each job (garage/save.ts): only looked into, for a record that is older than `times`. */
 const GARAGE = 'isekai-garage-2';
 /** The two ways the ice may go: over the five arches, or by the sea. */
@@ -31,7 +31,7 @@ export function readBests(): Bests {
     // (No garage, or none that can be read.)
   }
   try {
-    const kept = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Record<string, Partial<Best> | null> | null;
+    const kept = JSON.parse(localStorage.getItem(BESTS) ?? 'null') as Record<string, Partial<Best> | null> | null;
     for (const { name } of VALLEY_JOBS) {
       const { mark, paid, figure, ways, times } = kept?.[name] ?? {};
       if (!Number.isInteger(mark) || !fair(mark) || mark > 3 || !fair(paid)) continue;
@@ -49,7 +49,7 @@ export function readBests(): Bests {
 }
 export function keepBests(bests: Bests): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify(bests));
+    localStorage.setItem(BESTS, JSON.stringify(bests));
   } catch {
     // (A browser that keeps nothing: they last as long as the page.)
   }
