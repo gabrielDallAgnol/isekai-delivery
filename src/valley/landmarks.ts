@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { FIRES } from '../look/lamplight';
 import { WIDE } from '../look/wideShade';
 import { makeSmoke } from './districts/templesSmoke';
 import { Hidden } from './housesHidden';
@@ -90,6 +91,11 @@ export async function makeLandmarks({ land, light, obstacles, pace }: ValleyAsks
   // ---- What stands where.
   const sites = landmarkSites(land);
   if (pace.due) await pace.rest();
+  // (The fires at the feet of the castle and of the two pagodas, by night.)
+  [['white_castle', 46], ['pagoda', 34], ['fall_pagoda', 16]].forEach(([name, up], k) => {
+    const site = sites.find((each) => each.name === name);
+    if (site) FIRES.uFires.value[k].set(site.x, site.y, site.z, up as number);
+  });
   const behind = new Hidden(land);
   const small: Array<{ x: number; y: number; z: number; r: number; work: Work }> = [];
   for (const site of sites) {

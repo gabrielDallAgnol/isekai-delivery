@@ -66,7 +66,7 @@ const LIGHT: Record<Season, { day: Hour; evening: Hour }> = {
 const NIGHT: Hour = { low: 0x263a68, high: 0x0b1436, cloud: 0x2a3b6a, shade: 0x1c2950, overcast: 0.22, gold: 0x3f5c9c, sun: 0xa8c0ff, sunPower: 1.0, above: 0x6f8cdc, below: 0x252c52, fill: 0.9 };
 
 /** The morning, the same in every season too: pale and rosy, and the light still thin. */
-const MORNING: Hour = { low: 0xf0d3cc, high: 0x7fa6d8, cloud: 0xffeee4, shade: 0xb4b0d2, overcast: 0.16, gold: 0xffe6c0, sun: 0xffdcae, sunPower: 3.3, above: 0xa6b8ec, below: 0x86706c, fill: 2.0 };
+const MORNING: Hour = { low: 0xf6d6c4, high: 0x6ea2de, cloud: 0xffeee4, shade: 0xb4b0d2, overcast: 0.16, gold: 0xffe6c0, sun: 0xffdcae, sunPower: 3.3, above: 0xa6b8ec, below: 0x86706c, fill: 2.0 };
 
 /** What is the same in every season. */
 interface Time {
@@ -230,7 +230,7 @@ export class Hours {
     mix('shade', skyUniforms.uCloudShade.value);
     skyUniforms.uOvercast.value = between('overcast');
     // (A morning is not gold as an evening is: its sky and its ground take only some of that.)
-    airUniforms.uGolden.value = rising ? t * (0.45 + 0.55 * n) : t;
+    airUniforms.uGolden.value = rising ? t * (0.22 + 0.78 * n) : t;
     airUniforms.uMist.value = now((time) => time.mist);
     airUniforms.uAirWarm.value = now((time) => time.warm);
     airUniforms.uSunRim.value = now((time) => time.rim);

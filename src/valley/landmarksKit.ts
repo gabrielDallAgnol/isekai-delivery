@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { skyUniforms } from '../look/sky';
+import { FIRELIT, FIRES } from '../look/lamplight';
 import { SEASON_GROUND, SNOW } from '../look/season';
 import { toonMaterial } from '../look/toon';
 import type { Block, Post } from '../car/labDrive';
@@ -928,6 +929,7 @@ export function kitMaterial(beyond = 0, fine = false): THREE.MeshToonMaterial {
   mat.onBeforeCompile = (shader, renderer) => {
     toon.call(mat, shader, renderer);
     shader.uniforms.uFlow = flow;
+    Object.assign(shader.uniforms, FIRES);
     // (The sky as the still water has it. Its other numbers every material knows already.)
     for (const name of ['uSkyHigh', 'uCloud', 'uCloudLit', 'uSkyTime'] as const) shader.uniforms[name] = skyUniforms[name];
     shader.vertexShader = shader.vertexShader
@@ -935,7 +937,7 @@ export function kitMaterial(beyond = 0, fine = false): THREE.MeshToonMaterial {
     // (How fast a face goes by from dot to dot is asked for every dot, or a phone may answer nonsense.)
     const step = '\n#ifdef USE_FOG\n  float drawnFar = length(vAirWay);\n  vec2 drawnStep = max(fwidth(vFace.xy), vec2(1e-5));\n  float drawnInk = 0.0;\n#endif';
     shader.fragmentShader = shader.fragmentShader
-      .replace('void main() {', `uniform float uFlow;\nuniform vec3 uSkyHigh;\nuniform vec3 uCloud;\nuniform vec3 uCloudLit;\nuniform float uSkyTime;\nvarying vec4 vFace;\nvarying float vInked;\n${SEASON_GROUND}\nvoid main() {${step}${beyond ? `\n#ifdef USE_FOG\n  if (length(vAirWay) < ${beyond.toFixed(1)}) discard;\n#endif` : ''}`)
+      .replace('void main() {', `uniform float uFlow;\nuniform vec4 uFires[4];\nuniform vec3 uSkyHigh;\nuniform vec3 uCloud;\nuniform vec3 uCloudLit;\nuniform float uSkyTime;\nvarying vec4 vFace;\nvarying float vInked;\n${SEASON_GROUND}\nvoid main() {${step}${beyond ? `\n#ifdef USE_FOG\n  if (length(vAirWay) < ${beyond.toFixed(1)}) discard;\n#endif` : ''}`)
       .replace('#include <color_fragment>', '#include <color_fragment>\nif (vColor.a > 0.65 && vColor.a < 0.85) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.33, 0.056, 0.018) * (0.55 + 3.0 * vColor.g), uSeason.z);\nif (vColor.a > 0.65 && vColor.a < 0.72) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.22, 0.15), uSeason.w);' + GRASSED + EARTH + DRAWN)
       // Lifted a little by its own colour, as the houses are: dark timber in the shade is still timber.
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif (vColor.a > 0.33 && vColor.a < 0.42) diffuseColor.rgb = vColor.rgb;' + WHEELED + 'totalEmissiveRadiance += diffuseColor.rgb * LIFT * (1.0 - 0.7 * uNight);'.replace('LIFT', LIFT.toFixed(2)))
@@ -955,7 +957,7 @@ export function kitMaterial(beyond = 0, fine = false): THREE.MeshToonMaterial {
     outgoingLight *= mix(vec3(0.60, 0.74, 0.80), vec3(1.12), smoothstep(0.38, 0.52, fallN));
   }
 #endif
-#include <opaque_fragment>`
+${FIRELIT}`
       );
   };
   mat.customProgramCacheKey = () => `toon-landmarks-${beyond}`;

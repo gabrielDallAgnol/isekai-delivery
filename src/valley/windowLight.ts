@@ -21,8 +21,8 @@ const MOST = { light: 200, full: 460 };
 /** How far the eye goes before it is asked again which squares are near. */
 const MOVES = 10;
 /** How far a fan reaches out, metres, and how bright it is: before paper, and before an open shop or a lattice with a lamp behind it. */
-const PAPER = { reach: 4.8, bright: 0.52 };
-const SHOP = { reach: 3.6, bright: 0.2 };
+const PAPER = { reach: 4.8, bright: 0.45 };
+const SHOP = { reach: 3.6, bright: 0.3 };
 
 export interface WindowLight {
   mesh: ReturnType<typeof makeLoosePools>['mesh'];

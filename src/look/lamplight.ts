@@ -43,10 +43,10 @@ float beamAt(vec3 to, float ahead) {
   float up = dot(to, cross(side, uBeamWay));
   float middle = 1.0 - smoothstep(0.58, 1.0, across / (1.3 + 0.30 * ahead));
   float skirt = 1.0 - smoothstep(0.2, 1.0, across / (1.9 + 0.95 * ahead));
-  float gone = ahead / 27.0;
-  float near = ahead / 20.0;
+  float gone = ahead / 34.0;
+  float near = ahead / 27.0;
   float light = 0.44 * middle / (1.0 + gone * gone) + 0.40 * skirt / (1.0 + near * near);
-  return light * smoothstep(-0.2, 2.2, ahead) * (1.0 - smoothstep(70.0, 125.0, ahead)) * (1.0 - smoothstep(0.45, 1.25, up / (0.7 + 0.15 * ahead)));
+  return light * smoothstep(-0.2, 4.0, ahead) * (1.0 - smoothstep(70.0, 125.0, ahead)) * (1.0 - smoothstep(0.45, 1.25, up / (0.7 + 0.15 * ahead)));
 }
 #endif
 `;
@@ -84,6 +84,29 @@ if (uBeamAt.w > 0.0) {
   float catchFar = length(catchTo);
   float catchIn = smoothstep(0.45, 0.8, dot(catchTo, uBeamWay) / max(catchFar, 0.1)) * (1.0 - smoothstep(170.0, 290.0, catchFar)) * smoothstep(6.0, 26.0, catchFar);
   outgoingLight += vec3(1.0, 0.86, 0.56) * uBeamAt.w * catchIn * smoothstep(0.16, 0.34, diffuseColor.g) * CATCH;
+}
+#endif
+#include <opaque_fragment>`;
+
+/**
+ * Fires at the feet of the few great things the valley is found by, so that they can be steered by at night as well: where
+ * each stands (its foot's height), and how far up it the light goes, metres. (landmarks.ts says where; 0 up is none.)
+ */
+export const FIRES = { uFires: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, 0, 0)) } };
+/** A soft light from below on whatever looks sideways or down: the walls and the undersides of the roofs, storey by storey. */
+export const FIRELIT = /* glsl */ `
+#ifdef USE_FOG
+if (uNight > 0.0) {
+  vec3 fireAt = cameraPosition + vAirWay;
+  for (int i = 0; i < 4; i++) {
+    vec3 fireTo = fireAt - uFires[i].xyz;
+    float fireUp = uFires[i].w;
+    if (fireUp > 0.0 && dot(fireTo.xz, fireTo.xz) < fireUp * fireUp * 1.6 && fireTo.y > -14.0) {
+      vec3 fireN = transpose(mat3(viewMatrix)) * normalize(normal);
+      float fireHas = exp(-max(fireTo.y, 0.0) / (0.55 * fireUp)) * smoothstep(0.62, 0.05, fireN.y);
+      outgoingLight += diffuseColor.rgb * vec3(1.0, 0.44, 0.12) * (2.1 * uNight * fireHas);
+    }
+  }
 }
 #endif
 #include <opaque_fragment>`;
