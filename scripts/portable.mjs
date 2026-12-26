@@ -82,7 +82,10 @@ const list = JSON.stringify(Object.fromEntries([...needed].sort().map((name) => 
 const listed = `files.${createHash('sha256').update(list).digest('hex').slice(0, 12)}.json`;
 fs.writeFileSync(path.join(out, listed), list);
 const page = path.join(out, 'index.html');
-fs.writeFileSync(page, fs.readFileSync(page, 'utf8').replace('<meta charset="UTF-8" />', `<meta charset="UTF-8" />\n    <meta name="files" content="${listed}" />`));
+const html = fs.readFileSync(page, 'utf8').replace('<meta charset="UTF-8" />', `<meta charset="UTF-8" />\n    <meta name="files" content="${listed}" />`);
+// (By these three the workers that are out there know the game from a hotel's page, isGame and listIn in worker/on.js: without them they would go on opening the old one.)
+if (!html.includes(`content="${listed}"`) || !html.includes('<title>Isekai Delivery</title>') || !/<\/html>\s*$/.test(html)) throw new Error('The page has no list of its files, another title or no end: see scripts/worker/on.js.');
+fs.writeFileSync(page, html);
 fs.copyFileSync(new URL(`worker/${OFFLINE === 'on' ? 'on' : 'off'}.js`, import.meta.url), path.join(out, 'sw.js'));
 const offline = [...needed].reduce((sum, name) => sum + fs.statSync(path.join(out, name)).size, 0);
 console.log(`To play without the net: ${needed.size} files, ${(offline / 1048576).toFixed(1)} MB, switched ${OFFLINE}`);

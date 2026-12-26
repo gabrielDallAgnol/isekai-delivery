@@ -59,7 +59,7 @@ const ROWS: Row[] = [
     name: 'net',
     title: 'Without the net',
     there: () => offline.is !== 'no',
-    says: () => ({ no: '', waits: 'Not yet. It is made ready when the net has time for it.', coming: `Being made ready: ${Math.floor(offline.share * 100)} %`, whole: 'Ready. The game opens and plays with no net at all.' })[offline.is],
+    says: () => ({ no: '', waits: 'Not yet. It is made ready when the net has time for it.', coming: `Being made ready: ${Math.floor(offline.share * 100)} %`, full: 'Your phone has too little room left for it.', whole: 'Ready. The game opens and plays with no net at all.' })[offline.is],
   },
 ];
 /** `before` is the name of the row it stands before; without one it is the last. */

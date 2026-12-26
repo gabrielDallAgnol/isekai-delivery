@@ -83,18 +83,19 @@ const folder = new URL('./', location.href).pathname;
 const mayWork = (): boolean => import.meta.env.VITE_OFFLINE === 'on' && !!mine && !isFramed && isSecureContext && 'serviceWorker' in navigator && folder !== '/';
 /** After so long out of sight it is asked again whether there is a newer game, ms: a page on the home screen may stay open for weeks. */
 const STALE = 30 * 60_000;
-/** How far it is: `no` where it cannot be. */
-export const offline: { is: 'no' | 'waits' | 'coming' | 'whole'; share: number; newer: boolean } = { is: mayWork() ? 'waits' : 'no', share: 0, newer: false };
+/** How far it is: `no` where it cannot be, `full` where the phone has no room for it. */
+export const offline: { is: 'no' | 'waits' | 'coming' | 'full' | 'whole'; share: number; newer: boolean } = { is: mayWork() ? 'waits' : 'no', share: 0, newer: false };
 
 function heard({ data }: MessageEvent): void {
   const said = (data as { offline?: { kept?: number; of?: number; whole?: string; failed?: string } } | null)?.offline;
   if (!said) return;
   if (said.whole) {
     offline.is = 'whole';
-    // (What is kept now is another version than the one that is being played: it opens the next time.)
-    offline.newer = said.whole !== mine;
+    // (What is kept now is another version than the one that is being played: it opens the next time. But if this round came to
+    // nothing, what is kept is from before, and this page itself may be the newer one.)
+    if (!said.failed) offline.newer = said.whole !== mine;
   } else if (said.kept) [offline.is, offline.share] = ['coming', said.kept / said.of!];
-  else if (said.failed) offline.is = 'waits';
+  else if (said.failed) offline.is = said.failed === 'room' ? 'full' : 'waits';
   changed();
 }
 /** To be called once the garage is up and the net has nothing more to do for it. */

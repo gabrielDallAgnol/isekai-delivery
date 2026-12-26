@@ -8,11 +8,13 @@
  * So a page and its files belong together whoever hands them out, this worker or the net, and this worker needs to know
  * nothing about versions while the game is played.
  *
- *   the page     asked from the net first. If that has not answered after WAIT, or answers with nonsense, the kept one opens
+ *   the page     asked from the net first. If that has not answered after WAIT, or answers with nonsense, the kept one opens.
+ *                If it answers with the game, but with one that has no list, somebody has gone back to a release from before there
+ *                was a worker: that one opens, and this worker gives itself up, or it would hold its own version up for good
  *   a file       the kept one, or else the net
  *   to keep      only when the page says so, with the garage up: the net's page is read, the files it names are fetched one
  *                after another, each checked against its sum, and only when all are there is that page the one that opens
- *                without the net
+ *                without the net. If there is no room for all of it, none of it stays: the save needs the room more
  *   thrown away  whatever neither the kept page nor any page that is still open somewhere has need of, and only then
  */
 const HOME = self.registration.scope;
@@ -24,8 +26,27 @@ const PAGE = `${NAME} page`;
 const WAIT = 3000;
 /** Between two files that are fetched to be kept, ms: the game goes before. */
 const BREATH = 60;
+/** How much must be free before it is begun to keep a version, bytes: twice what one comes to, so that the player's own things find room beside it. */
+const FREE = 16e6;
 /** What a page has in it that is ours: the name of the list of its files. */
 const listIn = (html) => /<meta name="files" content="(files\.[0-9a-f]+\.json)"/.exec(html)?.[1];
+/** Whether it is the game at all, of whatever release, and all of it. (A hotel's page that wants one to sign in first is not.) */
+const isGame = (html) => /<title>Isekai Delivery<\/title>/.test(html) && /<\/html>\s*$/.test(html);
+/** What comes of this within WAIT, or nothing. */
+const soon = (work) => Promise.race([work, new Promise((done) => setTimeout(done, WAIT))]).catch(() => undefined);
+/**
+ * What was kept, if the phone hands it over. Its store may be broken or never answer, and then the net has to do: nothing here
+ * may keep the game from opening. So a store that has once let us wait is waited for no more, as long as this worker lives.
+ */
+let lame = false;
+const look = async (store, url) => (await caches.open(store)).match(url, { ignoreVary: true });
+async function kept(store, url) {
+  if (lame) return undefined;
+  const none = {};
+  const answer = await soon(look(store, url).then((res) => res ?? none));
+  lame ||= !answer;
+  return answer === none ? undefined : answer;
+}
 
 // (It takes over from an older one at once, and that harms nobody: see above.)
 self.addEventListener('install', () => self.skipWaiting());
@@ -37,26 +58,35 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET' || !request.url.startsWith(HOME) || request.headers.has('range')) return;
   const name = url.pathname.slice(new URL(HOME).pathname.length);
   if (request.mode === 'navigate') {
-    if (name === '' || name === 'index.html') event.respondWith(page(request));
+    if (name === '' || name === 'index.html') event.respondWith(page(event));
   } else if (/^(assets|art\/ready|land)\//.test(name)) event.respondWith(file(request));
 });
 
-async function file(request) {
-  const kept = await (await caches.open(FILES)).match(request.url, { ignoreVary: true }).catch(() => undefined);
-  return kept ?? fetch(request);
-}
+/** From the net; and with none there, a store that is slow is asked after all, for as long as it takes. */
+const net = (request, store, url) => fetch(request).catch(async (error) => (lame && (await look(store, url).catch(() => undefined))) || Promise.reject(error));
 
-async function page(request) {
-  const kept = await caches.open(PAGE).then((cache) => cache.match(HOME)).catch(() => undefined);
-  if (!kept) return fetch(request);
+const file = async (request) => (await kept(FILES, request.url)) ?? net(request, FILES, request.url);
+
+async function page(event) {
+  const { request } = event;
+  const ours = await kept(PAGE, HOME);
+  if (!ours) return net(request, PAGE, HOME);
   const asked = (async () => {
     const res = await fetch(request.url, { cache: 'no-cache', credentials: 'same-origin' });
-    // (A hotel's page that wants one to sign in first, or the host's own word that something is wrong, is not the game.)
-    if (!res.ok || res.redirected || !listIn(await res.clone().text())) throw new Error('not the game');
+    const html = await res.clone().text();
+    // (The host's own word that something is wrong is not the game either.)
+    if (!res.ok || res.redirected || !isGame(html)) throw new Error('not the game');
+    if (!listIn(html)) await giveUp().catch(() => {});
     return res;
   })();
-  const late = new Promise((done) => setTimeout(done, WAIT));
-  return (await Promise.race([asked, late]).catch(() => undefined)) ?? kept;
+  event.waitUntil(asked.catch(() => {}));
+  return (await soon(asked)) ?? ours;
+}
+
+/** As off.js does it: from now on the net alone hands out the game. */
+async function giveUp() {
+  for (const name of await caches.keys()) if (name.startsWith(NAME)) await caches.delete(name);
+  await self.registration.unregister();
 }
 
 // ---- Keeping it.
@@ -79,8 +109,9 @@ async function keep() {
   try {
     const res = await fetch(HOME, { cache: 'no-cache', credentials: 'same-origin' });
     const html = await res.text();
-    const list = res.ok && !res.redirected && listIn(html);
-    if (!list) return tell(now ? { whole: now } : { failed: 'net' });
+    if (!res.ok || res.redirected || !isGame(html)) throw new Error('not the game');
+    const list = listIn(html);
+    if (!list) return giveUp();
     if (!(await files.match(at(list)))) {
       const names = await fetch(at(list));
       if (!names.ok) throw new Error(`${list}: ${names.status}`);
@@ -90,6 +121,8 @@ async function keep() {
     const all = Object.entries(await (await files.match(at(list))).json());
     const had = new Set((await files.keys()).map(({ url }) => url));
     let there = 0;
+    const { quota, usage } = (await self.navigator.storage?.estimate?.()) ?? {};
+    if (quota - usage < FREE && all.some(([name]) => !had.has(at(name)))) throw new DOMException('hardly any left', 'QuotaExceededError');
     for (const [name, sum] of all) {
       if (!had.has(at(name))) {
         // (Most of them the browser has just fetched for the page, and hands over again. A file that is not what it should be is refused by it.)
@@ -106,8 +139,17 @@ async function keep() {
     await tell({ whole: list });
   } catch (error) {
     // (What has come so far stays, and the next time it goes on from there. The page kept before is still whole.)
-    await tell(now ? { whole: now, failed: String(error) } : { failed: error?.name === 'QuotaExceededError' ? 'room' : 'net' });
+    const failed = error?.name === 'QuotaExceededError' ? 'room' : 'net';
+    if (failed === 'room') await clear(files, now);
+    else console.info('Not all could be kept this time:', String(error));
+    await tell(now ? { whole: now, failed } : { failed });
   }
+}
+/** Throw away all but what the kept page needs. */
+async function clear(files, list) {
+  const names = list && (await files.match(at(list)));
+  const needed = new Set(names ? [list, ...Object.keys(await names.json())].map(at) : []);
+  for (const { url } of await files.keys()) if (!needed.has(url)) await files.delete(url);
 }
 
 /** Throw away what nobody needs any more. A page that is open says which version it is by a lock that it holds as long as it lives. */
