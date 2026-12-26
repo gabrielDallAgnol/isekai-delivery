@@ -405,6 +405,7 @@ function monkeyPool(k: Kit): void {
     k.tri([Math.sin(a) * 6.4, 0.55, Math.cos(a) * 5.4], [Math.sin(b) * 6.4, 0.55, Math.cos(b) * 5.4], [0, 0.55, 0], C.hot);
     const r = 1.3 + chance(i, 5);
     k.rock(C.stone, Math.sin(a) * 7, k.floor(Math.sin(a) * 7, Math.cos(a) * 6) - 0.5, Math.cos(a) * 6, r, r * 1.2 + 0.6, r * 0.9, i + 30, 6, 2, 0.3, C.stonePale);
+    k.stopPost(Math.sin(a) * 7, Math.cos(a) * 6, r * 0.75);
   }
   k.rock(C.stoneDark, -2, -0.4, -5.4, 4.6, 4.6, 2.6, 66, 7, 3, 0.35);
   k.sheet([-2.6, 0.5, -2.6], [-1.4, 0.5, -2.6], [-1.5, 3.4, -3.8], [-2.5, 3.4, -3.8], C.fall);
@@ -412,6 +413,8 @@ function monkeyPool(k: Kit): void {
 }
 function cherryHill(k: Kit): void {
   teaHouse(k, 3.2, 3.2, BARK, true);
+  // (The whole of its floor, which stands a knee high on the slope: between its four posts a car went in up to the doors.)
+  k.stopBox(0, 0, 3.4, 3.4);
   parasol(k, 5.4, 1.5);
   parasol(k, -5.4, 0.6, 2.6);
   for (const x of [-5.6, 5.6]) k.box(C.timber, 2, 0.4, 0.8, x, k.floor(x, 2.6), 2.6), k.box(C.cloth, 2.05, 0.08, 0.85, x, k.floor(x, 2.6) + 0.4, 2.6);

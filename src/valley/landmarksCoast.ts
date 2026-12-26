@@ -473,7 +473,7 @@ export function* seaCave(k: Kit): Generator<void> {
   k.rope([-4.7, y + 4.4, 11.6], [4.7, y + 4.4, 11.6], 0.7, 0.42, 5);
   for (const s of [1, -1]) k.stoneLantern(s * 5.9, k.floor(s * 5.9, 15.4) - 0.1, 15.4, 2.6);
   for (const z of [5.5, -1, -7]) k.paperLantern(z > 0 ? -2.2 : 2.2, floorAt(z) + 3, z, 0.36, 1, 8);
-  for (const s of [1, -1]) k.stopBox(s * (half + 2.4), 0, 2.4, long / 2, 0, true);
+  for (const s of [1, -1]) k.stopBox(s * (half + 4), 0, 4, long / 2, 0, true);
 }
 
 /** Two rocks in the sea, tied to each other with a rope of straw: large enough to look over the brow of the headland at whoever comes round it by the road. */

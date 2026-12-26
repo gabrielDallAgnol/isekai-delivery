@@ -1,4 +1,4 @@
-import { C, chance, Kit, paint, type Paint, type Point } from './landmarksKit';
+import { C, chance, HOT, Kit, paint, type Paint, type Point } from './landmarksKit';
 import { boat } from './landmarksRiver';
 import { BARK, THATCH } from './landmarksWalls';
 import type { Site } from './landmarksSites';
@@ -14,8 +14,8 @@ import type { ValleyLand } from './valleyLand';
 /** What hot water leaves on wood and stone in a hundred years. */
 const CRUST = paint(0xdcd3a0);
 /** Milky green, and paler where it runs. */
-const HOT = paint(0x86cdbf, 0.3);
-const HOT_DEEP = paint(0x5fb3a6, 0.3);
+const SPRING = paint(0x86cdbf, HOT);
+const SPRING_DEEP = paint(0x5fb3a6, HOT);
 const ICE = paint(0xbfe3ee);
 const ICE_DEEP = paint(0x93c6da);
 /** Old lava as it lies on the slopes there, by its three tones, the palest on top. */
@@ -56,7 +56,7 @@ export function* springField(k: Kit): Generator<void> {
       k.beam(C.timberPale, [from, a, z + s * 0.6], [to, b, z + s * 0.6], 0.16, 0.5, true, i % 2 ? 0.94 : 1.06);
       k.quad([from, a + 0.26, z + s * 0.6 + 0.08], [to, b + 0.26, z + s * 0.6 + 0.08], [to, b + 0.26, z + s * 0.6 - 0.08], [from, a + 0.26, z + s * 0.6 - 0.08], CRUST);
     }
-    k.quad([from, a + 0.08, z + 0.54], [to, b + 0.08, z + 0.54], [to, b + 0.08, z - 0.54], [from, a + 0.08, z - 0.54], HOT, i % 2 ? 0.97 : 1.05);
+    k.quad([from, a + 0.08, z + 0.54], [to, b + 0.08, z + 0.54], [to, b + 0.08, z - 0.54], [from, a + 0.08, z - 0.54], SPRING, i % 2 ? 0.97 : 1.05);
     // (It falls a good way out into the pool, and is seen from the street as seven white lines.)
     const low = k.floor(9, 0) + 0.5;
     k.sheet([to + 1, low, z + 0.62], [to + 1, low, z - 0.62], [to + 0.1, b + 0.1, z - 0.54], [to + 0.1, b + 0.1, z + 0.54], C.fall);
@@ -64,8 +64,8 @@ export function* springField(k: Kit): Generator<void> {
   }
   // The pool, in a ring of rocks.
   const level = k.floor(9, 0) + 0.45;
-  k.quad([to + 0.2, level, 6.6], [13, level, 5], [13, level, -5], [to + 0.2, level, -6.6], HOT_DEEP);
-  k.quad([to + 0.25, level + 0.03, 6.2], [to + 2.4, level + 0.03, 5.8], [to + 2.4, level + 0.03, -5.8], [to + 0.25, level + 0.03, -6.2], HOT);
+  k.quad([to + 0.2, level, 6.6], [13, level, 5], [13, level, -5], [to + 0.2, level, -6.6], SPRING_DEEP);
+  k.quad([to + 0.25, level + 0.03, 6.2], [to + 2.4, level + 0.03, 5.8], [to + 2.4, level + 0.03, -5.8], [to + 0.25, level + 0.03, -6.2], SPRING);
   for (let i = 0; i < 13; i++) {
     const a = -1.45 + (2.9 * i) / 12;
     const [x, z] = [6 + Math.cos(a) * 7.6, Math.sin(a) * 7.2];
@@ -76,7 +76,7 @@ export function* springField(k: Kit): Generator<void> {
   // Where it comes up: a deep box of timber under a roof of bark.
   const y = ends[0] - 0.4;
   k.box(C.timberDark, 2.6, 1.5, 9.4, from - 1.2, y - 0.4, 0);
-  k.quad([from - 2.3, y + 1.12, 4.5], [from - 0.1, y + 1.12, 4.5], [from - 0.1, y + 1.12, -4.5], [from - 2.3, y + 1.12, -4.5], HOT);
+  k.quad([from - 2.3, y + 1.12, 4.5], [from - 0.1, y + 1.12, 4.5], [from - 0.1, y + 1.12, -4.5], [from - 2.3, y + 1.12, -4.5], SPRING);
   for (const z of [-3.6, 3.6]) for (const x of [from - 2.2, from - 0.2]) k.box(C.timber, 0.26, 3.3, 0.26, x, y + 0.6, z);
   k.within(from - 1.2, y + 3.8, 0, Math.PI / 2, () => k.gable({ w: 4.8, d: 2.3, y: 0, rise: 1.3, cols: 6, thick: 0.2 }, BARK, C.timber));
   // A low fence on stone posts, and lamps along the street's side of it.
@@ -164,6 +164,8 @@ export function cairns(k: Kit, x: number): void {
     });
     k.stopPost(cx, cz, 1.4);
   }
+  // (Between two of them is a gap a hand wider than the car: whoever slid into it was held between the stones for good. So the row is one thing to run into.)
+  if (many > 1) k.stopBox(0, 0, ((many - 1) * Math.hypot(4.6, 2.7)) / 2, 1.3, -Math.atan2(2.7, 4.6));
 }
 
 /**

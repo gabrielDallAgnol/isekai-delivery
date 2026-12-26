@@ -1,7 +1,7 @@
-import { C, chance, Kit, paint, type Point } from './landmarksKit';
+import { C, chance, Kit, paint, TURF, type Point } from './landmarksKit';
 import { BARK, patch, walls } from './landmarksWalls';
-import { LIFT, OPEN, paddiesIn, paddyPieces, PIECE, THICK, type PaddyBank } from './paddies';
-import type { Site } from './landmarksSites';
+import { LIFT, OPEN, paddiesIn, paddyPieces, PIECE, THICK, type Along, type PaddyBank } from './paddies';
+import { MOUND, type Site } from './landmarksSites';
 import type { ValleyLand } from './valleyLand';
 
 /**
@@ -12,9 +12,9 @@ import type { ValleyLand } from './valleyLand';
 
 // ---- The terraces.
 
-/** Grass on a bank, a colour that is right in every season but winter, which lays its own over it. */
-const GRASS = paint(0x938c54);
-const GRASS_LOW = paint(0x87814c);
+/** Grass on a bank, in the greens of the meadow at its foot. */
+const GRASS = paint(0x84964e, TURF);
+const GRASS_LOW = paint(0x74883f, TURF);
 /** Field stones, browner than a castle's. */
 const STONES = [paint(0x8d8270, C.stone[3]), paint(0x7c7263, C.stone[3]), paint(0x968d7c, C.stone[3])];
 /** Metres of bank in one piece: long enough that stones are drawn on it, short enough to go round a bend. */
@@ -22,8 +22,9 @@ const LENGTH = 5.4;
 /** From a bank's own line: where its crown begins and ends, and where its foot stands. (The lower ground is on its right.) */
 const [IN, OUT, FOOT] = [-0.42, 0.34, 0.6];
 
+type Place = [x: number, z: number, crown: number];
 /** A line in even pieces, its two ends where they were. */
-function even(line: PaddyBank['line']): Array<[number, number]> {
+function even({ line, crowns }: PaddyBank): Place[] {
   const far = [0];
   for (let i = 1; i < line.length; i++) far.push(far[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
   const long = far[far.length - 1];
@@ -33,38 +34,96 @@ function even(line: PaddyBank['line']): Array<[number, number]> {
     const at = (k / count) * long;
     while (i < far.length - 2 && far[i + 1] < at) i++;
     const t = (at - far[i]) / (far[i + 1] - far[i] || 1);
-    return [line[i][0] + (line[i + 1][0] - line[i][0]) * t, line[i][1] + (line[i + 1][1] - line[i][1]) * t];
+    return [line[i][0] + (line[i + 1][0] - line[i][0]) * t, line[i][1] + (line[i + 1][1] - line[i][1]) * t, crowns[0]];
   });
+}
+/** A line with every corner it has, and every change of its height, but no more places on what is straight than the ground asks for. */
+function cornered({ line, crowns }: PaddyBank): Place[] {
+  const last = line.length - 1;
+  const kept = new Set([0, last]);
+  // (On a ring the place that is furthest from its beginning, or there would be no line to measure from.)
+  const between = (a: number, b: number): void => {
+    if (b - a < 2) return;
+    const [dx, dz] = [line[b][0] - line[a][0], line[b][1] - line[a][1]];
+    const long = Math.hypot(dx, dz);
+    let [most, at] = [0, a];
+    for (let i = a + 1; i < b; i++) {
+      const [x, z] = [line[i][0] - line[a][0], line[i][1] - line[a][1]];
+      const off = Math.max(long < 0.1 ? Math.hypot(x, z) : Math.abs(x * dz - z * dx) / long, 6 * Math.abs(crowns[i] - crowns[a] - ((crowns[b] - crowns[a]) * (i - a)) / (b - a)));
+      if (off > most) (most = off), (at = i);
+    }
+    if (most < 0.35) return;
+    kept.add(at);
+    between(a, at);
+    between(at, b);
+  };
+  between(0, last);
+  const out: Place[] = [];
+  let from = -1;
+  for (let i = 0; i <= last; i++) {
+    if (!kept.has(i)) continue;
+    if (from >= 0) {
+      // (It stands on the ground, so a long piece is cut where the ground may have changed under it.)
+      const many = Math.ceil(Math.hypot(line[i][0] - line[from][0], line[i][1] - line[from][1]) / (LENGTH * 1.6));
+      for (let k = 1; k < many; k++) out.push([line[from][0] + ((line[i][0] - line[from][0]) * k) / many, line[from][1] + ((line[i][1] - line[from][1]) * k) / many, crowns[from] + ((crowns[i] - crowns[from]) * k) / many]);
+    }
+    out.push([line[i][0], line[i][1], crowns[i]]);
+    from = i;
+  }
+  return out;
 }
 
 /** One bank: a face of fitted stone with a path of grass on it, or the grassy bank that goes round all of them. */
-function bank(k: Kit, { line, crown, outer }: PaddyBank): void {
-  const at = even(line);
+function bank(k: Kit, one: PaddyBank): void {
+  const { outer, ends } = one;
+  const at = outer ? cornered(one) : even(one);
   const n = at.length;
   if (Math.hypot(at[0][0] - at[n - 1][0], at[0][1] - at[n - 1][1]) < 0.4 && n < 3) return;
   const round = Math.hypot(at[0][0] - at[n - 1][0], at[0][1] - at[n - 1][1]) < 0.05;
-  /** To the right of the line at each of its points, square to it. */
-  const side = at.map((_, i) => {
-    const [a, b] = [at[i ? i - 1 : round ? n - 2 : 0], at[i < n - 1 ? i + 1 : round ? 1 : n - 1]];
-    const long = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-    return [-(b[1] - a[1]) / long, (b[0] - a[0]) / long];
+  /** To the right of the line at each of its points: square to it, and in a corner as far out as the corner of what is as broad on both sides. */
+  const side = at.map(([, ,], i): Along => {
+    const way = (a: number, b: number): Along => {
+      const long = Math.hypot(at[b][0] - at[a][0], at[b][1] - at[a][1]) || 1;
+      return [(at[b][0] - at[a][0]) / long, (at[b][1] - at[a][1]) / long];
+    };
+    const into = i ? way(i - 1, i) : round ? way(n - 2, n - 1) : way(0, 1);
+    const onto = i < n - 1 ? way(i, i + 1) : round ? way(0, 1) : into;
+    const [dx, dz] = [into[0] + onto[0], into[1] + onto[1]];
+    const long = Math.hypot(dx, dz) || 1;
+    const wider = outer ? Math.min(1.5, 2 / long) : 1;
+    const square: Along = [(-dz / long) * wider, (dx / long) * wider];
+    // (One that runs out into the outermost ends along that one's crown, however slanting it comes to it, or a corner of stone would stick out of the grass.)
+    const last = ends?.[i === 0 ? 0 : 1];
+    if (!last || (i > 0 && i < n - 1)) return square;
+    const on = last[0] * square[0] + last[1] * square[1];
+    return Math.abs(on) < 0.25 ? square : [last[0] / on, last[1] / on];
   });
   const place = (i: number, off: number, y: number): Point => [at[i][0] + side[i][0] * off, y, at[i][1] + side[i][1] * off];
   const wide = outer ? 1.5 : FOOT;
-  const foot = at.map((_, i) => (outer ? Math.min(crown - 0.25, k.ground(at[i][0] + side[i][0] * wide, at[i][1] + side[i][1] * wide)) - 0.12 : crown - LIFT - 0.32));
+  const foot = at.map(([x, z, crown], i) => (outer ? Math.min(crown - 0.25, k.ground(x + side[i][0] * wide, z + side[i][1] * wide)) - 0.12 : crown - LIFT - 0.32));
   for (let i = 0; i + 1 < n; i++) {
-    const [ax, az] = at[i];
-    const shade = 0.86 + 0.26 * chance(ax, az, 3);
-    const face = () => k.quad(place(i, wide, foot[i]), place(i + 1, wide, foot[i + 1]), place(i + 1, OUT, crown), place(i, OUT, crown), outer ? GRASS_LOW : STONES[Math.floor(3 * chance(ax, az, 5))], shade);
+    const [ax, az, a] = at[i];
+    const [bx, bz, b] = at[i + 1];
+    const shade = outer ? 0.94 + 0.1 * chance(ax, az, 3) : 0.86 + 0.26 * chance(ax, az, 3);
+    const face = () => k.quad(place(i, wide, foot[i]), place(i + 1, wide, foot[i + 1]), place(i + 1, OUT, b), place(i, OUT, a), outer ? GRASS_LOW : STONES[Math.floor(3 * chance(ax, az, 5))], shade);
     if (outer) k.plain(face);
     else face();
     k.plain(() => {
-      k.quad(place(i, OUT, crown), place(i + 1, OUT, crown), place(i + 1, IN, crown), place(i, IN, crown), GRASS, 0.92 + 0.16 * chance(ax, az, 4));
-      k.quad(place(i + 1, IN, crown - 0.22), place(i, IN, crown - 0.22), place(i, IN, crown), place(i + 1, IN, crown), GRASS_LOW, 0.8);
+      k.quad(place(i, OUT, a), place(i + 1, OUT, b), place(i + 1, IN, b), place(i, IN, a), GRASS, 0.95 + 0.1 * chance(ax, az, 4));
+      // (Down to the lower water of the two, where it goes from one level to the next.)
+      const under = Math.min(a, b) - 0.22;
+      k.quad(place(i + 1, IN, under), place(i, IN, under), place(i, IN, a), place(i + 1, IN, b), GRASS_LOW, 0.8);
     });
-    if (!outer) continue;
-    const [bx, bz] = at[i + 1];
-    k.stopBox((ax + bx) / 2, (az + bz) / 2, Math.hypot(bx - ax, bz - az) / 2 + 0.1, 0.5, Math.atan2(-(bz - az), bx - ax));
+    if (outer) k.stopBox((ax + bx) / 2, (az + bz) / 2, Math.hypot(bx - ax, bz - az) / 2 + 0.1, 0.5, Math.atan2(-(bz - az), bx - ax));
+  }
+  // Its two ends are closed, wherever they are to be seen: against the land, or where a level runs out on the slope.
+  if (round) return;
+  for (const [i, s] of [[0, -1], [n - 1, 1]] as const) {
+    if (!outer && !ends?.[s < 0 ? 0 : 1]) continue;
+    const crown = at[i][2];
+    const four = [place(i, IN, foot[i]), place(i, wide, foot[i]), place(i, OUT, crown), place(i, IN, crown)];
+    if (s > 0) four.reverse();
+    k.quad(four[0], four[1], four[2], four[3], outer ? GRASS_LOW : STONES[0], 0.9);
   }
 }
 
@@ -359,20 +418,20 @@ function* trackBehindTheWater(k: Kit, site: Site): Generator<void> {
 
 // ---- The mile mounds of the west highway.
 
-/** One of the two: a round mound, steep enough that nobody drives over it, with stones round its foot and an old tree on its top whose branches reach over the road. */
+/** One of the two: a round mound of grass, steep enough that nobody drives over it, with stones round its foot. The old tree on its top is one of the woods' own (woodsPlan.ts): so it has their leaves, and turns and stands in snow as they do. */
 export function mileMound(k: Kit, site: Site): void {
-  const RINGS: Array<[number, number]> = [[5.2, -0.6], [4.7, 1], [3.4, 2.3], [1.7, 3.1], [0, 3.3]];
-  const n = 12;
+  const RINGS: Array<[number, number]> = [[5.4, -0.6], [4.7, 0.9], [3.5, 2.1], [2, 2.9], [0, MOUND + 0.1]];
+  const n = 14;
   const at = (ring: number, i: number): Point => {
     const [r, y] = RINGS[ring];
     const a = (i / n) * Math.PI * 2;
-    const own = 1 + 0.07 * (chance(i % n, ring, site.z) - 0.5);
-    return [Math.sin(a) * r * own, y, Math.cos(a) * r * own];
+    const own = 1 + 0.13 * (chance(i % n, ring, site.z) - 0.5);
+    return [Math.sin(a) * r * own, y + (ring && r ? 0.3 * (chance(i % n, ring, site.z + 5) - 0.5) : 0), Math.cos(a) * r * own];
   };
   k.plain(() => {
     for (let ring = 0; ring + 1 < RINGS.length; ring++)
       for (let i = 0; i < n; i++) {
-        const tone = 0.94 + 0.1 * chance(i, ring, 3);
+        const tone = 0.95 + 0.08 * chance(i, ring, 3);
         if (ring + 2 === RINGS.length) k.tri(at(ring, i), at(ring, i + 1), at(ring + 1, 0), GRASS, tone);
         else k.quad(at(ring, i), at(ring, i + 1), at(ring + 1, i + 1), at(ring + 1, i), ring ? GRASS : GRASS_LOW, tone);
       }
@@ -382,10 +441,4 @@ export function mileMound(k: Kit, site: Site): void {
     k.rock(C.stone, Math.sin(a) * 5.2, -0.4, Math.cos(a) * 5.2, 0.85 + 0.3 * chance(i, 2), 1 + 0.4 * chance(i, 5), 0.7, i, 5, 2, 0.25);
   }
   k.stopPost(0, 0, 5.4);
-  // The trunk leans a little toward the road, in two pieces; its crown is broad and lies in layers. (It keeps its leaves: in winter it is the only round green thing beside the road.)
-  k.rod(C.bark, 0.62, 0.44, 4.2, 0, 3, 0, 7, false, 0.5, 0.9);
-  k.rod(C.bark, 0.42, 0.2, 3.6, 0.5, 7, 0.9, 6, false, -0.7, 0.6);
-  for (const [x, z] of [[-2.6, -0.6], [2.8, 1.8], [0.4, 3.4]]) k.beam(C.bark, [0.4, 6.4, 0.8], [x, 8.3, z], 0.3, 0.3, false);
-  const crown: Array<[number, number, number, number]> = [[-2.6, 7.9, -0.8, 2.7], [2.9, 8, 1.7, 2.8], [0.3, 8.3, 3.5, 2.6], [0.6, 8.8, -2.2, 2.5], [0, 10, 0.9, 3], [1.1, 11.6, 0.2, 1.8]];
-  for (const [i, [x, y, z, r]] of crown.entries()) k.pad(C.leafDark, C.pineDark, x, y, z, r, r * 0.86, 8, i + (site.z > 70 ? 9 : 0));
 }
