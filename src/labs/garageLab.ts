@@ -215,6 +215,12 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     return price && price <= save.money ? yen(price) : '';
   };
   /** The marks on the picture for what can be changed: on the car, or about the room. */
+  /** Where a thing would go: the first of its own places that is free. */
+  const homeOf = (name: DecorName): SpotName => decorNamed(name)!.goes.find((n) => !save.hung[n]) ?? decorNamed(name)!.goes[0];
+  /** What is his and stands nowhere: a gift that was put off with "Later", or what he took down. */
+  const waitsAt = (place: string) => save.decor.filter((name) => art.known.has(name) && !Object.values(save.hung).includes(name) && placeOf(homeOf(name)).name === place);
+  /** The gifts of one payday that are still to be found a place, one after another. */
+  let toPlace: DecorName[] = [];
   const pins = (): Pin[] => {
     if (mode !== 'home') return [];
     if (s.panel === 'car' && s.side === 'looks' && !s.group) {
@@ -228,7 +234,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     }
     if (s.panel === 'car' && s.side === 'parts' && !s.kind) return KINDS.map((k) => ({ name: k.name, title: k.title, act: 'kind', note: nextOf(k.name), lead: PART_PINS[k.name].lead, at: () => home.onCar(PART_PINS[k.name].at), has: !!mine().fitted[k.name], tries: !!s.picks.parts[k.name] }));
     if (s.panel === 'room' && !s.place)
-      return PLACES.filter((p) => DECOR.some((d) => p.spots.some((n) => fits(d, n)) && art.known.has(d.name))).map((p) => ({ name: p.name, title: p.title, act: 'place', at: () => p.pin ?? SPOTS[p.spots[0]].at, has: p.spots.some((n) => save.hung[n]), tries: p.spots.some((n) => s.picks.hung[n]) }));
+      return PLACES.filter((p) => DECOR.some((d) => p.spots.some((n) => fits(d, n)) && art.known.has(d.name))).map((p) => ({ name: p.name, title: p.title, act: 'place', at: () => p.pin ?? SPOTS[p.spots[0]].at, has: p.spots.some((n) => save.hung[n]), tries: p.spots.some((n) => s.picks.hung[n]), waits: waitsAt(p.name).length }));
     return [];
   };
   /** What he has opened or shut himself, whatever the part being looked at wants open. */
@@ -277,6 +283,15 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
   let lost: 'no' | 'to be told' | 'told' = 'no';
   const write = () => {
     if (!writeSave(save) && lost === 'no') lost = 'to be told';
+  };
+  /** The page was closed, or dropped by the phone, with a load on the roof: he stands at home without it, and is told so once. */
+  let wentBack = save.loaded;
+  save.loaded = false;
+  const tellBack = () => {
+    if (!wentBack || save.owed || mode !== 'home' || s.panel || home.arriving || !ui.quiet) return;
+    wentBack = false;
+    write();
+    if (save.job) ui.say('The load went back. It waits where it came from', false, 6);
   };
   const tellLost = () => {
     if (lost !== 'to be told' || mode !== 'home' || !ui.quiet) return;
@@ -338,8 +353,9 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
         },
         setUp: () => void act('open', 'ecu'),
         purse: () => `${yen(save.money)}${save.owed ? `, +${yen(save.owed.pay)} at home` : ''}`,
-        hand(job) {
+        hand(job, loaded = false) {
           save.job = job?.name ?? null;
+          save.loaded = loaded && !!job?.load;
           write();
         },
         paid(sum, { name }, mark, worth) {
@@ -439,6 +455,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
         payFines();
       }
       grade.set(INDOORS, INDOORS, 0);
+      save.loaded = wentBack = false;
       mode = 'home';
       fineness(true);
       size.set(0, 0);
@@ -466,9 +483,13 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     }
     const loads = Object.entries(owed.loads).map(([from, times]) => (times > 1 ? `${from} (${times} times)` : from));
     const from = loads.length ? `From ${listed(loads)}.` : '';
-    if (gift) s.spot = decorNamed(gift)!.goes.find((n) => !save.hung[n]) ?? decorNamed(gift)!.goes[0];
+    toPlace = quiet ? [] : gifts;
+    // (Said on the note when there is one, or it would lie over it.)
+    const back = wentBack && !quiet && save.job ? ' And the load went back: it waits where it came from.' : '';
+    if (back) wentBack = false;
+    if (gift) s.spot = homeOf(gift);
     s.panel = 'note';
-    s.note = { title: `${yen(owed.pay)} in the tin`, rows: [], words: `${from} ${owed.words}${gift ? ` And something for the garage: ${listed(gifts.map((g) => `<b>${decorNamed(g)!.title.toLowerCase()}</b>`))}.` : ''}`.trim(), buttons: gift ? [['hang', 'Find it a place'], ['close', 'Later']] : [['rack', 'Spend some on the car'], ['close', 'Later']] };
+    s.note = { title: `${yen(owed.pay)} in the tin`, rows: [], words: `${from} ${owed.words}${gift ? ` And something for the garage: ${listed(gifts.map((g) => `<b>${decorNamed(g)!.title.toLowerCase()}</b>`))}.` : ''}${back}`.trim(), buttons: gift ? [['hang', 'Find it a place'], ['close', 'Later']] : [['rack', 'Spend some on the car'], ['close', 'Later']] };
     keep();
   };
 
@@ -551,7 +572,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
       if (with_ === 'car' && nothingBought()) s.side = 'parts';
       if (with_ === 'room') s.place = null;
     } else if (what === 'back') back();
-    else if (what === 'close') s.panel = s.note = null;
+    else if (what === 'close') s.panel = s.note = null, (toPlace = []);
     else if (what === 'job') {
       save.job = save.job === with_ ? null : (WORK.find((j) => j.name === with_)?.name ?? null);
       if (save.job) {
@@ -676,7 +697,9 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
       if (!place) return;
       s.panel = 'room';
       s.place = place.name as PlaceName;
-      s.spot = place.spots[0];
+      // (Something of his that has no place yet is looked at first, where it would go.)
+      const [waits] = waitsAt(place.name);
+      s.spot = waits ? homeOf(waits) : place.spots[0];
     } else if (what === 'spot') {
       if (!(with_ in SPOTS)) return;
       s.panel = 'room';
@@ -692,6 +715,16 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
         for (const n of SPOT_NAMES) if (n === s.spot || (decor && hung[n] === decor.name)) if (hung !== save.hung || !decor || save.decor.includes(decor.name)) delete hung[n];
       }
       if (decor) (save.decor.includes(decor.name) ? save.hung : s.picks.hung)[s.spot] = decor.name;
+      if (decor && toPlace.includes(decor.name)) {
+        toPlace = toPlace.filter((name) => name !== decor.name);
+        const [next] = toPlace;
+        const at = s.spot;
+        // (After a moment, in which he sees this one stand; and only if he has not gone elsewhere himself.)
+        if (next) {
+          ui.say(`Now the ${decorNamed(next)!.title.toLowerCase()}`, true, 2.5);
+          setTimeout(() => mode === 'home' && s.panel === 'room' && s.spot === at && void act('spot', homeOf(next)), 1800);
+        }
+      }
     }
     // ---- The one receipt, for the car and the room together.
     else if (what === 'pay') {
@@ -922,6 +955,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     }
     ui.step(dt);
     tellLost();
+    tellBack();
     // (Out in the valley, and not over a paper that is being read.)
     if (mode === 'road' && road && !s.panel) dial.show(road.drive);
     else if (!out) dial.hide();

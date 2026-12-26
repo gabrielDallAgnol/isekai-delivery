@@ -136,7 +136,7 @@ export interface ValleyWants {
   /** How much of a knock reaches the load, by the car's springs: 1 is all of it. */
   cargo?(): number;
   /** Which job is in hand now, if any; and what one was paid, by which mark (0 the best, 3 none), and what it was worth. */
-  hand?(job: ValleyJob | null): void;
+  hand?(job: ValleyJob | null, loaded?: boolean): void;
   paid?(sum: number, job: ValleyJob, mark: number, worth: number): void;
   /** Every delivery has been made once: what is said of that at home. */
   round?(text: string): void;

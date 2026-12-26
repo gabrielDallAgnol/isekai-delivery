@@ -53,7 +53,7 @@ export interface JobsAsks {
   /** How much of a knock reaches the load, by the car's springs: 1 is all of it. */
   cargo?(): number;
   /** Which job is in hand now, if any: taken, on the way to it, or on its way. */
-  hand?(job: ValleyJob | null): void;
+  hand?(job: ValleyJob | null, loaded?: boolean): void;
   /** What one was paid when it was handed in, by which mark, and what it was worth, which is more when the trip to the load was left out. */
   paid?(sum: number, job: ValleyJob, mark: number, worth: number): void;
   /** How a slide is done with what is in his hands, in a sentence; and whether what he presses for it is to be lit. */
@@ -292,7 +292,7 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
     leave();
     wanted = null;
     job = valleyJob(name)!;
-    hand?.(job);
+    hand?.(job, true);
     const { from: at, to } = places.get(name)!;
     // (What an earlier run has knocked out of the way stands there again: or each time would be easier than the one before.)
     mend?.();
