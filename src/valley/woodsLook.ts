@@ -3,6 +3,7 @@ import { seasonNow, SNOW } from '../look/season';
 import { toonMaterial } from '../look/toon';
 import { RED_GARDENS } from './districts/shoreTrees';
 import { BENT, GRASSES, LIGHTEST, ON_SHEET, pictures, SHEET, STAND, STANDS, TURNED_AWAY } from './woodsCards';
+import { SWAP_CARD, SWAP_DOTS, SWAP_LEFT, SWAP_SHAPE, SWAP_VARYING } from './woodsSwap';
 import { BAMBOO, BARE, BROAD, BUSH, KINDS, TUFT, MAPLE, CHERRY, WILLOW, THIN, TREES, TREE_SIZE, type KindName } from './woodsKinds';
 
 /**
@@ -51,9 +52,8 @@ const vectors = (n: number) => Array.from({ length: n }, () => new THREE.Vector3
 /** What every one of these materials reads. */
 export const woodsUniforms = {
   uWoodsTime: { value: 0 },
-  /** The eye, and where it was when the near trees were last chosen: up to there a tree is a shape, and beyond it a card. */
+  /** The eye: by how far off it is a tree is a shape, a card, or both (woodsSwap.ts). */
   uWoodsEye: { value: new THREE.Vector3() },
-  uWoodsSwap: { value: new THREE.Vector3(1e6, 0, 0) },
   /** How far trees stand singly, as cards; beyond that they are stands. */
   uWoodsFar: { value: 300 },
   /** Up to where trees are shapes, for as far as each says of itself. */
@@ -147,8 +147,20 @@ float woodsShade(vec3 at) {
   vec4 on = directionalShadowMatrix[0] * vec4(at, 1.0);
   on.xyz /= on.w;
   vec2 rim = abs(on.xy - 0.5);
-  if (max(rim.x, rim.y) > 0.49 || on.z > 1.0) return 1.0;
-  return mix(texture(directionalShadowMap[0], on.xyz - vec3(0.0, 0.0, 0.0006)), 1.0, smoothstep(0.34, 0.49, max(rim.x, rim.y)));
+  float out1 = max(rim.x, rim.y);
+  // (Further out the wide shadows say it, look/wideShade.ts, as far as they reach.)
+  float wide = 1.0;
+#if NUM_DIR_LIGHT_SHADOWS > 1
+  if (out1 > 0.34) {
+    vec4 off = directionalShadowMatrix[1] * vec4(at, 1.0);
+    off.xyz /= off.w;
+    vec2 edge = abs(off.xy - 0.5);
+    float out2 = max(edge.x, edge.y);
+    if (out2 < 0.49 && off.z < 1.0) wide = mix(texture(directionalShadowMap[1], off.xyz - vec3(0.0, 0.0, 0.0006)), 1.0, smoothstep(0.3, 0.45, out2));
+  }
+#endif
+  if (out1 > 0.49 || on.z > 1.0) return wide;
+  return mix(texture(directionalShadowMap[0], on.xyz - vec3(0.0, 0.0, 0.0006)), wide, smoothstep(0.34, 0.49, out1));
 }
 #else
 float woodsShade(vec3 at) { return 1.0; }
@@ -189,9 +201,11 @@ export interface NearLook {
   sway: number;
   /** How far off it is still there, metres; it is small again by then. 0: until something else puts it away. */
   reach: { value: number };
+  /** A tree that is just changing into its card: some of its dots are left out (woodsSwap.ts). */
+  crossing?: boolean;
 }
 /** For the shapes near by. */
-export function nearMaterial({ kind, marks, sheet, sway, reach }: NearLook): THREE.MeshToonMaterial {
+export function nearMaterial({ kind, marks, sheet, sway, reach, crossing = false }: NearLook): THREE.MeshToonMaterial {
   const thin = THIN.has(kind);
   const tree = kind < TREES.length;
   const drawn = (GRASSES as readonly number[]).includes(kind);
@@ -207,12 +221,13 @@ export function nearMaterial({ kind, marks, sheet, sway, reach }: NearLook): THR
   const many = drawn ? pictures(kind) : 1;
   const blooms = kind === BUSH ? 0 : kind === TUFT ? 2 : -1;
   const own = { uSilver: { value: SILVER }, uKind: { value: kind }, uSway: { value: sway }, uReach: reach, uCrown: { value: high } };
-  dress(mat, `woods-near:${thin}:${tree}:${drawn}:${turns}:${many}:${blooms}`, own, (shader) => {
+  dress(mat, `woods-near:${thin}:${tree}:${drawn}:${turns}:${many}:${blooms}:${crossing}`, own, (shader) => {
     shader.vertexShader = swap(
       shader.vertexShader,
       '#include <common>',
       `#include <common>
 attribute float leaf;
+${crossing ? `attribute float swapFar;\n${SWAP_VARYING}` : ''}
 ${turns ? 'attribute vec3 mid; attribute vec2 corner;' : ''}
 uniform int uKind;
 uniform float uSway, uReach, uCrown;
@@ -262,6 +277,7 @@ vMapUv.x += floor(fract(woodsOwn(instanceMatrix[3].xz) * 57.3${turns ? ' + mid.x
       // (Each bough stirs a little by itself.)
       float stir = ${tree ? '0.05' : '0.03'} * leaf * sin(uWoodsTime * 1.9 + dot(mid, vec3(2.1, 1.3, 1.7)) + woodsAt.x);
       bough += stir * vec2(bough.y, -bough.x);` : ''}
+      ${crossing ? SWAP_SHAPE : ''}
       if (uReach > 0.0) { float left = 1.0 - smoothstep(uReach * 0.72, uReach, distance(uWoodsEye.xz, woodsAt)); transformed *= left; ${turns ? 'bough *= left;' : ''} }`
     );
     if (turns)
@@ -276,6 +292,7 @@ vMapUv.x += floor(fract(woodsOwn(instanceMatrix[3].xz) * 57.3${turns ? ' + mid.x
         }`
       );
     shader.fragmentShader = swap(shader.fragmentShader, '#include <common>', '#include <common>\nvarying vec3 vTint;\nvarying float vLeaf, vShade;\nvarying vec4 vBloom;\nuniform vec3 uSilver;');
+    if (crossing) shader.fragmentShader = swap(swap(shader.fragmentShader, '#include <common>', `#include <common>\n${SWAP_VARYING}`), '#include <clipping_planes_fragment>', `${SWAP_LEFT}#include <clipping_planes_fragment>`);
     shader.fragmentShader = swap(shader.fragmentShader, '#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n${WASH}`);
     shader.fragmentShader = swap(
       shader.fragmentShader,
@@ -315,6 +332,8 @@ vMapUv.x += floor(fract(woodsOwn(instanceMatrix[3].xz) * 57.3${turns ? ' + mid.x
  */
 export function cardMaterial(sheet: THREE.Texture, one: boolean): THREE.MeshToonMaterial {
   const mat = toonMaterial({ map: sheet, alphaTest: 0.5, side: THREE.FrontSide, rimStrength: 0, through: 0.3, bare: true });
+  // (Their shadow is thrown by the one card, from whichever side the sun is.)
+  mat.shadowSide = THREE.DoubleSide;
   const sizes = [...TREE_SIZE.map((s) => new THREE.Vector2(s.wide, s.high)), ...STANDS.map(() => new THREE.Vector2(STAND.wide, STAND.high))];
   const kinds = [...TREE_SIZE.map((_, k) => (k === BARE ? BROAD : k)), ...STANDS.map((k) => (k === BARE ? BROAD : k))];
   const more = { uSizes: { value: sizes }, uKinds: { value: kinds }, uBarks: { value: BARKS.map((c) => new THREE.Vector3(...c)) } };
@@ -329,10 +348,10 @@ export function cardMaterial(sheet: THREE.Texture, one: boolean): THREE.MeshToon
       uniform float uKinds[16];
       uniform vec3 uBarks[8];
       uniform float uWoodsFar, uWoodsNear;
-      uniform vec3 uWoodsSwap;
       varying vec3 vTint;
       varying vec3 vBark;
       varying float vOver, vFoot;
+      ${SWAP_VARYING}
       ${ON_SHEET}
       ${TELLING}`
     );
@@ -367,21 +386,18 @@ export function cardMaterial(sheet: THREE.Texture, one: boolean): THREE.MeshToon
       shader.vertexShader,
       '#include <begin_vertex>',
       `float cardEye = distance(uWoodsEye.xz, at.xz);
-      ${
-        one
-          ? `float cardSize = distance(uWoodsSwap, at.xyz) < how.y * uWoodsNear ? 0.0 : 1.0 - smoothstep(uWoodsFar - 45.0, uWoodsFar, cardEye);`
-          : `float cardSize = how.y > 0.5 ? smoothstep(uWoodsFar - 120.0, uWoodsFar - 45.0, cardEye) : 1.0;`
-      }
+      ${SWAP_CARD(one)}
+      float cardSize = vThere > 0.0 ? 1.0 : 0.0;
       vec2 cardBox = uSizes[int(cell)] * at.w * cardSize;
       vec3 transformed = at.xyz + cardRight * position.x * cardBox.x * how.z + cardUp * position.y * cardBox.y;
       ${one ? 'transformed.xz += woodsWind(at.xz) * 0.0012 * cardBox.y * cardBox.y * position.y;' : ''}`
     );
-    shader.fragmentShader = swap(shader.fragmentShader, '#include <common>', '#include <common>\nvarying vec3 vTint;\nvarying vec3 vBark;\nvarying float vOver, vFoot;');
+    shader.fragmentShader = swap(shader.fragmentShader, '#include <common>', '#include <common>\nvarying vec3 vTint;\nvarying vec3 vBark;\nvarying float vOver, vFoot;\n' + SWAP_VARYING);
     shader.fragmentShader = swap(shader.fragmentShader, '#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n${WASH}`);
     shader.fragmentShader = swap(
       shader.fragmentShader,
       '#include <map_fragment>',
-      `vec4 card = texture2D(map, vMapUv);
+      `${SWAP_DOTS}vec4 card = texture2D(map, vMapUv);
       diffuseColor.a = card.a;
       float woodsLight = card.r * ${LIGHTEST.toFixed(2)};
       float woodsLeafy = smoothstep(0.18, 0.36, card.g);

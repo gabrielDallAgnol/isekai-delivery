@@ -15,6 +15,7 @@ import { Hours } from '../look/hour';
 import { seasonNow, SEASONS, turnTo, type Season } from '../look/season';
 import { READY } from '../look/readyArt';
 import { addSky, AIR } from '../look/sky';
+import { addWideShade } from '../look/wideShade';
 import { yen } from '../garage/goods';
 import { hasPad } from '../pad';
 import { swayTrees } from '../look/trees';
@@ -76,8 +77,8 @@ const SPARE = { light: 3, full: 4 };
 const AT_FIRST = 1.5;
 /** What is drawn once and was not there in time is drawn on the road, with so many frames between two. */
 const BETWEEN = 8;
-/** On a phone the sun's shadows are seen so far round the car, metres. */
-const SHADES = 34;
+/** On a phone the sun's fine shadows are drawn on so much ground, half its width in metres, its middle so far ahead of the car; and so many dots a side. (Beyond it are the wide ones: look/wideShade.ts.) */
+const PHONE_SHADES = { reach: 34, side: 1024, ahead: 9 };
 /** Whoever is put back on the road from nearer than this, metres, still has round him what stood there. */
 const FEW_STEPS = 60;
 /** How far the camera sees: to the last of the mountains from the far corner of the map. */
@@ -175,13 +176,15 @@ export async function openValley(asks: ValleyWants) {
   scene.fog = fog;
   // (The sky and the far mountains are drawn after the ground, which hides most of them, and before the water.)
   const sky = addSky(scene, 1.5);
-  const daylight = addDaylight(scene, light ? SHADES : drawn().shade.reach, light ? 1024 : drawn().shade.side);
+  const daylight = addDaylight(scene, (light ? PHONE_SHADES : drawn().shade).reach, (light ? PHONE_SHADES : drawn().shade).side);
+  /** And those further out, for what is large (look/wideShade.ts). */
+  const wide = addWideShade(scene);
   /** The sun's shadows where they are wanted: round the car, and on a computer further out before it than behind. */
   const shades = () => {
-    if (light) return daylight.follow(drive.x, drive.z, drive.y);
-    const { reach, side, ahead } = drawn().shade;
-    daylight.shape(reach, side);
+    const { reach, side, ahead } = light ? PHONE_SHADES : drawn().shade;
+    if (!light) daylight.shape(reach, side);
     daylight.follow(drive.x + eye.dx * ahead, drive.z + eye.dz * ahead, drive.y);
+    wide.follow(drive.x, drive.y, drive.z, daylight.sun);
   };
   const hours = new Hours(daylight, grade, fog);
   let hour = asks.evening ? 1 : 0;
@@ -270,7 +273,7 @@ export async function openValley(asks: ValleyWants) {
     camera.getWorldDirection(way);
     const long = Math.hypot(way.x, way.z) || 1;
     Object.assign(eye, { x: camera.position.x, y: camera.position.y, z: camera.position.z, dx: way.x / long, dz: way.z / long, speed: Math.abs(drive.speed) });
-    const { reach, ahead } = light ? { reach: SHADES, ahead: 0 } : drawn().shade;
+    const { reach, ahead } = light ? PHONE_SHADES : drawn().shade;
     Object.assign((eye.shades ??= { x: 0, y: 0, z: 0, reach }), { x: drive.x + eye.dx * ahead, y: drive.y, z: drive.z + eye.dz * ahead, reach });
   };
   /** What a lookout shows, if the car is at one and faces it: whoever stops there is shown it. (Not all the way up to a summit, or the lake at its foot would be lost. And hardly down: the ground under a rock that stands in the sea is the sea's bed, and whoever looks there does not see the rock.) */
@@ -416,7 +419,7 @@ export async function openValley(asks: ValleyWants) {
   const later = await readying.all({ camera: chase.camera, car: car.road?.show() ?? car.group, late: () => !!asks.late?.(), evening: (on, then) => {
     // (The air is one for the whole page, so it is put back before the garage is drawn.)
     hours.set(on);
-    daylight.follow(drive.x, drive.z, drive.y);
+    shades();
     then();
     hours.set(asks.home && !out ? 0 : hour * hour * (3 - 2 * hour));
   }, finish: () => grade.draw(renderer, scene, chase.camera, airUniforms.uSunWay.value), between: () => void parts.find((part) => part.name === 'water')?.update(eye, 0, Infinity) });
@@ -665,7 +668,7 @@ export async function openValley(asks: ValleyWants) {
       hour = THREE.MathUtils.clamp(hour + (evening ? dt : -dt) / 4, 0, 1);
       hours.set(hour * hour * (3 - 2 * hour));
     }
-    if (dt > 0 && turnTo(season, dt / 4)) hours.set(hour * hour * (3 - 2 * hour));
+    if (dt > 0 && turnTo(season, dt / 4)) hours.set(hour * hour * (3 - 2 * hour)), wide.anew();
     wallsNear();
     // (Only while the car stands: whoever drives looks where he drives.)
     chase.glance = Math.abs(drive.speed) < 1.5 ? (jobs.look ?? worthALook()) : null;
@@ -731,6 +734,13 @@ export async function openValley(asks: ValleyWants) {
     obstacles,
     readout,
     steady,
+    /** Where the shadows are, and the eye as the parts are given it: for whoever looks for what changes on the way (scripts/runs/valley_steady.js). */
+    shadesAt: () => {
+      const { ahead } = light ? PHONE_SHADES : drawn().shade;
+      Object.assign(eye.shades!, { x: drive.x + eye.dx * ahead, y: drive.y, z: drive.z + eye.dz * ahead });
+      shades();
+    },
+    eye,
     map,
     jobs,
     found,
@@ -772,6 +782,7 @@ export async function openValley(asks: ValleyWants) {
     },
     season: (name: Season) => {
       turnTo((season = name), 1);
+      wide.anew();
       relabel();
       hours.set(hour);
     },
@@ -787,7 +798,7 @@ export async function openValley(asks: ValleyWants) {
      */
     throughTheDoor(eye: THREE.PerspectiveCamera, late: boolean, into: THREE.FramebufferTexture) {
       hours.set(late ? 1 : 0);
-      daylight.follow(drive.x, drive.z, drive.y);
+      shades();
       eye.applyMatrix4(new THREE.Matrix4().makeRotationY(gate.heading).setPosition(gate.x, gate.y, gate.z));
       eye.updateMatrixWorld();
       // (The sky is a ball round whoever looks, and may still be where the car last was.)
