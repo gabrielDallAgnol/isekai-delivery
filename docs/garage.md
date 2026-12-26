@@ -150,7 +150,7 @@ After the eleven there was no reason to drive. Now there are five deliveries mor
 | 365 days from 26 December 2026 | no place twice in a day or on two days running, no load twice in a week; 60 rare ones, 154 for the evening |
 | Where the 1,825 begin | post town and city 364, springs 308, samurai and moat 269, coast 267, harbour 253, hills 215, temples 149 |
 
-A way whose slides could not be had, or with too little in it to break, is not on the board: about twenty were tried and thrown out.
+A way whose slides could not be had, or with too little in it to break, is not on the board: about thirty were tried and thrown out. Of 32 days running, one delivery each was driven again for real: every one gave all three marks to one of the drivers, and against the clock two to the ordinary one and one to the careful one.
 
 **The days are dealt beforehand**, for two years, after which they come round again (`src/valley/boardDays.ts`, written by `scripts/deal_board.mjs`): five different sorts out of six, from five of the seven districts, no place twice; no load again within a week, and none of yesterday's places; at most two evenings and one rare one.
 
