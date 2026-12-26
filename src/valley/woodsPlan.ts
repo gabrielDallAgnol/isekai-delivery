@@ -1,7 +1,7 @@
 import { KEEP } from '../map/valley';
 import { CLEARINGS } from './districts/clearings';
 import { YARD_TREES } from './districts/templesClearings';
-import { gateSites, landmarkSites, MOUND } from './landmarksSites';
+import { CEDARS, CUTTING, gateSites, landmarkSites, MOUND, VAULT } from './landmarksSites';
 import { paddied } from './paddies';
 import type { ValleyLand, ValleyRoad } from './valleyLand';
 import { ON_BRIDGE, ROAD_REACH } from './valleyLand';
@@ -141,6 +141,8 @@ export class WoodsPlan {
   private rounds: Array<{ x: number; z: number; r: number }> = [];
   /** The tops of the mile mounds, x, y, z. */
   private mounds: Array<[number, number, number]> = [];
+  /** The two old cedars with the rope between them, x, z: their thick trunks are the landmark's own (landmarksMountain.ts), and so is what a car runs into. */
+  private giants: Array<[number, number]> = [];
   /** The places the districts keep free for their own things, by the squares of ground they reach into. */
   private cleared = new Map<number, Array<(typeof CLEARINGS)[number]>>();
   private looks: Array<{ x: number; y: number; z: number; dx: number; dz: number; down: number; rises: boolean; far: number }> = [];
@@ -193,6 +195,7 @@ export class WoodsPlan {
       // (Some of what is on that list is a whole harbour or a castle on its hill: nothing of ours grows there anyway, or it is looked after below.)
       if (r < 60) this.rounds.push({ x: site.x, z: site.z, r: r + (site.name.startsWith('lookout') ? 5 : 3) });
       if (site.name === 'mile_mound') this.mounds.push([site.x, site.y + MOUND, site.z]);
+      if (site.name === 'rope_cedars') for (const s of [1, -1]) this.giants.push([site.x + Math.cos(site.turn) * CEDARS.off * s, site.z - Math.sin(site.turn) * CEDARS.off * s]);
       if (site.name.startsWith('lookout')) {
         const to = (site as unknown as { to: { x: number; z: number } }).to;
         const long = Math.hypot(to.x - site.x, to.z - site.z);
@@ -538,6 +541,7 @@ export class WoodsPlan {
       }
     // And the old tree on each of the mile mounds.
     for (const [x, y, z] of this.mounds) if (x >= x0 && x < x0 + SQUARE && z >= z0 && z < z0 + SQUARE) this.tree(BROAD, x, z, y, 0.5, 1.02);
+    for (const [x, z] of this.giants) if (x >= x0 && x < x0 + SQUARE && z >= z0 && z < z0 + SQUARE) this.put(CEDAR, x, this.land.height(x, z) + CEDARS.lift, z, x, CEDARS.wide, CEDARS.high, 1);
   }
 
   /** Trees where the land says wood, thinner at its edges; and one by itself here and there where it does not. */
@@ -705,6 +709,8 @@ export class WoodsPlan {
     const [ax, az, bx, bz] = [road.x[i], road.z[i], road.x[i + 1], road.z[i + 1]];
     const long = Math.hypot(bx - ax, bz - az);
     if (long < 0.5) return;
+    // (In the cutting through the snow the road has nothing at its side but snow.)
+    if (road.name === CUTTING.road && this.along[r][i] > CUTTING.from && this.along[r][i] < CUTTING.to) return;
     if ((road.city && !this.isCountry(road, i)) || (this.inTown(ax, az) && road.name !== 'The river road')) {
       // Between houses there is room for nothing but this: a pale fence at the foot of the walls, round the outside of a bend that comes blind.
       const bend = this.sharp[r][i];
@@ -790,7 +796,19 @@ export class WoodsPlan {
         });
 
       // Avenues: a tree every so far, those of one side between those of the other.
-      const avenue = AVENUES[road.name];
+      // The vault: two rows of old maples opposite each other, so close that their crowns meet over the road.
+      const vaulted = road.name === VAULT.road && from > VAULT.from && from < VAULT.to;
+      if (vaulted)
+        stations(VAULT.every, (t, k) => {
+          const own = chance(r, k, side + 83);
+          const [x, z] = spot(t, VAULT.past + 0.7 * own, side);
+          const y = land.height(x, z);
+          if (!this.clear(x, z, 1) || this.wet(x, z, y)) return;
+          const size = 0.92 + 0.16 * own;
+          this.put(MAPLE, x, y - 0.12, z, own * 6.283, VAULT.wide * size, VAULT.high * size, 1);
+          this.posts.push({ x, z, radius: TRUNK[MAPLE] * VAULT.wide });
+        });
+      const avenue = vaulted ? undefined : AVENUES[road.name];
       if (avenue && (!avenue.one || avenue.one === side) && Math.abs(bend) < 1 / 110) {
         stations(avenue.every / 2, (t, k) => {
           if (!avenue.one && (k & 1) === (side > 0 ? 1 : 0)) return;

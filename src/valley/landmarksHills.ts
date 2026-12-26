@@ -251,8 +251,9 @@ const CRAG = paint(0x5d5b57);
 const CRAG_PALE = paint(0x716e67);
 /** Earth that is seldom driven on: darker than a road's. */
 const WORN = paint(0x8a7656, 0.88);
-const MOSS = paint(0x4c5d36);
-const MOSS_DARK = paint(0x435434);
+/** Moss is painted as grass is: it goes brown in winter, and has no ink of its own, which was so many dark lines across the brow. */
+const MOSS = paint(0x4c5d36, TURF);
+const MOSS_DARK = paint(0x435434, TURF);
 /** Metres from its foot to its brow, half the width of the river at its lip, and the pool's own height in the world. */
 const HIGH = 37;
 const LIP = 5.2;

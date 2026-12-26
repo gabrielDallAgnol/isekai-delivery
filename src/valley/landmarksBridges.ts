@@ -367,7 +367,16 @@ export function* buildBridge(k: Kit, land: ValleyLand, b: Bridge, decks: Deck[] 
         k.stopPost(x, z, 0.55);
         const t = 0.44;
         const mid: Point = [mix(p.x, q.x, t) + q.sx * s * half, mix(p.y, q.y, t) + 1.25, mix(p.z, q.z, t) + q.sz * s * half];
-        for (const up of [5.9, 5.2]) k.rope([x, p.y + up, z], mid, 1.1, 0.16, 0, C.vine);
+        for (const up of [5.9, 5.2]) k.rope([x, p.y + up, z], mid, 1.1, up > 5.5 ? 0.24 : 0.16, 0, C.vine);
+        // From the upper one others hang down to the rail, so that the bridge is seen to hang.
+        for (let i = 1; i < 8; i++) {
+          const f = i / 8;
+          const [hx, hy, hz] = [mix(x, mid[0], f), mix(p.y + 5.9, mid[1], f) - 4.4 * f * (1 - f), mix(z, mid[2], f)];
+          const rail = mix(p.y, q.y, t * f) + 1.2;
+          if (hy - rail < 0.5) continue;
+          // (The great vine comes in from the trunk, which stands half a metre further out than the rail.)
+          k.beam(C.vine, [hx - p.sx * s * 0.5 * (1 - f), rail - 0.1, hz - p.sz * s * 0.5 * (1 - f)], [hx, hy, hz], 0.11, 0.11, false);
+        }
       }
       k.rope([p.x - p.sx * (half + 0.5), p.y + 5.6, p.z - p.sz * (half + 0.5)], [p.x + p.sx * (half + 0.5), p.y + 5.6, p.z + p.sz * (half + 0.5)], 0.5, 0.2, 4, C.vine);
       yield;
