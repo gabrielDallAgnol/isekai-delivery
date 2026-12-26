@@ -18,13 +18,19 @@ type P = [number, number, number];
 interface Tones {
   position: Float32Array;
   normal: Float32Array;
+  /** Where on the drawn boards each corner is, and by how much its colour is that of its place. */
+  uv: Float32Array;
+  tint: Float32Array;
   index: Uint16Array;
   /** The numbers of `position` in use. */
   length: number;
   geo: THREE.BufferGeometry;
 }
-const roomFor = (corners: number): Omit<Tones, 'geo' | 'length'> => ({ position: new Float32Array(corners * 3), normal: new Float32Array(corners * 3), index: new Uint16Array(corners * 1.5) });
+const roomFor = (corners: number): Omit<Tones, 'geo' | 'length'> => ({ position: new Float32Array(corners * 3), normal: new Float32Array(corners * 3), uv: new Float32Array(corners * 2), tint: new Float32Array(corners * 3), index: new Uint16Array(corners * 1.5) });
 const SETS = Object.fromEntries((['frame', 'slat', 'ink', 'stone', 'board'] as const).map((tone) => [tone, { ...roomFor(1024), length: 0, geo: new THREE.BufferGeometry() }])) as Record<Tone, Tones>;
+
+/** What each tone makes of the drawn boards: how much of their red, green and blue is left. */
+const OWN: Record<Tone, readonly [number, number, number]> = { frame: [0.8, 0.74, 0.71], slat: [0.97, 0.87, 0.78], board: [1, 0.96, 0.9], stone: [1, 1, 1], ink: [1, 1, 1] };
 
 /**
  * Flat faces in one wall's own place: x along the wall from its left, y the height in the world, z out from it. Without a
@@ -33,6 +39,8 @@ const SETS = Object.fromEntries((['frame', 'slat', 'ink', 'stone', 'board'] as c
  */
 class Faces {
   triangles = 0;
+  /** The wall that is being laid over: the height of its foot and of its top, where the eave's shade is. Null: out in the open. */
+  wall: [foot: number, top: number] | null = null;
   constructor(private real: boolean) {
     for (const tone in SETS) SETS[tone as Tone].length = 0;
   }
@@ -45,7 +53,7 @@ class Faces {
     const o = set.length;
     if (o + 12 > set.position.length) {
       const wider = roomFor((set.position.length / 3) * 2);
-      for (const list of ['position', 'normal', 'index'] as const) wider[list].set(set[list]);
+      for (const list of ['position', 'normal', 'uv', 'tint', 'index'] as const) wider[list].set(set[list]);
       Object.assign(set, wider);
     }
     const { position: p, normal: n, index } = set;
@@ -58,12 +66,34 @@ class Faces {
     const nx = ey * fz - ez * fy, ny = ez * fx - ex * fz, nz = ex * fy - ey * fx;
     const long = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
     for (let k = o; k < o + 12; k += 3) (n[k] = nx / long), (n[k + 1] = ny / long), (n[k + 2] = nz / long);
+    const { uv, tint } = set;
+    const own = OWN[tone];
+    // Each piece is cut from one of the seven boards of the drawing, along its grain, and is a little lighter or darker than the last.
+    const toss = Math.abs(Math.sin(ax * 12.9 + ay * 4.1 + az * 7.7 + dx * 3.3) * 43.7) % 1;
+    const board = 0.135 + 0.127 * Math.floor(toss * 5.99);
+    const upright = Math.abs(dy - ay) > Math.abs(bx - ax) + Math.abs(bz - az);
+    const face = 0.88 + 0.2 * ((toss * 7.3) % 1);
+    for (let c = 0; c < 4; c++) {
+      const [across, along] = [c === 1 || c === 2 ? 1 : 0, c > 1 ? 1 : 0];
+      uv[(o / 3 + c) * 2] = board + 0.09 * (upright ? across : along);
+      uv[(o / 3 + c) * 2 + 1] = 0.04 + 0.88 * (upright ? along : across);
+      const shade = face * (ny > 0 ? 1.12 : ny < 0 ? 0.6 : 1) * this.dark(p[o + c * 3 + 1]);
+      tint[o + c * 3] = Math.min(1, own[0] * shade);
+      tint[o + c * 3 + 1] = Math.min(1, own[1] * shade);
+      tint[o + c * 3 + 2] = Math.min(1, own[2] * (0.16 + 0.84 * shade));
+    }
     const [i, at] = [o / 3, o / 2];
     index[at] = index[at + 3] = i;
     index[at + 1] = i + 1;
     index[at + 2] = index[at + 4] = i + 2;
     index[at + 5] = i + 3;
     set.length = o + 12;
+  }
+  /** How much light there is at a height on the wall: little under the eave, and less than all of it at the wet foot. */
+  private dark(y: number): number {
+    if (!this.wall) return 1;
+    const up = Math.min(1, Math.max(0, (y - this.wall[0]) / (this.wall[1] - this.wall[0] || 1)));
+    return up > 0.45 ? 1 - 0.46 * ((up - 0.45) / 0.55) ** 1.2 : 0.76 + 0.24 * (up / 0.45);
   }
   /**
    * A piece from x0 to x1 and y0 to y1 that stands `out` from the wall (or from `from`): its front, and those of its
@@ -85,14 +115,17 @@ class Faces {
   give(b: TownBuilder, at: THREE.Matrix4): void {
     for (const name in SETS) {
       const tone = name as Tone;
-      const { position, normal, index, length, geo } = SETS[tone];
+      const set = SETS[tone];
+      const { position, normal, index, length, geo } = set;
       if (!length) continue;
       // (The builder copies what it is given, so these are only looks into the lists.)
       geo.setAttribute('position', new THREE.BufferAttribute(position.subarray(0, length), 3));
       geo.setAttribute('normal', new THREE.BufferAttribute(normal.subarray(0, length), 3));
       geo.setIndex(new THREE.BufferAttribute(index.subarray(0, length / 2), 1));
-      // (The wall's own colours, and lifted as the wall is, so that a post is no darker in the shade than the drawing of it.)
-      const paint = tone === 'frame' ? b.flat(0x66513f, 0.03, 0.18) : tone === 'slat' ? b.flat(0x86654a, 0.02, 0.2) : tone === 'board' ? b.flat(0x8f7156, 0.04, 0.2) : tone === 'stone' ? b.flat(0x8b8680, 0.05, 0.1) : b.flat(0x2a2321, 0);
+      geo.setAttribute('uv', new THREE.BufferAttribute(set.uv.subarray(0, (length / 3) * 2), 2));
+      geo.setAttribute('tint', new THREE.BufferAttribute(set.tint.subarray(0, length), 3));
+      // (The owner's own boards in the wall's colours, and lifted as the wall is, so that a post is no darker in the shade than the drawing of it.)
+      const paint = tone === 'stone' ? b.flat(0xa39d92, 0.05, 0.1) : tone === 'ink' ? b.flat(0x2a2321, 0) : b.planks();
       b.add(geo, paint, at, 0, false, tone !== 'ink');
     }
   }
@@ -122,6 +155,7 @@ function wallTimber(to: Faces, wall: Drawn, left: End, right: End): void {
   /** The height of a line that is drawn so far up the wall. */
   const up = (x: number, v: number) => foot(x) + (top - foot(x)) * v;
   const boards = face === 'boards';
+  to.wall = [Math.min(footA, footB) + (floor ? 0 : FOOT), top];
 
   // Posts, each half on either side of a line between two bays. (At an open corner the two walls' posts make one.)
   for (let i = 0; i <= n; i++) {
@@ -195,6 +229,7 @@ function wallTimber(to: Faces, wall: Drawn, left: End, right: End): void {
 /** The boards along the edges of the roofs, and the dark line of the ridge against the sky. */
 function roofTimber(to: Faces, lot: Lot): void {
   const { level, over, wide, deep, cover } = lot;
+  to.wall = null;
   const eave = level + lot.eave;
   const [l, r] = [pastEnd(lot, 0), pastEnd(lot, 1)];
   const edge = (x0: number, x1: number, y: number, z: number) => {
@@ -212,6 +247,7 @@ function roofTimber(to: Faces, lot: Lot): void {
 
 /** The edges of a gable that stands open, or of the roof that slopes down there instead: seen in the place of that end's own wall. */
 function gableTimber(to: Faces, lot: Lot, side: 0 | 1): void {
+  to.wall = null;
   const { edge, ridge } = roofOf(lot);
   const t = thick(lot) + 0.06;
   const past = pastEnd(lot, side) + 0.015;

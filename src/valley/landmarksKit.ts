@@ -151,6 +151,10 @@ export interface RoofPaints {
   under: Paint;
 }
 
+const EVEN = [1, 1] as const;
+const UP = [1.06, 1.06] as const;
+const DOWN = [0.36, 0.36] as const;
+
 export class Kit {
   private at = new Float32Array(3 * 2048);
   private way = new Int8Array(4 * 2048);
@@ -263,7 +267,10 @@ export class Kit {
     this.face[k * 4 + 1] = v * 255;
     this.face[k * 4 + 2] = Math.min(255, wide * 10);
     this.face[k * 4 + 3] = Math.min(255, high * 10);
-    for (let i = 0; i < 3; i++) this.tint[k * 4 + i] = Math.min(255, Math.round(c[i] * shade * 255));
+    // (What is in the shade is cool: its blue is the last to go.)
+    this.tint[k * 4] = Math.min(255, Math.round(c[0] * shade * 255));
+    this.tint[k * 4 + 1] = Math.min(255, Math.round(c[1] * shade * 255));
+    this.tint[k * 4 + 2] = Math.min(255, Math.round(c[2] * (shade < 1 ? 0.18 + 0.82 * shade : shade) * 255));
     this.tint[k * 4 + 3] = c[3] * 255;
     return k;
   }
@@ -283,8 +290,22 @@ export class Kit {
   plain(make: () => void): void {
     this.inkOnly(0, make);
   }
-  /** A flat face of four corners, anticlockwise as seen, the first two its foot. */
-  quad(a: Point, b: Point, c: Point, d: Point, tone: Paint, shade = 1): void {
+  /**
+   * How much light a face has at its foot and at its head, by how it stands: laid into its corners, for what is always so
+   * whatever the hour. An upright one is dark at its foot, the more the taller it is; a white wall is darkest at its head,
+   * because over every white wall there is an eave; what looks up has all the light and what looks down hardly any.
+   */
+  private formed(ny: number, high: number, tone: Paint): readonly [foot: number, head: number] {
+    // (Lamps, leaves, water and the ground have their own ways.)
+    if (tone[3] < 0.97) return EVEN;
+    if (ny > 0.55) return UP;
+    if (ny < -0.3) return DOWN;
+    const tall = Math.min(1, Math.max(0, (high - 0.15) / 2.6));
+    if (tone === C.ivory || tone === C.ivoryDim) return tall < 0.12 ? EVEN : [0.96, 1 - 0.62 * tall];
+    return [1 - 0.24 * Math.min(1, high / 0.3) - 0.34 * tall, 1.05 + 0.08 * tall];
+  }
+  /** A flat face of four corners, anticlockwise as seen, the first two its foot. `head`: how light it is at its other two, if that is not as `formed` has it. */
+  quad(a: Point, b: Point, c: Point, d: Point, tone: Paint, shade = 1, head?: number): void {
     const [ux, uy, uz] = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
     const [vx, vy, vz] = [d[0] - b[0], d[1] - b[1], d[2] - b[2]];
     let [nx, ny, nz] = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
@@ -295,10 +316,15 @@ export class Kit {
     this.room(4, 6);
     const wide = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
     const high = Math.hypot(d[0] - a[0], d[1] - a[1], d[2] - a[2]);
-    const k = this.corner(a, nx, ny, nz, tone, shade, 0, 0, wide, high);
-    this.corner(b, nx, ny, nz, tone, shade, 1, 0, wide, high);
-    this.corner(c, nx, ny, nz, tone, shade, 1, 1, wide, high);
-    this.corner(d, nx, ny, nz, tone, shade, 0, 1, wide, high);
+    const form = head === undefined ? this.formed(ny, Math.max(a[1], b[1], c[1], d[1]) - Math.min(a[1], b[1], c[1], d[1]), tone) : null;
+    // (A timber laid upright or a face begun at its head: its foot is whichever end is the lower one.)
+    const over = form && a[1] + b[1] > c[1] + d[1] + 0.01;
+    const low = form ? shade * form[over ? 1 : 0] : shade;
+    const top = form ? shade * form[over ? 0 : 1] : head!;
+    const k = this.corner(a, nx, ny, nz, tone, low, 0, 0, wide, high);
+    this.corner(b, nx, ny, nz, tone, low, 1, 0, wide, high);
+    this.corner(c, nx, ny, nz, tone, top, 1, 1, wide, high);
+    this.corner(d, nx, ny, nz, tone, top, 0, 1, wide, high);
     this.mark(k, k + 1, k + 2);
     this.mark(k, k + 2, k + 3);
   }
@@ -377,12 +403,13 @@ export class Kit {
     const first = this.corners;
     const was = this.inked;
     if (was) this.inked = FOOT | HEAD | ROUND;
+    const form = this.formed(0, h, c);
     for (let i = 0; i <= n; i++) {
       const a = (i / n) * Math.PI * 2;
       const [s, k] = [Math.sin(a), Math.cos(a)];
       const long = Math.hypot(1, slope);
-      this.corner([x + s * r0, y, z + k * r0], s / long, slope / long, k / long, c, shade, i / n, 0, r0 * 6, h);
-      this.corner([x + leanX + s * r1, y + h, z + leanZ + k * r1], s / long, slope / long, k / long, c, shade, i / n, 1, r0 * 6, h);
+      this.corner([x + s * r0, y, z + k * r0], s / long, slope / long, k / long, c, shade * form[0], i / n, 0, r0 * 6, h);
+      this.corner([x + leanX + s * r1, y + h, z + leanZ + k * r1], s / long, slope / long, k / long, c, shade * form[1], i / n, 1, r0 * 6, h);
     }
     for (let i = 0; i < n; i++) {
       const k = first + i * 2;
@@ -437,10 +464,10 @@ export class Kit {
     for (let j = 0; j < rows; j++)
       for (let i = 0; i < n; i++) {
         const k = (i + 1) % n;
-        const shade = 0.84 + 0.3 * chance(seed + i * 2.7, j * 3.3 + seed, 9);
+        const shade = (0.62 + (0.46 * (j + 0.5)) / rows) * (0.84 + 0.3 * chance(seed + i * 2.7, j * 3.3 + seed, 9));
         const tone = top && j === rows - 1 ? top : c;
         if (j === rows - 1) this.tri(rings[j][i], rings[j][k], [x, y + ry, z], tone, shade);
-        else this.quad(rings[j][i], rings[j][k], rings[j + 1][k], rings[j + 1][i], tone, shade);
+        else this.quad(rings[j][i], rings[j][k], rings[j + 1][k], rings[j + 1][i], tone, shade * 0.88, shade * 1.1);
       }
     this.inked = was;
   }
@@ -463,17 +490,19 @@ export class Kit {
     for (let side = 0; side < 4; side++) {
       for (let i = 0; i < cols; i++) {
         const [u0, u1] = [(i / cols) * 2 - 1, ((i + 1) / cols) * 2 - 1];
-        const shade = i % 2 ? 0.93 : 1.05;
+        // (Light at the ridge and dark at the eaves, and no strip quite like the next.)
+        const own = 0.86 + 0.24 * chance(i * 3 + side * 17, w * 5 + y, 4);
+        const lies = (v: number) => own * (0.66 + 0.5 * v);
         for (let j = 0; j < rows; j++) {
           const [a, b] = [at(side, u0, j / rows), at(side, u1, j / rows)];
           const [e, f] = [at(side, u1, (j + 1) / rows), at(side, u0, (j + 1) / rows)];
-          if (j === rows - 1 && (side % 2 ? d1 : w1) < 0.01) this.tri(a, b, e, c.top, shade);
-          else this.inkOnly(j ? 0 : FOOT, () => this.quad(a, b, e, f, c.top, shade));
+          if (j === rows - 1 && (side % 2 ? d1 : w1) < 0.01) this.tri(a, b, e, c.top, lies((j + 0.6) / rows));
+          else this.inkOnly(j ? 0 : FOOT, () => this.quad(a, b, e, f, c.top, lies(j / rows), lies((j + 1) / rows)));
         }
         this.inkOnly(FOOT | HEAD, () => this.quad(at(side, u0, 0, thick), at(side, u1, 0, thick), at(side, u1, 0), at(side, u0, 0), c.edge));
         // The underside, in from the eave to the wall.
         const wall = (u: number): Point => (side === 0 ? [u * ww, y - thick, wd] : side === 1 ? [ww, y - thick, -u * wd] : side === 2 ? [-u * ww, y - thick, -wd] : [-ww, y - thick, u * wd]);
-        this.inkOnly(FOOT, () => this.quad(wall(u0), wall(u1), at(side, u1, 0, thick), at(side, u0, 0, thick), c.under));
+        this.inkOnly(FOOT, () => this.quad(wall(u0), wall(u1), at(side, u1, 0, thick), at(side, u0, 0, thick), c.under, 0.3, 0.85));
       }
     }
     // Heavier tiles down the four corners, where a far roof is read.
@@ -490,9 +519,10 @@ export class Kit {
         for (let i = 0; i < cols; i++) {
           const [u0, u1] = [(i / cols) * 2 - 1, ((i + 1) / cols) * 2 - 1];
           const ends = (i ? 0 : LEFT) | (i < cols - 1 ? 0 : RIGHT);
-          this.inkOnly(ends | (j ? 0 : FOOT), () => this.quad(at(s, u0, v0), at(s, u1, v0), at(s, u1, v1), at(s, u0, v1), c.top, i % 2 ? 0.93 : 1.05));
+          const own = 0.86 + 0.24 * chance(i * 3 + s, w * 5 + y, 4);
+          this.inkOnly(ends | (j ? 0 : FOOT), () => this.quad(at(s, u0, v0), at(s, u1, v0), at(s, u1, v1), at(s, u0, v1), c.top, own * (0.68 + 0.46 * v0), own * (0.68 + 0.46 * v1)));
           if (j === 0) this.inkOnly(ends | FOOT | HEAD, () => this.quad(at(s, u0, 0, thick), at(s, u1, 0, thick), at(s, u1, 0), at(s, u0, 0), c.edge));
-          if (o.under !== false) this.plain(() => this.quad(at(s, u0, v1, thick), at(s, u1, v1, thick), at(s, u1, v0, thick), at(s, u0, v0, thick), c.under));
+          if (o.under !== false) this.plain(() => this.quad(at(s, u0, v1, thick), at(s, u1, v1, thick), at(s, u1, v0, thick), at(s, u0, v0, thick), c.under, 0.34, j ? 0.34 : 0.8));
         }
         // The boards up its two ends.
         this.quad(at(s, 1, v0, thick * 1.7), at(s, 1, v1, thick * 1.7), at(s, 1, v1), at(s, 1, v0), c.edge);
@@ -501,8 +531,8 @@ export class Kit {
       if (end) {
         const x = s * (w - (o.inset ?? 0.5));
         const mid = y + rise * (0.5 - 0.25 * sag);
-        this.quad([x, y - thick, s * d * 0.9], [x, y - thick, -s * d * 0.9], [x, mid - thick, -s * d * 0.48], [x, mid - thick, s * d * 0.48], end);
-        this.tri([x, mid - thick, s * d * 0.48], [x, mid - thick, -s * d * 0.48], [x, y + rise - thick, 0], end);
+        this.quad([x, y - thick, s * d * 0.9], [x, y - thick, -s * d * 0.9], [x, mid - thick, -s * d * 0.48], [x, mid - thick, s * d * 0.48], end, 1, 0.78);
+        this.tri([x, mid - thick, s * d * 0.48], [x, mid - thick, -s * d * 0.48], [x, y + rise - thick, 0], end, 0.62);
       }
     }
     this.beam(c.edge, [-w - 0.1, y + rise + curl * 0.4 + thick * 0.4, 0], [0, y + rise + thick * 0.4, 0], thick * 2.4, thick * 2.2);
@@ -627,7 +657,9 @@ export class Kit {
         const joint = (i: number) => (i <= 0 ? -1 : i >= cols ? 1 : ((i + (j % 2 ? 0.22 : -0.22) + 0.42 * (chance(i + side * 31, j * 3 + w0, 6) - 0.5)) / cols) * 2 - 1);
         for (let i = 0; i < cols; i++) {
           const [u0, u1, v0, v1] = [joint(i), joint(i + 1), level(j), level(j + 1)];
-          this.quad(at(side, u0, v0), at(side, u1, v0), at(side, u1, v1), at(side, u0, v1), c, 0.8 + 0.32 * chance(i + side * 31, j * 3 + w0, 3));
+          // (Each stone its own tone, and the whole wall darker and damper toward its foot.)
+          const tone = 0.72 + 0.5 * chance(i + side * 31, j * 3 + w0, 3);
+          this.quad(at(side, u0, v0), at(side, u1, v0), at(side, u1, v1), at(side, u0, v1), c, tone * (0.5 + 0.5 * v0 ** 0.7), tone * (0.56 + 0.5 * v1 ** 0.7));
         }
       }
     this.quad([x - w1, y + h, z + d1], [x + w1, y + h, z + d1], [x + w1, y + h, z - d1], [x - w1, y + h, z - d1], c, 1.05);
@@ -724,7 +756,7 @@ const DRAWN = /* glsl */ `
         drawnSeed += floor(drawnBoard) * 3.7;
         float drawnEdge = min(fract(drawnBoard), 1.0 - fract(drawnBoard)) * drawnWide / drawnCount;
         float drawnSee = 1.0 - smoothstep(0.03, 0.09, drawnDot);
-        diffuseColor.rgb *= 1.0 + drawnSee * (0.1 * (fract(sin(drawnSeed) * 43.7) - 0.5) - 0.42 * (1.0 - smoothstep(0.012, 0.02 + drawnDot, drawnEdge)));
+        diffuseColor.rgb *= 1.0 + drawnSee * (0.3 * (fract(sin(drawnSeed) * 43.7) - 0.5) - 0.42 * (1.0 - smoothstep(0.012, 0.02 + drawnDot, drawnEdge)));
       }
       float drawnGrain = skyNoise(vec2(drawnAt.x * 0.55 + drawnSeed * 5.0, drawnAt.y * 11.0 + drawnSeed));
       diffuseColor.rgb *= 1.0 - (1.0 - smoothstep(0.02, 0.06, drawnDot)) * 0.2 * smoothstep(0.52, 0.64, drawnGrain);
@@ -736,7 +768,14 @@ const DRAWN = /* glsl */ `
       vec2 drawnEdge = min(drawnAt, 1.0 - drawnAt) * drawnDots / drawnCount;
       float drawnSee = smoothstep(4.0, 10.0, min(drawnDots.x / drawnCount.x, drawnDots.y / drawnCount.y));
       float drawnTone = fract(sin(floor(drawnLong) * 12.9 + drawnRow * 78.2) * 437.5);
-      diffuseColor.rgb *= 1.0 + drawnSee * (0.2 * (drawnTone - 0.5) - 0.5 * (1.0 - smoothstep(0.5, 1.6, min(drawnEdge.x, drawnEdge.y))));
+      // (Light on the upper edge of each block and dark on its lower one, and no two of one grey.)
+      diffuseColor.rgb *= 1.0 + drawnSee * (0.44 * (drawnTone - 0.5) + 0.3 * (drawnAt.y - 0.5) - 0.5 * (1.0 - smoothstep(0.5, 1.6, min(drawnEdge.x, drawnEdge.y))));
+      diffuseColor.rgb *= mix(vec3(1.0), vec3(1.05, 1.0, 0.92), fract(drawnTone * 7.0));
+    } else if (vColor.a > 0.996 && min(drawnSize.x, drawnSize.y) > 0.8) {
+      // A plain wall: its paint lies thicker here and thinner there, and rain has drawn it down.
+      vec3 washAt = cameraPosition + vAirWay;
+      float washLies = skyNoise(vec2((washAt.x + washAt.z) * 0.62, washAt.y * 0.34 + 0.4 * (washAt.x - washAt.z)));
+      diffuseColor.rgb *= mix(vec3(0.84, 0.82, 0.80), vec3(1.07, 1.06, 1.04), smoothstep(0.28, 0.66, washLies));
     }
     // The ink: half the pen's width on this side of the edge, the other half on the face beyond it.
     vec4 drawnTo = vec4(vFace.xy, 1.0 - vFace.xy) * drawnDots.xyxy;
