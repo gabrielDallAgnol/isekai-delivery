@@ -11,7 +11,11 @@ import { TEMPLE_CLEARINGS } from './templesClearings';
  */
 type Clearing = readonly [x: number, z: number, radius: number, low?: number];
 
-const STRETCH: Clearing[] = [];
+/** Before both wheels of the mill on the river road (landmarksPost.ts), which are to be seen from as far as the road is straight. */
+const STRETCH: Clearing[] = [
+  [352, -361, 12],
+  [391, -361, 12],
+];
 
 const SAMURAI: Clearing[] = [
   // The outside of the six corners where the samurai's streets break step: straw lies there in place of the fence.
