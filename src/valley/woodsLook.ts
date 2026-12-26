@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { seasonNow, SNOW } from '../look/season';
 import { toonMaterial } from '../look/toon';
 import { RED_GARDENS } from './districts/shoreTrees';
-import { BENT, GRASSES, LIGHTEST, pictures, SHEET, STAND, STANDS, TURNED_AWAY } from './woodsCards';
+import { BENT, GRASSES, LIGHTEST, ON_SHEET, pictures, SHEET, STAND, STANDS, TURNED_AWAY } from './woodsCards';
 import { BAMBOO, BARE, BROAD, BUSH, KINDS, TUFT, MAPLE, CHERRY, WILLOW, THIN, TREES, TREE_SIZE, type KindName } from './woodsKinds';
 
 /**
@@ -333,6 +333,7 @@ export function cardMaterial(sheet: THREE.Texture, one: boolean): THREE.MeshToon
       varying vec3 vTint;
       varying vec3 vBark;
       varying float vOver, vFoot;
+      ${ON_SHEET}
       ${TELLING}`
     );
     shader.vertexShader = swap(
@@ -349,8 +350,7 @@ export function cardMaterial(sheet: THREE.Texture, one: boolean): THREE.MeshToon
       vec2 cardUv = vec2(0.5 + vOver * position.x, position.y);
       // (How far up a crown begins. A bamboo's leaves hang all the way down, and a willow's; and a bare tree, 2, has no shade.)
       vFoot = cell == ${BARE}.0 || cell == 15.0 ? 2.0 : cardKind == ${WILLOW} || cardKind == ${BAMBOO} ? 1.0 : position.y;
-      // (The sheet, from its foot: a third of it grasses and bushes, a third two rows of stands, and a third trees.)
-      vMapUv = cell < 7.5 ? vec2((cell + cardUv.x) / 8.0, (2.0 + cardUv.y) / 3.0) : vec2((mod(cell - 8.0, 4.0) + cardUv.x) / 4.0, (cardUv.y + (cell < 11.5 ? 3.0 : 2.0)) / 6.0);`
+      vMapUv = onSheet(cell, cardUv);`
     );
     shader.vertexShader = swap(
       shader.vertexShader,

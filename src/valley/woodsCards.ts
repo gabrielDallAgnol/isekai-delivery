@@ -31,6 +31,9 @@ export const STANDS = [CEDAR, CEDAR, PINE, BROAD, MAPLE, CHERRY, BAMBOO, BARE] a
 const treeCell = (kind: number): Place => ({ x: kind * 128, y: 512, wide: 128, high: 256 });
 const standCell = (k: number): Place => ({ x: (k % 4) * 256, y: 384 - Math.floor(k / 4) * 128, wide: 256, high: 128 });
 
+/** The same for a shader: from which picture it is (`cell`: a tree 0 to 7, a stand 8 to 15) and where on it, 0 to 1 each way. Whoever reads the sheet reads it by this. */
+export const ON_SHEET = 'vec2 onSheet(float cell, vec2 on) { return cell < 7.5 ? vec2((cell + on.x) / 8.0, (2.0 + on.y) / 3.0) : vec2((mod(cell - 8.0, 4.0) + on.x) / 4.0, (on.y + (cell < 11.5 ? 3.0 : 2.0)) / 6.0); }';
+
 /** The grasses: where each one's picture is; those of a tuft and of a bush are several, side by side. */
 export const GRASSES = [RICE, SWATHE, PLUME, TUFT, BUSH] as const;
 const grassCell = (k: number): Place => ({ x: [0, 256, 576, 768, 0][k], y: k === 4 ? 0 : 128, wide: [256, 320, 192, 256, 1024][k], high: 128 });
