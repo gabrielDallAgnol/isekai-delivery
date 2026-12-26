@@ -19,8 +19,6 @@ export interface ReadyAsks {
   finish(): void;
   /** Once everything has been drawn: whatever could only be made after that. */
   between?(): void;
-  /** Something else than the page that the world will be drawn on: shaders are made for the one or for the other. */
-  other?: THREE.WebGLRenderTarget;
 }
 
 /** The layer on which the one thing is that is being drawn now. */
@@ -30,7 +28,22 @@ const AT_ONCE = 40000;
 /** How large it is drawn, in the page's points: it only has to be drawn at all. */
 const SMALL = 48;
 
-type Asks = Pick<ReadyAsks, 'renderer' | 'scene' | 'pace' | 'other'> & { camera: THREE.Camera };
+/** Draw in the lower left corner of the page's picture, so many of its dots wide and high, and nowhere else. */
+export function inCorner(renderer: THREE.WebGLRenderer, wide: number, high: number, then: () => void): void {
+  const view = renderer.getViewport(new THREE.Vector4());
+  const cut = renderer.getScissor(new THREE.Vector4());
+  const was = renderer.getScissorTest();
+  const ratio = renderer.getPixelRatio();
+  renderer.setViewport(0, 0, wide / ratio, high / ratio);
+  renderer.setScissor(0, 0, wide / ratio, high / ratio);
+  renderer.setScissorTest(true);
+  then();
+  renderer.setViewport(view);
+  renderer.setScissor(cut);
+  renderer.setScissorTest(was);
+}
+
+type Asks = Pick<ReadyAsks, 'renderer' | 'scene' | 'pace'> & { camera: THREE.Camera };
 const isDrawn = (o: THREE.Object3D) => (o as THREE.Mesh).isMesh || (o as THREE.Line).isLine || (o as THREE.Points).isPoints;
 
 /**
@@ -38,7 +51,7 @@ const isDrawn = (o: THREE.Object3D) => (o as THREE.Mesh).isMesh || (o as THREE.L
  * for each part of a world as soon as there is one, the chip has begun long before the last part is made. What was asked
  * for once costs next to nothing the second time.
  */
-export async function askFor(things: Iterable<THREE.Mesh>, { renderer, scene, camera, pace, other }: Asks, lend = (then: () => void) => then(), lent = (_: THREE.Object3D) => false): Promise<Array<Promise<unknown>>> {
+export async function askFor(things: Iterable<THREE.Mesh>, { renderer, scene, camera, pace }: Asks, lend = (then: () => void) => then()): Promise<Array<Promise<unknown>>> {
   const rest = async (who: string) => {
     if (pace.due) await pace.rest();
     pace.who = who;
@@ -62,11 +75,6 @@ export async function askFor(things: Iterable<THREE.Mesh>, { renderer, scene, ca
   for (const mesh of paints.values()) {
     await rest('a shader asked for');
     lend(() => coming.push(renderer.compileAsync(mesh, camera, scene)));
-    if (!other || lent(mesh)) continue;
-    await rest('a shader asked for');
-    renderer.setRenderTarget(other);
-    coming.push(renderer.compileAsync(mesh, camera, scene));
-    renderer.setRenderTarget(null);
   }
   return coming;
 }
@@ -78,7 +86,7 @@ export const askAhead = async (part: THREE.Object3D, asks: Asks): Promise<void> 
   for (const each of await askFor(things, asks)) each.catch(() => {});
 };
 
-export async function makeReady({ renderer, scene, camera, car, pace, evening, finish, between, other }: ReadyAsks): Promise<void> {
+export async function makeReady({ renderer, scene, camera, car, pace, evening, finish, between }: ReadyAsks): Promise<void> {
   const rest = async (who: string) => {
     if (pace.due) await pace.rest();
     pace.who = who;
@@ -97,27 +105,14 @@ export async function makeReady({ renderer, scene, camera, car, pace, evening, f
   lend(() => scene.traverse((o) => void (isDrawn(o) && meshes.push(o as THREE.Mesh))));
 
   // ---- The pictures and the shaders. Most have been asked for already, part by part.
-  const coming = await askFor(meshes, { renderer, scene, camera, pace, other }, lend, (mesh) => mesh.parent === car || !!car.getObjectById(mesh.id));
+  const coming = await askFor(meshes, { renderer, scene, camera, pace }, lend);
   await Promise.all(coming);
   pace.fresh();
 
   // ---- Everything drawn once, its shadow with it. (From here on the picture on the page is drawn on, so it has to
   // be this page's turn: `rest` is only over at the start of a frame, before the page has drawn its own.)
   scene.traverse((o) => void ((o as THREE.Light).isLight && o.layers.enable(ALONE)));
-  const view = new THREE.Vector4();
-  const cut = new THREE.Vector4();
-  const inCorner = (then: () => void) => {
-    renderer.getViewport(view);
-    renderer.getScissor(cut);
-    const was = renderer.getScissorTest();
-    renderer.setViewport(0, 0, SMALL, SMALL);
-    renderer.setScissor(0, 0, SMALL, SMALL);
-    renderer.setScissorTest(true);
-    then();
-    renderer.setViewport(view);
-    renderer.setScissor(cut);
-    renderer.setScissorTest(was);
-  };
+  const small = SMALL * renderer.getPixelRatio();
   const drawn = (some: THREE.Mesh[]) => {
     const back: Array<() => void> = [];
     for (const mesh of some as THREE.InstancedMesh[]) {
@@ -167,7 +162,7 @@ export async function makeReady({ renderer, scene, camera, car, pace, evening, f
   }
   for (const some of sets) {
     await rest('a thing drawn once');
-    lend(() => evening(0, () => inCorner(() => drawn(some))));
+    lend(() => evening(0, () => inCorner(renderer, small, small, () => drawn(some))));
   }
   if (between) {
     await rest('a mirror drawn once');
@@ -176,7 +171,7 @@ export async function makeReady({ renderer, scene, camera, car, pace, evening, f
   for (const hour of [1, 0]) {
     if (pace.limited) await pace.rest();
     pace.who = 'the whole picture drawn once';
-    lend(() => evening(hour, () => inCorner(finish)));
+    lend(() => evening(hour, () => inCorner(renderer, small, small, finish)));
   }
   void pace.due;
 }

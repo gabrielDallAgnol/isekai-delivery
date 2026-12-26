@@ -322,12 +322,11 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     return road;
   };
   /** The way into the valley: what is made of it, and by whom it is made, is there from the start. */
-  const sharp = light ? 0.5 : 0.75;
   const way = OLD_TOWN
     ? null
     : new Way({
         renderer, input, car, light, easy: s.easy, spins: s.spins,
-        view: { width: Math.round(PICTURE.width * sharp), height: Math.round((PICTURE.width * sharp * room.height) / room.width) },
+        view: { shape: room.width / room.height, high: light ? 512 : 1024 },
         late: () => late(),
         home: () => goHome(),
         worn(dt, evening, roll) {
@@ -360,7 +359,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
   const late = () => (job()?.hour ?? 'day') !== 'day';
   /** The door goes up, onto the valley: it is there. */
   const opensNow = () => {
-    home.setOutside(way!.throughTheDoor());
+    home.setOutside(way!.throughTheDoor(), way!.part);
     home.opens = true;
   };
   const job = () => WORK.find((j) => j.name === save.job) ?? null;

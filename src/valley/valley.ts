@@ -34,7 +34,7 @@ import { ALL, comeMore, keepMore, more as drawn, moreBefore, moreStep, setMore }
 import { PIECE, type Pace } from './pace';
 import { Obstacles, type MakePart, type ValleyEye, type ValleyPart } from './part';
 import { makeReadout } from './readout';
-import { askAhead, makeReady } from './ready';
+import { askAhead, inCorner, makeReady } from './ready';
 import { makeSteady } from './steady';
 import { loadValleyLand } from './valleyLand';
 import { paintValleyMap, makeValleyMap } from './valleyMap';
@@ -123,8 +123,6 @@ export interface ValleyWants {
   at?: number[];
   /** What is being made now, for a loading screen: it is waited for. */
   say?(what: string): Promise<void>;
-  /** What the view through the garage's door is drawn on. */
-  door?: THREE.WebGLRenderTarget;
   /** What the car wears that moves, once a frame: whoever dressed it sees to it. */
   worn?(dt: number, evening: number): void;
   /** Home, if there is one: the car stands in the red gate, or the button was pressed. */
@@ -214,7 +212,7 @@ export async function openValley(asks: ValleyWants) {
     madeIn[name] = Math.round(performance.now() - from);
     parts.push(part);
     scene.add(part.object);
-    await askAhead(part.object, { renderer, scene, camera: any, pace, other: asks.door });
+    await askAhead(part.object, { renderer, scene, camera: any, pace });
   }
   // (Turned to stand round the three sides that are not the sea, well outside the map; no higher than they were, so that
   // the white mountain stays the greatest thing there is.)
@@ -402,7 +400,7 @@ export async function openValley(asks: ValleyWants) {
     if (pace.limited) await pace.rest();
     await inPieces(car.road.make(), pace);
   }
-  await makeReady({ renderer, scene, camera: chase.camera, car: car.road?.show() ?? car.group, pace, other: asks.door, evening: (on, then) => {
+  await makeReady({ renderer, scene, camera: chase.camera, car: car.road?.show() ?? car.group, pace, evening: (on, then) => {
     // (The air is one for the whole page, so it is put back before the garage is drawn.)
     hours.set(on);
     daylight.follow(drive.x, drive.z, drive.y);
@@ -745,8 +743,11 @@ export async function openValley(asks: ValleyWants) {
     /** What the page says, written again: the money has changed. */
     relabel,
 
-    /** What is seen through the open door of the garage, by an eye that stands so far behind the gate as it does behind the door. */
-    throughTheDoor(eye: THREE.PerspectiveCamera, late: boolean) {
+    /**
+     * What is seen through the open door of the garage, by an eye that stands so far behind the gate as it does behind the
+     * door. It is drawn in a corner of the page's picture and copied into this one: whoever asks draws over it.
+     */
+    throughTheDoor(eye: THREE.PerspectiveCamera, late: boolean, into: THREE.FramebufferTexture) {
       hours.set(late ? 1 : 0);
       daylight.follow(drive.x, drive.z, drive.y);
       eye.applyMatrix4(new THREE.Matrix4().makeRotationY(gate.heading).setPosition(gate.x, gate.y, gate.z));
@@ -755,9 +756,8 @@ export async function openValley(asks: ValleyWants) {
       sky.update(0, eye);
       const shown = ring?.visible;
       if (ring) ring.visible = false;
-      renderer.setRenderTarget(asks.door!);
-      renderer.render(scene, eye);
-      renderer.setRenderTarget(null);
+      inCorner(renderer, into.image.width, into.image.height, () => renderer.render(scene, eye));
+      renderer.copyFramebufferToTexture(into);
       if (ring) ring.visible = !!shown;
       hours.set(0);
     },

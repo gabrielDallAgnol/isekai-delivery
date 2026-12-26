@@ -32,8 +32,8 @@ export interface WayAsks {
   hand(job: ValleyJob | null): void;
   paid(sum: number, job: ValleyJob, mark: number): void;
   coins(sum: number): void;
-  /** How large the view through the open door is drawn, and whether it is evening out there, for the job in hand. */
-  view: { width: number; height: number };
+  /** The garage's picture, as wide to high; how many dots high the view through its open door is drawn; and whether it is evening out there, for the job in hand. */
+  view: { shape: number; high: number };
   late(): boolean;
 }
 
@@ -71,17 +71,30 @@ export class Way {
   private coming: Promise<void> | null = null;
   private fitted: Fitted = fittedFrom({});
   private turbo = new Turbo(this.fitted);
-  /** The view through the open door, and the hour it was last drawn at. It is drawn before the door is asked for. */
-  private door: THREE.WebGLRenderTarget;
+  /**
+   * The view through the open door, and the hour it was last drawn at. It is drawn before the door is asked for: on the
+   * page itself, before the garage is drawn over it, and copied from there. (On a picture of its own the chip would have to
+   * make every shader of the valley ready a second time, since the page's picture has its edges softened and that one had
+   * not: it was the longest piece of all.)
+   */
+  private door: THREE.FramebufferTexture | null = null;
+  /** Which part of the garage's picture is the door, in shares of it from the lower left: only that much of the view is drawn. */
+  readonly part = new THREE.Vector4();
   private seen: boolean | null = null;
   failed = false;
 
   constructor(private asks: WayAsks) {
-    this.door = new THREE.WebGLRenderTarget(asks.view.width, asks.view.height, { samples: asks.light ? 0 : 4 });
-    // It is drawn on exactly as the page is, developed and all. So the valley's shaders are made ONCE: for a picture of any
-    // other kind three.js makes each of them, some fifty, a second time. (It has no other word for this than the one for goggles.)
-    this.door.texture.colorSpace = THREE.SRGBColorSpace;
-    Object.assign(this.door, { isXRRenderTarget: true });
+    const box = new THREE.Box2();
+    const eye = garageCamera();
+    eye.aspect = asks.view.shape;
+    eye.updateProjectionMatrix();
+    for (const x of [DOOR.left, DOOR.right]) for (const y of [0, DOOR.top]) {
+      const at = new THREE.Vector3(x, y, DOOR.z).project(eye);
+      box.expandByPoint(new THREE.Vector2((at.x + 1) / 2, (at.y + 1) / 2));
+    }
+    // (A little more than the door, for its edges.)
+    box.expandByScalar(0.002);
+    this.part.set(box.min.x, box.min.y, box.max.x - box.min.x, box.max.y - box.min.y);
     // (A phone may take the graphics chip away from a page that lies behind another, and this view with it: it is drawn again.)
     asks.renderer.domElement.addEventListener('webglcontextrestored', () => (this.seen = null));
     addEventListener('online', () => this.failed && void this.open());
@@ -119,7 +132,7 @@ export class Way {
     this.failed = false;
     const { openValley } = await import('../valley/valley');
     const { asks, pace } = this;
-    const valley = await openValley({ ...asks, base: import.meta.env.BASE_URL, season: 'summer', evening: false, pace, door: this.door, cargo: () => this.fitted.cargo, worn: (dt, evening) => asks.worn(dt, evening, this.fitted.roll) });
+    const valley = await openValley({ ...asks, base: import.meta.env.BASE_URL, season: 'summer', evening: false, pace, cargo: () => this.fitted.cargo, worn: (dt, evening) => asks.worn(dt, evening, this.fitted.roll) });
     const { drive } = valley;
     // The turbo wakes and sleeps with each small step of the car.
     const step = drive.step.bind(drive);
@@ -135,19 +148,30 @@ export class Way {
   /** What is seen through the open door, at the hour of the job in hand. */
   throughTheDoor(): THREE.Texture {
     if (this.seen !== this.asks.late()) this.look();
-    return this.door.texture;
+    return this.door!;
   }
   private look(): void {
-    const { width, height } = this.asks.view;
-    // The garage's eye, set down as far behind the gate as it is from the door.
+    const { part } = this;
+    const { shape } = this.asks.view;
+    // (It has to find room on the page's own picture, and the door is hardly more than a third as high as that: much finer than it is seen it would only glitter.)
+    const page = this.asks.renderer.getDrawingBufferSize(new THREE.Vector2());
+    const wide = (part.z / part.w) * shape;
+    const high = Math.floor(Math.min(this.asks.view.high, 0.6 * page.y, page.x / wide));
+    const width = Math.floor(high * wide);
+    if (this.door?.image.width !== width || this.door.image.height !== high) {
+      this.door?.dispose();
+      this.door = new THREE.FramebufferTexture(width, high);
+      this.door.minFilter = this.door.magFilter = THREE.LinearFilter;
+    }
+    // The garage's eye, set down as far behind the gate as it is from the door, looking at no more than the door.
     const eye = garageCamera();
-    eye.aspect = width / height;
+    eye.setViewOffset(shape, 1, shape * part.x, 1 - part.y - part.w, shape * part.z, part.w);
     eye.near = Math.abs(DOOR.z) * 0.93;
     eye.far = 12000;
     eye.applyMatrix4(new THREE.Matrix4().makeTranslation(-(DOOR.left + DOOR.right) / 2, 0, -DOOR.z));
     eye.updateProjectionMatrix();
     this.seen = this.asks.late();
-    this.valley!.throughTheDoor(eye, this.seen);
+    this.valley!.throughTheDoor(eye, this.seen, this.door);
   }
 
   fit(fitted: Fitted): void {
@@ -162,8 +186,8 @@ export class Way {
     this.ready = false;
     valley.enter(aside, this.asks.car.length / 2 + 0.4, speed, steer, late);
     valley.jobs.fetch(job);
-    // (The view through the door is some megabytes that nobody needs out here.)
-    this.door.dispose();
+    // (The view through the door is a megabyte that nobody needs out here.)
+    this.door?.dispose();
   }
   /** Home again: and what stands round the gate is seen to at once, for the next time out. */
   leave(): void {

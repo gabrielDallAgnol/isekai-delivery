@@ -313,16 +313,17 @@ export class Home {
     return { x: ((u - w.u) / w.w) * innerWidth, y: ((v - w.v) / w.h) * innerHeight };
   }
 
-  /** What is seen through the door: a picture as wide as the garage's own, or null for the dark. (A texture has been developed already, as the page itself is, and is laid on as it stands: garage/way.ts.) */
-  setOutside(picture: HTMLCanvasElement | THREE.Texture | null): void {
+  /** What is seen through the door: a picture as wide as the garage's own, or null for the dark. (A texture has been developed already, as the page itself is, and is laid on as it stands. Of it there is only the `part` with the door: garage/way.ts.) */
+  setOutside(picture: HTMLCanvasElement | THREE.Texture | null, part = new THREE.Vector4(0, 0, 1, 1)): void {
     if (picture instanceof THREE.Texture) {
       this.developed ??= new THREE.ShaderMaterial({
-        uniforms: { seen: { value: null } },
+        uniforms: { seen: { value: null }, part: { value: null } },
         vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-        fragmentShader: 'uniform sampler2D seen; varying vec2 vUv; void main() { gl_FragColor = vec4(texture2D(seen, vUv).rgb, 1.0); }',
+        fragmentShader: 'uniform sampler2D seen; uniform vec4 part; varying vec2 vUv; void main() { gl_FragColor = vec4(texture2D(seen, (vUv - part.xy) / part.zw).rgb, 1.0); }',
         depthWrite: false,
       });
       this.developed.uniforms.seen.value = picture;
+      this.developed.uniforms.part.value = part;
       this.outside.material = this.developed;
       return;
     }
