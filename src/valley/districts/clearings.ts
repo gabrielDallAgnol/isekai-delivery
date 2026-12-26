@@ -55,6 +55,15 @@ const COAST: Clearing[] = [
   [922, -221, 9],
   [956, -206, 16],
   [972, -199, 15],
+  // The brow of the valley ring in the south, whence the valley lies open to the north at once after a long wood: the fields, and the white mountain over them.
+  ...[40, 80, 120, 160, 200].map((x): Clearing => [x, 1235, 24, LOW]),
+  ...[30, 80, 130, 180].map((x): Clearing => [x, 1195, 32, LOW]),
+  // And before the light on the headland, seen from the end of the straight in the south and from the bend in the north.
+  [1343, 1062, 19],
+  [1318, 1056, 13],
+  [1296, 1054, 9],
+  [1345, 1032, 14],
+  [1352, 1008, 10],
   [1390, 855, 26],
   [1430, 868, 28],
   [1470, 880, 30],

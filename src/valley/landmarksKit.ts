@@ -93,6 +93,9 @@ export const C = {
   /** Green, and red in autumn. */
   maple: paint(0x64803d, 0.75),
   mapleLow: paint(0x43592f, 0.75),
+  /** Hanging flowers: they turn with the leaves in autumn, and in winter only their dry stalks and pods are left. */
+  violet: paint(0x8a72c0, 0.69),
+  violetPale: paint(0xb8a4de, 0.69),
   moss: paint(0x62753f),
   water: paint(0x4f7f86),
   hot: paint(0x9fd0c6, HOT),
@@ -829,7 +832,7 @@ export function kitMaterial(beyond = 0): THREE.MeshToonMaterial {
     const step = '\n#ifdef USE_FOG\n  float drawnFar = length(vAirWay);\n  vec2 drawnStep = max(fwidth(vFace.xy), vec2(1e-5));\n  float drawnInk = 0.0;\n#endif';
     shader.fragmentShader = shader.fragmentShader
       .replace('void main() {', `uniform float uFlow;\nuniform vec3 uSkyHigh;\nuniform vec3 uCloud;\nuniform vec3 uCloudLit;\nuniform float uSkyTime;\nvarying vec4 vFace;\nvarying float vInked;\n${SEASON_GROUND}\nvoid main() {${step}${beyond ? `\n#ifdef USE_FOG\n  if (length(vAirWay) < ${beyond.toFixed(1)}) discard;\n#endif` : ''}`)
-      .replace('#include <color_fragment>', '#include <color_fragment>\nif (vColor.a > 0.65 && vColor.a < 0.85) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.33, 0.056, 0.018) * (0.55 + 3.0 * vColor.g), uSeason.z);' + GRASSED + EARTH + DRAWN)
+      .replace('#include <color_fragment>', '#include <color_fragment>\nif (vColor.a > 0.65 && vColor.a < 0.85) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.33, 0.056, 0.018) * (0.55 + 3.0 * vColor.g), uSeason.z);\nif (vColor.a > 0.65 && vColor.a < 0.72) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.22, 0.15), uSeason.w);' + GRASSED + EARTH + DRAWN)
       // Lifted a little by its own colour, as the houses are: dark timber in the shade is still timber.
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif (vColor.a > 0.33 && vColor.a < 0.42) diffuseColor.rgb = vColor.rgb;' + WHEELED + 'totalEmissiveRadiance += diffuseColor.rgb * LIFT * (1.0 - 0.7 * uNight);'.replace('LIFT', LIFT.toFixed(2)))
       .replace(`diffuseColor.rgb, ${SNOW}, uSnows`, `diffuseColor.rgb, ${SNOWED}, uSnows`)

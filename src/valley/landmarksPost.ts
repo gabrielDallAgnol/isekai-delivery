@@ -162,9 +162,11 @@ export function riverBoats(k: Kit, far: boolean, site: Site, land: ValleyLand): 
 // ---- Where two roads meet the sea.
 
 /** A lantern of stone and plaster as tall as a house of three floors: the head of the river road, and a light on the shore. */
-export function shoreLantern(k: Kit, far: boolean): void {
-  // (It is read from the far end of a straight of two hundred metres.)
-  k.size = 1.45;
+export function shoreLantern(k: Kit, far: boolean, site: Site): void {
+  // (It is read from the far end of a straight of two hundred metres. The one on the headland is read from across the bay, and stands on a step more.)
+  const cape = site.z > 500;
+  k.size = cape ? 1.8 : 1.45;
+  if (cape) k.stones(5.4, 5.4, 4.7, 4.7, -2.6, 3.4, far ? 1 : 6, far ? 1 : 3, C.stone);
   k.stones(3.6, 3.6, 2.5, 2.5, -1.6, 6.8, far ? 1 : 5, far ? 1 : 6, C.stonePale);
   k.box(C.stone, 5.8, 0.4, 5.8, 0, 5.1, 0, 0, true);
   k.taper(C.ivory, 3.9, 3.9, 3.5, 3.5, 3.4, 0, 5.5, 0);
@@ -183,6 +185,88 @@ export function shoreLantern(k: Kit, far: boolean): void {
   if (!far) for (let i = 0; i < 5; i++) k.box(i % 2 ? C.stonePale : C.stone, 1.9, 0.34 * (i + 1), 0.5, 0, -0.1, 3.5 + (4 - i) * 0.5);
   k.stopBox(0, 0, 3.7, 3.7, 0, true);
   k.size = 1;
+}
+
+// ---- Over and beside the valley ring.
+
+/**
+ * A roof of wisteria over the valley ring: thirteen frames of posts one after another, leaves on top of them, and the
+ * flowers hanging down between them like a rain that has stopped. One drives out of the sun into it, for a second and a
+ * half, in the middle of the longest wood there is. The road runs along z.
+ */
+export function* wisteria(k: Kit, far: boolean): Generator<void> {
+  const [half, high, frames, step] = [9.6, 6.3, far ? 7 : 13, far ? 10 : 5];
+  const long = (frames - 1) * step;
+  for (let f = 0; f < frames; f++) {
+    const z = f * step - long / 2;
+    const [l, r] = [k.floor(-half, z), k.floor(half, z)];
+    const top = Math.max(l, r, 0) + high;
+    for (const [s, y] of [[-1, l], [1, r]]) {
+      k.box(C.timberDark, 0.34, top - y + 0.4, 0.34, s * half, y - 0.4, z);
+      if (far) continue;
+      k.stopPost(s * half, z, 0.32);
+      // A stem climbs every second post, as thick as an arm and wound once about it.
+      if ((f + s) & 1) for (let i = 0; i < 4; i++) k.beam(C.vine, [s * half + 0.3 * Math.cos(i * 1.9), y + ((top - y) * i) / 4, z + 0.3 * Math.sin(i * 1.9)], [s * half + 0.3 * Math.cos(i * 1.9 + 1.9), y + ((top - y) * (i + 1)) / 4, z + 0.3 * Math.sin(i * 1.9 + 1.9)], 0.17, 0.17, false);
+      k.beam(C.timber, [s * half, top - 1.7, z], [s * (half - 1.7), top, z], 0.18, 0.2, false);
+    }
+    k.beam(C.timber, [-half - 0.8, top + 0.12, z], [half + 0.8, top + 0.12, z], 0.24, 0.3);
+    // (The ground falls and climbs a little under them, so each length of the roof goes from its own frame to the next.)
+    if (f === frames - 1) continue;
+    const next = Math.max(k.floor(-half, z + step), k.floor(half, z + step), 0) + high;
+    const up = (t: number) => top + (next - top) * t;
+    const strips = far ? 2 : 5;
+    for (let i = 0; i < strips; i++) {
+      // The leaves lie on it in lengths, with the sky between them, so that the light on the road is in patches.
+      const x = ((i + 0.5) / strips - 0.5) * (half * 2 + 1);
+      // (No two of its edges are in line: straight ones would make a ceiling of it.)
+      const w = (half * 1.95) / strips / 2;
+      const off = (n: number) => (far ? 0 : 1.5 * (chance(f * 8 + n, i, 9) - 0.5));
+      const lift = 0.35 + 0.3 * chance(f, i, 2);
+      if (!far && chance(f, i, 3) < 0.12) continue;
+      const [a, b, c, d]: Point[] = [[x - w + off(1), up(1) + lift, z + step + off(2)], [x + w + off(3), up(1) + lift, z + step + off(4)], [x + w + off(5), up(0) + lift + 0.12, z + off(6)], [x - w + off(7), up(0) + lift + 0.12, z + off(8)]];
+      k.quad(a, b, c, d, C.maple, 0.9 + 0.3 * chance(f, i, 4));
+      const under = ([px, py, pz]: Point): Point => [px, py - 0.08, pz];
+      k.quad(under(d), under(c), under(b), under(a), C.maple, 0.75);
+      if (!far) for (const s of [0.35, 0.8]) k.beam(C.timberPale, [x, up(0) + 0.28, z], [x, up(1) + 0.28, z + step], 0.1, 0.1, false, s);
+    }
+    // The flowers: long ones at the sides, short ones over the middle, where a load on the roof has to pass.
+    const many = far ? 4 : 13;
+    for (let j = 0; j < (far ? 1 : 2); j++)
+      for (let i = 0; i < many; i++) {
+        const u = ((i + 0.5 + 0.5 * (chance(f * 2 + j, i, 5) - 0.5)) / many) * 2 - 1;
+        const deep = (0.75 + 1.7 * u * u) * (0.75 + 0.5 * chance(f * 2 + j, i, 6));
+        const [x, zz] = [u * (half - 0.4), z + ((j + 0.3 + 0.4 * chance(i, f, 7)) * step) / (far ? 1 : 2)];
+        const y = up((zz - z) / step) + 0.3;
+        const wide = far ? 1.1 : 0.32;
+        const turn = chance(f, i, 8) * 3.14;
+        for (const a of far ? [Math.PI / 2] : [turn, turn + 1.57]) {
+          const [cx, cz] = [Math.sin(a) * wide, Math.cos(a) * wide];
+          // (Pale and broad above, dark and pointed below.)
+          k.sheet([x - cx, y - deep * 0.45, zz - cz], [x + cx, y - deep * 0.45, zz + cz], [x + cx * 0.75, y, zz + cz * 0.75], [x - cx * 0.75, y, zz - cz * 0.75], C.violetPale);
+          k.sheet([x - cx * 0.12, y - deep, zz - cz * 0.12], [x + cx * 0.12, y - deep, zz + cz * 0.12], [x + cx, y - deep * 0.45, zz + cz], [x - cx, y - deep * 0.45, zz - cz], C.violet);
+        }
+      }
+    if (f % 4 === 3) yield;
+  }
+}
+
+/** Stone lanterns on both sides of the valley ring, two by two, fourteen metres from one pair to the next: they count for whoever drives past, and all of them burn in the evening. The road runs along z. */
+export function lanternRow(k: Kit, _far: boolean, site: Site, land: ValleyLand): void {
+  for (let z = -site.halfD + 4; z < site.halfD; z += 14) {
+    // (Each stands by the road as it is there, which bends.)
+    const [wx, wz] = k.world(0, z);
+    const at = land.roadAt(wx, wz, 40, (road) => road.name === 'The valley ring');
+    if (!at) continue;
+    const { road, i, t } = at;
+    const [mx, mz] = [road.x[i] + (road.x[i + 1] - road.x[i]) * t, road.z[i] + (road.z[i + 1] - road.z[i]) * t];
+    const long = Math.hypot(at.dx, at.dz) || 1;
+    for (const s of [1, -1]) {
+      const [x, zz] = [mx + (s * (road.width / 2 + 2.1) * at.dz) / long, mz - (s * (road.width / 2 + 2.1) * at.dx) / long];
+      const [dx, dz] = [x - site.x, zz - site.z];
+      const [lx, lz] = [dx * Math.cos(site.turn) - dz * Math.sin(site.turn), dx * Math.sin(site.turn) + dz * Math.cos(site.turn)];
+      k.stoneLantern(lx, k.floor(lx, lz) - 0.1, lz, 3);
+    }
+  }
 }
 
 /** The fishers' lookout: a hut of thatch on four bending trunks as high as a mast, from which the shoals are watched for. A long pole leans out of it with its streamers of blue. */

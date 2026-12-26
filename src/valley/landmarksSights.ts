@@ -3,7 +3,7 @@ import { canalLamp, harbourLight, harbourShip, quayEdge } from './landmarksHarbo
 import { fishers } from './landmarksRiver';
 import { bayStakes, boatSlip, ropeRocks, saltYard, sandCloth, sandPine, sandRibs, seaGate, wreck } from './landmarksCoast';
 import { boatHouse } from './landmarksBoats';
-import { fishWatch, mill, riverBoats, roofWatch, shoreLantern } from './landmarksPost';
+import { fishWatch, lanternRow, mill, riverBoats, roofWatch, shoreLantern, wisteria } from './landmarksPost';
 import { longFall, mileMound, stageTemple } from './landmarksHills';
 import { C, chance, Kit, type Paint, type Point, type RoofPaints } from './landmarksKit';
 import { foamRound } from './waterFoam';
@@ -515,6 +515,8 @@ export const SIGHT_KINDS: Record<string, SightKind> = {
   river_mill: { make: mill, sees: 420, far: true },
   river_boats: { make: riverBoats, sees: 420, far: true },
   shore_lantern: { make: shoreLantern, sees: 420, far: true },
+  wisteria: { make: wisteria, sees: 420, far: true },
+  lantern_row: { make: lanternRow, sees: 420 },
   fish_watch: { make: fishWatch, sees: 420, far: true },
   red_gate: { make: (k, far) => (far ? k.shrineGate(8.7, 15.5, 0.66, 0) : gateOverRoad(k, 8.7, 15.5, 0.66, true)), sees: 420, far: true },
   shrine_gate_south: { make: (k, far) => (far ? k.shrineGate(5.6, 11.5, 0.46, 0) : gateOverRoad(k, 5.6, 11.5, 0.46, true)), sees: 380, far: true },

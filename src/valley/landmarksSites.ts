@@ -88,6 +88,8 @@ const STANDING: Array<[string, number, number, number, number, number, string?]>
   ['river_boats', 520, -404, 0, 30, 5],
   ['shore_lantern', 938, -213, -70, 4, 4],
   ['fish_watch', 949, 50, 0, 4, 4],
+  // The light on the headland: at the end of the straight for whoever comes from the south, and over the bend for whoever goes there.
+  ['shore_lantern', 1343, 1062, -60, 8, 8],
   // The samurai quarter (landmarksSamurai.ts): what is seen over the walls ahead in Spear Street and in Saddle Street, and two gates with their barracks.
   ['spear_stand', -465, -827, 90, 4.6, 1.4],
   ['fire_tower', -467.5, -1319.5, 0, 2.5, 2.5],
@@ -148,6 +150,9 @@ const OVER: Array<[string, string, number, number, number, number]> = [
   ['shrine_gate_south', 'The gate road', -1470, 556, 7, 1.5],
   ['shrine_gate_north', 'The gate road', -1460, 1138, 7, 1.5],
   ['cliff_gate', 'The cliff shrine road', -2292, 1600, 7, 1.5],
+  // The long wood in the south of the valley ring (landmarksPost.ts).
+  ['wisteria', 'The valley ring', -436, 1309, 11, 31],
+  ['lantern_row', 'The valley ring', 560, 1351, 11, 46],
   ['hide_barn', 'Through the open barns', -1440, -300, 6, 9],
   ['hide_boat_shed', 'Down the river bed', 95, -425, 6, 7],
   ['hide_garden', 'Through the castle garden', -175, -1255, 5, 8],
