@@ -7,7 +7,7 @@ import { placeOf } from './dressHousesTimber';
 import { block, DARK, slight } from './dressStreetShapes';
 import { lampion } from './dressStreetThings';
 import { baysOn } from './housesAtlas';
-import { diceAt, type Face, type Lot, type Quarter } from './housesPlan';
+import { diceAt, lotsOf, type Face, type Lot, type Quarter } from './housesPlan';
 import { clothInset, type Drawn } from './housesShape';
 import type { ValleyLand } from './valleyLand';
 
@@ -31,6 +31,34 @@ export const GOODS: Record<Goods, number> = { cloth: 252, pots: 210, fruit: 126,
 /** Metres a thing may come out from a wall: on a narrow street so little that a driver need never mind it. */
 const SLIM = 1.1;
 
+/** The houses of this valley by where they stand: a box is as long as the longest house, so a place's own box and the eight round it hold all that can reach it. */
+const byPlace = new WeakMap<ValleyLand, Map<number, Lot[]>>();
+const BLOCK = 32;
+function housesBy(land: ValleyLand, x: number, z: number): Lot[] {
+  let boxes = byPlace.get(land);
+  if (!boxes) {
+    byPlace.set(land, (boxes = new Map()));
+    for (const lot of lotsOf(land)) {
+      const key = Math.floor((lot.x[0] + lot.x[2]) / 2 / BLOCK) * 8192 + Math.floor((lot.z[0] + lot.z[2]) / 2 / BLOCK);
+      (boxes.get(key) ?? boxes.set(key, []).get(key)!).push(lot);
+    }
+  }
+  const those: Lot[] = [];
+  const [i, j] = [Math.floor(x / BLOCK), Math.floor(z / BLOCK)];
+  for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) for (const lot of boxes.get(a * 8192 + b) ?? []) those.push(lot);
+  return those;
+}
+/** How far a place is outside a house, metres: less than nothing inside it. `front` alone counts so much further out: the ground before its door. */
+function outOf(lot: Lot, x: number, z: number, front: number): number {
+  let out = -Infinity;
+  for (let i = 0; i < 4; i++) {
+    const j = (i + 1) & 3;
+    const [ex, ez] = [lot.x[j] - lot.x[i], lot.z[j] - lot.z[i]];
+    out = Math.max(out, (ex * (z - lot.z[i]) - ez * (x - lot.x[i])) / (Math.hypot(ex, ez) || 1) - (i ? 0 : front));
+  }
+  return out;
+}
+
 /** A wall as whoever stands things at it knows it. */
 export class Front {
   weighs = 0;
@@ -52,7 +80,9 @@ export class Front {
     /** How far the eave comes out. */
     readonly over: number,
     readonly b: TownBuilder | null,
-    readonly solid: Circle[]
+    readonly solid: Circle[],
+    /** Whether this is the side of a corner house: then the ground before its neighbours' doors is theirs, and nothing of its own stands on it. */
+    private aside = false
   ) {
     this.long = wall.long;
     this.bays = baysOn(wall.face, wall.long, wall.toss);
@@ -89,6 +119,17 @@ export class Front {
     }
     return null;
   }
+  private beside: Lot[] | null = null;
+  /** Whether a place before this wall (metres from its left, and out from it) is nobody else's: rows meet at slants, and what stood before the last house of one was in the wall of the next. */
+  private own(x: number, out: number, radius: number): boolean {
+    const { a, b, long } = this.wall;
+    const [dx, dz] = [(b[0] - a[0]) / long, (b[1] - a[1]) / long];
+    const [px, pz] = [a[0] + dx * x - dz * out, a[1] + dz * x + dx * out];
+    this.beside ??= housesBy(this.land, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2).filter((lot) => lot !== this.lot);
+    // (Two corner houses on either side of an alley each keep to their own half of it.)
+    const least = this.aside ? out + 2 * radius : -Infinity;
+    return this.beside.every((lot) => outOf(lot, px, pz, this.aside ? 1.1 : 0) > radius - 0.3 && (!this.aside || outOf(lot, px, pz, 0) > least));
+  }
   /** The ground before the wall: its height there, in a place turned as the wall is. */
   ground(x: number, out: number, turn = 0): THREE.Matrix4 {
     const place = within(this.at!, x, out, turn);
@@ -101,8 +142,11 @@ export class Front {
    * small circles as it is long; and what takes less ground than a bucket never stops the car.
    */
   stand(weighs: number, x: number, out: number, radius: number, make: (b: TownBuilder, at: THREE.Matrix4) => void, turn = 0, ahead = 0, of: Thing | null = null): void {
+    const round = Math.min(radius, 0.48);
+    const [sx, sz] = [x + Math.sin(turn) * ahead, out + Math.cos(turn) * ahead];
+    if (![-1, 0, 1].every((s) => this.own(sx + s * (radius - round), sz, round))) return;
     this.weighs += weighs;
-    this.stood.push([x - radius, x + radius, out + ahead + Math.min(radius, 0.48)]);
+    this.stood.push([x - radius, x + radius, out + ahead + round]);
     const { b, solid } = this;
     if (!b) return;
     const place = this.ground(x, out, turn);
@@ -111,7 +155,6 @@ export class Front {
         make(b, place);
         const spot = new THREE.Vector3(0, 0, ahead).applyMatrix4(place);
         if (radius < 0.2) return;
-        const round = Math.min(radius, 0.48);
         const many = Math.ceil((radius - round) / round) + 1;
         const along = this.at!.elements;
         for (let k = 0; k < many; k++) {

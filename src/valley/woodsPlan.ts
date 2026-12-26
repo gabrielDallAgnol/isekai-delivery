@@ -61,6 +61,8 @@ const AVENUES: Record<string, { kinds: number[]; every: number; one?: 1 | -1 }> 
   'The pilgrims\' way': { kinds: [CEDAR], every: 11 },
   'The river road': { kinds: [CHERRY, WILLOW, CHERRY], every: 17 },
   'The great ring': { kinds: [PINE, CHERRY, PINE], every: 17 },
+  // (On the side away from the keep: by them one feels how fast one goes round it, and between them the castle's lawn comes and goes.)
+  'Inner moat street': { kinds: [CHERRY], every: 12, one: -1 },
   'The grass road': { kinds: [BROAD], every: 58, one: 1 },
   'The west fields road': { kinds: [BROAD, CHERRY], every: 44, one: 1 },
   'The falls road': { kinds: [CEDAR], every: 16, one: 1 },
@@ -81,6 +83,8 @@ const FARMS: Record<string, Array<[number, number]>> = {
   'The west highway': [[430, 520]],
   'The shrine touge': [[95, 150], [700, 740], [1480, 1540]],
   'The gate road': [[6, 40]],
+  // (No farm: here the row of cherries stops, and the riding ground lies open with its stand behind it.)
+  'Inner moat street': [[268, 352]],
   'The cliff shrine road': [[20, 60], [560, 600]],
   'The pilgrims\' way': [[10, 100]],
   'The white mountain road': [[3792, 3800]],

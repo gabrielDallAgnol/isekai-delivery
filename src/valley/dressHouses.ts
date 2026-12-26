@@ -67,7 +67,7 @@ function dress(lot: Lot, land: ValleyLand, stories: Stories, b: TownBuilder | nu
   for (const at of [0, 1] as const) {
     if (!side || !openEnd(lot, at)) continue;
     const end = endWalls(lot, at)[0];
-    const s = new Front(land, lot, end, eave, 0.7, b, solid);
+    const s = new Front(land, lot, end, eave, 0.7, b, solid, true);
     side(s);
     weighs += s.weighs;
   }

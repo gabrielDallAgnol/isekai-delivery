@@ -147,7 +147,7 @@ export class StreetGround {
       // (The list of them is made anew whenever it is asked for: the same one is the one of that name in that place.)
       if (but && site.name === but.name && site.x === but.x && site.z === but.z) continue;
       const [c, s, dx, dz] = [Math.cos(site.turn), Math.sin(site.turn), x - site.x, z - site.z];
-      if (Math.abs(dx * c - dz * s) < site.halfW + least && Math.abs(dx * s + dz * c) < site.halfD + least) return false;
+      if (Math.abs(dx * c - dz * s) < Math.max(site.halfW, site.street ?? 0) + least && Math.abs(dx * s + dz * c) < site.halfD + least) return false;
     }
     // (Nor does anything stand in a short cut, which is hardly wider than the car.)
     const cut = this.asks.land.roadAt(x, z, 4 + radius);

@@ -44,6 +44,8 @@ export interface RowStreet {
   from: number;
   to: number;
   crossings?: Array<[at: number, half: number]>;
+  /** Where that is left to the ground: how far from the edge of the other road its pieces keep, metres (4). As far as a corner house is deep, where those have things of their own along their sides. */
+  corner?: number;
   pieces: Piece[];
   /** Metres from one piece to the next. */
   every: number;
@@ -109,7 +111,7 @@ export function* layRow(ground: StreetGround, street: RowStreet): Steps<void> {
   const crossed = (at: number, more: number) => {
     if (street.crossings) return street.crossings.some(([mid, half]) => Math.abs(at - mid) <= half + more);
     const way = ground.on(road, street.axis, at);
-    return way !== null && ground.meets(road, way.x, way.z, 4 + more);
+    return way !== null && ground.meets(road, way.x, way.z, (more < 0 ? 4 : street.corner ?? 4) + more);
   };
   const clear = (at: number, more = 0) => !crossed(at, more) && narrows.every(([mid]) => Math.abs(at - mid) > 11 + more);
   for (const [at, side, things] of narrows) {

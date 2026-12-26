@@ -20,6 +20,8 @@ export interface Site {
   halfW: number;
   halfD: number;
   moved?: string;
+  /** How far across to either side nothing of a street's own stands, where that is more than half the ground it takes: a gate's posts are at the street's edges, and the houses begin right behind them. */
+  street?: number;
 }
 
 const deg = (d: number) => (d * Math.PI) / 180;
@@ -40,6 +42,8 @@ const STANDING: Array<[string, number, number, number, number, number, string?]>
   // In the middle of the festival ground: the poles and the stalls round it are the district's own (districts/temples.ts).
   ['festival', -275, -1475, 33, 4, 4],
   ['bell_tower', -375, -736, 0, 5, 5],
+  // The yard before it: a gap in the north side of Cloth Street, so that whoever goes along there has it over him all at once.
+  ['bell_court', -375, -723.5, 0, 6, 5.5],
   ['spring_field', -935, -1129, 0, 15, 8],
   ['monkey_pool', -1330, -1215, 40, 9, 9],
   ['cherry_hill', 622, -1457, 200, 5, 4, 'the spot is on the cherry climb'],
@@ -75,6 +79,11 @@ const STANDING: Array<[string, number, number, number, number, number, string?]>
   ['moat_front', 5, -765, 0, 52, 5.5],
   ['wall_tower', -76, -834.5, -17, 7, 6.5],
   ['wall_tower', 50, -828, 11, 7, 6.5],
+  // Two gaps in the row on the water's side of Outer moat street, and across the water from each a tower to look at.
+  ['moat_view', -292.3, -1210, -114, 40, 6],
+  ['wall_tower', -222.6, -1208.5, -120, 7, 6.5],
+  ['moat_view', 300.7, -970.6, 70, 40, 6],
+  ['wall_tower', 227, -959.3, 62, 7, 6.5],
   ['fishers', 80, -393, 0, 9, 7],
   // The samurai quarter (landmarksSamurai.ts): what is seen over the walls ahead in Spear Street and in Saddle Street, and two gates with their barracks.
   ['spear_stand', -465, -827, 90, 4.6, 1.4],
@@ -82,6 +91,7 @@ const STANDING: Array<[string, number, number, number, number, number, string?]>
   ['barrack_gate', -554.49, -824.58, 180, 12.3, 4.6],
   ['barrack_gate', -505, -960.36, 0, 12.3, 4.6],
   ['riding_ground', -155, -925, -45, 45, 6.6],
+  ['riding_stand', -166.3, -913.7, 135, 15.5, 3.2],
   // Hiding places that are beside a road, or far from any.
   ['hide_grove', -601, -205, 25, 6, 6],
   ['hide_cave', 1400, 960, -118, 11, 12],
@@ -119,6 +129,8 @@ const STANDING: Array<[string, number, number, number, number, number, string?]>
 
 /** Sights that are built round a house of the plan, which stays there with its door: they take no ground from the houses. */
 export const ROUND_A_HOUSE = new Set(['barrack_gate']);
+/** Gaps in a row that is there already: the houses are laid as if there were none, and those that stand in it are taken away again. So every other house keeps its place, and its door. */
+export const CLEARED = new Set(['moat_view', 'bell_court']);
 
 /** Gates and roofs that stand over a road, with the car going through: [name, road, near this place, half across, half deep]. */
 const OVER: Array<[string, string, number, number, number, number]> = [
@@ -138,6 +150,45 @@ const OVER: Array<[string, string, number, number, number, number]> = [
   ['hide_garden', 'Through the castle garden', -175, -1255, 5, 8],
   // (The plan's spot, at z -880, is where the diagonal crosses the canal.)
   ['hide_canal', 'Along the canal', 454, -960, 4.4, 9],
+];
+
+/**
+ * What stands over the city's streets (landmarksWards.ts): [name, road, near this place, half the way across from post to post].
+ * The ward gates of the three long streets, where they come to Horse Street, to the great avenue and to the boulevard; and
+ * the signs of the trades at the mouths of the streets that are named after one, just inside, so that the row of houses frames them.
+ */
+const WARDS: Array<[string, string, number, number, number]> = [
+  ...([[-421, 'drum_gate'], [-33, 'street_gate'], [33, 'street_gate'], [404, 'drum_gate']] as const).map(([x, name]): [string, string, number, number, number] => [name, 'Long Street', x, -640, 6.9]),
+  ...([-421, -68, 68, 404]).map((x): [string, string, number, number, number] => ['cloth_gate', 'Cloth Street', x, -712, 4.4]),
+  ...([-421, -56, 56, 404]).map((x): [string, string, number, number, number] => ['lantern_gate', 'Paper Street', x, -580, 4.4]),
+  ['sign_salt', 'Salt Lane', 234, -830, 4.4],
+  ['sign_salt', 'Salt Lane', 407, -830, 4.4],
+  ['sign_ink', 'Ink Lane', 313, -950, 4.4],
+  ['sign_ink', 'Ink Lane', 408, -950, 4.4],
+  ['sign_silk', 'Silk Lane', 341, -1080, 4.4],
+  ['sign_silk', 'Silk Lane', 428, -1080, 4.4],
+  ['sign_lacquer', 'Lacquer Lane', 319, -1200, 4.4],
+  ['sign_lacquer', 'Lacquer Lane', 456, -1200, 4.4],
+  ['sign_miso', 'Miso Street', -108, -548, 4.4],
+  ['sign_miso', 'Miso Street', -108, -690, 4.4],
+  ['sign_rice', 'Rice Street', -215, -551, 4.4],
+  ['sign_rice', 'Rice Street', -215, -690, 4.4],
+  ['sign_cooper', 'Cooper Street', -325, -547, 4.4],
+  ['sign_cooper', 'Cooper Street', -325, -690, 4.4],
+  ['sign_fan', 'Fan Street', 108, -531, 4.4],
+  ['sign_fan', 'Fan Street', 108, -690, 4.4],
+  ['sign_comb', 'Comb Street', 215, -524, 4.4],
+  ['sign_comb', 'Comb Street', 215, -690, 4.4],
+  ['sign_needle', 'Needle Street', 325, -529, 4.4],
+  ['sign_needle', 'Needle Street', 325, -690, 4.4],
+  ['sign_lantern', 'Lantern Street', -325, -328, 3.9],
+  ['sign_lantern', 'Lantern Street', -325, -31, 3.9],
+  ['sign_weaver', 'Weaver Street', -210, -328, 3.9],
+  ['sign_weaver', 'Weaver Street', -210, -31, 3.9],
+  ['sign_dyer', 'Dyer Street', 210, -328, 3.9],
+  ['sign_dyer', 'Dyer Street', 210, -31, 3.9],
+  ['sign_potter', 'Potter Street', 325, -328, 3.9],
+  ['sign_potter', 'Potter Street', 325, -31, 3.9],
 ];
 
 export const alongRoad = (dx: number, dz: number): number => Math.atan2(dx, dz);
@@ -243,6 +294,11 @@ export function landmarkSites(land: ValleyLand): Site[] {
     ...OVER.map(([name, road, nx, nz, halfW, halfD]): Site => {
       const { x, y, z, turn } = onRoad(land, road, nx, nz);
       return { name, x, y, z, turn, halfW, halfD };
+    }),
+    // (The ground they take is a step narrower than the street: no house gives way to one.)
+    ...WARDS.map(([name, road, nx, nz, half]): Site => {
+      const { x, y, z, turn } = onRoad(land, road, nx, nz);
+      return { name, x, y, z, turn, halfW: half - 1.4, halfD: 1.2, street: half + 0.4 };
     }),
     ...canalLamps(land),
     ...lookoutSites(land),

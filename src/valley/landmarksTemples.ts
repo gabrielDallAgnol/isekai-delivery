@@ -106,6 +106,33 @@ export function* festivalStage(k: Kit): Generator<void> {
   for (const x of [-0.4, 0.4]) k.beam(C.timberPale, [x, 0, -low - 1.3], [x, first + 0.7, -low - 0.35], 0.1, 0.1, false);
   for (let i = 1; i < 7; i++) k.box(C.timberPale, 0.8, 0.07, 0.07, 0, i * 0.36, -low - 1.3 + i * 0.12);
   k.stopBox(0, 0, low + 0.5, low + 0.5, 0, true);
+  yield;
+  // (Between the ropes of the poles, which come in at every thirty degrees from fifteen.)
+  for (const a of [Math.PI / 2, (Math.PI * 7) / 6, (Math.PI * 11) / 6]) {
+    earOfLanterns(k, Math.sin(a) * 6.2, Math.cos(a) * 6.2, a);
+    yield;
+  }
+}
+
+/**
+ * Lanterns in rows on a tall pole, as full as an ear of rice: three of them stand round the stage, fifteen metres high. The stage
+ * is lower than the temples' roofs, and by these the festival is found from the ring, from the hill and from the castle.
+ */
+function earOfLanterns(k: Kit, x: number, z: number, turn: number): void {
+  k.within(x, 0, z, turn, () => {
+    const foot = k.floor(0, 0);
+    k.box(C.stone, 0.9, 0.5, 0.9, 0, foot - 0.1, 0);
+    k.beam(C.timberPale, [0, foot, 0], [0, 15.6, 0], 0.2, 0.2, false);
+    for (const [row, many] of [2, 4, 5, 5, 4, 3].entries()) {
+      const y = 14.6 - row * 1.55;
+      const half = many * 0.52;
+      k.rail(C.timberPale, [-half, y, 0], [half, y, 0], 0.09, 0.09);
+      for (let i = 0; i < many; i++) k.paperLantern((i - (many - 1) / 2) * 1.04, y - 1.24, 0, 0.42, 1.2, 6);
+    }
+    // White paper in folds at its top.
+    for (const s of [-1, 1]) k.sheet([s * 0.1, 15.1, 0], [s * 0.75, 14.75, 0.1], [s * 0.6, 15.5, 0], [0, 15.7, 0], C.ivory);
+    k.stopPost(0, 0, 0.45);
+  });
 }
 
 // ---- The pagoda's court.

@@ -185,6 +185,10 @@ export class Kit {
     this.sin = Math.sin(turn);
     return this;
   }
+  /** Go on from so much higher up, or from lower down again. */
+  raise(by: number): void {
+    this.oy += by * this.size;
+  }
   /** Do something in a place of its own, within the one stood in now. */
   within(x: number, y: number, z: number, turn: number, make: () => void): void {
     const was = [this.ox, this.oy, this.oz, this.turn] as const;

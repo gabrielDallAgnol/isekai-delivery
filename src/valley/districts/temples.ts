@@ -137,8 +137,9 @@ function layView(ground: StreetGround): void {
 function layEnds(ground: StreetGround): void {
   const boulevard = ground.on(ground.road('Willow Boulevard'), 'z', -1500);
   if (boulevard) reach(ground, boulevard, 1, [...put(pine, 0.2), ...put(lights(1.6, 3.2, 3), -2.2, 0, 0.1), ...put(casks([3, 2]), -4.9, 0.4), ...put(lights(1.6, 3.2, 3), -7, 0.3, -0.1)]);
+  // (It leaves the middle free: this is the last bend of a delivery that is a lit candle.)
   const bowyers = ground.on(ground.road("Bowyers' Street"), 'z', -1497);
-  if (bowyers) reach(ground, bowyers, -1, [...put(TARGET, -0.1, -0.5, 0.2), ...put(STAVES, -2.1, 0.2, 0.15), ...put(mark(MOSS, UNDYED, 5.6), 0.5, 0.6)]);
+  if (bowyers) reach(ground, bowyers, -1, [...put(TARGET, -2.5, -0.5, 0.2), ...put(STAVES, -3.9, 0.4, 0.15), ...put(mark(MOSS, UNDYED, 5.6), -1.8, 0.6)]);
 }
 
 // ---- At the doors: a quiet quarter, where one house in three has anything, and in the evening a lamp.

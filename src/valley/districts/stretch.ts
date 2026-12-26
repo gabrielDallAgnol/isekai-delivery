@@ -8,6 +8,7 @@ import { drumStage, flatBoat, greatPine, landing, lanternTower, roundKerb } from
 import { clothFrame, flag, notices, roofedWell, scaffold, UNDYED, type Wares } from '../dressStreetThings';
 import { diceAt } from '../housesPlan';
 import { layUpperPostEast } from './coastUpperPost';
+import { layPostCrafts } from './crafts';
 import type { District } from './district';
 import { layWestRoads } from './hills';
 
@@ -104,7 +105,8 @@ function layAvenue(ground: StreetGround): void {
   };
   pair(-336.5, row(INDIGO, MADDER, 2, 5), 7.4);
   // From the bridge to the gate.
-  pair(-486, row(MADDER, PERSIMMON, 4, 7), 7.5);
+  // (Each on its own ground, for the road comes down off the bridge here.)
+  for (const z of [-475.5, -482.5, -489.5, -496.5]) pair(z, mark(MADDER, PERSIMMON, 5.2), 7.5);
   ground.stand(6.7, -478, facing(-1, 0), casks([4, 3, 2]));
   // (A carter from the bridge has his load looked at before he is let in, and half the avenue has to wait for him.)
   const north = (z: number) => ({ x: 0, z, dx: 0, dz: -1 });
@@ -204,9 +206,11 @@ function layBanks(ground: StreetGround): void {
     ground.stand(s * 53.5, -502.2, Math.PI, seat);
     ground.stand(s * 59.5, -503, 0, stack(1.35, 3.1));
     ground.stand(s * 63, -502.4, Math.PI, casks([3, 2]));
-    ground.stand(s * 46, -528.6, 0, casks([4, 3, 2]));
-    ground.stand(s * 53, -528.4, 0, trunks);
-    ground.stand(s * 62, -528.6, 0, bales([4, 3, 2]));
+    // (The ring road comes nearer to the wall on the west side than on the east.)
+    const under = s < 0 ? -533 : -528.6;
+    ground.stand(s * 46, under, 0, casks([4, 3, 2]));
+    ground.stand(s * 53, under, 0, trunks);
+    ground.stand(s * 62, under, 0, bales([4, 3, 2]));
     // Beside the end of the bridge.
     ground.stand(s * 25.5, -468, s * 1.2, cart('bales'));
     ground.stand(s * 31, -471.5, 0, stack(1.25, 2.9));
@@ -287,8 +291,9 @@ function layMarket(ground: StreetGround): void {
         const dice = diceAt(sx * x, z, 5);
         const turn = (way > 0 ? 0 : Math.PI) + (dice() - 0.5) * 0.16;
         const things = (i + k) % 4 === 3 ? between[k % between.length] : stallOf(kinds[(i + k) % 4], ...dyes[k % dyes.length]);
-        // (What did not go on the table stands beside it.)
-        const beside = dice() < 0.6 ? spare[Math.floor(dice() * spare.length)].map((thing) => ({ ...thing, x: 1.95, z: 0.5 })) : [];
+        // (What did not go on the table stands beside it, where the row has a gap: between two stalls there is no room for it.)
+        const open = [1, -1].find((out) => !(Math.abs(xs[i + out] - x) < 4.5));
+        const beside = open && dice() < 0.85 ? put(spare[Math.floor(dice() * spare.length)], 1.95 * open * sx * way, 0.5) : [];
         ground.stand(sx * x, z + (dice() - 0.5) * 0.6, turn, [...things, ...beside]);
       });
     }
@@ -362,6 +367,7 @@ export const stretch: District = {
       yield;
     }
     yield* layStreets(ground);
+    yield* layPostCrafts(ground);
     yield* layUpperPostEast(ground);
     // (The west half of two of its roads belongs to the hills' story.)
     yield* layWestRoads(ground);

@@ -1,4 +1,4 @@
-import { C, chance, Kit, paint, TILES, type Point, type RoofPaints } from './landmarksKit';
+import { C, chance, Kit, paint, TILES, type Paint, type Point, type RoofPaints } from './landmarksKit';
 import type { Site } from './landmarksSites';
 import { patch, TILED } from './landmarksWalls';
 
@@ -11,6 +11,7 @@ import { patch, TILED } from './landmarksWalls';
 /** Sand from the river, as pale as straw. */
 const SAND = paint(0xcbb283, 0.94);
 const TRACK = paint(0xbfa577, 0.94);
+const BLUE = paint(0x34467a);
 /** The tiles of the two gates: grey, as on the walls and the long houses beside them. (The castle's own are blue.) */
 const GREY_TILES: RoofPaints = { top: paint(0x74757a, TILES), edge: paint(0x54555a), under: C.timberDark };
 
@@ -178,4 +179,49 @@ export function ridingSand(k: Kit): void {
     const [a, b] = [i, i + 1].map((c) => [edge(c, -1), track(c, -1), track(c, 1), edge(c, 1)]);
     for (let j = 0; j < 3; j++) k.quad(at(i, a[j + 1]), at(i + 1, b[j + 1]), at(i + 1, b[j]), at(i, a[j]), j === 1 ? TRACK : SAND);
   }
+}
+
+/**
+ * Where the riding is watched from: a floor of boards at the height of a rider's stirrup, a high roof over its middle and a lower
+ * one to either side, and cloth in broad stripes hung below the eaves and drawn up between the posts. It stands across the
+ * sand from Inner moat street, so that whoever goes round there has the sand, the rail and the bright front behind them in one look.
+ */
+export function ridingStand(k: Kit): void {
+  const FLOOR = 1.25;
+  k.footing(C.stone, 9.9, 2.6, 0.25);
+  k.box(C.timberDark, 19.4, 0.24, 4.9, 0, FLOOR - 0.24, 0, 0, true);
+  k.box(C.plank, 19.6, 0.1, 5.1, 0, FLOOR, 0);
+  // Below the floor: cloth in stripes as broad as a man, indigo and undyed.
+  for (let i = 0; i < 16; i++) k.quad([-9.6 + i * 1.2, 0.2, 2.48], [-8.4 + i * 1.2, 0.2, 2.48], [-8.4 + i * 1.2, FLOOR - 0.05, 2.56], [-9.6 + i * 1.2, FLOOR - 0.05, 2.56], i % 2 ? C.ivory : BLUE);
+  for (const [x, half, eave, rise] of [[0, 3.4, 5.4, 2.7], [-6.5, 3, 4.2, 1.7], [6.5, 3, 4.2, 1.7]]) {
+    for (const px of [-half + 0.15, half - 0.15]) for (const z of [-2.2, 2.2]) k.box(C.timber, 0.3, eave - FLOOR, 0.3, x + px, FLOOR, z);
+    // A back of gold paper: it is what shines from across the moat.
+    k.box(C.gold, half * 2 - 0.3, eave - FLOOR - 1.1, 0.1, x, FLOOR + 0.1, -2.1);
+    k.box(C.timberDark, half * 2 + 0.3, 0.3, 0.3, x, eave - 0.3, 2.2, 0, true);
+    k.within(x, 0, 0, 0, () => k.hipGable({ w: half + 1, d: 3.5, y: eave, rise, wallW: half, wallD: 2.3, curl: 0.35, cols: 5, thick: 0.24 }, GREY_TILES, C.ivory));
+    // The curtain, drawn up in the middle of each bay with a cord.
+    const n = 6;
+    const low = (i: number) => eave - 0.45 - (x === 0 ? 1.5 : 1.15) * (0.35 + 0.65 * Math.abs((i / n) * 2 - 1));
+    for (let i = 0; i < n; i++) {
+      const [a, b] = [x - half + 0.2 + ((half * 2 - 0.4) * i) / n, x - half + 0.2 + ((half * 2 - 0.4) * (i + 1)) / n];
+      k.sheet([a, low(i), 2.42], [b, low(i + 1), 2.42], [b, eave - 0.25, 2.36], [a, eave - 0.25, 2.36], i % 2 ? C.ivory : BLUE);
+    }
+    for (const px of [-half + 0.5, half - 0.5]) k.paperLantern(x + px, eave - 1.3, 2.95, 0.3, 0.85, 7);
+  }
+  // A rail in front of whoever sits there, and steps at the middle.
+  for (const s of [-1, 1]) k.rail(C.red, [s * 1.4, FLOOR + 0.75, 2.45], [s * 9.7, FLOOR + 0.75, 2.45], 0.12, 0.12);
+  for (let i = 0; i < 3; i++) k.box(C.timberPale, 2.2, 0.38 * (3 - i), 0.45, 0, 0.02, 2.75 + i * 0.42);
+  k.stopBox(0, 0.3, 9.9, 2.9, 0, true);
+  // Three long banners at either end, higher than its roof: by them it is found from the far side of the ring.
+  for (const s of [-1, 1])
+    for (const [i, x] of [11.2, 13, 14.8].entries()) {
+      const [top, foot] = [11.6 - i * 0.9, k.floor(s * x, 1.4)];
+      k.rod(C.timberPale, 0.1, 0.07, top - foot, s * x, foot, 1.4, 5, true);
+      k.beam(C.timberPale, [s * x, top - 0.25, 1.4], [s * x + 1.25, top - 0.25, 1.4], 0.07, 0.07, false);
+      const cloth = (y0: number, y1: number, tone: Paint) => k.sheet([s * x + 0.08, y0, 1.4], [s * x + 1.2, y0, 1.4 + 0.12 * (top - y0) * 0.2], [s * x + 1.2, y1, 1.4 + 0.12 * (top - y1) * 0.2], [s * x + 0.08, y1, 1.4], tone);
+      const tone = [BLUE, C.gold, BLUE][i];
+      cloth(top - 1.5, top - 0.25, C.ivory);
+      cloth(top - 6, top - 1.5, tone);
+      k.stopPost(s * x, 1.4, 0.18);
+    }
 }

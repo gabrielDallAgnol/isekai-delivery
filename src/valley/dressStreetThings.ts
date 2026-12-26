@@ -411,6 +411,7 @@ export function gable(b: TownBuilder, at: THREE.Matrix4, long: number, deep: num
 export function notices(b: TownBuilder, at: THREE.Matrix4): void {
   b.things.part('fence', within(at, 0, 0, 0, 0.9), 2.5, 1.1, 2);
   b.things.part('sign', within(at, 0, 0.1, 0, 1.6), DYES[0]);
+  for (const s of [-1, 1]) b.things.part('post', within(at, s * 1.3, 0, 0, 0.22), 2.5);
   b.add(block(3.4, 0.22, 1.3), STONE(b), at, LINE);
   for (const s of [-1, 1]) b.add(block(0.16, 2.5, 0.16, s * 1.3, 0.22, 0), TIMBER(b), at, LINE);
   b.add(tiled(block(2.44, 1.2, 0.06, 0, 1.2, 0), 1.4), b.planks(), at, LINE);

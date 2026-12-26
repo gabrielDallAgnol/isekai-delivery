@@ -7,6 +7,7 @@ import { innerOf, layRow, reach, type Piece, type RowStreet } from '../dressStre
 import { UNDYED } from '../dressStreetThings';
 import { KEEP } from '../../map/valley';
 import type { ValleyRoad } from '../valleyLand';
+import { layCraftLanes } from './crafts';
 import { farFrom, type Box, type District } from './district';
 import { arrowsOf, boardOn, bowsOf, buttsOf, cone, drum, fire, fireBasket, mountingStone, over, perchOf, rail, saddleOf, sandCone, sheaves, spearsOf, stavesOf, targetOf } from './samuraiThings';
 import { bellsBefore } from './templesPlaces';
@@ -185,7 +186,8 @@ function* layBowyers(ground: StreetGround): Steps<void> {
   for (const [i, z] of [-770, -890, -1018, -1145, -1270, -1400].entries()) {
     yield;
     const way = ground.on(road, 'z', z);
-    if (way) reach(ground, way, i % 2 ? 1 : -1, yard[i % yard.length]);
+    // (The last of them leaves the middle free: a lit candle is delivered along here.)
+    if (way) reach(ground, way, i % 2 ? 1 : -1, z === -1400 ? put(yard[i % yard.length], -1.5) : yard[i % yard.length]);
   }
   // Horse Street is wider and bends only a little: what is brought for the horses stands in it twice.
   const horse = ground.road('Horse Street');
@@ -253,18 +255,26 @@ function* layMoats(ground: StreetGround): Steps<void> {
 }
 
 /**
- * Four stops on the keep's side of Inner moat street, a quarter of the ring apart: whoever goes round it once has met what the
- * castle lives by. Told in their own place, their length along the street and their front to it.
+ * Eight stops on the keep's side of Inner moat street, one between every two of its gates and bridges: whoever goes round it
+ * once has met what the castle lives by, and is never longer than four seconds with nothing to steer past. Told in their own place, their length along the street and their front to it.
  */
 const STOPS: Array<[degrees: number, things: Stood[]]> = [
   // Where the guard shoots: butts of straw, and the bows.
   [66, [...put(buttsOf([4, 3, 2], [[-0.4, 1.35, 0.6]]), 0, -0.6), ...put(targetOf(0.75, 1.5), -3.4), ...put(targetOf(0.75, 1.5), 3.4), ...put(bowsOf(4), 6.4, 0.3), ...put(fire, -5.8, 0.4)]],
   // A wall is being mended: trunks, a cart of tiles, and a lamp for whoever comes late.
   [126, [...put(trunks, -2.6), ...put(trunks, 2.4, -0.5, 0.12), ...put(cart('crates'), 6.6, 0, 0.3), ...put(lamp, -5.6, 0.9), ...put(stack(1, 2.7), -8, -0.4)]],
+  // The horses' fodder, and a saddle that is being mended.
+  [156, [...put(sheaves, -2.6), ...put(sheaves, 0.4, -0.3), ...put(saddleOf(INDIGO), 3.2, 0.2), ...put(stack(1, 2.7), -5.6, -0.4)]],
   // The night watch: fire in baskets, spears, a banner.
   [214, [...[-5.4, -1.8, 1.8, 5.4].flatMap((x) => put(fire, x, 0.3)), ...put(spearsOf(5), -3.6, -0.6), ...put(spearsOf(5), 3.6, -0.6), ...put(mark(INDIGO, UNDYED, 6.2), 0, -0.4)]],
+  // The lord's rice, counted under two banners: the largest heap there is on the ring, and the softest.
+  [240, [...put(bales([6, 5, 4]), -2.1), ...put(bales([5, 4, 3]), 2.1, -0.1), ...put(mark(INDIGO, UNDYED, 6.2), -5, -0.2), ...put(mark(INDIGO, UNDYED, 6.2), 5, -0.2)]],
+  // The drums that call the hours, and wood for whoever beats them at night.
+  [276, [...put(drum, -2.3), ...put(drum, 0), ...put(drum, 2.3), ...put(fire, -4.6, 0.3), ...put(trunks, 5.6, -0.3)]],
   // Where tea is drunk out of doors, with the keep behind it.
   [303, [...put(lantern, -4.6, 0.4), ...put(lantern, 4.6, 0.4), ...put(seat, -1.6), ...put(seat, 1.9, -0.2), ...put(parasols.slice(0, 1), 0.2, -1.6), ...put(pine, 6.6), ...put(pine, -6.6)]],
+  // Sake for the garrison.
+  [338, [...put(casks([4, 3, 2]), -1.7), ...put(casks([3, 2, 1]), 1.4, 0.2), ...put(cart('bales'), 4.6, 0.1), ...put(mark(PERSIMMON, UNDYED, 6.2), -4, -0.2)]],
 ];
 function* layInnerMoat(ground: StreetGround): Steps<void> {
   const off = KEEP.inner - ground.road('Inner moat street').width / 2 - 2;
@@ -324,6 +334,7 @@ export const samurai: District = {
       yield;
     }
     for (const street of ROWS) yield* layRow(ground, street);
+    yield* layCraftLanes(ground, 'west');
     yield* layWalls(ground);
     yield* layCorners(ground);
     yield* layBells(ground);
