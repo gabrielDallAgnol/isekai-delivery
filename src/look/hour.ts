@@ -1,53 +1,59 @@
 import * as THREE from 'three';
 import { airUniforms } from './air';
 import { DAY_SUN, EVENING_SUN, type OpenDaylight } from './daylight';
-import { EVENING_GOLD, STORYBOOK_DAY, type Grade, type Look } from './grade';
+import { EVENING_GOLD, type Grade, type Look } from './grade';
 import { skyUniforms } from './sky';
 import { SEASONS, seasonColour, seasonNow, type Season } from './season';
-import { setBands } from './toon';
+import { setBands, type Bands } from './toon';
 
 /**
- * The hour: the day as it has always been drawn (0) and a golden evening (1), and everything between, so the one can
- * turn into the other while you watch. Every number that differs is in the table below; the materials read them
- * from air.ts and never ask what time it is.
+ * The hour: the day (0) and a golden evening (1), and everything between, so the one can turn into the other while you
+ * watch. EVERY NUMBER THAT DIFFERS IS IN THE TWO TABLES BELOW, the first for what changes with the season too; the
+ * materials read them from air.ts and never ask what time it is.
  *
  * Beyond the evening is the night (`night`, 0 none .. 1 all of it): the sun goes down behind the hills, and a low
  * moon comes up over them. It is a deep blue and never black, as a night is painted: the dark is where the lamps go.
  */
 interface Hour {
+  /** The sky at the horizon, which is the colour of the far air too, and overhead. */
   low: number;
   high: number;
+  /** A cloud's bright side, and the side that has no sun. */
   cloud: number;
+  shade: number;
+  /** 0 a few clouds .. 1 covered. */
   overcast: number;
+  /** The sun's light, warm; and how much of it. */
   sun: number;
   sunPower: number;
+  /** What comes from the whole sky above and from the ground below, wherever the sun does not reach: the colour of the shade. */
   above: number;
   below: number;
   fill: number;
 }
-/** Each season's day and evening. Summer's are the ones the town was first drawn with. */
+/** Each season's day and evening. */
 const LIGHT: Record<Season, { day: Hour; evening: Hour; gold: number }> = {
   // Soft and milky, with rose in the far air.
   spring: {
-    day: { low: 0xb0a8ba, high: 0x6d9ccd, cloud: 0xf6eded, overcast: 0.2, sun: 0xfff2e0, sunPower: 2.4, above: 0xd0d6ea, below: 0x574a42, fill: 1.75 },
-    evening: { low: 0xe6a2aa, high: 0x7086c6, cloud: 0xcfa0b8, overcast: 0.16, sun: 0xffbe80, sunPower: 3.2, above: 0xb8b2ea, below: 0x8f6256, fill: 1.95 },
+    day: { low: 0xd3d2e2, high: 0x5f9ade, cloud: 0xfffaf6, shade: 0xcfcce0, overcast: 0.24, sun: 0xffe6c4, sunPower: 4.3, above: 0x9cacee, below: 0x8e6e60, fill: 2.05 },
+    evening: { low: 0xe6a2aa, high: 0x7086c6, cloud: 0xe2b0bc, shade: 0x9a84b4, overcast: 0.16, sun: 0xffbe80, sunPower: 3.2, above: 0xb8b2ea, below: 0x8f6256, fill: 1.95 },
     gold: 0xffc48c,
   },
   summer: {
-    day: { low: 0x8a93a6, high: 0x5f7fb0, cloud: 0xe9e6e0, overcast: 0.25, sun: 0xfff0dc, sunPower: 2.3, above: 0xc4d0e6, below: 0x4a433c, fill: 1.7 },
-    evening: { low: 0xdb9c94, high: 0x5b78bb, cloud: 0xb893ad, overcast: 0.14, sun: 0xffb866, sunPower: 3.3, above: 0xa9b0e6, below: 0x8a5c4c, fill: 1.9 },
+    day: { low: 0xbcd2e8, high: 0x3f7fd0, cloud: 0xfffbf2, shade: 0xbfcae2, overcast: 0.2, sun: 0xffe2b4, sunPower: 4.3, above: 0x93a7ee, below: 0x876a56, fill: 2.05 },
+    evening: { low: 0xdb9c94, high: 0x5b78bb, cloud: 0xd49ca4, shade: 0x8c78aa, overcast: 0.14, sun: 0xffb866, sunPower: 3.3, above: 0xa9b0e6, below: 0x8a5c4c, fill: 1.9 },
     gold: 0xffbe7c,
   },
   // High and clear, and a yellower sun.
   autumn: {
-    day: { low: 0xa39e9c, high: 0x4b79ba, cloud: 0xf0e6d8, overcast: 0.12, sun: 0xffe2b8, sunPower: 2.5, above: 0xbccbe6, below: 0x5a4632, fill: 1.6 },
-    evening: { low: 0xd88c72, high: 0x526eb4, cloud: 0xb88890, overcast: 0.2, sun: 0xffaa54, sunPower: 3.4, above: 0xa4a6dc, below: 0x8f5436, fill: 1.85 },
+    day: { low: 0xccd2d8, high: 0x3873c8, cloud: 0xfff6e6, shade: 0xc2c6da, overcast: 0.12, sun: 0xffd89c, sunPower: 4.6, above: 0x93a6ec, below: 0x8e6844, fill: 1.95 },
+    evening: { low: 0xd88c72, high: 0x526eb4, cloud: 0xd49684, shade: 0x86709c, overcast: 0.2, sun: 0xffaa54, sunPower: 3.4, above: 0xa4a6dc, below: 0x8f5436, fill: 1.85 },
     gold: 0xffb468,
   },
   // Pale and close, the light coming up off the snow as much as down.
   winter: {
-    day: { low: 0xa9b4c6, high: 0x849fc4, cloud: 0xe6eaf0, overcast: 0.55, sun: 0xfff4ea, sunPower: 1.9, above: 0xccd6e8, below: 0x868a94, fill: 1.6 },
-    evening: { low: 0xc8a0b6, high: 0x5c76b8, cloud: 0xa79cbc, overcast: 0.3, sun: 0xffc08c, sunPower: 2.9, above: 0xb6b8dc, below: 0x9a8494, fill: 1.7 },
+    day: { low: 0xc6d4e6, high: 0x7ba0d4, cloud: 0xf8faff, shade: 0xb0bcd6, overcast: 0.5, sun: 0xffeccc, sunPower: 3.3, above: 0x9fb2ee, below: 0x8a8ea0, fill: 1.9 },
+    evening: { low: 0xc8a0b6, high: 0x5c76b8, cloud: 0xc4aac4, shade: 0x8480b0, overcast: 0.3, sun: 0xffc08c, sunPower: 2.9, above: 0xb6b8dc, below: 0x9a8494, fill: 1.7 },
     gold: 0xffc9a4,
   },
 };
@@ -55,9 +61,49 @@ const LIGHT: Record<Season, { day: Hour; evening: Hour; gold: number }> = {
  * The night, the same in every season. `sun` is the moon's light; `sunPower` is low, since what a night is seen by is
  * the sky's own blue from above (`fill`) and the lamps.
  */
-const NIGHT: Hour = { low: 0x263a68, high: 0x0b1436, cloud: 0x2a3b6a, overcast: 0.22, sun: 0xa8c0ff, sunPower: 1.0, above: 0x6f8cdc, below: 0x252c52, fill: 0.9 };
-/** The night's grade: blue in the dark, the lamps left warm, more colour than the day has, and a glow round every light. */
-export const NIGHT_BLUE: Look = { dark: [0.008, 0.016, 0.055], light: [1.05, 1.0, 0.93], colour: 1.24, contrast: 0.3, corners: 0.3, glow: 1.3, night: 0.72 };
+const NIGHT: Hour = { low: 0x263a68, high: 0x0b1436, cloud: 0x2a3b6a, shade: 0x1c2950, overcast: 0.22, sun: 0xa8c0ff, sunPower: 1.0, above: 0x6f8cdc, below: 0x252c52, fill: 0.9 };
+
+/** What is the same in every season. */
+interface Time {
+  /** The four tones of the cel light (toon.ts). */
+  bands: Bands;
+  /** The air by distance: from how many metres on, how many until it is well there, how much it can take at the most, and how high up (metres) it is thin. */
+  air: { from: number; over: number; most: number; high: number };
+  /** Mist on the low ground. */
+  mist: number;
+  /** How much of the sun's colour the air has on the sun's side, and how much light runs along an edge turned to the sun. */
+  warm: number;
+  rim: number;
+  /** How the finished picture is developed (grade.ts). */
+  look: Look;
+}
+const TIME: Record<'day' | 'evening' | 'night', Time> = {
+  day: {
+    bands: { light: [0.12, 0.2, 0.74, 1], full: 0.7 },
+    air: { from: 40, over: 320, most: 0.68, high: 150 },
+    mist: 0,
+    warm: 0.3,
+    rim: 0.3,
+    look: { dark: [0.012, 0.012, 0.04], light: [1.03, 1.01, 0.96], colour: 1.16, contrast: 0.16, corners: 0.2, glow: 0.5 },
+  },
+  evening: {
+    bands: { light: [0.17, 0.33, 0.885, 1], full: 0.75 },
+    air: { from: 60, over: 600, most: 0.4, high: 110 },
+    mist: 0.55,
+    warm: 1,
+    rim: 1,
+    look: EVENING_GOLD,
+  },
+  night: {
+    bands: { light: [0.275, 0.44, 0.84, 1], full: 0.75 },
+    air: { from: 60, over: 600, most: 0.3, high: 110 },
+    mist: 0.385,
+    warm: 1,
+    rim: 1,
+    // (Blue in the dark, the lamps left warm, more colour than the day has, and a glow round every light.)
+    look: { dark: [0.008, 0.016, 0.055], light: [1.05, 1.0, 0.93], colour: 1.24, contrast: 0.3, corners: 0.3, glow: 1.3, night: 0.72 },
+  },
+};
 /**
  * Where the moon is seen: ahead of whoever comes down the main street and a little to the left, 13 degrees up, half
  * behind the shoulder of the great hill that closes the street. (Any higher and the car's camera, which looks down at
@@ -99,19 +145,25 @@ export class Hours {
     this.season.copy(seasonNow);
     const n = this.dark;
     const late = new THREE.Color();
-    const mix = (key: 'low' | 'high' | 'cloud' | 'sun' | 'above' | 'below', into: THREE.Color) => seasonColour(into, parts((l) => l.day[key])).lerp(seasonColour(late, parts((l) => l.evening[key])), t).lerp(late.set(NIGHT[key]), key === 'sun' ? Math.round(n) : n);
+    const mix = (key: 'low' | 'high' | 'cloud' | 'shade' | 'sun' | 'above' | 'below', into: THREE.Color) => seasonColour(into, parts((l) => l.day[key])).lerp(seasonColour(late, parts((l) => l.evening[key])), t).lerp(late.set(NIGHT[key]), key === 'sun' ? Math.round(n) : n);
     const between = (key: 'overcast' | 'sunPower' | 'fill') => {
       const now = SEASONS.reduce((sum, name, i) => sum + seasonNow.getComponent(i) * (LIGHT[name].day[key] + (LIGHT[name].evening[key] - LIGHT[name].day[key]) * t), 0);
       return now + (NIGHT[key] - now) * n;
     };
     mix('low', airUniforms.uSkyLow.value);
     seasonColour(airUniforms.uAirSun.value, parts((l) => l.gold));
+    /** A number that every season has the same, at this hour. */
+    const now = (of: (time: Time) => number) => THREE.MathUtils.lerp(THREE.MathUtils.lerp(of(TIME.day), of(TIME.evening), t), of(TIME.night), n);
     this.fog?.color.copy(airUniforms.uSkyLow.value);
     mix('high', skyUniforms.uSkyHigh.value);
     mix('cloud', skyUniforms.uCloud.value);
+    mix('shade', skyUniforms.uCloudShade.value);
     skyUniforms.uOvercast.value = between('overcast');
     airUniforms.uGolden.value = t;
-    airUniforms.uMist.value = 0.55 * t * (1 - 0.3 * n);
+    airUniforms.uMist.value = now((time) => time.mist);
+    airUniforms.uAirWarm.value = now((time) => time.warm);
+    airUniforms.uSunRim.value = now((time) => time.rim);
+    airUniforms.uAir.value.set(now((time) => time.air.from), 1 / now((time) => time.air.over), now((time) => time.air.most), 1 / now((time) => time.air.high));
     // (The lamps are lit late, one of the last things to change.)
     airUniforms.uLamp.value = Math.max(THREE.MathUtils.smoothstep(t, 0.55, 1), n);
     airUniforms.uNight.value = n;
@@ -137,9 +189,9 @@ export class Hours {
     mix('above', this.daylight.sky.color);
     mix('below', this.daylight.sky.groundColor);
     this.daylight.sky.intensity = between('fill');
-    setBands(t, n);
-    if (n > 0) this.grade.set(lookBetween(STORYBOOK_DAY, EVENING_GOLD, t), NIGHT_BLUE, n);
-    else this.grade.set(STORYBOOK_DAY, EVENING_GOLD, t);
+    setBands({ light: [0, 1, 2, 3].map((k) => now((time) => time.bands.light[k])) as Bands['light'], full: now((time) => time.bands.full) });
+    if (n > 0) this.grade.set(lookBetween(TIME.day.look, TIME.evening.look, t), TIME.night.look, n);
+    else this.grade.set(TIME.day.look, TIME.evening.look, t);
   }
 }
 

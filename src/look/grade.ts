@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
+import { paintClouds } from './sky';
 
 /**
  * The grade: the last touch on the finished picture, as evolution gives its own (its src/game/picture.ts): the
@@ -229,6 +230,7 @@ export class Grade {
 
   /** Draw the scene to the screen, then the grade over it. `sun` is the way to an evening sun, for its shafts. */
   draw(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, sun?: THREE.Vector3): void {
+    paintClouds(renderer);
     renderer.setRenderTarget(null);
     renderer.render(scene, camera);
     if (!this.on) return;

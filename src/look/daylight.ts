@@ -10,11 +10,45 @@ import * as THREE from 'three';
 export const SUN_OFFSET = new THREE.Vector3(-9, 18, 12);
 /** The way to the sun. */
 export const TOWARD_SUN = SUN_OFFSET.clone().normalize();
-/** The same by its name in the table of hours, and where the sun of a golden evening is: low, ahead and to the left. */
-export const DAY_SUN = TOWARD_SUN;
+/**
+ * The sun of the valley's day: 38 degrees up, in the north west. Its streets run north and south or east and west, so
+ * from there it falls across both: one side of a street has the light and the other the shade, and what stands on the
+ * bright side throws its shape over the road. (High behind the eye, where the drawn pictures have it, it showed no form at all.)
+ */
+export const DAY_SUN = new THREE.Vector3(-0.604, 0.616, -0.507).normalize();
+/** Where the sun of a golden evening is: low, ahead and to the left. */
 export const EVENING_SUN = new THREE.Vector3(-0.42, 0.272, -0.91).normalize();
 
+/**
+ * How a shadow's edge is drawn. Three takes five looks at the shadows' picture for each dot, thrown about at random, which
+ * shows as grain and crawls when the car moves. These are four at fixed places, each a shadow dot further on along both
+ * axes than the last: together one even slope, a hand wide on the ground, as the edge of a wash of paint is. And toward the
+ * rim of the ground that has shadows they fade, so that none is seen to end or to begin.
+ */
+function softShadows(): void {
+  const chunks = THREE.ShaderChunk as Record<string, string>;
+  const [from, to] = ['vec2 texelSize = vec2( 1.0 ) / shadowMapSize;', ') * 0.2;'];
+  const old = chunks.shadowmap_pars_fragment;
+  const [a, b] = [old.indexOf(from), old.indexOf(to)];
+  if (a < 0 || b < a) {
+    // (Done already, or three has changed: then its own way is kept.)
+    if (!old.includes('washEdge')) console.warn('daylight: the shadows keep three.js’s own edge');
+    return;
+  }
+  const washed = /* glsl */ `vec2 washEdge = shadowRadius / shadowMapSize;
+				shadow = 0.25 * (
+					texture( shadowMap, vec3( shadowCoord.xy + vec2( -1.5, -0.5 ) * washEdge, shadowCoord.z ) ) +
+					texture( shadowMap, vec3( shadowCoord.xy + vec2( -0.5, 1.5 ) * washEdge, shadowCoord.z ) ) +
+					texture( shadowMap, vec3( shadowCoord.xy + vec2( 0.5, -1.5 ) * washEdge, shadowCoord.z ) ) +
+					texture( shadowMap, vec3( shadowCoord.xy + vec2( 1.5, 0.5 ) * washEdge, shadowCoord.z ) )
+				);
+				vec2 washRim = abs( shadowCoord.xy - 0.5 );
+				shadow = mix( shadow, 1.0, smoothstep( 0.37, 0.49, max( washRim.x, washRim.y ) ) );`;
+  chunks.shadowmap_pars_fragment = old.slice(0, a) + washed + old.slice(b + to.length);
+}
+
 export function developPicture(renderer: THREE.WebGLRenderer): void {
+  softShadows();
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
