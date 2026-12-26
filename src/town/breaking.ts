@@ -79,9 +79,9 @@ const KEEPS = 0.6;
  * it (`felt` below: the valley asks for it). Each part of these kinds takes this share of the speed the car comes with,
  * all of it from HEAVY_FROM metres a second on, and the thing as a whole no more than HEAVY_MOST. What is not listed (a basket, a bench, an
  * umbrella, cloth) costs what it weighs and no more: that is the fun of it. (A length of roadside fence weighs nothing to
- * speak of, but it stands where the road ends, and has to say so: some two or three kilometres an hour each.)
+ * speak of, but it stands where the road ends, and has to say so: some two kilometres an hour each, and a slide that goes wide takes three or four.)
  */
-const HEAVY: Partial<Record<PartKind, number>> = { cart: 0.13, firewood: 0.08, cask: 0.045, trough: 0.05, crate: 0.04, bale: 0.03, barrel: 0.03, stack: 0.06, rail: 0.045 };
+const HEAVY: Partial<Record<PartKind, number>> = { cart: 0.13, firewood: 0.08, cask: 0.045, trough: 0.05, crate: 0.04, bale: 0.03, barrel: 0.03, stack: 0.06, rail: 0.03 };
 const HEAVY_MOST = 0.18;
 const HEAVY_FROM = 14;
 /** And it throws the nose this far aside, radians, for the whole of its speed: about two degrees for a cart. */
