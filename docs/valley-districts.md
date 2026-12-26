@@ -101,10 +101,11 @@ A straight at 140 km/h is as good as what stands at the end of it. These are lan
 | Red gate to the plank bridge | Maples that are red all year at the outside of the first bend and round the old pine's shrine (`districts/shoreTrees.ts`, `RED_GARDENS`) |
 | Upper Post Street, both ways | A ward's watch tower on a roof, `roof_watch`; lanterns over the street come closer and closer together before it |
 | The old main street | A third watch tower at the crossing with the highway |
-| The river road | `river_mill`, whose water crosses the road on a trestle; `river_boats`, whose sails stand over the bank; a willow and a cherry in turn; `shore_lantern` where it meets the sea |
+| The river road | `river_mill`, whose water comes from a cistern on a tower, crosses the road on a trestle and leaves by a gutter under each wheel; `river_boats`, whose sails stand over the bank; a willow and a cherry in turn; `shore_lantern` where it meets the sea, and another in the west across the valley ring |
 | The east highway | A pair of mile mounds, and `fish_watch` on its stilts |
-| The headland road | A second `shore_lantern`, larger, over the bend |
-| The south of the valley ring | `wisteria`, 60 m of it over the road; the brow at x 40 to 200 with nothing grown before the valley; `lantern_row` |
+| The headland road | A larger `shore_lantern` over the bend; a worn track between stone lanterns to Cape Lantern (`capeTrack` in `landmarksSmall.ts`), from where the roped rocks are seen whole |
+| The white mountain road | Heaps of snow that grow from m 1340 to the `snow_cutting`; `rock_wall` along the right bank from m 4322 to 4436 |
+| The south of the valley ring | `ring_cedar`, one old tree in the middle of the road with 6 m on either side; `wisteria`, 60 m of it over the road; the brow at x 40 to 200 with nothing grown before the valley; `lantern_row` |
 
 - **A tower on a house's roof takes no ground**: put its name in `ROUND_A_HOUSE`, or the houses move out of its way, and a delivery's door with them.
 - **A tree in a place of its own**: x, z and size in `SHORE_TREES` (or `YARD_TREES` for the temples). Among houses nothing else grows.
