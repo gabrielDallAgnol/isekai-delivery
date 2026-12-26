@@ -6,6 +6,7 @@ import { helped } from './helper';
 import { desk } from './jobsDesk';
 import type { Pace } from './pace';
 import { atOnce, paced, type Work } from './paceWork';
+import { everyTap } from './taps';
 import type { ValleyLand } from './valleyLand';
 import { WayLine } from './wayLine';
 import { wayTo, type WayThere } from './wayTo';
@@ -361,6 +362,7 @@ export function makeValleyMap({ land, drive, go, painted = atOnce(paintingMap(la
     if (found && title === 'Lookouts') list.append(unseen);
   }
   document.body.appendChild(big);
+  everyTap(big);
 
   /** The keys move the map under a cross in its middle, until something has been marked with it. */
   const cross = Object.assign(document.createElement('i'), { className: 'cross', hidden: true });

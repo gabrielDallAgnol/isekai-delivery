@@ -115,6 +115,49 @@ function readyArt(): string {
  * it, and on a phone's network every such step is a tenth of a second and more in which nothing comes.
  */
 const FIRST = ['src/labs/garageLab.ts', 'src/car/maker/made.ts', 'src/car/maker/coupe.ts', 'src/car/roadCar.ts'];
+/** This runs in the page itself, before anything else: it is written into it as it stands here, so it can use nothing from outside it. The numbers are the files' sizes. */
+function askFirst(base: string, code: Record<string, number>, pictures: Record<string, number>): void {
+  // (Only for the garage: a lab named in the address has no use for them.)
+  if (/[?&#](town|pass|house|people|valley|bench|flat)\b/.test(location.search + location.hash)) return;
+  const all = [...Object.values(code), ...Object.values(pictures)].reduce((sum, size) => sum + size, 0);
+  let here = 0;
+  let said = 'Loading';
+  /** On a slow line the page has nothing to show for a long while: so it says how much of all this has come. */
+  const more = (size: number) => {
+    here += size;
+    const word = document.getElementById('loading');
+    // (Somebody else may have something to say there, that it did not start for one: that is left alone.)
+    if (word?.textContent === said) word.textContent = said = here < all ? `Loading, ${Math.min(99, Math.floor((here / all) * 100))} %` : 'Opening the garage';
+  };
+  for (const file of Object.keys(code)) document.head.append(Object.assign(document.createElement('link'), { rel: 'modulepreload', href: base + file, crossOrigin: '' }));
+  // (A piece of code is counted when it is there.)
+  new PerformanceObserver((list) => {
+    for (const { name } of list.getEntries()) {
+      const file = Object.keys(code).find((each) => name.endsWith(`/${each}`));
+      if (file) more(code[file]), delete code[file];
+    }
+  }).observe({ type: 'resource', buffered: true });
+  // The pictures are kept for whoever asks for them (src/look/readyArt.ts). They were preload links once: but one that was
+  // still on its way when it was asked for failed in Chromium in the moment it was all there, and was fetched again.
+  const first: Record<string, Promise<Blob>> = {};
+  for (const file of Object.keys(pictures)) {
+    const comes = async () => {
+      const res = await fetch(`${base}art/ready/${file}`);
+      if (!res.ok || !res.body) throw new Error(`${file}: ${res.status}`);
+      const pieces: Uint8Array<ArrayBuffer>[] = [];
+      for (const reader = res.body.getReader(); ; ) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        pieces.push(value);
+        more(value.length);
+      }
+      return new Blob(pieces, { type: res.headers.get('content-type') ?? '' });
+    };
+    // (Nobody may be there yet to hear that one did not come.)
+    (first[file] = comes()).catch(() => {});
+  }
+  Object.assign(globalThis, { FIRST_PICTURES: first });
+}
 function askedForAtOnce(): Plugin {
   let base = '/';
   return {
@@ -124,11 +167,11 @@ function askedForAtOnce(): Plugin {
     transformIndexHtml: {
       order: 'post',
       handler(html, { bundle }) {
-        const code = new Set<string>();
+        const code: Record<string, number> = {};
         const take = (file: string) => {
           const chunk = bundle?.[file];
-          if (chunk?.type !== 'chunk' || chunk.isEntry || code.has(file)) return;
-          code.add(file);
+          if (chunk?.type !== 'chunk' || chunk.isEntry || code[file]) return;
+          code[file] = Buffer.byteLength(chunk.code);
           chunk.imports.forEach(take);
         };
         const all = Object.values(bundle ?? {});
@@ -138,9 +181,8 @@ function askedForAtOnce(): Plugin {
           take(chunk.fileName);
         }
         const list = readyList() as { room: string; sheets: Record<string, { file: string }> } | null;
-        const pictures = list ? [list.sheets.frames.file, list.sheets.icons.file, list.room, list.sheets.parts.file].map((file) => `art/ready/${file}`) : [];
-        // (Only for the garage: a lab named in the address has no use for them.)
-        const script = `if(!/[?&#](town|pass|house|people|valley|bench|flat)\\b/.test(location.search+location.hash)){const ask=(rel,href,as)=>{const l=document.createElement('link');l.rel=rel;l.href=${JSON.stringify(base)}+href;l.crossOrigin='';if(as)l.as=as;document.head.append(l)};for(const f of ${JSON.stringify([...code])})ask('modulepreload',f);for(const f of ${JSON.stringify(pictures)})ask('preload',f,'fetch')}`;
+        const pictures = list ? [list.sheets.frames.file, list.sheets.icons.file, list.room, list.sheets.parts.file].map((file) => [file, fs.statSync(path.resolve(__dirname, 'public/art/ready', file)).size]) : [];
+        const script = `(${askFirst})(${[base, code, Object.fromEntries(pictures)].map((each) => JSON.stringify(each)).join()})`;
         return { html, tags: [{ tag: 'script', children: script, injectTo: 'head-prepend' }] };
       },
     },

@@ -73,6 +73,11 @@ export const BY: Record<HelperAsks['who'], MadeName[]> = {
 /** A helper says that it is there every so often, ms, also while it waits for the network. One that has not said a word for SILENT is given up. */
 export const BEAT = 2000;
 const SILENT = 15000;
+/**
+ * But before its first word its code has to arrive, and on a slow line that waits behind the garage's pictures. A file that
+ * is not there is told at once (`onerror`), so this long wait is only for one that is really on its way.
+ */
+const ARRIVES = 90000;
 
 const due = new Map<MadeName, { made: Promise<unknown>; tell(made: unknown): void }>();
 /** How long each thing took to make beside the page, ms: for run files. */
@@ -97,13 +102,13 @@ export function expect(helpers: Array<{ names: MadeName[]; worker: Worker }>): v
       for (const name of left) tell(name, null);
       worker.terminate();
     };
-    const listen = () => setTimeout(() => end('nothing has been heard of it'), SILENT);
-    let silent = listen();
+    const listen = (wait: number) => setTimeout(() => end('nothing has been heard of it'), wait);
+    let silent = listen(ARRIVES);
     worker.onerror = (event) => (event.preventDefault(), end(event.message || 'it did not start'));
     worker.onmessageerror = () => end('what it said cannot be read');
     worker.onmessage = ({ data }: MessageEvent<HelperSays>) => {
       clearTimeout(silent);
-      silent = listen();
+      silent = listen(SILENT);
       if ('done' in data) end();
       else if ('wrong' in data) console.warn(`A helper could not make "${data.name}": ${data.wrong}`), tell(data.name, null);
       else if ('name' in data) (helperTook[data.name] = data.took), tell(data.name, data.made);

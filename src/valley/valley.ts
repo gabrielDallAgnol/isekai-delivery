@@ -38,6 +38,7 @@ import { makeSteady } from './steady';
 import { loadValleyLand } from './valleyLand';
 import { paintValleyMap, makeValleyMap } from './valleyMap';
 import { nearestRoad } from './valleyMapPaint';
+import { everyTap } from './taps';
 import { makeWading, makeWater } from './water';
 import { makeLastResort, makeWayOut } from './wayOut';
 import { netOf } from './wayTo';
@@ -353,6 +354,7 @@ export async function openValley(asks: ValleyWants) {
   page.id = 'valley';
   page.style.display = asks.home ? 'none' : 'contents';
   document.body.appendChild(page);
+  everyTap(page);
   const dial = makeDial(() => wantsTouch() || input.touching);
   if (pace.limited) await pace.rest();
   const readout = makeReadout({ renderer, land, drive, parts, light, thumbs: light || wantsTouch() });

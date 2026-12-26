@@ -82,6 +82,8 @@ export class Way {
     // other kind three.js makes each of them, some fifty, a second time. (It has no other word for this than the one for goggles.)
     this.door.texture.colorSpace = THREE.SRGBColorSpace;
     Object.assign(this.door, { isXRRenderTarget: true });
+    // (A phone may take the graphics chip away from a page that lies behind another, and this view with it: it is drawn again.)
+    asks.renderer.domElement.addEventListener('webglcontextrestored', () => (this.seen = null));
     addEventListener('online', () => this.failed && void this.open());
   }
 

@@ -32,8 +32,20 @@ export const READY: Ready | null = import.meta.env.VITE_READY_ART ? (JSON.parse(
 
 /** One of them, as a picture. `at` is where the page's files are; `priority` is low for what nobody is waiting for yet. */
 export const readyPicture = async (file: string, at: string, priority?: RequestPriority): Promise<ImageBitmap> => createImageBitmap(await readyFile(file, at, priority));
+/** Those the page asked for before any of its code was there (vite.config.ts): each is given once. */
+const first = (globalThis as { FIRST_PICTURES?: Record<string, Promise<Blob>> }).FIRST_PICTURES ?? {};
+/** They have all come, or will not: from then on the line is free for what is wanted later. */
+export const firstPictures: Promise<unknown> = Promise.allSettled(Object.values(first));
 export async function readyFile(file: string, at: string, priority: RequestPriority = 'auto'): Promise<Blob> {
-  const res = await fetch(`${at}art/ready/${file}`, { priority });
-  if (!res.ok) throw new Error(`${file}: ${res.status}`);
-  return res.blob();
+  const early = first[file];
+  delete first[file];
+  const had = await early?.catch(() => null);
+  if (had) return had;
+  const ask = async (): Promise<Blob> => {
+    const res = await fetch(`${at}art/ready/${file}`, { priority });
+    if (!res.ok) throw new Error(`${file}: ${res.status}`);
+    return res.blob();
+  };
+  // (Once more before it is given up: what is taken in its place is the owner's own picture, many times as large.)
+  return ask().catch(ask);
 }

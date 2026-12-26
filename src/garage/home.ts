@@ -133,7 +133,18 @@ export class Home {
       hand(room.chip);
       this.hand = hand;
       // (A phone may take the chip away from a page that lies behind another. Then it has to be handed over anew.)
-      renderer.domElement.addEventListener('webglcontextrestored', () => void room.again(this.away ? SMALL_ROOM : undefined).then(hand));
+      // The first picture after that finds only the closed one, for which three.js makes a texture of no size at all: it has
+      // to be let go of before the good one is handed over, or the room stays black.
+      const anew = async (): Promise<void> => {
+        const { away } = this;
+        const chip = await room.again(away ? SMALL_ROOM : undefined);
+        // (He has gone out or come home meanwhile, and wants the other one.)
+        if (away !== this.away) return chip.close(), anew();
+        backdrop.dispose();
+        hand(chip);
+        this.rested = away;
+      };
+      renderer.domElement.addEventListener('webglcontextrestored', () => void anew());
     }
     this.eye.aspect = this.shape;
     this.eye.updateProjectionMatrix();

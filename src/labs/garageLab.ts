@@ -38,6 +38,7 @@ import { clock, paysFor, Ui, type Panel, type RoadView, type Showing, type Side 
 import { Input, isLight, wantsTouch, type DriveInput } from '../input';
 import { developPicture } from '../look/daylight';
 import { Grade, STORYBOOK_DAY, type Look } from '../look/grade';
+import { firstPictures } from '../look/readyArt';
 import { trouble } from '../town/trouble';
 import { makeTroubleMarks } from '../town/troubleMarks';
 
@@ -79,7 +80,8 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
   const pictures = loadArt({}, seenAtOnce, { framed: layOutSkin, canvas: OLD_TOWN });
   pictures.catch(() => {});
   const coming = loadCar(import.meta.env.BASE_URL, asks.get('car'));
-  if (!OLD_TOWN) askForValley();
+  // (After the garage's own pictures: on a slow line it would share the line with them, and the garage come seconds later.)
+  if (!OLD_TOWN) void firstPictures.then(askForValley);
   // The garage's own pictures are some megabytes. Until they are here the page has nothing to wait for but them: so all
   // that does not need one is done now, a piece at a time, and the graphics chip has the shaders to make meanwhile.
   const car = await coming;
