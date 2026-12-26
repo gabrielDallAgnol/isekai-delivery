@@ -111,13 +111,13 @@ function hungAcross(b: TownBuilder, at: THREE.Matrix4, wide: number, dye: number
     const colour = i % 2 ? other : dye;
     const foot = 0.5 + 0.22 * Math.sin(i * 2.3 + wide);
     b.things.part('curtain', within(at, x, 0, 0, high), each, high - foot, colour, i % 2);
-    dyed(b, sheet(each - 0.03, 2, x, high, 0.02), colour, at, 0);
-    const lower = sheet(each - 0.03, 1, 0, 0.5).scale(1, high - 2 - foot, 1).rotateX(-0.1).translate(x, (high - 2 + foot) / 2, 0.1);
-    dyed(b, lower, colour, at);
+    dyed(b, sheet(each - 0.03, high - foot, x, high, 0.03 * (i % 2)), colour, at);
   }
 }
+/** Where the car finds it: all along it, or it would drive through whole cloth and the camera after it. */
+const along = (wide: number): number[][] => Array.from({ length: 6 }, (_, i) => [((i + 0.5) / 6 - 0.5) * wide, 0, 0.42]);
 /** Such a cloth as it reaches from the left edge of the street to a metre past its middle. */
-const veil = (dye: number, other = UNDYED): Reach => [{ x: -1.75, make: (b, at) => hungAcross(b, at, 5.2, dye, other), weighs: 130, feet: [[-2.4, 0, 0.12], [2.4, 0, 0.12]], slight: true }];
+const veil = (dye: number, other = UNDYED): Reach => [{ x: -1.75, make: (b, at) => hungAcross(b, at, 5.2, dye, other), weighs: 60, feet: along(5.2), slight: true }];
 /** One after the other, from the left and from the right in turn: whoever dares goes straight through all of them. */
 export const VEILS: Reach[] = [veil(INDIGO), veil(PERSIMMON, INDIGO), veil(MOSS), veil(INDIGO, PERSIMMON), veil(MOSS, INDIGO)];
 
@@ -130,7 +130,7 @@ function vat(b: TownBuilder, at: THREE.Matrix4, dye: number): void {
 }
 export const VATS: Reach = [
   ...[INDIGO, PERSIMMON, MOSS].map((dye, i): Stood => ({ x: -1.35 - 1.55 * i, z: 0.35 * (i % 2), make: (b, at) => vat(b, at, dye), weighs: 110, feet: [[0, 0, 0.68]] })),
-  { x: -2.6, z: -1.1, make: (b, at) => hungAcross(b, at, 3.4, INDIGO, UNDYED), weighs: 130, feet: [[-1.5, 0, 0.12], [1.5, 0, 0.12]], slight: true },
+  { x: -2.6, z: -1.1, make: (b, at) => hungAcross(b, at, 3.4, INDIGO, UNDYED), weighs: 60, feet: along(3.4), slight: true },
 ];
 
 // ---- The shipyard, along the ring.
