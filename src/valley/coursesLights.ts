@@ -13,7 +13,7 @@ import { placeAt, type Course } from './coursesLine';
  *   for a moment    brighter than all others: he has gone through between them
  *   dark            not now: there is a load on the roof
  *
- * A line of chalk lies across the road between the two, as the ring of a job is chalked, and is lit with them.
+ * Two lines of red earth are drawn across the road between the poles, and are lit with them.
  *
  * All poles are one shape drawn many times and all their light is another, so the whole of it is two things to draw and one shadow, and
  * nothing when none is near. The poles stop the car as a tree does. They stand outside the shoulder, where the fence is.
@@ -40,6 +40,8 @@ const ARM = 0.95;
 const FOOT = 2.75;
 const LONG = 1.5;
 const WIDE = 0.4;
+/** Half as wide as the two lines on the ground with what is free between them: from a car's eye, thirty metres off, one line was a hair. */
+const LINES = 1;
 /** Seen from this far off, metres. */
 const SEEN = 420;
 /** Two gates nearer to each other than this are one. */
@@ -94,7 +96,7 @@ function poleShape(ground: (x: number, z: number) => number): THREE.BufferGeomet
   return k.finish()!;
 }
 
-/** Its light: the paper with the flame behind it, the shine round it, and half the line of chalk. `aKind` says which. */
+/** Its light: the paper with the flame behind it, the shine round it, and half the two lines. `aKind` says which. */
 function lightShape(): THREE.BufferGeometry {
   const [at, kind, index]: [number[], number[], number[]] = [[], [], []];
   const wide = (t: number) => WIDE * (0.56 + 0.44 * Math.sin(Math.PI * (0.05 + 0.9 * t)) ** 0.6) + 0.012;
@@ -115,7 +117,7 @@ function lightShape(): THREE.BufferGeometry {
     for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
       // (The shine is turned to the eye, and the line drawn out to the middle of the road, both on the chip.)
       if (what === 1) at.push(ARM, FOOT + LONG / 2, 0);
-      else at.push((u + 1) / 2, 0, v * 0.42);
+      else at.push((u + 1) / 2, 0, v * LINES);
       kind.push(what, u, v);
     }
     index.push(first, first + 1, first + 2, first, first + 2, first + 3);
@@ -129,7 +131,7 @@ function lightShape(): THREE.BufferGeometry {
 
 const LIGHT_VERTEX = /* glsl */ `
 attribute vec3 aKind;
-attribute vec3 aGate;
+attribute vec4 aGate;
 varying vec3 vKind;
 varying float vLit;
 varying float vFar;
@@ -137,13 +139,13 @@ void main() {
   vKind = aKind;
   vLit = aGate.x;
   vec3 own = position;
-  // (Half the way across, from beside the pole to the middle of the road, and as high as the road is there.)
-  if (aKind.x > 1.5) own = vec3(mix(aGate.y - 0.02, 1.35, 1.0 - position.x), aGate.z + 0.05, position.z);
+  // (Half the way across, from beside the pole to the middle of the road, as high as the road is there and as steep.)
+  if (aKind.x > 1.5) own = vec3(mix(aGate.y, 1.35, 1.0 - position.x), aGate.z + 0.08 + aGate.w * position.z, position.z);
   vec4 there = modelViewMatrix * instanceMatrix * vec4(own, 1.0);
   if (aKind.x > 0.5 && aKind.x < 1.5) there.xy += aKind.yz * (0.9 + 0.7 * min(vLit, 1.6)) * (1.0 + 0.012 * length(there.xyz));
   vFar = length(there.xyz);
-  // (Chalk lies on the ground and must not flicker in it.)
-  if (aKind.x > 1.5) there.xyz *= 0.997;
+  // (They lie on the ground and must not flicker in it.)
+  if (aKind.x > 1.5) there.xyz *= 0.994;
   gl_Position = projectionMatrix * there;
 }`;
 const LIGHT_FRAGMENT = /* glsl */ `
@@ -173,9 +175,10 @@ void main() {
     #include <colorspace_fragment>
     return;
   } else {
-    float edge = 1.0 - smoothstep(0.7, 1.0, abs(vKind.z));
-    paint = mix(vec3(0.93, 0.88, 0.76) * (1.0 - 0.55 * uNight), vec3(1.0, 0.76, 0.36), lit * 0.8);
-    hides = edge * (0.1 + 0.6 * lit) * (1.0 - smoothstep(60.0, 190.0, vFar));
+    float edge = (1.0 - smoothstep(0.9, 1.0, abs(vKind.z))) * smoothstep(0.24, 0.34, abs(vKind.z));
+    // (Red earth, as the beams of old houses are rubbed with: white chalk could not be told from pale sand, nor from snow.)
+    paint = mix(vec3(0.42, 0.07, 0.03), mix(vec3(0.66, 0.10, 0.03), vec3(1.0, 0.45, 0.12), uNight), lit);
+    hides = edge * (0.12 + 0.62 * lit) * (1.0 - smoothstep(60.0, 190.0, vFar));
   }
   gl_FragColor = vec4(paint, 1.0);
   #include <colorspace_fragment>
@@ -200,7 +203,7 @@ export function makeLights(land: ValleyLand, gates: Gate[], obstacles: Obstacles
   poles.castShadow = poles.receiveShadow = true;
   poles.customDepthMaterial = shade;
   const shape = lightShape();
-  const shown = new THREE.InstancedBufferAttribute(new Float32Array(most * 3), 3).setUsage(THREE.DynamicDrawUsage);
+  const shown = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4).setUsage(THREE.DynamicDrawUsage);
   shape.setAttribute('aGate', shown);
   const night = { value: 0 };
   const paint = new THREE.ShaderMaterial({ vertexShader: LIGHT_VERTEX, fragmentShader: LIGHT_FRAGMENT, uniforms: { uNight: night }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
@@ -218,7 +221,9 @@ export function makeLights(land: ValleyLand, gates: Gate[], obstacles: Obstacles
       obstacles.post({ x, z, radius: 0.24 });
       // (Its +x is toward the road.)
       const to = new THREE.Matrix4().makeRotationY(Math.atan2(gate.dx * side, gate.dz * side));
-      return { to: to.setPosition(x, y, z), far, low: gate.y - y };
+      const { 8: ax, 10: az } = to.elements;
+      const steep = (land.ground(gate.x + ax, gate.z + az, gate.y + 1.5) - land.ground(gate.x - ax, gate.z - az, gate.y + 1.5)) / 2;
+      return { to: to.setPosition(x, y, z), far, low: gate.y - y, steep };
     })
   );
   const glow = gates.map(() => 0);
@@ -249,7 +254,7 @@ export function makeLights(land: ValleyLand, gates: Gate[], obstacles: Obstacles
       near.forEach((i, k) => {
         const to = lit(gates[i]);
         glow[i] += (to - glow[i]) * Math.min(1, dt * (to > glow[i] ? 7 : 2.4));
-        set[i].forEach(({ far, low }, side) => shown.setXYZ(k * 2 + side, glow[i], far, low));
+        set[i].forEach(({ far, low, steep }, side) => shown.setXYZW(k * 2 + side, glow[i], far, low, steep));
       });
       shown.needsUpdate = true;
     },

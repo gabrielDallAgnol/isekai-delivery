@@ -17,11 +17,11 @@ Which roads they are and what they ask for is one list, `src/valley/coursesList.
 
 ## What happens
 
-- **The start.** The lanterns that begin a road are lit, by day too, and stand on both sides at its edge with a line of chalk between them. Going through them forward at 3 m/s or more begins a run; going through the other way, or in reverse, does not. While a run is on only its last pair is bright. In the streets there is no room beside the road, so there they stand at the walls.
+- **The start.** The lanterns that begin a road are lit, by day too, and stand on both sides at its edge with two lines of red earth across the road between them (white chalk could not be told from pale sand or from snow). Going through them forward at 3 m/s or more begins a run; going through the other way, or in reverse, does not. While a run is on only its last pair is bright. In the streets there is no room beside the road, so there they stand at the walls.
 - **The line** under the page's buttons says the time, how far one is ahead of or behind the ghost, and the slides. An open slide stands there in orange until it is kept or lost. The small map shows the road in red.
-- **The end.** A small paper with time, slide, best and marks lies beside the car for 14 seconds and does not have to be closed. **Again** (T on keys, Y on a gamepad while the paper is up, or the round arrow in the line at any time) puts the car 44 m before the lanterns, already rolling. Whatever was run down stands there again.
-- **It is over** 2.5 seconds after leaving the road's side by 9 m, after 14 seconds without coming on, after 40 m back, or when the map takes the car away. Being put back on the road (R) does not end it; the clock runs on.
-- **The ghost** is the best time's, the best slide's, or none: the button under More. The first run already leaves one. It waits at the lanterns, goes when he goes, and fades within a few metres of the car and of the eye.
+- **The end.** A small paper with time, slide, best and marks lies beside the car for 14 seconds, in the upper left corner whichever way the phone is held, and does not have to be closed. On a round that goes on it is narrower and gone after 5. **Again** (T on keys, Y on a gamepad while the paper is up, or the round arrow in the line at any time) puts the car 44 m before the lanterns, already rolling. Whatever was run down stands there again.
+- **It is over** when another of the eight is begun beside it, 2.5 seconds after leaving the road's side by 9 m, after 14 seconds without coming on, after 40 m back, or when the map takes the car away. Being put back on the road (R) does not end it; the clock runs on.
+- **The ghost** is the best time's, the best slide's, or none: the button under More. The first run already leaves one. It is blue, because by day the roads are pale and a white one could not be seen on them. It waits at the lanterns, goes when he goes, fades within a few metres of the car and of the eye, and rolls on out through the last lanterns.
 - **The list** beside the map: "Roads to drive well", with bests and marks. Pressing one shows the road in red on the map; "Be there now" puts the car before its start.
 
 **With something in hand it is quiet.** The lanterns are dark and nothing counts. A delivery has a line, a clock and marks of its own, and two clocks at once would be read for one another; "again" could not be offered either, for the load would stay behind. On the way to *fetch* a load nothing can be lost yet, so there it counts. Taking a job in the middle of a run ends the run.
@@ -33,7 +33,7 @@ Which roads they are and what they ask for is one list, `src/valley/coursesList.
 - Only where the road bends, and only with the tail out of the bend. On a straight nothing counts, so weaving earns nothing there. Swinging the tail across between two bends keeps the slide open for three quarters of a second, and for no more than 60 m without a bend.
 - Only road that is covered for the first time. Circles are worth nothing.
 - Each further bend without straightening makes the whole slide worth half as much again, up to three times.
-- Going past a post or a wall's corner within 0.9 m of the car, tail out, is 60 more, once for each.
+- Going past a post or a wall's corner within 0.9 m of the car, tail out, is 60 more, once for each. That is for the long streets: the roads in the hills have no post beside a bend, and fences are none.
 - Touching something, or going right round, loses the open slide. What is kept already stays.
 
 ## What a mark pays
@@ -83,10 +83,10 @@ After a road, a bend or a fence of one of the eight has moved, or the car drives
 | `coursesLine.ts` | a road as a line of points two metres apart, with its bends and shoulders |
 | `coursesRun.ts`, `coursesSlide.ts` | one run: the clock, the way, the slides. The bench uses the same |
 | `coursesTape.ts`, `coursesKept.ts` | a run packed, and what is kept |
-| `coursesLights.ts` | the poles, lanterns and chalk: two calls for all there are |
-| `coursesGhost.ts` | the pale car: three calls, no shadow |
+| `coursesLights.ts` | the poles, lanterns and the lines between them: two calls for all there are |
+| `coursesGhost.ts` | the blue car: two calls (one when it is more than 24 m off), no shadow |
 | `coursesPaper.ts` | the line, the paper and the list beside the map |
 
 The bench's sliding drivers are in `src/bench/courses.ts`.
 
-**What it costs.** Laying the eight roads out while the garage is used takes 25 steps, by themselves 7 ms at the longest and 26 in all. In the whole game `scripts/runs/way.js` gave 29 ms for the longest step of everything here, on a machine with five others at work, as long as the car's own. In the picture, the lanterns are at most three calls more and the ghost three. The heaviest place found on a run was the cloud road with the ghost ahead: 184 calls and 315,000 triangles.
+**What it costs.** Laying the eight roads out while the garage is used takes 25 steps, by themselves 7 ms at the longest and 26 in all. In the whole game `scripts/runs/way.js` gave 29 ms for the longest step of everything here, on a machine with five others at work, as long as the car's own. In the picture, the lanterns are at most three calls more and the ghost two, 8,000 triangles at most. The heaviest places found on a run, with the ghost ahead: the hairpin of the cloud road from which one sees the whole valley, 168 calls and 317,000 triangles, and the great avenue before the city gate, 170 calls and 440,000 triangles (432,000 of them without the ghost). Both are pictures in which the wide shadows are drawn anew, which is every 22 m; those between have some 30 calls less. (The far sights of the valley were 28 of the cloud road's calls and are one: `landmarksFar.ts`.)

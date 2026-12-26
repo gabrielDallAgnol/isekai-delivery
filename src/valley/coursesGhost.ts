@@ -11,7 +11,8 @@ import type { ValleyLand } from './valleyLand';
  *
  * It is drawn from what the car on the road has already (car/roadCar.ts): behind the lines of the ink lie the faces that her shadow
  * is thrown with, a whole closed car in five thousand triangles, and the same for a wheel. Nothing is made anew or handed to the chip a second time.
- * She is drawn twice, first only how far off she is and then her colour, so that one looks through one skin and not into her.
+ * She is drawn once, and writes how far off she is as she goes: of two skins one behind the other mostly the nearer is seen. (Drawn
+ * twice, first the depth and then the colour, she looked the same from behind and cost five thousand triangles more.)
  */
 const VERTEX = /* glsl */ `
 varying vec3 vOut;
@@ -37,10 +38,12 @@ varying float vHigh;
 void main() {
   vec3 out1 = normalize(vOut + vec3(1e-5));
   float rim = 1.0 - abs(dot(out1, normalize(vTo)));
-  // (Light from above and a bright edge, so that it reads as a car and not as a stain.)
+  // (Blue as evening air and with a bright edge: by day the roads are pale sand, and a white mist on them was a stain and
+  // no car. Dark at its foot, for it throws no shadow that would set it on the ground.)
   float lit = 0.5 + 0.5 * out1.y;
-  vec3 paint = mix(vec3(0.50, 0.70, 0.86), vec3(0.93, 0.98, 1.0), clamp(0.25 + 0.4 * lit + 0.7 * rim * rim, 0.0, 1.0));
-  float thick = (0.30 + 0.12 * lit + 0.42 * rim * rim) * uThere;
+  vec3 paint = mix(vec3(0.03, 0.13, 0.42), vec3(0.16, 0.46, 0.86), lit * lit) * mix(0.55, 1.0, smoothstep(0.1, 0.8, vHigh));
+  paint = mix(paint, vec3(0.80, 0.95, 1.0), rim * rim);
+  float thick = (0.46 + 0.10 * lit + 0.38 * rim * rim) * uThere;
   gl_FragColor = vec4(paint, thick);
   #include <colorspace_fragment>
 }`;
@@ -52,6 +55,8 @@ const EYE = [4, 11] as const;
 const BESIDE = 2.6;
 /** How long it goes on being seen when its run is over, seconds. */
 const GOES = 1.1;
+/** Further off its wheels are a dot or two, and are left out. */
+const WHEELS = 24;
 /** Half the way from wheel to wheel, for how the ground tips it. */
 const HALF_LONG = 1.25;
 const HALF_WIDE = 0.7;
@@ -78,17 +83,15 @@ export function makeGhost(land: ValleyLand, car: Car, drive: LabDrive): Ghost {
   object.name = 'Ghost';
   object.visible = false;
   const there = { value: 0 };
-  const first = new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: 'void main() { gl_FragColor = vec4(1.0); }', colorWrite: false });
-  const paint = new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { uThere: there }, transparent: true, depthWrite: false, depthFunc: THREE.LessEqualDepth });
+  const paint = new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { uThere: there }, transparent: true });
   const empty = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(9), 3)).setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
-  const body = [first, paint].map((material) => new THREE.Mesh(empty, material));
-  // (The wheels only once: so little is seen of them that nobody sees into them.)
-  const wheels = [paint].map((material) => new THREE.InstancedMesh(empty, material, 4));
-  for (const mesh of [...body, ...wheels]) {
+  const body = new THREE.Mesh(empty, paint);
+  const wheels = new THREE.InstancedMesh(empty, paint, 4);
+  for (const mesh of [body, wheels]) {
     mesh.name = 'ghost';
     mesh.frustumCulled = false;
     // (After the ground and what stands on it, or it would hide what is seen through it.)
-    mesh.renderOrder = mesh.material === first ? 4 : 4.1;
+    mesh.renderOrder = mesh === body ? 4 : 4.1;
     object.add(mesh);
   }
   let from: Array<THREE.BufferGeometry | undefined> = [];
@@ -112,17 +115,12 @@ export function makeGhost(land: ValleyLand, car: Car, drive: LabDrive): Ghost {
     });
     const has = (mesh?: THREE.Mesh) => !!mesh?.geometry.index && mesh.geometry.drawRange.count < mesh.geometry.index.count;
     if (!has(ink)) return false;
-    if (from[0] !== ink!.geometry) {
-      const shape = behindOf(ink!.geometry);
-      for (const mesh of body) mesh.geometry = shape;
-    }
+    if (from[0] !== ink!.geometry) body.geometry = behindOf(ink!.geometry);
     if (has(turns)) {
-      if (from[1] !== turns!.geometry) {
-        const shape = behindOf(turns!.geometry);
-        for (const mesh of wheels) mesh.geometry = shape;
-      }
+      if (from[1] !== turns!.geometry) wheels.geometry = behindOf(turns!.geometry);
       // (They stand as hers do now, and need not turn: it is mist.)
-      for (const mesh of wheels) mesh.instanceMatrix.copy(turns!.instanceMatrix as THREE.InstancedBufferAttribute), (mesh.instanceMatrix.needsUpdate = true);
+      wheels.instanceMatrix.copy(turns!.instanceMatrix as THREE.InstancedBufferAttribute);
+      wheels.instanceMatrix.needsUpdate = true;
     }
     from = [ink!.geometry, turns?.geometry];
     return true;
@@ -132,6 +130,8 @@ export function makeGhost(land: ValleyLand, car: Car, drive: LabDrive): Ghost {
   /** How far along the road each of its moments was. */
   let fars: Float32Array | null = null;
   const now = { i: 0, x: 0, z: 0, heading: 0, slip: 0 };
+  /** When its run ends, and how it is moving then, metres a second. */
+  const end = { t: 0, vx: 0, vz: 0 };
   let y = 1e5;
   let last = 0;
   let checked = Infinity;
@@ -147,6 +147,9 @@ export function makeGhost(land: ValleyLand, car: Car, drive: LabDrive): Ghost {
       now.i = 0;
       y = 1e5;
       if (!run || !course) return;
+      const last = run.t.length - 1;
+      const long = run.t[last] - run.t[Math.max(0, last - 2)] || 1;
+      Object.assign(end, { t: run.t[last], vx: (run.x[last] - run.x[Math.max(0, last - 2)]) / long, vz: (run.z[last] - run.z[Math.max(0, last - 2)]) / long });
       const on: On = onCourse(course, run.x[0], run.z[0], Math.round(course.from / 2), 12, 12);
       fars = run.x.map((x, i) => (onCourse(course, x, run.z[i], on.i, 26, 13, on), on.s - course.from));
       for (let i = 1; i < fars.length; i++) fars[i] = Math.max(fars[i], fars[i - 1]);
@@ -178,6 +181,9 @@ export function makeGhost(land: ValleyLand, car: Car, drive: LabDrive): Ghost {
       if (Math.abs(t - last) > 1) now.i = 0;
       last = t;
       atMoment(tape, t, now);
+      // (Its run is over: it rolls on out between the lanterns while it fades, as he does.)
+      const past = Math.min(GOES, t - end.t);
+      if (past > 0) (now.x += end.vx * past), (now.z += end.vz * past);
       const g = (x: number, z: number) => land.ground(x, z, y + 1.5);
       y = land.ground(now.x, now.z, y + (y < 1e4 ? 0.6 : 0));
       const [sin, cos] = [Math.sin(now.heading), Math.cos(now.heading)];
@@ -188,12 +194,13 @@ export function makeGhost(land: ValleyLand, car: Car, drive: LabDrive): Ghost {
       // Out of the way of what he has to see: his own car, and the way to it from the eye.
       const own = Math.hypot(now.x - drive.x, now.z - drive.z);
       const near = Math.hypot(now.x - eye.x, now.z - eye.z);
+      wheels.visible = near < WHEELS;
       const [ax, az] = [drive.x - eye.x, drive.z - eye.z];
       const long = Math.hypot(ax, az) || 1;
       const along = ((now.x - eye.x) * ax + (now.z - eye.z) * az) / long;
       const aside = Math.abs((now.x - eye.x) * az - (now.z - eye.z) * ax) / long;
       const between = along > 0 && along < long ? 1 - ease(aside, BESIDE * 0.6, BESIDE * 1.6) : 0;
-      const over = Math.max(0, t - tape.t[tape.t.length - 1]) / GOES;
+      const over = Math.max(0, past) / GOES;
       const to = seen ? (0.1 + 0.9 * ease(own, ...CAR)) * ease(near, ...EYE) * (1 - 0.92 * between) * Math.max(0, 1 - over) : 0;
       there.value += (to - there.value) * Math.min(1, dt * 9);
     },

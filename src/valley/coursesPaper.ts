@@ -8,7 +8,7 @@ import type { Kept, Way } from './coursesKept';
  * the map. They hold no rules: they show what they are told and say what was pressed.
  *
  * The line hangs where a delivery's does (jobsCards.ts), and the two are never there at once. The paper lies over nothing one
- * steers by: on a phone on its side it is under the buttons at the left, on an upright one below the line. Of both only the button
+ * steers by: on a phone on its side it is under the buttons at the left, on an upright one it hangs in the same corner, beside the small map, or the road ahead would be behind it. Of both only the button
  * hears a thumb. The game goes on behind it, and it goes away by itself.
  */
 export interface Home {
@@ -59,7 +59,8 @@ const CSS = `
 .vj #vr-paper .main, #vr-paper .main { pointer-events:auto; display:block; width:100%; min-height:44px; margin-top:8px; font-size:16px; }
 @media (max-width:700px) { #vr-line { gap:7px; padding-left:10px; } #vr-line b { font-size:17px; } #vr-line .o { min-width:5.6em; padding:3px 6px 4px; font-size:13px; } #vr-line .d { min-width:2.7em; font-size:13px; } #vr-line .p b { min-width:0; } }
 @media (max-height:400px) and (min-aspect-ratio:1/1) { #vr-paper { width:232px; padding:6px 10px 8px; } #vr-paper h2 { font-size:14px; margin-bottom:2px; } #vr-paper .row { padding:0; } #vr-paper .row b { font-size:17px; } #vr-paper .row em { font-size:12px; line-height:1.1; } #vr-paper .pay { margin-top:3px; font-size:12px; line-height:1.15; } #vr-paper .main { margin-top:5px; } }
-@media (max-aspect-ratio:1/1) { #vr-paper { left:50%; margin-left:max(-123px, calc(-50vw + 8px)); top:calc(max(140px, var(--bar, 0px)) + 52px); } }
+@media (max-aspect-ratio:1/1) { #vr-paper { width:min(246px, calc(100vw - 144px)); min-width:200px; } #vj-hang.road ~ #vr-paper { top:calc(max(140px, var(--bar, 0px)) + 52px); } }
+#vj-hang.road ~ #vr-paper { width:172px; min-width:0; } #vj-hang.road ~ #vr-paper .main { display:none; }
 @media (min-height:940px) and (min-width:1500px) and (pointer:fine) { #vr-paper, #vr-line { zoom:1.2; } }
 #v-map .roads { margin-top:8px; display:flex; flex-direction:column; gap:5px; } #v-map .roads section { display:flex; flex-direction:column; } #v-map .list .roads button { width:100%; } #v-map .roads > section { gap:4px; margin-top:4px; } #v-map .roads:not(.open) > section { display:none; }
 #v-map .roads .head { display:grid; grid-template-columns:1fr auto; gap:0 8px; align-items:center; font-weight:700; } #v-map .roads .head span { grid-column:1; font-weight:500; font-size:12px; opacity:.8; } #v-map .roads .head i { grid-column:2; grid-row:1 / 3; width:9px; height:9px; border:solid currentColor; border-width:0 2.5px 2.5px 0; transform:translateY(-3px) rotate(45deg); } #v-map .roads.open .head i { transform:translateY(2px) rotate(225deg); }
@@ -79,6 +80,8 @@ export interface RoadPaper {
   closed(kept: boolean, points: number): void;
   home(what: Home, hint: string): void;
   shut(): void;
+  /** He is on his next round already: it stays only for a glance, narrower, and without its button: the line has one. */
+  soon(): void;
   readonly open: boolean;
   /** Words on its button, while the car is being taken back. */
   waits(): void;
@@ -86,6 +89,7 @@ export interface RoadPaper {
 }
 /** Seconds the paper stays; and the word for a slide that is over. */
 const STAYS = 14;
+const GLANCE = 5;
 const SAID = 1.1;
 
 export function makePaper(page: HTMLElement, again: () => void): RoadPaper {
@@ -140,6 +144,7 @@ export function makePaper(page: HTMLElement, again: () => void): RoadPaper {
       paper.classList.add('on');
       left = STAYS;
     },
+    soon: () => void (left = Math.min(left, GLANCE)),
     shut: () => ((left = 0), paper.classList.remove('on')),
     waits: () => void (button.textContent = 'Back to the start'),
     get open() {
