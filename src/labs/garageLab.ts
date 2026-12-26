@@ -253,7 +253,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
   const tellLost = () => {
     if (lost !== 'to be told' || mode !== 'home' || !ui.quiet) return;
     lost = 'told';
-    ui.say('This browser keeps nothing: all of it lasts until this page is shut', false, 6);
+    ui.say('Nothing is saved in this browser', false, 6);
   };
   // (The game is open a second time, and something was earned or bought there.)
   heardOf(SAVED, () => {
