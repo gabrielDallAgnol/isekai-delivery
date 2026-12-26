@@ -28,7 +28,7 @@ const smooth = (ends: string, at: string) => `clamp((distance(uWoodsEye, ${at}) 
 /** For a shape: how far on it is, 0 to 1. `swapFar` is where it ends, one number for each tree. */
 export const SWAP_SHAPE = `float gives = ${smooth('swapFar', 'instanceMatrix[3].xyz')};`;
 /** From where on a trunk is its card's, of the height of the tree: it comes down from above its top to below its foot, fast through the crown and slowly where the trunk is bare. */
-const LINE = (gives: string) => `(1.15 - 0.75 * smoothstep(0.1, 0.35, ${gives}) - 0.6 * clamp((${gives} - 0.35) / 0.6, 0.0, 1.0))`;
+const LINE = (gives: string) => `(1.25 - 0.85 * smoothstep(0.1, 0.35, ${gives}) - 0.6 * clamp((${gives} - 0.35) / 0.6, 0.0, 1.0))`;
 /** What is solid of it: a trunk narrows slowly to nothing before its card's, which is there as soon as it begins to, and the heart of a crown and its branches draw into their middle once its card stands before them. */
 export const SWAP_SOLID = `if (corner.x != 0.0) bough.x *= 1.0 - smoothstep(${LINE('gives')} - 0.2, ${LINE('gives')} + 0.2, mid.y / uHigh);
       else transformed = mix(transformed, core, smoothstep(0.35, 1.0, gives));`;
@@ -50,7 +50,7 @@ export const SWAP_CARD = (one: boolean) =>
     ? `float takes = ${smooth('(how.y * uWoodsNear)', 'at.xyz')};
       vThere = smoothstep(0.0, 0.35, takes);
       vFar = 1.0 - smoothstep(uWoodsFar - 75.0, uWoodsFar - 5.0, cardEye);
-      vTrunk = ${LINE('takes')} + 0.18;`
+      vTrunk = ${LINE('takes')} - 0.18;`
     : 'vThere = 1.0; vFar = how.y > 0.5 ? smoothstep(uWoodsFar - 120.0, uWoodsFar - 50.0, cardEye) : 1.0; vTrunk = -1.0;';
 /**
  * How deep it lies: from behind the crown to a little before the trunk, metres, and back to where it stands further off. Where
@@ -70,7 +70,7 @@ const DOT = 'fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00
  * Every leaf has a tilt of its own on a bough, and on a card a light of its own, and that is as good as a number. To be
  * asked when the picture has been read (`card`).
  */
-export const LEAVES_LEFT = (left: string, own: 'r' | 'g') => `if (${left} < 1.0 && 0.3 * fract(card.${own} * 9.7 + vMapUv.y * 3.0) + 0.7 * ${DOT} >= ${left}) discard;\n`;
+export const LEAVES_LEFT = (left: string, own: 'r' | 'g') => `if (${left} < 1.0 && 0.5 * fract(card.${own} * 9.7 + vMapUv.y * 3.0) + 0.5 * ${DOT} >= ${left}) discard;\n`;
 /** Where a card meets its stand, far off: these dots are the one's, and all the others the other's. */
 export const SWAP_DOTS = `if (vFar < 1.0 && ${DOT} >= vFar) discard;\n`;
 
