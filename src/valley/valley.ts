@@ -475,6 +475,8 @@ export async function openValley(asks: ValleyWants) {
     labels.push(() => (tin.textContent = asks.purse!()));
     bar.appendChild(tin);
   }
+  /** The words at the page's lower left that say how to drive, while they stand there (below). */
+  let hint: HTMLElement | null = null;
   // (With keys or a gamepad: what drives, for whoever looks for it again. A phone's thumbs have it before their eyes.)
   const howTo = () => (hasPad() ? `Left stick and triggers drive, A is the handbrake${drive.nitrous ? ', X is nitro' : ''}. The two small buttons are the map and the jobs, Y puts you back on the road.` : `Arrow keys drive, Space is the handbrake${drive.nitrous ? ', Shift is nitro' : ''}. M is the map, J the jobs, R puts you back on the road.`);
   if (!wantsTouch()) {
@@ -497,7 +499,6 @@ export async function openValley(asks: ValleyWants) {
   // ---- How to drive, said once, until the pedal has been found. To thumbs it is said where all else is said on the road,
   // and nothing else is until they know it (jobs.ts, `lead`). With no thumbs on the page its left corner is free: there
   // the words lie over nothing one looks at.
-  let hint: HTMLElement | null = null;
   let how = howTo();
   let hinted = 0;
   let pressed = 0;
