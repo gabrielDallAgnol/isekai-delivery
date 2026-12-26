@@ -370,11 +370,11 @@ vec3 landWay;
       // Loose stones, most of them thrown to the sides, each with its shade beside it.
       // (Looked for only where one is larger than a dot.)
       if (grain < 0.4) {
-      vec4 pebble = textureGrad(uNoise, p / 3.3, px / 3.3, py / 3.3);
-      vec4 under = textureGrad(uNoise, (p - vec2(0.028, -0.036)) / 3.3, px / 3.3, py / 3.3);
-      float least = mix(0.52, 0.74, smoothstep(-0.4, -1.8, d)) + 0.12 * kept;
-      way *= 1.0 - 0.45 * smoothstep(least, least + 0.05, under.a) * seen;
-      way = mix(way, mix(${rgb(150, 142, 128)}, ${rgb(196, 188, 170)}, pebble.b), smoothstep(least + 0.01, least + 0.06, pebble.a) * seen);
+        vec4 pebble = textureGrad(uNoise, p / 3.3, px / 3.3, py / 3.3);
+        vec4 under = textureGrad(uNoise, (p - vec2(0.028, -0.036)) / 3.3, px / 3.3, py / 3.3);
+        float least = mix(0.52, 0.74, smoothstep(-0.4, -1.8, d)) + 0.12 * kept;
+        way *= 1.0 - 0.45 * smoothstep(least, least + 0.05, under.a) * seen;
+        way = mix(way, mix(${rgb(150, 142, 128)}, ${rgb(196, 188, 170)}, pebble.b), smoothstep(least + 0.01, least + 0.06, pebble.a) * seen);
       }
     }
     // A town's street has a kerb of flat stones and a drain beside it.
@@ -393,14 +393,14 @@ vec3 landWay;
       float grows = (1.0 - kept) * (1.0 - sand) * (1.0 - rock) * seen * smoothstep(-0.6, 0.3, d) * (1.0 - smoothstep(1.6, 5.0, d));
       // (None in a town's street, whose sides are kept.)
       if (grows > 0.004) {
-      float mound = 0.55 * texture2D(uNoise, p / 9.7 + 0.31).a + 0.45 * fine.g + 0.3 * (low.r - 0.5);
-      float shade = 0.55 * textureGrad(uNoise, (p - vec2(0.12, -0.15)) / 9.7 + 0.31, px / 9.7, py / 9.7).a + 0.45 * fine.g + 0.3 * (low.r - 0.5);
-      c = mix(c, c * 0.62, 0.8 * grows * smoothstep(0.32, 0.40, shade + 0.2 * blades));
-      vec3 blade = mix(${rgb(90, 112, 52)}, ${rgb(132, 144, 76)}, smoothstep(0.34, 0.6, mound));
-      blade = mix(blade, ${rgb(190, 170, 112)}, 0.85 * dry);
-      float stands = grows * smoothstep(0.33, 0.41, mound + 0.32 * blades);
-      c = mix(c, blade, stands);
-      earthy *= 1.0 - stands;
+        float mound = 0.55 * texture2D(uNoise, p / 9.7 + 0.31).a + 0.45 * fine.g + 0.3 * (low.r - 0.5);
+        float shade = 0.55 * textureGrad(uNoise, (p - vec2(0.12, -0.15)) / 9.7 + 0.31, px / 9.7, py / 9.7).a + 0.45 * fine.g + 0.3 * (low.r - 0.5);
+        c = mix(c, c * 0.62, 0.8 * grows * smoothstep(0.32, 0.40, shade + 0.2 * blades));
+        vec3 blade = mix(${rgb(90, 112, 52)}, ${rgb(132, 144, 76)}, smoothstep(0.34, 0.6, mound));
+        blade = mix(blade, ${rgb(190, 170, 112)}, 0.85 * dry);
+        float stands = grows * smoothstep(0.33, 0.41, mound + 0.32 * blades);
+        c = mix(c, blade, stands);
+        earthy *= 1.0 - stands;
       }
     }
   }

@@ -24,8 +24,8 @@ export function curve(pts: Array<[number, number]>): Curve {
   for (let i = n - 1; i > 0; i--) bend[i] = d[i] - c[i] * bend[i + 1];
   const slope = (i: number, end: 0 | 1) => (p[i + 1][1] - p[i][1]) / h[i] + (end ? (h[i] * (bend[i] + 2 * bend[i + 1])) / 6 : -(h[i] * (2 * bend[i] + bend[i + 1])) / 6);
   const [first, last] = [slope(0, 0), slope(n - 1, 1)];
-  // (It is asked some five million times for one car, which was most of the time the car took to be made: so its numbers lie
-  // in plain lists, and a cube is two multiplications and no power.)
+  // (It is asked again and again for every corner of a car, which was most of the time the car took to be made: so its
+  // numbers lie in plain lists, and a cube is two multiplications and no power.)
   const [xs, ys, hs, bends] = [p.map((a) => a[0]), p.map((a) => a[1]), h, bend].map((list) => Float64Array.from(list));
   const [x0, y0, xn, yn] = [xs[0], ys[0], xs[n], ys[n]];
   return (u) => {
@@ -68,6 +68,8 @@ export function settle(skin: Skin, at: V3): V3 {
   }
   return p;
 }
+
+/** So many metres nearer the skin at most for every metre that a line goes on (`meet`). */
 const STEEP = 4;
 /** The first place on the skin that a line meets, coming in from `from` along `way` (a unit long). */
 export function meet(skin: Skin, from: V3, way: V3, most = 3.2): V3 {

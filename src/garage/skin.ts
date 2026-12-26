@@ -258,8 +258,8 @@ const PIECES: Record<Piece, { draw: () => HTMLCanvasElement; cut: [number, numbe
   },
 };
 
-/** Put them where the page's style can use them: `class="sk-red"`, or `var(--sk-paper)`. Once: whoever is first with the painted ones does it. */
 let laidOut = false;
+/** Put them where the page's style can use them: `class="sk-red"`, or `var(--sk-paper)`. Once: whoever is first with the painted ones does it. */
 export function layOutSkin(painted: Map<string, HTMLCanvasElement>): void {
   if (laidOut) return;
   laidOut = true;
