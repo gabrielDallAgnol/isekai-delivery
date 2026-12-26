@@ -318,7 +318,7 @@ vec3 landWay;
     leafy = mix(leafy, mix(${rgb(168, 92, 42)}, ${rgb(176, 132, 56)}, low.r), uSeason.z * 0.6 * smoothstep(0.42, 0.62, mid.g));
     // (Moss, bare brown, and needles in drifts where the wind left them.)
     vec3 floor_ = mix(${rgb(88, 98, 62)}, ${rgb(94, 87, 68)}, smoothstep(0.44, 0.54, 0.7 * low.g + 0.3 * mid.b));
-    floor_ = mix(floor_, ${rgb(118, 98, 74)}, 0.7 * washed(0.65 * low.r + 0.35 * fine.r, 0.56, 0.02, rim));
+    floor_ = mix(floor_, ${rgb(112, 98, 74)}, 0.52 * washed(0.65 * low.r + 0.35 * fine.r, 0.56, 0.02, rim));
     c = mix(c, mix(floor_, leafy, smoothstep(120.0, 420.0, far)), wood);
     shaded = wood;
   }
@@ -422,9 +422,9 @@ vec3 landWay;
     pale = mix(pale, ${rgb(184, 160, 126)}, 0.85 * under);
     body = mix(body, ${rgb(150, 126, 97)}, 0.85 * under);
     damp = mix(damp, ${rgb(100, 82, 64)}, 0.85 * under);
-    pale = mix(pale, ${rgb(198, 190, 176)}, 0.85 * upon);
-    body = mix(body, ${rgb(164, 155, 144)}, 0.85 * upon);
-    damp = mix(damp, ${rgb(116, 108, 106)}, 0.85 * upon);
+    pale = mix(pale, ${rgb(204, 190, 164)}, 0.85 * upon);
+    body = mix(body, ${rgb(170, 154, 130)}, 0.85 * upon);
+    damp = mix(damp, ${rgb(118, 105, 94)}, 0.85 * upon);
     float moor = dry * (1.0 - built);
     pale = mix(pale, ${rgb(220, 204, 172)}, moor);
     body = mix(body, ${rgb(190, 168, 134)}, moor);
