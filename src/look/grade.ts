@@ -51,6 +51,8 @@ export class Grade {
   private bright: THREE.ShaderMaterial;
   private smaller: THREE.ShaderMaterial;
   private larger: THREE.ShaderMaterial;
+  private streaks: THREE.ShaderMaterial;
+  private rays: THREE.WebGLRenderTarget | null = null;
   private steps: THREE.WebGLRenderTarget[] = [];
 
   constructor(look: Look = STORYBOOK_DAY) {
@@ -102,13 +104,30 @@ export class Grade {
       }`,
       { blending: THREE.AdditiveBlending, transparent: true }
     );
+    // The sun's light smeared away from it: where something stands in front, a darker ray is left. (Twelve looks for each
+    // dot, so it is worked out in a quarter of the picture's size, as the glow it is made of is. It has no edge in it that
+    // a larger picture would show: worked out for every dot of a phone's, it cost as much as the ground.)
+    this.streaks = pass(
+      { seen: { value: null }, step1: { value: new THREE.Vector2() }, sunAt: { value: new THREE.Vector2() } },
+      /* glsl */ `
+      uniform sampler2D seen;
+      /** Where the sun is in the picture. */
+      uniform vec2 sunAt;
+      varying vec2 vUv;
+      void main() {
+        vec2 step1 = (sunAt - vUv) / 12.0;
+        vec3 ray = vec3(0.0);
+        for (int i = 1; i <= 12; i++) ray += texture2D(seen, vUv + step1 * float(i)).rgb * (0.4 + 0.05 * float(i));
+        gl_FragColor = vec4(ray / 12.0, 1.0);
+      }`
+    );
     this.look = pass(
       {
         seen: { value: null as THREE.Texture | null },
         spill: { value: null as THREE.Texture | null },
+        rays: { value: null as THREE.Texture | null },
         glow: { value: 0 },
-        /** Where the sun is in the picture, and how strongly its light streams past what stands before it. */
-        sunAt: { value: new THREE.Vector2() },
+        /** How strongly the sun's light streams past what stands before it. */
         shafts: { value: 0 },
         dark: { value: new THREE.Vector3() },
         light: { value: new THREE.Vector3() },
@@ -121,8 +140,8 @@ export class Grade {
       /* glsl */ `
       uniform sampler2D seen;
       uniform sampler2D spill;
+      uniform sampler2D rays;
       uniform float glow;
-      uniform vec2 sunAt;
       uniform float shafts;
       uniform vec3 dark;
       uniform vec3 light;
@@ -147,13 +166,7 @@ export class Grade {
         }
         if (glow > 0.0) {
           vec3 more = texture2D(spill, vUv).rgb * 0.27;
-          if (shafts > 0.0) {
-            // The sun's light smeared away from it: where something stands in front, a darker ray is left.
-            vec2 step1 = (sunAt - vUv) / 12.0;
-            vec3 ray = vec3(0.0);
-            for (int i = 1; i <= 12; i++) ray += texture2D(spill, vUv + step1 * float(i)).rgb * (0.4 + 0.05 * float(i));
-            more += ray / 12.0 * vec3(1.0, 0.8, 0.55) * 0.26 * shafts;
-          }
+          if (shafts > 0.0) more += texture2D(rays, vUv).rgb * vec3(1.0, 0.8, 0.55) * 0.26 * shafts;
           // (Laid over as light is on film: it lifts the dark and never burns the bright.)
           more = clamp(more * glow, 0.0, 0.92);
           c = 1.0 - (1.0 - min(c, 1.0)) * (1.0 - more);
@@ -194,8 +207,8 @@ export class Grade {
   }
   private glow = 0;
 
-  /** The bright parts of the finished picture, softened: into this.steps[0]. */
-  private spill(renderer: THREE.WebGLRenderer): void {
+  /** The bright parts of the finished picture, softened: into this.steps[0]. And with `rays` the sun's shafts from that. */
+  private spill(renderer: THREE.WebGLRenderer, rays: boolean): void {
     const draw = (material: THREE.ShaderMaterial, from: THREE.Texture, wide: number, high: number, into: THREE.WebGLRenderTarget, reach: number) => {
       material.uniforms.seen.value = from;
       (material.uniforms.step1.value as THREE.Vector2).set(reach / wide, reach / high);
@@ -205,10 +218,11 @@ export class Grade {
     };
     const kept = renderer.autoClear;
     renderer.autoClear = false;
-    const steps = this.steps;
+    const { steps } = this;
     draw(this.bright, this.copy!, this.size.x, this.size.y, steps[0], 1);
     for (let i = 1; i < steps.length; i++) draw(this.smaller, steps[i - 1].texture, steps[i].width, steps[i].height, steps[i], 0.5);
     for (let i = steps.length - 1; i > 0; i--) draw(this.larger, steps[i].texture, steps[i - 1].width, steps[i - 1].height, steps[i - 1], 1);
+    if (rays) draw(this.streaks, steps[0].texture, 1, 1, this.rays!, 0);
     renderer.setRenderTarget(null);
     renderer.autoClear = kept;
   }
@@ -224,6 +238,7 @@ export class Grade {
       this.copy = new THREE.FramebufferTexture(this.size.x, this.size.y);
       this.copy.minFilter = this.copy.magFilter = THREE.LinearFilter;
       for (const each of this.steps) each.dispose();
+      this.rays?.dispose();
       this.steps = [];
     }
     // (A phone's graphics chip works on the picture in small tiles and writes each one out before it is copied. How far off
@@ -236,22 +251,25 @@ export class Grade {
     u.glow.value = glows ? this.glow : 0;
     u.shafts.value = 0;
     if (glows) {
-      if (!this.steps.length) {
-        for (let i = 0; i <= HALVINGS; i++) {
-          const by = 4 * 2 ** i;
-          this.steps.push(new THREE.WebGLRenderTarget(Math.max(1, Math.round(this.size.x / by)), Math.max(1, Math.round(this.size.y / by)), { type: THREE.HalfFloatType, depthBuffer: false }));
-        }
+      // (The shafts are drawn the first time whether the sun is in the picture or not: their shader is made then, behind the
+      // garage, and not on the road when the car first turns toward the sun.)
+      const first = !this.steps.length;
+      if (first) {
+        const smaller = (by: number) => new THREE.WebGLRenderTarget(Math.max(1, Math.round(this.size.x / by)), Math.max(1, Math.round(this.size.y / by)), { type: THREE.HalfFloatType, depthBuffer: false });
+        for (let i = 0; i <= HALVINGS; i++) this.steps.push(smaller(4 * 2 ** i));
+        this.rays = smaller(4);
       }
-      this.spill(renderer);
-      u.spill.value = this.steps[0].texture;
       if (sun) {
         const at = this.sunSeen.copy(sun).multiplyScalar(1000).applyMatrix4(this.turned.extractRotation(camera.matrixWorldInverse));
         const ahead = -at.z / 1000;
         at.applyMatrix4(camera.projectionMatrix);
-        (u.sunAt.value as THREE.Vector2).set(at.x * 0.5 + 0.5, at.y * 0.5 + 0.5);
+        (this.streaks.uniforms.sunAt.value as THREE.Vector2).set(at.x * 0.5 + 0.5, at.y * 0.5 + 0.5);
         // (None once the sun is well out of the picture.)
         u.shafts.value = ahead <= 0 ? 0 : 1 - THREE.MathUtils.smoothstep(Math.max(Math.abs(at.x), Math.abs(at.y)), 1, 1.7);
       }
+      this.spill(renderer, first || u.shafts.value > 0);
+      u.spill.value = this.steps[0].texture;
+      u.rays.value = this.rays!.texture;
     }
     u.seen.value = this.copy;
     u.rush.value = this.rush;

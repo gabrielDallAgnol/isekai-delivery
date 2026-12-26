@@ -120,8 +120,9 @@ if (uTurns > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, uAutumnColour, uSeaso
   if (uSeason.w * uSnows > 0.0) {
     vec3 snAt = cameraPosition + vAirWay;
     float snUp = (transpose(mat3(viewMatrix)) * normalize(vNormal)).y;
-    float snLies = snUp + 0.34 * (skyNoise(snAt.xz * 1.1 + snAt.y * 0.7) - 0.5) + 0.16 * (skyNoise(snAt.xz * 4.3 + snAt.y * 3.1) - 0.5);
     float snFrom = mix(1.3, 0.44, uSeason.w);
+    // (Together the two noises lift it by no more than 0.25: a wall is known to have none before either is worked out.)
+    float snLies = snUp + 0.25 <= snFrom - 0.02 ? -1.0 : snUp + 0.34 * (skyNoise(snAt.xz * 1.1 + snAt.y * 0.7) - 0.5) + 0.16 * (skyNoise(snAt.xz * 4.3 + snAt.y * 3.1) - 0.5);
     float snOver = uSnows * smoothstep(snFrom - 0.02, snFrom + 0.02, snLies);
     vec3 snHere = ${SNOW};
     if (snUp > 0.955 && snOver > 0.0) {
