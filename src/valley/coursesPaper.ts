@@ -61,13 +61,13 @@ const CSS = `
 @media (max-height:400px) and (min-aspect-ratio:1/1) { #vr-paper { width:232px; padding:6px 10px 8px; } #vr-paper h2 { font-size:14px; margin-bottom:2px; } #vr-paper .row { padding:0; } #vr-paper .row b { font-size:17px; } #vr-paper .row em { font-size:12px; line-height:1.1; } #vr-paper .pay { margin-top:3px; font-size:12px; line-height:1.15; } #vr-paper .main { margin-top:5px; } }
 @media (max-aspect-ratio:1/1) { #vr-paper { left:50%; margin-left:max(-123px, calc(-50vw + 8px)); top:calc(max(140px, var(--bar, 0px)) + 52px); } }
 @media (min-height:940px) and (min-width:1500px) and (pointer:fine) { #vr-paper, #vr-line { zoom:1.2; } }
-#v-map .roads { margin-top:8px; } #v-map .list .roads button { width:100%; } #v-map .list div.roads > div { gap:4px; margin-top:4px; } #v-map .list div.roads:not(.open) > div { display:none; }
+#v-map .roads { margin-top:8px; display:flex; flex-direction:column; gap:5px; } #v-map .roads section { display:flex; flex-direction:column; } #v-map .list .roads button { width:100%; } #v-map .roads > section { gap:4px; margin-top:4px; } #v-map .roads:not(.open) > section { display:none; }
 #v-map .roads .head { display:grid; grid-template-columns:1fr auto; gap:0 8px; align-items:center; font-weight:700; } #v-map .roads .head span { grid-column:1; font-weight:500; font-size:12px; opacity:.8; } #v-map .roads .head i { grid-column:2; grid-row:1 / 3; width:9px; height:9px; border:solid currentColor; border-width:0 2.5px 2.5px 0; transform:translateY(-3px) rotate(45deg); } #v-map .roads.open .head i { transform:translateY(2px) rotate(225deg); }
 #v-map .roads .one { font-size:13px; line-height:1.25; padding:6px 9px 7px; } #v-map .roads .one b { display:block; } #v-map .roads .one[aria-pressed=true] { background:#33261f; color:#fff1d6; }
 #v-map .roads .one span.w { display:inline-flex; align-items:center; gap:5px; margin-right:9px; font-size:12px; font-variant-numeric:tabular-nums; white-space:nowrap; }
 #v-map .roads .pips { display:inline-flex; gap:2px; } #v-map .roads .pips i { width:8px; height:8px; transform:rotate(45deg) scale(.8); border:1.8px solid currentColor; box-sizing:border-box; } #v-map .roads .pips .on { background:#c8412f; border-color:#c8412f; } #v-map .roads .one[aria-pressed=true] .pips .on { background:#ffb547; border-color:#ffb547; }
 #v-map .roads p { margin:6px 4px 2px; font-size:12px; line-height:1.35; opacity:.85; }
-@media (max-aspect-ratio:1/1) { #v-map .roads .one { flex:1 1 46%; width:auto; } }
+@media (max-aspect-ratio:1/1) { #v-map .roads > section { flex-direction:row; flex-wrap:wrap; } #v-map .roads .one { flex:1 1 46%; width:auto; } }
 `;
 
 export interface RoadPaper {
@@ -159,10 +159,11 @@ export interface RoadList {
   write(marked: CourseName | null): void;
 }
 export function makeRoadList(courses: CourseDef[], kept: (name: CourseName) => Kept | undefined, pick: (name: CourseName) => void): RoadList {
-  const el = document.createElement('div');
+  // (No div: whoever looks for the first place in the map's list, as the runs do, looks in its divs.)
+  const el = document.createElement('section');
   el.className = 'roads';
   const head = Object.assign(document.createElement('button'), { className: 'head' });
-  const all = document.createElement('div');
+  const all = document.createElement('section');
   el.append(head, all);
   const write = (marked: CourseName | null) => {
     const got = courses.reduce((sum, { name }) => sum + (kept(name)?.got.clock ?? 0) + (kept(name)?.got.slide ?? 0), 0);
