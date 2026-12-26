@@ -24,7 +24,7 @@ Six work at the same time. What one changes in another's file is told, not done.
 | Light, air, sky and how the picture is developed | `src/look/{daylight,hour,air,sky,horizon,grade,toon,falling}.ts` |
 | Nothing changes before the eye | what decides when a thing is shown, which shape of it, and where shadows are drawn: `src/valley/{valley,woods,woodsFar,dressing,breakables,houses,terrain}.ts`, the shadow's following in `daylight.ts` |
 | Ground, roads, water | `src/look/{ground,water}.ts`, `src/valley/{terrainSkin,terrainMaps,water*}.ts` |
-| Trees, bushes, grass | `src/valley/{woodsLook,woodsCards,woodsKinds}.ts`, `src/look/trees.ts` |
+| Trees, bushes, grass | `src/valley/{woodsLook,woodsCards,woodsKinds,woodsBoughs}.ts`, `src/look/trees.ts` |
 | Houses and things in the streets | `src/valley/{housesShape,housesAtlas,dressHouses*,landmarks*}.ts` |
 | The car | `src/car/{looks,roadCar}.ts`, dust, light under and behind it |
 
