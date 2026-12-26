@@ -159,10 +159,10 @@ export const springs: District = {
     for (const bend of yield* cloudBends(ground)) yield* layBend(ground, 'The cloud road', bend - 16, bend + 16, 10.6);
     // On the way up to the mountain, thirty-five seconds of cedars: a pair of stone lanterns on either side of each gap through which it is seen, and between them what the woodcutters have left.
     const up = ground.road('The white mountain road');
-    for (const at of [95, 330, 505, 700, 1000, 1215]) {
+    for (const at of [130, 330, 535, 700, 1000, 1215]) {
       yield;
       const way = ground.on(up, 's', at);
-      if (way) for (const side of [1, -1]) ground.stand(way.x - way.dz * side * (up.width / 2 + 1.1), way.z + way.dx * side * (up.width / 2 + 1.1), facing(way.dz * side, -way.dx * side), lantern);
+      if (way && !ground.meets(up, way.x, way.z, 9)) for (const side of [1, -1]) ground.stand(way.x - way.dz * side * (up.width / 2 + 1.1), way.z + way.dx * side * (up.width / 2 + 1.1), facing(way.dz * side, -way.dx * side), lantern);
     }
     yield* layWayside(ground, { name: 'The white mountain road', from: 150, to: 1330, every: 155, pieces: WOODMEN });
     yield* layWayside(ground, { name: 'The cliff road', from: 790, to: 1740, every: 120, pieces: WOODMEN });
