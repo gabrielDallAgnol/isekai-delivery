@@ -780,7 +780,10 @@ export class LabDrive {
     // (Going round, the wheels point the way the car is going as far as they can, once the handbrake is let go.)
     const follows = round && handbrake <= 0.2 ? (Math.abs(over) < Math.PI / 2 ? over : -Math.sign(over) * (Math.PI - Math.abs(over))) : -steerAsked * LOCK_MOST;
     const turned = Math.min(LOCK_MOST, Math.max(-LOCK_MOST, round ? follows : byHand + (byHelp - byHand) * helped));
-    this.steer += (turned - this.steer) * Math.min(1, dt * ((easy ? 8.5 : 7) + 11 * helped) * this.tune.quick /* PARTS */);
+    // (A quicker rack is for the hands, and for as long as the tyres hold. In a slide the wheels follow the car, and following
+    // it faster than the car was made for gave every tap of the key its whole force: the best steering box made the slides worse.)
+    const quick = easy && this.tune.quick > 1 ? 1 + (this.tune.quick - 1) * (1 - this.letGo) : this.tune.quick;
+    this.steer += (turned - this.steer) * Math.min(1, dt * ((easy ? 8.5 : 7) + 11 * helped) * quick /* PARTS */);
 
     // ---- What is asked of the wheels.
     let push = 0;
