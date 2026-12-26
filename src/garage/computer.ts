@@ -215,9 +215,9 @@ export class Computer {
       const on = save.job === read.name;
       const best = save.best[read.name] ?? bests[read.name as keyof typeof bests]?.paid;
       const row = (j: Job): string => `<button class="job ${j === read ? 'on' : ''}" data-act="peek" data-with="${j.name}"><b>${j.title}</b><span class="num">${most(j)}</span><em>${{ careful: 'Careful', sideways: 'Sideways', clock: 'Against the clock', trouble: 'Trouble' }[j.kind]}${partOf(j) ? `<s>${partOf(j)}</s>` : ''}</em>${says(j)}</button>`;
-      // (The day's stand first: they are what is new.)
-      const day = today && (days.length || waits) ? `${boardHead({ ...today, gift: giftToday(save, this.art.known) }, 'h4')}${days.map(row).join('')}${waits ? `<p class="more">${waits}</p>` : ''}<h4>Any day</h4>` : '';
-      return `<div class="in work"><div class="list">${day}${written.map(row).join('')}${more ? `<p class="more">${more}</p>` : ''}</div>
+      // (The day's stand first, once there are any: they are what is new. Until then it is said below that they will come.)
+      const day = today && days.length ? `${boardHead({ ...today, gift: giftToday(save, this.art.known) }, 'h4')}${days.map(row).join('')}${waits ? `<p class="more">${waits}</p>` : ''}<h4>Any day</h4>` : '';
+      return `<div class="in work"><div class="list">${day}${written.map(row).join('')}${more ? `<p class="more">${more}</p>` : ''}${waits && !days.length ? `<p class="more">${waits}</p>` : ''}</div>
         <div class="read"><div class="text"><h3>${read.title}</h3><p>${read.asks}</p>${read.rates ? `<div class="rates">${read.rates.map(([asks, pays], k) => `<span><em class="got">${[2, 1, 0].map((i) => `<i class="${k <= i ? 'yes' : ''}"></i>`).join('')}</em>${asks}<b class="num">${pays}</b></span>`).join('')}</div>` : ''}<ul>${[...this.paysFor(read), ...(best ? [`Your best: ${yen(best)}`] : [])].map((l) => `<li>${l}</li>`).join('')}</ul></div><button class="go ${on ? 'two' : ''}" data-act="job" data-with="${read.name}">${on ? 'Put it back' : 'Take this job'}</button></div></div>`;
     }
     if (app === 'market') {

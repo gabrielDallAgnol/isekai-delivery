@@ -97,7 +97,7 @@ export const LOADS = {
     says: 'It has not been blessed, and is not supposed to make a sound before that. It would love to.',
     words: ['Not a sound', 'One small hum', 'It has found its voice', 'The whole road heard'],
     notes: ['It rang for the first time when it was asked to. Nobody needs to know more.', 'It came here knowing how. We are saying that it is gifted.'],
-    ways: ['anchors>bellkeeper', 'anchors>mossgate', 'anchors>cliffshrine'],
+    ways: ['anchors>bellkeeper', 'anchors>mossgate', 'anchors>oldlord'],
   },
   doll: {
     sort: 'whole', tag: 'DO NOT UPSET', title: 'The doll who has never been shaken', load: 'A doll in her travelling box', brief: 'the doll', look: 'chest',
@@ -125,7 +125,7 @@ export const LOADS = {
     says: 'It only works if it has been under all the gates on the hill. They can tell.',
     words: ['Very lucky', 'Lucky', 'It is trying', 'It has run out'],
     notes: ['I found a coin on my way to the door. It has begun.', 'It fell off the roof at once, onto a mushroom I had not seen. So, still lucky.'],
-    ways: ['shrinetea>templetea', 'shrinetea>cliffshrine'],
+    ways: ['shrinetea>templetea', 'terracefarm>templetea'],
   },
   sevenstones: {
     sort: 'whole', tag: 'STACKED', title: 'Seven stones, as they are', load: 'Seven flat stones, stacked', brief: 'seven stones', look: 'stones',
@@ -139,7 +139,7 @@ export const LOADS = {
     says: 'It was put away in March and has not calmed down. Whatever it is driven through turns white, and slippery.',
     words: ['Every flake', 'A good heap', 'One snowball', 'A wet box'],
     notes: ['It is in the cellar now. So is everybody’s uncle, to look at it.', 'I have a wet floor and no snow. The road was very pretty, though.'],
-    ways: ['snowcut>steaminn', 'snowcut>icehouse'],
+    ways: ['snowcut>steaminn', 'snowcut>sandals'],
   },
 
   // ---- Level.
@@ -213,7 +213,7 @@ export const LOADS = {
     words: ['Not a petal down', 'Three petals down', 'Bare on one side', 'A stick'],
     notes: ['It is in the window. The whole street has begun to sneeze.', 'I have put the stick in the window. One has to believe.'],
     gone: 'The vase is dry, and it has noticed what month it is.', poor: 'It is dropping petals. It does not say why.',
-    ways: ['mossgate>shrinetea', 'mossgate>netloft', 'mason>southinn'],
+    ways: ['mossgate>dyer', 'mossgate>netloft', 'mason>southinn'],
   },
 
   // ---- Against the clock.
@@ -350,7 +350,7 @@ export const LOADS = {
     says: 'It has only ever been turned to the right. Turn it to the left as often, or it will sulk for years.',
     words: ['It lies like a cat', 'It lies flat', 'It lies about', 'One large knot'],
     notes: ['It does what it is told. We have never had a rope like that.', 'We have hung a coat on it. It is staying as it is.'],
-    ways: ['ropewalk>mossgate', 'ropewalk>teaship', 'ropewalk>ink'],
+    ways: ['ropewalk>mossgate', 'ropewalk>saddlers', 'ropewalk>oldlord'],
   },
   clappers: {
     sort: 'slides', tag: 'GOOD MORNING', title: 'They were all late yesterday', load: 'A box of wooden clappers', brief: 'the wake-up', look: 'box',

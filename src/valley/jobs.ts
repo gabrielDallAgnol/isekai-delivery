@@ -346,7 +346,7 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
     toldSlide = 0;
     here();
     things.carry(job.board ? `board ${job.board.look}` : (name as WrittenJob));
-    if (job.board?.season) season?.(job.board.season);
+    season?.(job.board?.season ?? null);
     water.spilt = water.calm = 0;
     things.hang(to.bare ? null : to);
     things.mark(to);

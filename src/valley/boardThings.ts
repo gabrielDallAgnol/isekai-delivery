@@ -81,6 +81,11 @@ export const BOARD_LOADS: Partial<Record<Look, () => THREE.BufferGeometry[]>> = 
   pot: () => [round(STRAW, 0.42, 0.46, 0.1, 0, 0.05, 0, 14), round(0x3a3431, 0.46, 0.3, 0.32, 0, 0.25, 0, 14), round(0x4a433f, 0.48, 0.48, 0.05, 0, 0.42, 0, 14), round(0xd98a3a, 0.4, 0.4, 0.02, 0, 0.45, 0, 14), round(0xf6c266, 0.17, 0.17, 0.012, 0.1, 0.465, -0.08, 9), ...[-1, 1].map((k) => piece(new THREE.TorusGeometry(0.1, 0.025, 5, 10), 0x3a3431, k * 0.5, 0.4, 0, [0, 0, 0])), ...[-1, 1].map((k) => box(ROPE, 0.6, 0.035, 0.035, k * 0.55, 0.2, 0, [0, 0, -k * 0.75]))],
   // A sack that is too full, and red leaves out of its mouth.
   leaves: () => [ball(0xb89a62, 0.46, 0, 0.36, 0.05, 0.85, 10), round(0xb89a62, 0.3, 0.2, 0.2, 0, 0.76, -0.12, 10, [-0.5, 0, 0]), box(ROPE, 0.42, 0.05, 0.42, 0, 0.68, -0.08, [-0.5, 0.4, 0]), ...[[0, 0.93, -0.2, 0xc8412f], [0.16, 0.88, -0.24, 0xd9702a], [-0.16, 0.9, -0.12, 0xa92d20], [0.05, 0.98, -0.1, 0xe0912f], [0.42, 0.06, -0.4, 0xc8412f], [-0.36, 0.06, -0.45, 0xd9702a], [-0.45, 0.06, 0.3, 0xa92d20]].map(([x, y, z, colour]) => ball(colour, 0.13, x, y, z, 0.5, 6)), box(ROPE, 1, 0.04, 0.05, 0, 0.55, 0.22), box(ROPE, 1, 0.04, 0.05, 0, 0.3, -0.35)],
-  // A paper kite as wide as the car, lying flat, its tail behind.
-  kite: () => [box(CREAM, 1.15, 0.02, 0.95, 0, 0.12, 0.05, [0.08, 0, 0]), box(BLUE, 0.42, 0.024, 0.42, 0, 0.123, 0.05, [0.08, Math.PI / 4, 0]), box(DARK, 1.2, 0.03, 0.03, 0, 0.145, 0.05), box(DARK, 0.03, 0.03, 1, 0, 0.145, 0.05, [0.08, 0, 0]), ...[-0.4, 0.4].map((x) => box(RED, 0.09, 0.02, 0.75, x, 0.2, -0.75, [0.25, x * 0.5, 0])), box(ROPE, 1.2, 0.04, 0.05, 0, 0.16, 0.3), box(ROPE, 1.2, 0.04, 0.05, 0, 0.13, -0.2)],
+  // A paper kite wider than the car, propped up toward whoever drives behind, or he would see its edge and no more; its tail hangs down.
+  kite: () => [
+    ...[
+      box(CREAM, 1.2, 0.02, 0.95, 0, 0, 0), box(BLUE, 0.44, 0.03, 0.44, 0, 0.005, 0, [0, Math.PI / 4, 0]), box(DARK, 1.26, 0.03, 0.035, 0, 0.02, 0.2), box(DARK, 0.035, 0.03, 1.02, 0, 0.015, 0), ...[-1, 1].map((k) => box(RED, 0.2, 0.025, 0.95, k * 0.5, 0.003, 0)), ...[-0.42, 0.42].map((x) => box(RED, 0.1, 0.02, 0.4, x, -0.02, -0.62, [-0.35, x * 0.5, 0])),
+    ].map((g) => g.rotateX(-0.72).translate(0, 0.42, 0.05)),
+    ...[-0.35, 0.35].map((x) => box(WOOD, 0.05, 0.62, 0.05, x, 0.32, 0.36)), box(WOOD, 0.9, 0.05, 0.95, 0, 0.025, 0),
+  ],
 };

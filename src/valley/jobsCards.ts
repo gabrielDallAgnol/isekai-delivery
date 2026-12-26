@@ -260,11 +260,11 @@ export function makeCards(asks: CardsAsks): Cards {
       const best = bests[j.name];
       return `<button class="row ${j === job ? 'on' : ''}" data-look="${j.name}">${sigil(j.kind)}<span><b>${j.title}</b><em>${j.part}</em></span><span class="r"><b>${yen(most(j))}</b>${on === j.name ? (taken ? 'taken' : 'on the way') : best ? `${pips(3 - best.mark)}<br>${yen(best.paid)}` : j.board?.rare ? 'rare' : 'not done yet'}</span></button>`;
     };
-    // (The day's stand first: they are what is new. Under the eleven it is said what opens the next of them.)
+    // (The day's stand first, once there are any: they are what is new. Until then it is said below that they will come.)
     const more = nextOpens(written, doneIn(bests));
     const waits = today ? moreToday(today, doneIn(bests)) : '';
     const those = jobs.filter((j) => j.board);
-    const day = today && (those.length || waits) ? `${boardHead(today, 'h3')}${those.map(row).join('')}${waits ? `<p class="more">${waits}</p>` : ''}<h3>Any day</h3>` : '';
+    const day = today && those.length ? `${boardHead(today, 'h3')}${those.map(row).join('')}${waits ? `<p class="more">${waits}</p>` : ''}<h3>Any day</h3>` : '';
     const rows = day + written.map(row).join('');
     const marks = ([0, 1, 2] as const).map((k) => `${pips(3 - k)}<span><b>${job.words[k]}</b>${asksFor(job, k)}</span><span class="v">${paysFor(job, k)}</span>`).join('') + (job.slide && job.most! > job.marks![0] ? `<span></span><span>and each one more, up to ${job.most}</span><span class="v">${yen(job.slide)}</span>` : '');
     const best = bests[job.name];
@@ -276,7 +276,7 @@ export function makeCards(asks: CardsAsks): Cards {
     const less = forLess(job.name) && (on !== job.name || taken);
     const costs = less && job.board ? `<p class="yours">Handed in. Once more pays ${yen(Math.round((best!.paid * AGAIN) / 100) * 100)}, and what you do better.</p>` : less ? `<p class="yours">Fetch it yourself, and it pays the whole price again. Put there, it pays ${yen(Math.round((best!.paid * AGAIN) / 100) * 100)}, and what you do better.</p>` : '';
     const buttons = less && on !== job.name && !job.board ? `<button class="main" data-do="next" data-with="${job.name}">Fetch it</button><button class="plain" data-do="take">Take me there</button>` : on === job.name ? `<button class="main" data-do="shut">Drive on</button><button class="plain" data-do="take">${taken ? 'Take me there' : 'Begin again'}</button><button class="plain" data-do="up">Give up</button>` : `<button class="main" data-do="take">${on ? 'Take this instead' : less ? 'Do it again' : 'Take it'}</button>`;
-    sheet.innerHTML = `<div class="paper list"><header><h2>Deliveries</h2><span>${those.length ? `${today!.done} of ${FIVE} today, ` : ''}${got} of ${written.length * 3} marks</span><button class="x" data-do="shut" aria-label="Close"></button></header><div class="two"><div class="rows">${rows}${more ? `<p class="more">${more}</p>` : ''}</div><div class="one"><div class="words"><h2>${job.title}</h2><p class="says">${job.says}</p><p class="way">${job.load ? `<b>${job.load}</b>, from` : 'From'} ${job.from.called}${via} to <b>${job.to.called}</b>.</p><div class="marks">${marks}</div>${on === job.name || less ? '' : `<p class="rule">${job.rule ?? RULE[job.kind]}</p>`}${yours}${costs}</div><div class="do">${buttons}</div></div></div></div>`;
+    sheet.innerHTML = `<div class="paper list"><header><h2>Deliveries</h2><span>${those.length ? `${today!.done} of ${FIVE} today, ` : ''}${got} of ${written.length * 3} marks</span><button class="x" data-do="shut" aria-label="Close"></button></header><div class="two"><div class="rows">${rows}${more ? `<p class="more">${more}</p>` : ''}${waits && !those.length ? `<p class="more">${waits}</p>` : ''}</div><div class="one"><div class="words"><h2>${job.title}</h2><p class="says">${job.says}</p><p class="way">${job.load ? `<b>${job.load}</b>, from` : 'From'} ${job.from.called}${via} to <b>${job.to.called}</b>.</p><div class="marks">${marks}</div>${on === job.name || less ? '' : `<p class="rule">${job.rule ?? RULE[job.kind]}</p>`}${yours}${costs}</div><div class="do">${buttons}</div></div></div></div>`;
   };
   /** Putting the car there builds everything round it, which takes a moment: the button says so before the page is busy. */
   const take = (name: ValleyJobName, button: HTMLElement) => {

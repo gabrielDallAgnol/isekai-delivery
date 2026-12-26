@@ -2,16 +2,17 @@ import type { Bests } from './jobsBest';
 import type { ValleyJob } from './jobsList';
 import { clock } from './clock';
 import { LEGS, TRIPS } from './boardLegs';
-import { loadNamed, LOADS, type BoardLoad, type Sort } from './boardLoads';
-import { placeNamed, type District, type Place } from './boardPlaces';
+import { DAYS, FIRST, WAYS } from './boardDays';
+import { loadNamed, type BoardLoad, type Sort } from './boardLoads';
+import { placeNamed, type District } from './boardPlaces';
 
 /**
  * THE DAY'S BOARD (docs/garage.md): five deliveries a day besides the eleven written ones, the same five for everybody
  * and others tomorrow. Each is a load with its words (boardLoads.ts), one of the ways it goes, and the two or three doors
  * on that way (boardPlaces.ts).
  *
- * NOTHING ABOUT A DAY IS KEPT BUT WHAT WAS DONE. The five are dealt from the date by dice that always fall the same way,
- * and a delivery's name says all there is to know of it: `day:20813:plates:potter>steaminn`. So one that was taken before
+ * NOTHING ABOUT A DAY IS KEPT BUT WHAT WAS DONE. The five are the date's (boardDays.ts), and a
+ * delivery's name says all there is to know of it: `day:20813:plates:potter>steaminn`. So one that was taken before
  * midnight is still the same one after it and counts for its own day, a clock that is set back only shows an earlier
  * day's five as they were left, and there is nothing that could be out of date.
  *
@@ -76,7 +77,7 @@ function makeJob(name: BoardName): ValleyJob | undefined {
   const about = loadNamed(load ?? '');
   const leg = LEGS[`${load}:${way}`] ?? (draft.on ? [0, 1000, 60, 60, 60] : undefined);
   const stops = (way ?? '').split('>').map(placeNamed);
-  if (!about || !leg || !/^\d+$/.test(day) || more !== undefined || !about.ways.includes(way) || stops.some((stop) => !stop)) return undefined;
+  if (!about || !leg || !/^-?\d+$/.test(day) || more !== undefined || !about.ways.includes(way) || stops.some((stop) => !stop)) return undefined;
   const [from, to] = [stops[0]!, stops.at(-1)!];
   const { sort, by, past, words, notes, hurt, unit, gone, poor, look, rare, season, counts, half } = about;
   const { marks, seconds, bell } = asked(sort, by, leg);
@@ -109,132 +110,67 @@ function ruleOf({ sort, counts, bell: rings }: BoardLoad, bell?: number): string
 }
 
 // ---- The five of a day.
+export const FIVE = 5;
+/**
+ * The five of this day, in the order in which they open: read off a list that is dealt once, for two years, and then
+ * begins again (boardDays.ts). scripts/deal_board.mjs deals it, and says there what is asked of it: it has time to look for
+ * days that no phone should have to spend on opening a list.
+ */
+export function fiveOf(day: number): BoardName[] {
+  const days = DAYS.length / FIVE / 2;
+  const at = (((day - FIRST) % days) + days) % days;
+  return Array.from({ length: FIVE }, (_, k) => WAYS[parseInt(DAYS.slice((at * FIVE + k) * 2, (at * FIVE + k + 1) * 2), 36)])
+    .map((key): BoardName => `day:${day}:${key}`)
+    .filter((name) => !!boardJob(name));
+}
+
 /** Everything that can be dealt. */
 interface Card {
   key: string;
   load: string;
-  group: Sort;
+  sort: Sort;
   from: District;
-  stops: string[];
   rare: boolean;
-  dusk: boolean;
-  /** Where it begins and ends, for the order of the five. */
-  at: [Place, Place];
 }
 let pack: Card[] | null = null;
 const cards = (): Card[] =>
-  (pack ??= (Object.entries(LOADS) as Array<[string, BoardLoad]>).flatMap(([load, { sort, rare, dusk, ways }]) =>
-    ways.filter((way) => LEGS[`${load}:${way}`]).map((way): Card => {
-      const stops = way.split('>');
-      return { key: `${load}:${way}`, load, group: sort, from: placeNamed(stops[0])!.district, stops, rare: !!rare, dusk: !!dusk, at: [placeNamed(stops[0])!, placeNamed(stops.at(-1)!)!] };
-    }),
-  ));
-
-/** Dice that fall the same way for everybody. */
-function dice(...seed: number[]): () => number {
+  (pack ??= Object.keys(LEGS).flatMap((key): Card[] => {
+    const [load, way] = key.split(':');
+    const about = loadNamed(load);
+    const from = placeNamed(way.split('>')[0]);
+    return about && from ? [{ key, load, sort: about.sort, from: from.district, rare: !!about.rare }] : [];
+  }));
+/** A die that falls the same way for everybody: from 0 to 1. */
+function dice(...seed: number[]): number {
   let a = seed.reduce((sum, n) => Math.imul(sum ^ n, 0x9e3779b1) ^ (sum >>> 13), 0x51f15e);
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
+  a = Math.imul(a ^ (a >>> 15), 1 | a);
+  a = (a + Math.imul(a ^ (a >>> 7), 61 | a)) ^ a;
+  return ((a ^ (a >>> 14)) >>> 0) / 4294967296;
 }
-export const FIVE = 5;
-/** The days are dealt one after another from the first on, since each has to know what the days before it had; and after so many the same days come round again. */
-const ROUND = 720;
-const FIRST = 20800;
-/** A load is not seen again for so many days, the same place not the next day, and a rare one so long after another. At most so many of a day are done in the evening. */
-const RESTS = 8;
-const RARE_RESTS = 5;
-const DUSKS = 2;
-const GROUPS: Sort[] = ['wreck', 'doors', 'level', 'slides', 'whole', 'clock'];
-const hands: Card[][] = [];
-/** One of the six sorts has the day off: each of them once in six days, in an order that changes. */
-function offOn(i: number): Sort {
-  const roll = dice(7, Math.floor(i / GROUPS.length));
-  const order = [...GROUPS];
-  for (let k = order.length - 1; k; k--) {
-    const j = Math.floor(roll() * (k + 1));
-    [order[k], order[j]] = [order[j], order[k]];
-  }
-  return order[i % GROUPS.length];
-}
-function handOf(i: number): Card[] {
-  // (What is near in time: the days before it, and at the end of the round the first ones, which come after it.)
-  const near = (n: number) => (n >= 0 ? hands[n] : undefined) ?? [];
-  const lately = new Map<string, number>();
-  for (let k = RESTS * 4; k > 0; k--) for (const { load } of near(i - k)) lately.set(load, k);
-  for (let k = 1; k < RESTS; k++) if (i + k >= ROUND) for (const { load } of near(i + k - ROUND)) lately.set(load, k);
-  const lastWay = new Map<string, string>();
-  for (let k = RESTS * 4; k > 0; k--) for (const { load, key } of near(i - k)) lastWay.set(load, key);
-  const besides = new Set([...near(i - 1), ...(i === ROUND - 1 ? near(0) : [])].flatMap(({ stops }) => stops));
-  const seen = new Map<string, number>();
-  for (let k = 7; k > 0; k--) for (const { from } of near(i - k)) seen.set(from, k);
-  let rareAgo = RARE_RESTS + 3;
-  for (let k = RARE_RESTS + 2; k > 0; k--) if (near(i - k).some(({ rare }) => rare)) rareAgo = k;
-  for (let k = 1; k <= RARE_RESTS; k++) if (i + k >= ROUND && near(i + k - ROUND).some(({ rare }) => rare)) rareAgo = k;
-  const off = offOn(i);
-  for (let tries = 0; ; tries++) {
-    const roll = dice(i, tries, 3);
-    const hand: Card[] = [];
-    for (const group of GROUPS) {
-      if (group === off) continue;
-      // (If it should not come out after many tries, what is least missed is let go of first.)
-      const able = cards().filter((c) =>
-        c.group === group && !hand.some((h) => h.from === c.from || h.stops.some((stop) => c.stops.includes(stop)))
-        && ((lately.get(c.load) ?? 99) >= RESTS || tries > 400) && (lastWay.get(c.load) !== c.key || tries > 150)
-        && (!c.stops.some((stop) => besides.has(stop)) || tries > 250)
-        && (!c.rare || (rareAgo > RARE_RESTS && !hand.some((h) => h.rare))) && (!c.dusk || hand.filter((h) => h.dusk).length < DUSKS));
-      if (!able.length) break;
-      // (What has not been seen for longest is likeliest, load and district; and a rare one is due once its time is over.)
-      const weighs = able.map((c) => Math.min(30, lately.get(c.load) ?? 30) ** 1.5 * (seen.get(c.from) ?? 8) * (c.rare ? 2.2 : 1));
-      let at = roll() * weighs.reduce((a, b) => a + b, 0);
-      hand.push(able[Math.max(0, weighs.findIndex((w) => (at -= w) < 0))]);
-    }
-    if (hand.length === FIVE) return inARound(hand);
-    if (tries > 900) return inARound([...hand, ...cards().filter((c) => !hand.includes(c))].slice(0, FIVE));
-  }
-}
-/** Each begins as near as may be to where the one before it ends, and the first near the red gate. */
-function inARound(hand: Card[]): Card[] {
-  const left = [...hand];
-  const out: Card[] = [];
-  let [x, z] = [0, 300];
-  while (left.length) {
-    const far = ({ at: [{ door }] }: Card) => Math.hypot(door.x - x, door.z - z);
-    const next = left.reduce((a, b) => (far(b) < far(a) ? b : a));
-    left.splice(left.indexOf(next), 1);
-    out.push(next);
-    ({ x, z } = next.at[1].door);
-  }
-  return out;
-}
-const cardsOn = (day: number): Card[] => {
-  const i = (((day - FIRST) % ROUND) + ROUND) % ROUND;
-  while (cards().length >= FIVE * 4 && hands.length <= i) hands.push(handOf(hands.length));
-  return hands[i] ?? [];
-};
-/** The five of this day, in the order in which they open. */
-export const fiveOf = (day: number): BoardName[] => cardsOn(day).map(({ key }): BoardName => `day:${day}:${key}`);
-
+let under: { day: number; those: Card[]; not: Set<string> } = { day: NaN, those: [], not: new Set() };
 /**
  * FROM UNDER THE STONE: when a day's five are done, one more lies under the flat stone at the gate, and when that is done
  * another, for as long as somebody asks. They are dealt like the five, from the date and from how many have been taken:
  * none of a load that is on the board today or was yesterday, and the one after another from another district.
  */
 export function stoneOf(day: number, n: number): BoardName {
-  const not = new Set([...cardsOn(day), ...cardsOn(day - 1)].map(({ load }) => load));
-  let last: Card | null = null;
-  for (let k = 0; ; k++) {
-    const roll = dice(day, k, 11);
-    let able = cards().filter((c) => !not.has(c.load) && !c.rare && c.from !== last?.from && c.group !== last?.group);
-    // (Whoever has taken them all begins again with those of the first ones that are furthest from the last.)
-    if (!able.length) not.clear(), (able = cards().filter((c) => c.from !== last?.from && c.load !== last?.load));
-    last = able[Math.floor(roll() * able.length)];
-    not.add(last.load);
-    if (k === n) return `day:${day}:${last.key}`;
+  if (under.day !== day) under = { day, those: [], not: new Set([...fiveOf(day), ...fiveOf(day - 1)].map((name) => name.split(':')[2])) };
+  const { those, not } = under;
+  while (those.length <= n) {
+    const last = those.at(-1);
+    const roll = dice(day, those.length);
+    const able = cards().filter((c) => !not.has(c.load) && !c.rare && c.from !== last?.from && c.sort !== last?.sort);
+    // (Whoever has had them all begins with them again, but not the same way twice.)
+    if (!able.length) {
+      not.clear();
+      able.push(...cards().filter((c) => c.from !== last?.from && !those.includes(c)));
+      if (!able.length) return `day:${day}:${those[n % those.length].key}`;
+    }
+    const next = able[Math.floor(roll * able.length)];
+    not.add(next.load);
+    those.push(next);
   }
+  return `day:${day}:${those[n].key}`;
 }
 
 // ---- What of it is to be had.
