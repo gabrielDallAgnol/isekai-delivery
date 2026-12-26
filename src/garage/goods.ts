@@ -170,9 +170,10 @@ export const KINDS: Kind[] = [
     stages: [
       { title: 'Tightened differential', says: 'Both rear wheels start to push together.', price: 8000, tune: { hold: 1.2, push: 1.04, rear: 1.01 } },
       { title: 'Plate differential', says: 'The tail can go further out before it spins.', price: 19000, tune: { hold: 1.3, push: 1.07, front: 1.01, rear: 1.01 } },
-      // (It gives back what the best tyres and springs take: with everything on the car she went sideways later and less far
-      // than as she was found. The nose bites and the tail is let go a little, and the handbrake throws it out at once.)
-      { title: 'Two-way differential', says: 'The tail comes out at once, and further, and stays.', price: 36000, tune: { hold: 1.5, push: 1.12, front: 1.05, rear: 0.97, handbrake: 1.15 } },
+      // (It gives back what the best tyres and springs take: with everything on the car she went sideways later and less far than as she
+      // was found. The nose bites a little more, the tail is let go a hair, and the handbrake throws it out at once. The nose had more of it,
+      // and the tail less, while the steering box still worked against the hands in a slide (labDrive.ts): then every tap was too much.)
+      { title: 'Two-way differential', says: 'The tail comes out at once, and further, and stays.', price: 36000, tune: { hold: 1.5, push: 1.12, front: 1.03, rear: 0.99, handbrake: 1.15 } },
     ],
   },
   {
