@@ -37,6 +37,8 @@ export interface CoursesAsks {
   camera: THREE.Camera;
   pace: Pace;
   go(x: number, z: number, heading: number): void;
+  /** Stand up again whatever has been knocked over. */
+  mend(): void;
   /** A place's name, quietly; and a few words for a moment. */
   place(title: string, under: string): void;
   /** The road he is on, for the small map; null when he no longer is. */
@@ -156,6 +158,8 @@ export async function makeCourses(asks: CoursesAsks) {
       leave();
       paper.shut();
       const { x, z, heading } = startOf(course);
+      // (The cart in the road that he ran down the last time stands there again, or each go would be easier than the one before.)
+      asks.mend();
       asks.go(x, z, heading);
       drive.speed = Math.min(ENTERS[1], Math.max(ENTERS[0], entered));
       was.known = false;

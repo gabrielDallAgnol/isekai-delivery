@@ -409,7 +409,7 @@ export async function openValley(asks: ValleyWants) {
   const jobs = makeJobs({ land, lots: lotsOf(land), drive, scene, camera: chase.camera, base, light, car: car.group, page, cargo: asks.cargo, hand: asks.hand, paid: (sum, job, mark, worth) => (asks.paid?.(sum, job, mark, worth), relabel()), mark: (at) => map.mark(at), evening: (on) => ((evening = on), relabel()), go, mend: () => parts.forEach((part) => part.mend?.()), home: !!asks.home, hidden: () => found.all.filter(({ title }) => !found.has(title)).length, round: asks.round, showSlide: (on) => input.light(on ? 'HANDBRAKE' : null), slides: () => `To slide: steer into a bend and ${wantsTouch() ? 'flick the right thumb to HAND BRAKE' : hasPad() ? 'tap A' : 'tap Space'}.` });
   dress?.onBroke.push((what) => jobs.broke(what));
   pace.who = 'the roads to drive well';
-  const courses = await makeCourses({ land, drive, car, obstacles, page, camera: chase.camera, pace, go, place: (title, under) => jobs.place(title, under), follow: (way) => map.follow(way), coins: asks.coins && ((sum, from) => (asks.coins!(sum, from), relabel())) });
+  const courses = await makeCourses({ land, drive, car, obstacles, page, camera: chase.camera, pace, go, mend: () => parts.forEach((part) => part.mend?.()), place: (title, under) => jobs.place(title, under), follow: (way) => map.follow(way), coins: asks.coins && ((sum, from) => (asks.coins!(sum, from), relabel())) });
   scene.add(courses.object);
   map.roads(courses.list);
 
