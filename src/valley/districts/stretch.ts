@@ -2,11 +2,12 @@ import type { Steps } from '../../steps';
 import { crate, INDIGO, MADDER, MOSS, PERSIMMON, tub, within } from '../../town/props';
 import { facing, type Stood, type StreetGround } from '../dressStreetGround';
 import { bales, basketPile, boarded, boards, cart, casks, cloths, drink, DYED, fish, lamp, lantern, lights, LOADING, mark, parasols, pine, put, ROLLED, row, seat, SELLING, stack, stallOf, tiles, TIMBERED, trunks, water } from '../dressStreetGroups';
-import { laySideStreets, layRow, reach, type Aside, type RowStreet } from '../dressStreetRows';
+import { hang, laySideStreets, layRow, reach, type Aside, type RowStreet } from '../dressStreetRows';
 import { block, LINE, STONE } from '../dressStreetShapes';
 import { drumStage, flatBoat, greatPine, landing, lanternTower, roundKerb } from '../dressStreetSquares';
 import { clothFrame, flag, notices, roofedWell, scaffold, UNDYED, type Wares } from '../dressStreetThings';
 import { diceAt } from '../housesPlan';
+import { LANTERN_MEN, SCREEN_MEN, UMBRELLA_MEN, UMBRELLAS, VATS, VEILS } from './cityThings';
 import { layUpperPostEast } from './coastUpperPost';
 import type { District } from './district';
 import { layWestRoads } from './hills';
@@ -33,11 +34,13 @@ import { layWestRoads } from './hills';
 // ---- The streets between two rows of houses.
 
 const ACROSS: Array<[number, number]> = [[-440, 12], [-325, 11], [-215, 11], [-108, 11], [108, 11], [215, 11], [325, 11], [425, 13]];
+const veils = (from: number) => VEILS.map((veil, i): [number, number, Stood[]] => [from + 13 * i, i % 2 ? 1 : -1, veil]);
 const STREETS: RowStreet[] = [
   // The paper makers' and the umbrella makers'.
-  { name: 'Paper Street', axis: 'x', from: -424, to: 416, crossings: [...ACROSS, [0, 49]], every: 23, over: 'lanterns', overEvery: 30, pieces: [[boards, 0.95], [cart('crates'), 0.8], [parasols, 0.8], [basketPile([3, 2, 1]), 0.45], [boards, 0.95], [water, 0.6], [parasols, 0.8], [bales([4, 3, 2]), 0.5], [tiles, 0.65]] },
-  // The dyers' and the cloth merchants'.
-  { name: 'Cloth Street', axis: 'x', from: -424, to: 416, crossings: [...ACROSS, [0, 62]], every: 23, over: 'cloths', overEvery: 27, pieces: [[cloths([INDIGO, MADDER, PERSIMMON]), 0.95], [cart('bales'), 0.8], [cloths([MOSS, INDIGO, INDIGO]), 0.95], [casks([3, 2]), 0.45], [basketPile([4, 3]), 0.45], [cloths([MADDER, PERSIMMON, MADDER]), 0.95], [water, 0.6], [trunks, 0.8]] },
+  { name: 'Paper Street', axis: 'x', from: -424, to: 416, crossings: [...ACROSS, [0, 49]], narrows: [[-375, -1, LANTERN_MEN], [-245, 1, SCREEN_MEN], [-160, -1, UMBRELLA_MEN], [158, 1, LANTERN_MEN], [265, -1, SCREEN_MEN], [372, 1, UMBRELLA_MEN]], every: 23, over: 'lanterns', overEvery: 30, pieces: [[boards, 0.95], [cart('crates'), 0.8], [parasols, 0.8], [basketPile([3, 2, 1]), 0.45], [boards, 0.95], [water, 0.6], [parasols, 0.8], [bales([4, 3, 2]), 0.5], [tiles, 0.65]] },
+  // The dyers' and the cloth merchants'. (Twice five long cloths hang into it from the left and from the right, thirteen metres
+  // apart: a slalom, or a straight line for whoever does not mind wet cloth.)
+  { name: 'Cloth Street', axis: 'x', from: -424, to: 416, crossings: [...ACROSS, [0, 62]], narrows: [...veils(-407), [-285, 1, VATS], [-165, -1, VATS], [165, 1, VATS], ...veils(250), [372, -1, VATS]], every: 23, over: 'cloths', overEvery: 27, pieces: [[cloths([INDIGO, MADDER, PERSIMMON]), 0.95], [cart('bales'), 0.8], [cloths([MOSS, INDIGO, INDIGO]), 0.95], [casks([3, 2]), 0.45], [basketPile([4, 3]), 0.45], [cloths([MADDER, PERSIMMON, MADDER]), 0.95], [water, 0.6], [trunks, 0.8]] },
   // Wide enough for carts to stand on both sides.
   { name: 'Long Street', axis: 'x', from: -424, to: 416, crossings: [...ACROSS, [0, 24]], narrows: [[-375, -1, TIMBERED], [-160, 1, LOADING], [62, -1, ROLLED], [270, 1, SELLING]], every: 18, over: 'lanterns', overEvery: 44, pieces: [[cart('bales'), 0.8], [casks([4, 3, 2]), 0.45], [stallOf('fruit', MADDER, PERSIMMON), 1], [trunks, 0.8], [water, 0.6], [stallOf('pots', INDIGO, MOSS), 1], [cart('crates'), 0.8], [bales([5, 4, 3]), 0.5], [basketPile([4, 3, 2]), 0.45]] },
   { name: 'The old main street', axis: 'z', from: 98, to: -300, crossings: [[46, 10], [-12, 13], [-78, 10], [-157, 17], [-215, 13]], narrows: [[68, -1, LOADING], [-34, 1, DYED], [-107, -1, SELLING], [-182, 1, ROLLED], [-262, -1, DYED]], every: 21, over: 'lanterns', overEvery: 52, pieces: [[bales([4, 3]), 0.5], [cart('bales'), 0.8], [drink, 0.5], [stallOf('cloth', INDIGO), 1], [casks([3, 2]), 0.45], [water, 0.6], [cloths([INDIGO, INDIGO, INDIGO]), 0.95], [cart('crates'), 0.8]] },
@@ -45,6 +48,11 @@ const STREETS: RowStreet[] = [
 
 function* layStreets(ground: StreetGround): Steps<void> {
   for (const street of STREETS) yield* layRow(ground, street);
+  // Behind Bridge Square the umbrella makers have hung their whole street full: sixty metres of it lie in coloured shade.
+  for (let n = 0; n < 12; n++) {
+    yield;
+    hang(ground, { name: 'Paper Street', axis: 'x', over: UMBRELLAS }, 126 + 5.4 * n, n);
+  }
   // A lamp at the corners where the cross streets meet the long ones.
   for (const name of ['Paper Street', 'Cloth Street', 'Long Street']) {
     const road = ground.road(name);

@@ -1,5 +1,6 @@
 import { castleGate, cityGate, cityWall, moatFront, townGate, wallTower } from './landmarksGates';
 import { canalLamp, harbourLight, harbourShip, quayEdge } from './landmarksHarbour';
+import { dyersTower, islandGate, kites, shears, stocks, wardGate } from './landmarksStreets';
 import { fishers } from './landmarksRiver';
 import { bayStakes, boatSlip, ropeRocks, saltYard, sandCloth, sandPine, sandRibs, seaGate, wreck } from './landmarksCoast';
 import { longFall, mileMound, stageTemple } from './landmarksHills';
@@ -517,6 +518,12 @@ export const SIGHT_KINDS: Record<string, SightKind> = {
   harbour_light: { make: (k, far) => harbourLight(k, far), sees: 420, far: true },
   quay_edge: { make: (k, _far, site, land) => quayEdge(k, site, land), sees: 420 },
   canal_lamp: { make: (k, _far, site) => canalLamp(k, site), sees: 420 },
+  ship_stocks: { make: stocks, sees: 420, far: true },
+  mast_shears: { make: shears, sees: 420, far: true },
+  dyers_tower: { make: dyersTower, sees: 420, far: true },
+  island_gate: { make: islandGate, sees: 420, far: true },
+  kites: { make: (k, _far, site) => kites(k, site), sees: 420 },
+  ward_gate: { make: (k) => wardGate(k), sees: 420 },
   cliff_gate: { make: (k) => gateOverRoad(k, 6, 10.5, 0.46, true), sees: 420 },
   mile_mound: { make: (k, _far, site) => mileMound(k, site), sees: 420 },
   cliff_shrine: { make: (k) => cliffShrine(k), sees: 420 },

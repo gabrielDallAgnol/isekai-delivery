@@ -7,6 +7,7 @@ import { innerOf, layRow, reach, type Piece } from '../dressStreetRows';
 import { flatBoat } from '../dressStreetSquares';
 import { UNDYED } from '../dressStreetThings';
 import { diceAt } from '../housesPlan';
+import { LANTERN_MEN, pennantsOver, ropeRest, SCREEN_MEN, spar, UMBRELLA_MEN } from './cityThings';
 import type { District } from './district';
 import { barrelsUp, cedar, chests, crane, irons, lanterns, net, over, poles, ropeRack, ropes, sail, wallCloth, willow, type Hung, type Overhead } from './harbourThings';
 
@@ -37,7 +38,7 @@ interface Lane {
   /** What reaches half across it, and where: metres along it from where it begins. */
   across?: Array<[at: number, things: Reach]>;
   /** What hangs over it, every so many metres, the first of them ten metres in: whoever turns into it sees at once which street it is. */
-  above?: [Overhead, every: number];
+  above?: [Overhead | ((half: number) => Stood[]), every: number];
 }
 
 function* layLane(ground: StreetGround, lane: Lane): Steps<void> {
@@ -51,6 +52,8 @@ function* layLane(ground: StreetGround, lane: Lane): Steps<void> {
     const way = ground.on(road, axis, at);
     if (way) reach(ground, way, n % 2 ? 1 : -1, things);
   }
+  const hung = lane.above?.[0];
+  const hangs = (half: number) => (typeof hung === 'function' ? hung(half) : over(hung!, half));
   for (let at = 14; lane.above && at < to - 8; ) {
     yield;
     const way = ground.on(road, axis, at);
@@ -59,8 +62,8 @@ function* layLane(ground: StreetGround, lane: Lane): Steps<void> {
       continue;
     }
     // (As wide as the walls let it. Its two canes stand against them.)
-    const hung = [5.6, 5.3, 5, 4.7].some((half) => [1, -1].every((s) => ground.clear(way.x - way.dz * half * s, way.z + way.dx * half * s, 0.15)) && ground.stand(way.x, way.z, facing(way.dx, way.dz), over(lane.above![0], half)));
-    at += hung ? lane.above[1] : 3;
+    const done = [5.6, 5.3, 5, 4.7].some((half) => [1, -1].every((s) => ground.clear(way.x - way.dz * half * s, way.z + way.dx * half * s, 0.15)) && ground.stand(way.x, way.z, facing(way.dx, way.dz), hangs(half)));
+    at += done ? lane.above[1] : 3;
   }
   let [side, k] = [1, 0];
   for (let at = lane.from ?? 10; at < to - 8; ) {
@@ -90,12 +93,15 @@ function* layLane(ground: StreetGround, lane: Lane): Steps<void> {
 // ---- The harbour quarter.
 
 const tall = (dye: number) => mark(dye, UNDYED, 5.8);
-/** What reaches into a cross street: from its left edge to half a metre short of its middle, which leaves five metres. */
-const STACKED: Reach = [...put(barrelsUp([4, 3, 2], PERSIMMON), -2.45), ...put(tall(INDIGO), -0.7, -0.9)];
-const ROLLED: Reach = [...put(barrelsUp([3, 2, 1], PERSIMMON), -2, 0.4), ...put(casks([2, 1]), -3.95, -0.4), ...put(tall(INDIGO), -0.8, -0.8)];
-const HOISTED: Reach = [...put(crane(MOSS), -4.05, 0, Math.PI / 2), ...put(bales([3, 2]), -1.55, 0.2), ...put(bales([2, 1]), -3, -1)];
-const CRATED: Reach = [...put(crane(PERSIMMON), -4.05, 0, Math.PI / 2), ...put(cart('bales'), -1.75, 0.2)];
-const RINGED: Reach = [...put(poles([4.6, 5.2, 4.4, 5]), -2.3), ...put(ropes([2, 1]), -3.4, -1.1)];
+/**
+ * What reaches into a cross street: from its left edge to a metre short of its middle. (Half a metre further in, it took a car
+ * that kept to the very middle by the wing: now that car goes by with a hand to spare, and only whoever drifts is caught.)
+ */
+const STACKED: Reach = [...put(barrelsUp([4, 3, 2], PERSIMMON), -2.95), ...put(tall(INDIGO), -1.15, -0.9)];
+const ROLLED: Reach = [...put(barrelsUp([3, 2, 1], PERSIMMON), -2.5, 0.4), ...put(casks([2, 1]), -4.3, -0.4), ...put(tall(INDIGO), -1.2, -0.8)];
+const HOISTED: Reach = [...put(crane(MOSS), -4.05, 0, Math.PI / 2), ...put(bales([3, 2]), -2.05, 0.2), ...put(bales([2, 1]), -3.2, -1)];
+const CRATED: Reach = [...put(crane(PERSIMMON), -4.05, 0, Math.PI / 2), ...put(cart('bales'), -2.25, 0.2)];
+const RINGED: Reach = [...put(poles([4.6, 5.2, 4.4, 5]), -2.8), ...put(ropes([2, 1]), -3.8, -1.1)];
 const SAILS = (dye: number): Reach => put(sail(3.8, dye), -2.5);
 
 const LANES: Lane[] = [
@@ -234,7 +240,74 @@ function* layCanal(ground: StreetGround): Steps<void> {
 const FOREIGN: Piece[] = [[chests([3, 2, 1]), 0.5], [parasols, 0.8], [stallOf('pots', MADDER, MOSS), 1], [basketPile([3, 2]), 0.45], [chests([4, 3]), 0.5], [stallOf('cloth', MOSS), 1]];
 
 function* layIsland(ground: StreetGround): Steps<void> {
-  yield* layLane(ground, { name: 'Fan Island street', every: 18, pieces: FOREIGN });
+  yield* layLane(ground, { name: 'Fan Island street', above: [pennantsOver, 46], every: 18, pieces: FOREIGN });
+  // Its lap has four hard corners between white walls that all look alike. So flags stand on the far side of each, close
+  // together, where a driver sees them against the wall from the straight before it: they say where it goes and how sharply.
+  const road = ground.road('Fan Island street');
+  const long = ground.long(road);
+  for (let at = 8; at < long - 8; at += 4.5) {
+    yield;
+    const [before, way, after] = [at - 7, at, at + 7].map((s) => ground.on(road, 's', Math.min(long - 0.5, Math.max(0.5, s))));
+    if (!before || !way || !after || ground.meets(road, way.x, way.z, 5)) continue;
+    const bend = before.dx * after.dz - before.dz * after.dx;
+    if (Math.abs(bend) < 0.3) continue;
+    const out = -Math.sign(bend) * (road.width / 2 - 0.15);
+    ground.stand(way.x - way.dz * out, way.z + way.dx * out, facing(way.dx, way.dz), mark(PERSIMMON, UNDYED, 5));
+  }
+}
+
+// ---- The great ring's harbour side.
+
+/** A stretch of the ropewalk beside the ring: [from, to, which side], metres along the road. */
+const WALKS: Array<[from: number, to: number, side: number]> = [[2733, 2805, -1], [2822, 2884, 1], [2935, 2998, -1], [3062, 3094, 1], [3118, 3208, -1], [3228, 3262, 1], [3305, 3382, -1]];
+/** And what lies between two of them: the shipwrights' masts, their sails on the yards to dry, the timber that is seasoned. */
+const YARD: Array<[at: number, side: number, off: number, things: Stood[]]> = [
+  [2745, 1, 13.5, spar(17)],
+  [2768, 1, 13, trunks],
+  [2852, -1, 13.5, spar(15)],
+  [2902, -1, 13, put(sail(6.4, INDIGO), 0, 0, Math.PI / 2)],
+  [2912, -1, 13, put(sail(6.4, MOSS), 0, 0, Math.PI / 2)],
+  [2955, 1, 13.2, trunks],
+  [2964, 1, 13.6, trunks],
+  [3022, 1, 13, put(sail(6.4, PERSIMMON), 0, 0, Math.PI / 2)],
+  [3032, 1, 13, put(sail(6.4, INDIGO), 0, 0, Math.PI / 2)],
+  [3080, -1, 13.4, spar(18)],
+  [3150, 1, 13, trunks],
+  [3178, 1, 13.4, spar(16)],
+  [3245, -1, 13, put(sail(6.4, MOSS), 0, 0, Math.PI / 2)],
+  [3255, -1, 13, put(sail(6.4, INDIGO), 0, 0, Math.PI / 2)],
+  [3290, 1, 13.4, spar(18)],
+  [3425, 1, 13.4, spar(18)],
+  [3440, -1, 13, trunks],
+  [3449, -1, 13.4, trunks],
+];
+
+/**
+ * Behind the storehouses the ring runs through open ground for a kilometre, between the city and the sea, and there was nothing
+ * by it. Here the ropes for the ships are laid, along the road because nowhere else in the city is straight for so long: their
+ * rests go by in one even beat, now on this side and now on that.
+ */
+function* layYard(ground: StreetGround): Steps<void> {
+  const road = ground.road('The great ring');
+  const SPAN = 9;
+  for (const [from, to, side] of WALKS)
+    for (let at = from; at <= to; at += SPAN) {
+      yield;
+      const [way, next] = [ground.on(road, 's', at), ground.on(road, 's', at + SPAN)];
+      if (!way || !next) continue;
+      const by = (w: typeof way) => [w.x - w.dz * 12.6 * side, w.z + w.dx * 12.6 * side];
+      const [[x, z], [nx, nz]] = [by(way), by(next)];
+      const free = (px: number, pz: number) => ground.clear(px, pz, 0.7) && !ground.meets(road, px, pz, 2);
+      if (!free(x, z)) continue;
+      // (The rope goes on to the next rest only where there is one, and lies level enough to reach it.)
+      const on = at + SPAN <= to && free(nx, nz) && Math.abs(ground.height(nx, nz) - ground.height(x, z)) < 0.5;
+      ground.stand(x, z, Math.atan2(-(nz - z), nx - x), ropeRest(on ? Math.hypot(nx - x, nz - z) : 0));
+    }
+  for (const [at, side, off, things] of YARD) {
+    yield;
+    const way = ground.on(road, 's', at);
+    if (way) ground.stand(way.x - way.dz * off * side, way.z + way.dx * off * side, facing(way.dz * side, -way.dx * side), things);
+  }
 }
 
 // ---- The city's east: Long Street, Paper Street, and the short ones between them.
@@ -243,7 +316,7 @@ const BETWEEN: Piece[] = [[casks([3, 2]), 0.45], [basketPile([3, 2, 1]), 0.45], 
 
 function* layEast(ground: StreetGround): Steps<void> {
   yield* layRow(ground, { name: 'Long Street', axis: 'x', from: 500, to: 842, every: 22, over: 'lanterns', overEvery: 44, narrows: [[590, -1, [...put(cart('bales'), -0.6), ...put(bales([4, 3, 2]), -3.4, 0.4), ...put(tall(INDIGO), 0.7, -0.6)]], [710, 1, [...put(trunks, -0.95, 0.2), ...put(trunks, -4.7, -0.2), ...put(tall(INDIGO), 0.6, -0.7)]]], pieces: [[cart('bales'), 0.8], [trunks, 0.8], [casks([4, 3, 2]), 0.45], [stallOf('pots', INDIGO, MOSS), 1], [basketPile([4, 3, 2]), 0.45], [bales([5, 4, 3]), 0.5]] });
-  yield* layRow(ground, { name: 'Paper Street', axis: 'x', from: 440, to: 806, every: 27, over: 'lanterns', overEvery: 40, pieces: [[boards, 0.95], [parasols, 0.8], [basketPile([3, 2, 1]), 0.45], [boards, 0.95], [water, 0.6]] });
+  yield* layRow(ground, { name: 'Paper Street', axis: 'x', from: 440, to: 806, narrows: [[503, -1, SCREEN_MEN], [598, 1, LANTERN_MEN], [710, -1, UMBRELLA_MEN]], every: 27, over: 'lanterns', overEvery: 40, pieces: [[boards, 0.95], [parasols, 0.8], [basketPile([3, 2, 1]), 0.45], [boards, 0.95], [water, 0.6]] });
   for (const name of ['Eel Street', 'Reed Street', 'Ferry Street']) yield* layLane(ground, { name, from: 14, every: 22, pieces: BETWEEN });
   yield* layLane(ground, { name: 'The diagonal', from: 200, every: 22, pieces: [[bales([4, 3, 2]), 0.5], [casks([3, 2]), 0.45], [cart('bales'), 0.8], [chests([3, 2]), 0.5]] });
   yield* layLane(ground, { name: 'Blossom Street', every: 24, pieces: [[pine, 0.55], [casks([3, 2]), 0.45], [seat, 0.6]] });
@@ -274,6 +347,7 @@ export const harbour: District = {
     yield* layBoulevard(ground);
     yield* layCanal(ground);
     yield* layIsland(ground);
+    yield* layYard(ground);
     yield* layEast(ground);
   },
 };
