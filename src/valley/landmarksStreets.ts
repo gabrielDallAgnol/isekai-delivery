@@ -67,7 +67,7 @@ export function stocks(k: Kit, far: boolean): void {
   k.beam(C.timber, [0, 4.8, HALF * 0.965], [0, 12.4, HALF * 1.12], 0.55, 0.7);
   k.beam(C.timber, [0, 1.3, -HALF], [0, 9.6, -HALF * 1.07], 0.5, 0.6);
   // A pole at each end with a long pennant, as the yard puts up on the day the stem is raised.
-  for (const [z, y, dye] of [[HALF * 1.1, 11.8, PERSIMMON], [-HALF * 1.05, 9.2, INDIGO]] as const) {
+  for (const [z, y, dye] of [[HALF * 1.1, 11.8, MOSS], [-HALF * 1.05, 9.2, INDIGO]] as const) {
     k.rod(C.timberDark, 0.1, 0.06, 6.4, 0, y, z, 5, false);
     for (const i of [0, 1, 2, 3]) k.sheet([0.1, y + 1.4 + i * 1.2, z], [1.35 - i * 0.05, y + 1.3 + i * 1.2, z + 0.5], [1.35, y + 2.5 + i * 1.2, z + 0.3], [0.1, y + 2.6 + i * 1.2, z], i % 2 ? C.ivory : dye);
   }
@@ -255,7 +255,7 @@ export function islandGate(k: Kit, far: boolean): void {
     k.rod(C.ivory, 0.26, 0.18, 8, x, mast, 0, 6, false);
     k.rod(C.timberPale, 0.15, 0.08, 6.5, x, mast + 7.4, 0, 5, false);
     k.beam(C.timberPale, [x - 2.3, mast + 7.2, 0], [x + 2.3, mast + 7.2, 0], 0.2, 0.2);
-    const dyes = s > 0 ? [PERSIMMON, C.ivory, MOSS] : [MOSS, C.ivory, PERSIMMON];
+    const dyes = s > 0 ? [INDIGO, C.ivory, MOSS] : [MOSS, C.ivory, INDIGO];
     const foot = mast + 9.6;
     const n = far ? 2 : 4;
     const wave = (t: number, up: number): Point => [x + 0.14 + 7.4 * t, foot + up * (1 - 0.72 * t) + 1.1 * t * 0.7 + 0.35 * Math.sin(t * 5 + s), 0.7 * Math.sin(t * 6 + s) * t];
