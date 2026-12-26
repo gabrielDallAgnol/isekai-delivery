@@ -81,7 +81,8 @@ export class Way {
   private door = new THREE.FramebufferTexture(1, 1);
   /** Which part of the garage's picture is the door, in shares of it from the lower left: only that much of the view is drawn. */
   readonly part = new THREE.Vector4();
-  private seen: boolean | null = null;
+  /** The hour it was drawn at. */
+  private seen: number | null = null;
   failed = false;
 
   constructor(private asks: WayAsks) {
@@ -107,7 +108,7 @@ export class Way {
   private usual = 100;
   /** Once a frame while the car is at home, before the garage is drawn: some milliseconds for the valley. */
   give(sinceLast: number, busy: boolean): void {
-    if (this.ready && this.seen !== this.asks.late()) this.look();
+    if (this.ready && this.seen !== this.hour()) this.look();
     this.usual = Math.min(this.usual * 1.002, Math.max(sinceLast, 6));
     if (sinceLast > this.usual * 1.5) this.rest = Math.max(LEAST, this.rest * 0.6);
     else this.rest = Math.min(MOST, this.rest + 0.25);
@@ -142,7 +143,7 @@ export class Way {
     this.failed = false;
     const { openValley } = await import('../valley/valley');
     const { asks, pace } = this;
-    const valley = await openValley({ ...asks, base: import.meta.env.BASE_URL, season: 'summer', evening: false, pace, cargo: () => this.fitted.cargo, worn: (dt, evening) => asks.worn(dt, evening, this.fitted.roll) });
+    const valley = await openValley({ ...asks, base: import.meta.env.BASE_URL, season: 'summer', pace, cargo: () => this.fitted.cargo, worn: (dt, evening) => asks.worn(dt, evening, this.fitted.roll) });
     const { drive } = valley;
     // The turbo wakes and sleeps with each small step of the car.
     const step = drive.step.bind(drive);
@@ -155,9 +156,13 @@ export class Way {
     this.going = false;
   }
 
-  /** What is seen through the open door, at the hour of the job in hand. */
+  /** What time it is outside: the job's in hand, or what it is in the valley. */
+  private hour(): number {
+    return this.valley!.time.outside(this.asks.late());
+  }
+  /** What is seen through the open door, at that hour. */
   throughTheDoor(): THREE.Texture {
-    if (this.seen !== this.asks.late()) this.look();
+    if (this.seen !== this.hour()) this.look();
     return this.door;
   }
   private look(): void {
@@ -181,8 +186,8 @@ export class Way {
     eye.far = 12000;
     eye.applyMatrix4(new THREE.Matrix4().makeTranslation(-(DOOR.left + DOOR.right) / 2, 0, -DOOR.z));
     eye.updateProjectionMatrix();
-    this.seen = this.asks.late();
-    this.valley!.throughTheDoor(eye, this.seen, this.door);
+    this.seen = this.hour();
+    this.valley!.throughTheDoor(eye, this.asks.late(), this.door);
   }
 
   fit(fitted: Fitted): void {

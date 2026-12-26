@@ -69,6 +69,7 @@ export function makeUnderfoot(land: ValleyLand, dust: Dust, light: boolean, grou
   };
   const water = { x: 0, z: 0, w: 0, d: 0, y: 0 };
   let wet = 0;
+  let looksAside = 0;
 
   return {
     group,
@@ -92,7 +93,11 @@ export function makeUnderfoot(land: ValleyLand, dust: Dust, light: boolean, grou
       Object.assign(water, { x: drive.x - 30, z: drive.z - 30, w: 60, d: 60, y: drive.y + wet });
       splash.update(drive, dt, () => (wet > 0.03 && wet < 0.9 ? water : null));
       dust.update(drive, dt, wet > 0.03 ? -1 : seasonNow.w, on);
-      lamps.update(dt, car, airUniforms.uLamp.value, airUniforms.uNight.value, braking(drive), swinging(drive));
+      // (The lamps look a little into the bend, and in a slide the way she is going and not the way her nose points: what one
+      // wants to see is where one will be.)
+      const aside = Math.max(-0.5, Math.min(0.5, 0.65 * drive.slip + 0.3 * drive.steer)) * Math.min(1, Math.abs(drive.speed) / 8);
+      looksAside += (aside - looksAside) * Math.min(1, dt * 6);
+      lamps.update(dt, car, airUniforms.uLamp.value, airUniforms.uNight.value, braking(drive), swinging(drive), looksAside);
 
       // The lanterns about her, as one: nearest counts most.
       const lantern = carWorld.uCarLantern.value;

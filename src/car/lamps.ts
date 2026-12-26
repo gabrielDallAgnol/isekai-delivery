@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { lamplight } from '../look/lamplight';
 import { carLights } from './car';
 
 /**
@@ -17,14 +18,17 @@ import { carLights } from './car';
  *
  * None of this is in the car's own group: the garage shows the same car indoors, where its lamps are its own affair.
  * It goes in the scene the car drives in, and is put where the car is each frame.
+ *
+ * In the valley there is neither the lamp nor the patch: there every paint knows the two lamps by itself (look/lamplight.ts),
+ * and here they are only told where the car is.
  */
 export interface CarLamps {
   group: THREE.Group;
   /**
    * Once a frame, after the car has been put where it is. `lit` is how far the lamps are on (0 by day .. 1), `night`
-   * how dark it is, `brake` how hard the car is braking and `swing` how far its tail is out (both 0 to 1).
+   * how dark it is, `brake` how hard the car is braking and `swing` how far its tail is out (both 0 to 1). `turn` is how far the lamps look aside, radians to the left.
    */
-  update(dt: number, car: THREE.Object3D, lit: number, night: number, brake: number, swing: number): void;
+  update(dt: number, car: THREE.Object3D, lit: number, night: number, brake: number, swing: number, turn?: number): void;
   /** The colour of the head lamps (the garage sells yellow ones). */
   colour: THREE.Color;
   /** Everything out at once, the brake's light with it: the car has gone indoors. */
@@ -38,6 +42,9 @@ const HEAD = [new THREE.Vector3(-0.6, 0.6, -2.12), new THREE.Vector3(0.6, 0.6, -
 const KEPT = 14;
 const WHITE = new THREE.Color(0xffffff);
 const EVERY = 1 / 60;
+const UP = new THREE.Vector3(0, 1, 0);
+/** How bright the valley's own head lamps are: the day's sun, square on a thing, is 1.4. */
+const BEAM = 2.1;
 
 /** The painted cone on the road: where it begins ahead of the car's middle, how long it is, and how many places across and along it is bent to the land. */
 const CONE = { from: 2.6, long: 23, near: 1.25, far: 5.2, across: 5, along: 8 };
@@ -212,15 +219,16 @@ export function makeCarLamps(ground: (x: number, z: number) => number = () => 0,
     off() {
       braked = carLights.uBrake.value = trailUniforms.uTrail.value = 0;
       beam.visible = cone.visible = glows.visible = trails.visible = known = false;
+      lamplight.uBeamAt.value.w = 0;
     },
-    update(dt, car, lit, night, brake, swing) {
+    update(dt, car, lit, night, brake, swing, turn = 0) {
       // (The brake comes on at once and goes off a little slower, as a filament does.)
       braked += (brake - braked) * Math.min(1, dt * (brake > braked ? 30 : 9));
       carLights.uBrake.value = braked;
       const on = lit > 0.01;
       const any = on || braked > 0.02;
-      beam.visible = on;
-      cone.visible = on;
+      beam.visible = cone.visible = on && beams;
+      if (!beams) lamplight.uBeamAt.value.w = 0;
       glows.visible = any;
       if (!any && !trails.visible) {
         known = false;
@@ -232,24 +240,33 @@ export function makeCarLamps(ground: (x: number, z: number) => number = () => 0,
       if (on) {
         nose.set(0, 0.62, (car.userData.beamFrom as number | undefined) ?? -1.9).applyMatrix4(car.matrixWorld);
         ahead.set(0, -0.15, -24).applyMatrix4(car.matrixWorld);
+        if (!beams) {
+          // (In the evening they are lit and light next to nothing yet, as it is at that hour.)
+          lamplight.uBeamAt.value.set(nose.x, nose.y, nose.z, BEAM * lit * (0.16 + 0.84 * night * night));
+          ahead.sub(nose).applyAxisAngle(UP, turn).normalize();
+          lamplight.uBeamWay.value.copy(ahead);
+          lamplight.uBeamTint.value.copy(colour).lerp(WHITE, 0.3);
+        }
         beam.position.copy(nose);
         beam.target.position.copy(ahead);
         beam.target.updateMatrixWorld();
         beam.color.copy(colour);
         beam.intensity = 210 * lit * (0.3 + 0.7 * night);
-        // The cone: each of its places is set on the land ahead, a hand above it.
-        // (Paler than the lamp itself: the town's lanterns are amber, and the car's light on the road should not be taken for theirs.)
-        coneUniforms.uCone.value.copy(colour).lerp(WHITE, 0.4).multiplyScalar(lit * (0.4 + 0.6 * night));
-        for (let j = 0; j < CONE.along; j++) {
-          const t = j / (CONE.along - 1);
-          const half = CONE.near + (CONE.far - CONE.near) * t;
-          for (let i = 0; i < CONE.across; i++) {
-            at.set(((i / (CONE.across - 1)) * 2 - 1) * half, 0, -(CONE.from + CONE.long * t)).applyMatrix4(car.matrixWorld);
-            // (PlaneGeometry counts its rows from the top: the far end first.)
-            coneAt.setXYZ((CONE.along - 1 - j) * CONE.across + i, at.x, ground(at.x, at.z) + 0.05, at.z);
+        if (beams) {
+          // The cone: each of its places is set on the land ahead, a hand above it.
+          // (Paler than the lamp itself: the town's lanterns are amber, and the car's light on the road should not be taken for theirs.)
+          coneUniforms.uCone.value.copy(colour).lerp(WHITE, 0.4).multiplyScalar(lit * (0.4 + 0.6 * night));
+          for (let j = 0; j < CONE.along; j++) {
+            const t = j / (CONE.along - 1);
+            const half = CONE.near + (CONE.far - CONE.near) * t;
+            for (let i = 0; i < CONE.across; i++) {
+              at.set(((i / (CONE.across - 1)) * 2 - 1) * half, 0, -(CONE.from + CONE.long * t)).applyMatrix4(car.matrixWorld);
+              // (PlaneGeometry counts its rows from the top: the far end first.)
+              coneAt.setXYZ((CONE.along - 1 - j) * CONE.across + i, at.x, ground(at.x, at.z) + 0.05, at.z);
+            }
           }
+          coneAt.needsUpdate = true;
         }
-        coneAt.needsUpdate = true;
       }
 
       // ---- The glows.

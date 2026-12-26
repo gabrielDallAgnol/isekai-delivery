@@ -86,7 +86,12 @@ const POOL_LIGHT = /* glsl */ `
     if (vLight.y < 0.5) {
       // Under a lantern: round, a brighter middle with an edge to it, and the rest falling away.
       float far = length(vec2(max(abs(vAt.x) - vLong, 0.0), vAt.y));
-      a = 0.7 * pow(max(1.0 - far, 0.0), 1.5) + 0.3 * (1.0 - smoothstep(0.3, 0.38, far));
+      #ifdef ROPES
+        // (Under a rope of them, which hangs across a street and is seen along it, that edge would be a bar from house to house.)
+        a = mix(0.7 * pow(max(1.0 - far, 0.0), 1.5) + 0.3 * (1.0 - smoothstep(0.28, 0.46, far)), 0.62 * pow(max(1.0 - far, 0.0), 1.8), smoothstep(0.2, 1.0, vLong));
+      #else
+        a = 0.7 * pow(max(1.0 - far, 0.0), 1.5) + 0.3 * (1.0 - smoothstep(0.3, 0.38, far));
+      #endif
     } else {
       // Before a screen: a fan that widens as it goes out, brightest at the wall's foot.
       float side = abs(vAt.x);
@@ -394,7 +399,7 @@ export function poolsOf(lamps: readonly Lamp[], out: (lamp: Lamp) => Pool['out']
       long = dx * ux + dz * uz;
     }
     if (long < 0.3) all.push(one);
-    else all.push(laidOn({ ...one, x: one.x + (ux * long) / 2, z: one.z + (uz * long) / 2, out: { x: -uz, z: ux }, half: one.half + long / 2, deep: one.half }, ground));
+    else all.push(laidOn({ ...one, x: one.x + (ux * long) / 2, z: one.z + (uz * long) / 2, out: { x: -uz, z: ux }, half: one.half + long / 2, deep: one.half * 1.7 }, ground));
   }
   return all;
 }
@@ -487,7 +492,7 @@ export function makeLoosePools(most: number, seen: number): LoosePools {
           vAt = vec2(u * times, mix(v, v * 2.0 - 1.0, under));
           vec4 seen = viewMatrix * vec4(at, 1.0);
           float flame = 0.93 + 0.07 * sin(uLightTime * (5.0 + 4.0 * light.z) + light.z * 50.0) * sin(uLightTime * 2.3 + light.z * 21.0);
-          float bright = stands.w * uPools * mix(1.0, flame, under) * (1.0 - smoothstep(uSeen * 0.6, uSeen, length(seen.xyz)));
+          float bright = stands.w * uPools * mix(1.0, flame, under) * (1.0 - smoothstep(uSeen * 0.68, uSeen, length(seen.xyz)));
           vLight = vec2(bright, 1.0 - under);
           // (One too far off to be seen is folded away.)
           gl_Position = bright < 0.004 ? vec4(0.0, 0.0, 2.0, 1.0) : projectionMatrix * seen;
