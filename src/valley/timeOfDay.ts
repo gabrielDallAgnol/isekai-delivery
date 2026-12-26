@@ -1,4 +1,5 @@
 import type { Hours } from '../look/hour';
+import { keepText, readKept } from '../safe';
 
 /**
  * WHAT TIME IT IS IN THE VALLEY. It passes by itself while one drives: a quarter of an hour goes from a day over its
@@ -64,15 +65,13 @@ export function makeTime(hours: Hours, start: { held: Held; at: number }, kept: 
   let wanted = false;
   /** Put somewhere by a run file or a lab, and it stays there until somebody asks for another hour. */
   let pinned = false;
-  if (kept.is && !kept.fresh)
-    try {
-      const was = JSON.parse(localStorage.getItem(KEPT) ?? 'null') as { held?: unknown; at?: unknown } | null;
-      if (isHeld(was?.held)) held = was.held;
-      if (typeof was?.at === 'number' && was.at >= 0 && was.at < 4) at = was.at;
-      if (held !== 'passes') at = PLACES[held];
-    } catch {
-      // (Nothing kept, or nothing that can be read: it is day.)
-    }
+  if (kept.is && !kept.fresh) {
+    // (Nothing kept, or nothing that can be read: it is day.)
+    const was = readKept(KEPT) as { held?: unknown; at?: unknown } | undefined;
+    if (isHeld(was?.held)) held = was.held;
+    if (typeof was?.at === 'number' && was.at >= 0 && was.at < 4) at = was.at;
+    if (held !== 'passes') at = PLACES[held];
+  }
   /** How long it has stayed where it is, seconds of driving. */
   let stayed = 0;
   let since = 0;
@@ -83,11 +82,7 @@ export function makeTime(hours: Hours, start: { held: Held; at: number }, kept: 
     const now = JSON.stringify({ held, at: Math.ceil(at - 1e-6) % 4 });
     if (now === saved) return;
     saved = now;
-    try {
-      localStorage.setItem(KEPT, now);
-    } catch {
-      // (It is day again the next time.)
-    }
+    keepText(KEPT, now);
   };
   /** The wheel, with a gentle start and end to each quarter. */
   const show = (place = at) => hours.wheel(Math.floor(place) + smooth(place - Math.floor(place)));

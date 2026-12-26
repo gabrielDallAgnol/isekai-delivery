@@ -21,7 +21,7 @@ const ALSO = ['handling'];
 const EARLIER = 'isekai-earlier';
 const ASIDE = 'isekai-aside';
 /** Only of use to this phone, or older than the save itself. */
-const STAYS = [EARLIER, ASIDE, 'isekai-valley-more', 'isekai-garage-1', 'isekai-asked', 'isekai-bench'];
+const STAYS = [EARLIER, ASIDE, 'isekai-valley-more', 'isekai-valley-runs', 'isekai-valley-ghost', 'isekai-garage-1', 'isekai-asked', 'isekai-bench'];
 export const isOurs = (name: string): boolean => (OURS.test(name) || ALSO.includes(name)) && !STAYS.includes(name);
 
 /** Everything there is, by name, and when it was so. */
@@ -41,6 +41,9 @@ const LOOKS_RIGHT: Record<string, (x: unknown) => boolean> = {
   [GARAGE]: (x) => isObject(x) && typeof x.money === 'number' && Number.isFinite(x.money) && isObject(x.cars),
   'isekai-valley-jobs': isObject,
   'isekai-valley-found': Array.isArray,
+  'isekai-valley-roads': isObject,
+  'isekai-valley-runs': isObject,
+  'isekai-valley-time': isObject,
 };
 /** What stands in a text, or undefined if it is not to be trusted. */
 export function sound(name: string, text: string | null | undefined): unknown {

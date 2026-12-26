@@ -42,7 +42,7 @@ Once for each mark, into the tin: ¥800, 1,200 and 2,000 for the clock, ¥1,500,
 
 ## What is kept
 
-`isekai-valley-roads` in the browser, apart from the garage's save, so an old save is not touched. For each road the best time, the best slide, the marks, and the run of each: place, turn and slip ten times a second in 8 bytes a moment (`src/valley/coursesTape.ts`). The cloud road is 384 moments in 4 KB; the mountain, the longest, some 14 KB; everything, both ghosts on all eight roads, some 110 KB. If the browser has no room left the figures are kept without the runs.
+`isekai-valley-roads` in the browser, apart from the garage's save, so an old save is not touched. For each road the best time, the best slide and the marks; they are in the save code and its copies ([keep.md](keep.md)). The run of each lies apart, in `isekai-valley-runs`, and stays on the phone, because a code that is copied by hand must not grow by a hundred kilobytes: place, turn and slip ten times a second in 8 bytes a moment (`src/valley/coursesTape.ts`). The cloud road is 384 moments in 4 KB; the mountain, the longest, some 14 KB; everything, both ghosts on all eight roads, some 110 KB. If the browser has no room left the figures are kept without the runs, and a garage brought from another phone has its marks and no ghosts until the next run.
 
 ## How the marks were set
 

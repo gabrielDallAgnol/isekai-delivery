@@ -67,6 +67,7 @@ if (which) {
 }
 
 localStorage.removeItem('isekai-valley-roads');
+localStorage.removeItem('isekai-valley-runs');
 localStorage.removeItem('isekai-valley-ghost');
 const before = g.state();
 const maple = named('cloud');
@@ -90,7 +91,7 @@ if (first) {
   check(!!tape, 'the first run has left no ghost');
   check(tape && Math.abs(tape.t.at(-1) - first.seconds) < 0.05, 'the ghost is not as long as the run');
   check(tape && Math.hypot(tape.x.at(-1) - drive.x, tape.z.at(-1) - drive.z) < 8, `the ghost ends ${tape && Math.hypot(tape.x.at(-1) - drive.x, tape.z.at(-1) - drive.z).toFixed(1)} m from where the run did`);
-  said.push(`Its ghost: ${tape?.t.length} moments in ${(kept?.runs.clock.length / 1024).toFixed(1)} KB; all that is kept, ${(localStorage.getItem('isekai-valley-roads').length / 1024).toFixed(1)} KB`);
+  said.push(`Its ghost: ${tape?.t.length} moments in ${(kept?.runs.clock.length / 1024).toFixed(1)} KB; the figures of all roads, which go into the save code, ${localStorage.getItem('isekai-valley-roads').length} letters`);
 }
 
 // ---- Again: at once, and with the ghost ahead of him.
@@ -176,6 +177,7 @@ if (first) {
 // ---- What is kept outlives another's mess, and an old save.
 {
   const kept = localStorage.getItem('isekai-valley-roads');
+  check(!/runs/.test(kept) && localStorage.getItem('isekai-valley-runs')?.length > 1000, 'the runs do not lie apart from the figures');
   const { keepsCourses } = await import('/src/valley/coursesKept.ts');
   for (const mess of ['nonsense', '[]', '{"cloud":null,"maple":{"clock":"x","got":{"clock":99},"runs":{"clock":"AAAA"}}}', 'null']) {
     localStorage.setItem('isekai-valley-roads', mess);

@@ -687,7 +687,8 @@ export async function openValley(asks: ValleyWants) {
     else if (chase.glance) chase.beside = { right: 0, up: 0 };
     chase.update(dt);
     fog.near = AIR_FROM;
-    courses.update(dt, hour);
+    // (Their lanterns are lit when the lamps are.)
+    courses.update(dt, airUniforms.uLamp.value);
     look();
     // (The time there is for building is for all the parts together: each is given what those before it have left, and
     // another one is first in every frame. One that is given nothing still does one small step of what it has begun.)

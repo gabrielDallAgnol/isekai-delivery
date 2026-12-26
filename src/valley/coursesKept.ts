@@ -1,13 +1,16 @@
 import { heardOf } from '../kept';
+import { keepText, readKept } from '../safe';
 import { COURSES, type CourseName } from './coursesList';
 
 /**
  * What is kept of the roads: for each the best time and the most points, how many marks have been had for either, and the two
- * runs themselves, for the ghost. It has a key of its own; the garage's save and the deliveries' know nothing of it, so an old save goes
- * on as it was.
+ * runs themselves, for the ghost. The figures have a name of their own in what is kept safe (safe.ts); the garage's save and the
+ * deliveries' know nothing of them, so an old save goes on as it was. The runs lie under another name that stays on this phone: a save
+ * code that somebody copies by hand must not grow by a hundred kilobytes for them. Where they are missing there is no ghost until the
+ * next run, and the figures are what they were.
  *
  * A run of a minute is some eight kilobytes, the longest of the eight roads thirteen, and there are two to a road: at most some 150
- * kilobytes of the five megabytes a page may keep. If a browser will not have them, the runs are left out and the figures are kept.
+ * kilobytes of the five megabytes a page may keep. If there is no room for them, the figures are kept without them.
  */
 export type Way = 'clock' | 'slide';
 export interface Kept {
@@ -22,25 +25,24 @@ export interface Kept {
 export type KeptAll = Partial<Record<CourseName, Kept>>;
 
 export const KEPT = 'isekai-valley-roads';
+export const RUNS = 'isekai-valley-runs';
 const fair = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 
 function read(): KeptAll {
   const out: KeptAll = {};
-  try {
-    const kept = JSON.parse(localStorage.getItem(KEPT) ?? 'null') as Record<string, Partial<Kept> | null> | null;
-    for (const { name } of COURSES) {
-      const was = kept?.[name];
-      if (!was || typeof was !== 'object') continue;
-      const mine: Kept = (out[name] = { got: { clock: 0, slide: 0 }, runs: {} });
-      for (const way of ['clock', 'slide'] as const) {
-        if (fair(was[way]) && (way === 'slide' || was[way]! > 1)) mine[way] = was[way];
-        const got = was.got?.[way];
-        if (Number.isInteger(got) && fair(got)) mine.got[way] = Math.min(3, got);
-        if (typeof was.runs?.[way] === 'string') mine.runs[way] = was.runs[way];
-      }
+  const kept = readKept(KEPT) as Record<string, Partial<Kept> | null> | null | undefined;
+  const runs = readKept(RUNS) as Record<string, Kept['runs'] | null> | null | undefined;
+  for (const { name } of COURSES) {
+    const was = kept?.[name];
+    if (!was || typeof was !== 'object') continue;
+    const mine: Kept = (out[name] = { got: { clock: 0, slide: 0 }, runs: {} });
+    for (const way of ['clock', 'slide'] as const) {
+      if (fair(was[way]) && (way === 'slide' || was[way]! > 1)) mine[way] = was[way];
+      const got = was.got?.[way];
+      if (Number.isInteger(got) && fair(got)) mine.got[way] = Math.min(3, got);
+      const run = runs?.[name]?.[way];
+      if (typeof run === 'string') mine.runs[way] = run;
     }
-  } catch {
-    // (Nothing kept, or nothing that can be read: it begins empty.)
   }
   return out;
 }
@@ -49,16 +51,9 @@ export function keepsCourses() {
   let all = read();
   heardOf(KEPT, () => (all = read()));
   const write = () => {
-    try {
-      localStorage.setItem(KEPT, JSON.stringify(all));
-    } catch {
-      try {
-        // (No room for the runs, perhaps: the marks, which have been paid for, matter more.)
-        localStorage.setItem(KEPT, JSON.stringify(Object.fromEntries(Object.entries(all).map(([name, kept]) => [name, { ...kept, runs: {} }]))));
-      } catch {
-        // (A browser that keeps nothing: it lasts as long as the page.)
-      }
-    }
+    // (The marks first: they have been paid for, and matter more than the runs if there is not room for both.)
+    keepText(KEPT, JSON.stringify(Object.fromEntries(Object.entries(all).map(([name, { runs: _, ...figures }]) => [name, figures]))));
+    keepText(RUNS, JSON.stringify(Object.fromEntries(Object.entries(all).map(([name, { runs }]) => [name, runs]))));
   };
   return {
     of: (name: CourseName): Kept | undefined => all[name],
