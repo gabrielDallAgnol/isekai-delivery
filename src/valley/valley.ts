@@ -16,6 +16,7 @@ import { seasonNow, SEASONS, turnTo, type Season } from '../look/season';
 import { READY } from '../look/readyArt';
 import { addSky, AIR } from '../look/sky';
 import { yen } from '../garage/goods';
+import { hasPad } from '../pad';
 import { swayTrees } from '../look/trees';
 import { inPieces } from '../steps';
 import { SIGHTS, VIEWS } from '../map/valley';
@@ -423,6 +424,14 @@ export async function openValley(asks: ValleyWants) {
     labels.push(() => (tin.textContent = asks.purse!()));
     bar.appendChild(tin);
   }
+  // (With keys or a gamepad: what drives, for whoever looks for it again. A phone's thumbs have it before their eyes.)
+  const howTo = () => (hasPad() ? 'Left stick and triggers drive, A is the handbrake. The two small buttons are the map and the jobs, Y puts you back on the road.' : 'Arrow keys drive, Space is the handbrake. M is the map, J the jobs, R puts you back on the road.');
+  if (!wantsTouch()) {
+    const says = document.createElement('div');
+    says.style.cssText = 'flex:0 0 min(460px,60vw);padding:7px 12px;border-radius:8px;background:rgba(16,18,26,.72);color:#efe7d6;font-weight:500;font-size:13px;line-height:1.35;pointer-events:none;box-sizing:border-box';
+    labels.push(() => ((says.textContent = howTo()), (says.style.display = more ? '' : 'none')));
+    bar.appendChild(says);
+  }
   // (However many rows of buttons there are, the job's line stands under the last one, and on a narrow page the figures
   // under that line.)
   labels.push(() => {
@@ -436,8 +445,10 @@ export async function openValley(asks: ValleyWants) {
 
   // ---- How to drive, said once, until the first turn of the wheel or for a moment: high up, clear of the pedals and of the dial.
   let hint: HTMLElement | null = document.createElement('div');
-  hint.textContent = wantsTouch() ? 'Left thumb steers. GAS is on the right.' : 'Arrow keys to drive, M for the map, R to be put back on the road.';
+  hint.textContent = wantsTouch() ? 'Left thumb steers. GAS is on the right.' : howTo();
   hint.style.cssText = 'position:fixed;left:50%;top:max(40%, 170px);transform:translateX(-50%);width:max-content;max-width:min(330px, 60vw);box-sizing:border-box;padding:8px 14px;border-radius:8px;background:rgba(16,18,26,.72);color:#efe7d6;font:14px/1.35 ui-sans-serif,system-ui,sans-serif;text-align:center;pointer-events:none;z-index:4';
+  // (With no thumbs on the page its left corner is free: there the words lie over nothing one looks at.)
+  if (!wantsTouch()) Object.assign(hint.style, { left: '14px', top: 'auto', bottom: '14px', transform: 'none', textAlign: 'left', maxWidth: 'min(330px, 28vw)' });
   page.appendChild(hint);
   let hinted = 0;
 

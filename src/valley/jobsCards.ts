@@ -135,6 +135,8 @@ const CSS = `
 @media (min-width:1101px) and (min-height:561px) { #vj-hang { right:192px; left:192px; } }
 /* (Where the page is narrow the way to it is left to the small map, so that there is room for its name.) */
 @media (max-width:760px) { #vj-line:not(.waits) .far { display:none; } }
+/* A large window is looked at from further away than a phone is. */
+@media (min-height:940px) and (min-width:1500px) and (pointer:fine) { #vj-cards .paper, #vj-hang > * { zoom:1.2; } }
 @media (max-width:620px) { #vj-line { gap:7px; } #vj-line .sigil { display:none; } }
 @media (max-aspect-ratio:1/1) {
   #vj-hang { left:12px; right:12px; top:max(calc(140px + env(safe-area-inset-top)), var(--bar, 0px)); }
@@ -286,9 +288,27 @@ export function makeCards(asks: CardsAsks): Cards {
   });
   // (Before the car hears of it: a card has the keys while it is open.)
   addEventListener('keydown', (e) => {
-    if (!open || e.repeat || desk.away) return;
-    if (e.code === 'Escape') shut();
-    else if (e.code === 'Enter') sheet.querySelector<HTMLElement>('.main')?.click();
+    if (!open || desk.away) return;
+    const step = showing ? { ArrowUp: -1, ArrowDown: 1 }[e.code] : undefined;
+    if (step) {
+      // (The one before or after it is read, and is in sight in the list.)
+      const { jobs } = showing!;
+      const to = jobs[jobs.findIndex((j) => j.name === look) + step];
+      if (to) {
+        const { scrollTop } = sheet.querySelector('.rows')!;
+        look = to.name;
+        draw();
+        sheet.querySelector('.rows')!.scrollTop = scrollTop;
+        sheet.querySelector('.row.on')?.scrollIntoView({ block: 'nearest' });
+      }
+    } else if (e.repeat) return;
+    else if (e.code === 'Escape') shut();
+    else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+      // (From one of the paper's buttons to the next: the red one is where Enter is to begin with.)
+      const all = [...sheet.querySelectorAll<HTMLElement>('.do button')];
+      const on = Math.max(0, all.indexOf((sheet.contains(document.activeElement) ? document.activeElement : sheet.querySelector('.main')) as HTMLElement));
+      all[(on + (e.code === 'ArrowRight' ? 1 : all.length - 1)) % all.length]?.focus();
+    } else if (e.code === 'Enter') (sheet.contains(document.activeElement) && document.activeElement!.matches('[data-do]') ? (document.activeElement as HTMLElement) : sheet.querySelector<HTMLElement>('.main'))?.click();
     else return;
     e.preventDefault();
   });
