@@ -3,6 +3,7 @@ import { paintTiles, tileOf } from '../look/ground';
 import { helped } from './helper';
 import type { Pace } from './pace';
 import { atOnce, paced, type Work } from './paceWork';
+import { shoulderAt, slidesOf } from './slides';
 import type { Reach } from './terrain';
 import { ON_BRIDGE, type ValleyLand } from './valleyLand';
 
@@ -236,6 +237,34 @@ function* roadMap(land: ValleyLand, all: Piece[], side: number, crossed?: Uint8A
       out[at * 2 + 1] = Math.max(1, Math.min(255, 128 + Math.round(across * ROAD_FINE)));
       if (owner) owner[at] = id;
     });
+    yield;
+  }
+  // The shoulders of the bends that are slid through (slides.ts): there the road is painted wider on that side, and
+  // the lines of its wheels stay where they were. A piece of the road is 6 m long, and is cut up for this, so that a
+  // shoulder begins and ends as a curve.
+  for (const slide of slidesOf(land)) {
+    const road = land.roads[slide.road];
+    const lift = ROAD_IN - road.width / 2;
+    for (let i = 0, along = 0; i + 1 < road.x.length; i++) {
+      const [bx, bz] = [road.x[i + 1] - road.x[i], road.z[i + 1] - road.z[i]];
+      const all = Math.hypot(bx, bz);
+      const [ux, uz, many] = [bx / all, bz / all, Math.ceil(all / 1.5)];
+      if (along + all > slide.from - 32 && along < slide.to + 32)
+        for (let k = 0; k < many; k++) {
+          const at = (k * all) / many;
+          const wider = shoulderAt(land, slide.road, along + at + all / many / 2, slide.out);
+          if (wider < 0.05) continue;
+          const p: Piece = { road: slide.road, half: road.width / 2, ax: road.x[i] + ux * at, az: road.z[i] + uz * at, ux, uz, long: all / many, begins: false, ends: false };
+          near(p, p.half + wider + 6, land.x0 + step / 2, land.z0 + step / 2, step, side, (to, far, across) => {
+            if (across * slide.out <= 0) return;
+            const d = Math.max(0, Math.round((far + lift - wider * Math.min(1, far / p.half)) * ROAD_FINE));
+            if (d >= out[to * 2]) return;
+            out[to * 2] = d;
+            out[to * 2 + 1] = Math.max(1, Math.min(255, 128 + Math.round(across * ROAD_FINE)));
+          });
+        }
+      along += all;
+    }
     yield;
   }
   return out;

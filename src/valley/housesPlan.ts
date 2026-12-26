@@ -204,8 +204,9 @@ const FARM: Design = { ...HOUSE, kind: 'free', wide: 13, deep: 9, eave: 2.35, pi
  * whoever comes out of it five metres wide is to pass before the door, and not to end in the wall. The road, how far along it, the side (1 is its right), the metres.
  */
 const AFTER_BENDS: Array<[road: string, from: number, side: number, further: number]> = [
-  ['The shrine touge', 1494, -1, 5],
-  ['The shrine touge', 1522, 1, 5],
+  ['The shrine touge', 137, -1, 5],
+  ['The shrine touge', 1494, -1, 8],
+  ['The shrine touge', 1522, 1, 8],
 ];
 const TEA: Design = { ...HOUSE, kind: 'free', wide: 8, deep: 5, eave: 2.75, pitch: 0.42, over: 1.1, cover: 'shingle', face: 'shop', side: 'plain', cloth: 1 };
 const MANSION: Design = { ...HOUSE, kind: 'free', wide: 15, deep: 9.5, eave: 3.4, pitch: 0.62, over: 1.1, hip: true };

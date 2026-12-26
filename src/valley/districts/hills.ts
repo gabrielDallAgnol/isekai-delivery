@@ -17,7 +17,8 @@ import { bendLight, bundle, dryPersimmons, loose, rice, sacks, sheaf, strawByThe
  *     braking; it bursts, and there are always five metres beside it.
  *   - The maple hairpins are counted: one lantern outside the first bend, two outside the second, up to six. They stand
  *     where a car that is too fast goes, so they are light, and what is behind them is grass.
- *   - On the shrine touge a lantern stands outside every bend that has to be braked for.
+ *   - On the shrine touge a lantern stands outside every bend that has to be braked for, and red ones all round those that
+ *     are slid through (slides.ts), beyond the shoulder and the fence.
  *   - Straw lies in both ends of the open barn beside the dike road: the way through is the short one, and the nicest.
  *
  * The flooded steps, the stilt temple and the long fall are landmarks: landmarksHills.ts.
@@ -161,14 +162,28 @@ function* layPasses(ground: StreetGround): Steps<void> {
     const out = outside(ground, 'The maple hairpins', at);
     for (let i = 0; i <= n; i++) {
       yield;
-      const way = ground.on(road, 's', at + (i - n / 2) * 4.2);
-      if (way) beside(ground, way, out, road.width / 2 + 2.6, bendLight(3, true));
+      const here = at + (i - n / 2) * 4.2;
+      const way = ground.on(road, 's', here);
+      if (way) beside(ground, way, out, road.width / 2 + 2.9 + ground.shoulder(road, here, out), bendLight(3, true));
     }
   }
   for (const [name, sharp] of [['The shrine touge', 0.5], ['The high terraces', 0.5], ['The falls road', 0.5]] as const) {
+    const winding = ground.road(name);
+    const slides = ground.slides(winding);
     for (const bend of yield* bendsOf(ground, name, sharp, 40)) {
       yield;
-      beside(ground, bend.way, bend.out, ground.road(name).width / 2 + 2.6, bendLight(2.6));
+      if (slides.some((slide) => bend.at > slide.from - 10 && bend.at < slide.to + 10)) continue;
+      beside(ground, bend.way, bend.out, winding.width / 2 + 2.6, bendLight(2.6));
+    }
+    // Where there is room to slide the lanterns wear red, as the gates of this road do, and stand all round the outside: the first of them as one comes, from either end, right ahead.
+    for (const { from, to, out } of slides) {
+      const many = Math.max(3, Math.round((to - from) / 18));
+      for (let k = 0; k <= many; k++) {
+        yield;
+        const at = from + ((to - from) * k) / many;
+        const way = ground.on(winding, 's', at);
+        if (way) beside(ground, way, out, winding.width / 2 + 2.9 + ground.shoulder(winding, at, out), bendLight(3, true));
+      }
     }
   }
 }

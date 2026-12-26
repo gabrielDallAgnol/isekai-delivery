@@ -8,6 +8,7 @@ import type { Lot } from './housesPlan';
 import { VALLEY_JOBS } from './jobsList';
 import { doorAt, HAND_OVER } from './jobsPlace';
 import { landmarkSites, type Site } from './landmarksSites';
+import { shoulderAt, slidesOf, type Slide } from './slides';
 import { ON_BRIDGE, type ValleyRoad } from './valleyLand';
 import { wetAt } from './water';
 
@@ -271,6 +272,15 @@ export class StreetGround {
       for (let i = 1; i < far.length; i++) far[i] = far[i - 1] + Math.hypot(road.x[i] - road.x[i - 1], road.z[i] - road.z[i - 1]);
     }
     return far;
+  }
+
+  /** The bends of a road that have room for a slide (slides.ts). */
+  slides(road: ValleyRoad): Slide[] {
+    return slidesOf(this.asks.land).filter((slide) => this.asks.land.roads[slide.road] === road);
+  }
+  /** How far out the ground is rolled firm beside a road, so many metres along it, on this side (1 its right): nothing stands on that. */
+  shoulder(road: ValleyRoad, at: number, side: number): number {
+    return shoulderAt(this.asks.land, this.asks.land.roads.indexOf(road), at, side);
   }
 
   /**

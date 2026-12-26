@@ -4,6 +4,7 @@ import { SHORE_TREES } from './districts/shoreTrees';
 import { YARD_TREES } from './districts/templesClearings';
 import { CEDARS, CUTTING, gateSites, landmarkSites, MOUND, VAULT } from './landmarksSites';
 import { paddied } from './paddies';
+import { runsOut, SHOULDER, shoulderAt } from './slides';
 import type { ValleyLand, ValleyRoad } from './valleyLand';
 import { ON_BRIDGE, ROAD_REACH } from './valleyLand';
 import { MOATS } from './waterPlaces';
@@ -104,6 +105,9 @@ const ROW_FROM = 300;
 const CLOTHS = { x0: 24, z0: -479, x1: 76, z1: -506, half: 4 } as const;
 /** Between houses a bend is fenced if it is tighter than this. */
 const BLIND = 60;
+
+/** Round the outside of a bend that is slid through, stakes stand along its fence this far apart, and grow from the first height to the second toward the middle of the bend (shares of their own): so high they are seen over the car and the bushes, and which way they run is which way the road goes. */
+const TELLS = { every: 9, low: 2.1, high: 3.4 } as const;
 
 /** A coarse grid over the whole valley, asked between its points. */
 const GRID = 12.5;
@@ -598,6 +602,8 @@ export class WoodsPlan {
     const at = this.land.roadAt(x, z);
     if (!at) return true;
     const far = at.far - at.road.width / 2;
+    if (far > 18) return true;
+    if (runsOut(this.land, x, z)) return false;
     if (far > 14) return true;
     if (at.road.on[at.i] === ON_BRIDGE || at.road.on[at.i + 1] === ON_BRIDGE) return far > 6;
     const narrow = at.road.kind === 'cut';
@@ -649,7 +655,7 @@ export class WoodsPlan {
             if (this.clear(x, z, 1.6 + size * 1.1) && !this.wet(x, z, y, 0) && this.open(x, z, y, size)) {
               // (On a slope it lies as deep as its lower side has to, and on a cliff none lies at all.)
               const steep = this.steep(x, z);
-              if (steep > 0.95) continue;
+              if (steep > 0.95 || (size > 0.8 && far < 22 && runsOut(land, x, z))) continue;
               this.put(ROCK, x, y - (0.12 + 0.55 * steep) * size, z, own * 70, size, size * (0.75 + 0.6 * chance(gx, gz, 28)));
               if (size > 0.8) this.posts.push({ x, z, radius: size * 0.78 });
             }
@@ -727,8 +733,11 @@ export class WoodsPlan {
     const cut = road.kind === 'cut';
     const [mx, mz] = [(ax + bx) / 2, (az + bz) / 2];
     const cover = { wood: land.cover('wood', mx, mz), sand: land.cover('sand', mx, mz), bare: land.cover('bare', mx, mz), dry: land.cover('dry', mx, mz), field: land.cover('field', mx, mz) };
-    /** A place so far along this piece and so far past the road's edge, on this side of it. */
-    const spot = (t: number, off: number, side: number): [number, number] => [ax + (bx - ax) * t - dz * side * (half + off), az + (bz - az) * t + dx * side * (half + off)];
+    /** A place so far along this piece and so far past the road's edge, on this side of it: past its shoulder, where it has one. */
+    const spot = (t: number, off: number, side: number): [number, number] => {
+      const out = half + off + shoulderAt(land, r, from + long * t, side);
+      return [ax + (bx - ax) * t - dz * side * out, az + (bz - az) * t + dx * side * out];
+    };
     /** The places along the whole road, one every so many metres, that fall in this piece. */
     const stations = (every: number, act: (t: number, k: number) => void) => {
       for (let k = Math.ceil(from / every); k * every < from + long; k++) act((k * every - from) / long, k);
@@ -774,9 +783,18 @@ export class WoodsPlan {
       // Fences: on the outside of whatever has to be braked for, and where the land falls away from the road.
       const [ox, oz] = spot(0.5, 10, side);
       const falls = road.y[i] - land.height(ox, oz);
-      const fenced = (outside && Math.abs(sharp) > 1 / 135) || (falls > 3.2 && !(sharp * side > 1 / 60));
+      // (Where a slide comes out of a bend it is open: there the fence would come back to the road across its way.)
+      const shoulder = shoulderAt(land, r, from + long / 2, side);
+      const fenced = shoulder > 0.05 ? shoulder > 0.6 * SHOULDER : (outside && Math.abs(sharp) > 1 / 135) || (falls > 3.2 && !(sharp * side > 1 / 60));
       this.fence(r, i, side, 1.75, fenced);
-      if (!fenced && !this.ending(r, i, side)) {
+      if (shoulder > 0.6 * SHOULDER)
+        stations(TELLS.every, (t) => {
+          const [x, z] = spot(t, 1.75, side);
+          const y = land.height(x, z);
+          const high = TELLS.low + (TELLS.high - TELLS.low) * clamp((shoulder / SHOULDER - 0.6) / 0.4);
+          if (this.clear(x, z, 1.6) && !this.wet(x, z, y, 0) && !this.taken(x, z, 0.2)) this.put(POST, x, y, z, 0, 2.4, high);
+        });
+      if (!fenced && shoulder <= 0.05 && !this.ending(r, i, side)) {
         // Stakes: close together along an open bend, and a slow beat along what is straight.
         const wide = outside && Math.abs(sharp) > 1 / 520;
         const snowed = SNOWED.has(road.name);
@@ -822,7 +840,7 @@ export class WoodsPlan {
           const y = land.height(x, z);
           const size = Math.min(this.sizeOf(kind, x, z, y, 0.35 + 0.4 * own), this.under(x, z, y) / TREE_SIZE[kind].high);
           if (size < 0.45) return;
-          if (!this.clear(x, z, 3.4) || this.wet(x, z, y) || this.fromHouses(x, z) < 15 || this.inTown(x, z) || !this.open(x, z, y, TREE_SIZE[kind].high * size, 1, true)) return;
+          if (!this.clear(x, z, 3.4) || runsOut(land, x, z) || this.wet(x, z, y) || this.fromHouses(x, z) < 15 || this.inTown(x, z) || !this.open(x, z, y, TREE_SIZE[kind].high * size, 1, true)) return;
           if (land.cover('sand', x, z) > 0.7 || land.cover('bare', x, z) > 0.5) return;
           this.tree(kind, x, z, y, own, size);
         });
@@ -881,7 +899,8 @@ export class WoodsPlan {
     const long = along[i + 1] - along[i] || 1;
     const t = (at - along[i]) / long;
     const [dx, dz] = [(road.x[i + 1] - road.x[i]) / long, (road.z[i + 1] - road.z[i]) / long];
-    return [road.x[i] + dx * t * long - dz * side * off, road.z[i] + dz * t * long + dx * side * off];
+    const out = off + shoulderAt(this.land, r, at, side);
+    return [road.x[i] + dx * t * long - dz * side * out, road.z[i] + dz * t * long + dx * side * out];
   }
 
   /** In the city, where no house can stand: along the canal and round the castle's outer moat. */

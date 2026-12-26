@@ -72,7 +72,9 @@ function* layBend(ground: StreetGround, name: string, from: number, to: number, 
     if (!before || !way || !after || ground.meets(road, way.x, way.z, 4)) continue;
     // (To the left or to the right, as the road turns the other way.)
     const out = before.dx * after.dz - before.dz * after.dx > 0 ? -1 : 1;
-    const off = road.width / 2 + 0.75;
+    // (Behind the fence, where the road has a shoulder to slide on.)
+    const shoulder = ground.shoulder(road, at, out);
+    const off = road.width / 2 + 0.75 + (shoulder > 0.5 ? shoulder + 1.7 : 0);
     const [x, z] = [way.x - way.dz * out * off, way.z + way.dx * out * off];
     if (ground.clear(x, z, 0.3)) ground.stand(x, z, 0, things);
   }
