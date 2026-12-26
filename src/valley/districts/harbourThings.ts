@@ -4,7 +4,7 @@ import { bale, INDIGO, MADDER, MOSS, PERSIMMON, within } from '../../town/props'
 import type { Stood } from '../dressStreetGround';
 import { bar, block, BOLD, DARK, disc, dyed, lend, lid, LINE, PALE, ROPE, round, sheet, slight, STRAW, tiled, TIMBER, turned, WOOD } from '../dressStreetShapes';
 import { clothLine, lampion, onCanes, UNDYED } from '../dressStreetThings';
-import { Crown, STRANDS } from '../greens';
+import { Crown, NEEDLES, STRANDS } from '../greens';
 import { chance } from '../woodsBoughs';
 
 /**
@@ -144,15 +144,27 @@ export function hungNet(b: TownBuilder, at: THREE.Matrix4, wide: number, dye: nu
 
 // ---- Sake Street.
 
-const CEDAR = 0x6b7a3c;
 /** One such ball, hanging from its place. */
 const cedar1 = () =>
   lend('great cedar ball', () => {
-    const twigs = new THREE.IcosahedronGeometry(0.56, 1);
+    const twigs = new THREE.IcosahedronGeometry(0.4, 1);
     twigs.setAttribute('normal', twigs.getAttribute('position').clone());
     twigs.normalizeNormals();
     return twigs.translate(0, -0.83, 0);
   });
+/** It is all tips of twigs, clipped round: tufts of needles stand out of a dark ball on every side. */
+function cedarBall(b: TownBuilder, at: THREE.Matrix4, y = 0, z = 0): void {
+  b.add(cedar1().translate(0, y, z), b.flat(0x3d4a27, 0.06, 0.05), at);
+  const crown = new Crown(b, at, NEEDLES, [0, z]);
+  const many = 14;
+  for (let i = 0; i < many; i++) {
+    const up = 1 - ((i + 0.5) / many) * 2;
+    const [r, a] = [Math.sqrt(1 - up * up), i * 2.4];
+    const [c, s] = [Math.cos(a) * r, Math.sin(a) * r];
+    crown.boughs.bough(NEEDLES, 'pine', c * 0.36, y - 0.83 + up * 0.36, z + s * 0.36, 0.72, 0.56, [c, up + 0.25, s], 1.0 + 0.22 * up, (chance(i, 3, 1) - 0.5) * 0.6, chance(i, 3, 2) > 0.5);
+  }
+  crown.done();
+}
 /** What a brewer hangs out when the new sake is ready: a ball of cedar as large as a cask, on an arm from a tall post (about 90). */
 function cedarSign(b: TownBuilder, at: THREE.Matrix4): void {
   b.things.part('post', at, 3.6);
@@ -162,7 +174,7 @@ function cedarSign(b: TownBuilder, at: THREE.Matrix4): void {
   // (Rounder than the ones that hang at doors, since a car goes by right under it, and of last winter's green.)
   slight(b, bar([0, 3.1, 1.1], [0, 3.55, 1.1], 0.05, 3), ROPE(b), at);
   b.things.part('lantern', within(at, 0, 1.1, 0, 3.1), 2, 0);
-  b.add(cedar1().translate(0, 3.45, 1.1), b.flat(CEDAR, 0.12, 0.05), at, LINE);
+  cedarBall(b, at, 3.45, 1.1);
   b.add(round(0.62, 0.1, 0.34, 6, 3.1).translate(0, 0, 1.1), STRAW(b), at, LINE);
 }
 
@@ -291,7 +303,7 @@ function cedarOver(b: TownBuilder, at: THREE.Matrix4, half: number): void {
   for (const x of [-0.5, 0.5]) {
     const here = within(at, x * half, 0, 0, MIDDLE);
     b.things.part('lantern', here, 2, 0);
-    b.add(cedar1(), b.flat(CEDAR, 0.12, 0.05), here, LINE);
+    cedarBall(b, here);
     b.add(round(0.62, 0.1, 0.34, 6, -0.42), STRAW(b), here, LINE);
   }
   for (const x of [-0.8, 0, 0.8]) lampion(b, within(at, x * half, 0, 0, MIDDLE), 2, LINE);

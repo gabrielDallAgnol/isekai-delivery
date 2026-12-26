@@ -70,7 +70,7 @@ const DOT = 'fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00
  * Every leaf has a tilt of its own on a bough, and on a card a light of its own, and that is as good as a number. To be
  * asked when the picture has been read (`card`).
  */
-export const LEAVES_LEFT = (left: string, own: 'r' | 'g') => `if (${left} < 1.0 && 0.25 * fract(card.${own} * 9.7 + vMapUv.y * 3.0) + 0.75 * ${DOT} >= ${left}) discard;\n`;
+export const LEAVES_LEFT = (left: string, own: 'r' | 'g') => `if (${left} < 1.0 && 0.42 * fract(card.${own} * 9.7 + vMapUv.y * 3.0) + 0.58 * ${DOT} >= ${left}) discard;\n`;
 /** Where a card meets its stand, far off: these dots are the one's, and all the others the other's. */
 export const SWAP_DOTS = `if (vFar < 1.0 && ${DOT} >= vFar) discard;\n`;
 
