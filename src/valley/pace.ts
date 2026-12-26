@@ -15,6 +15,10 @@
 export const PIECE = 4;
 
 export class Pace {
+  /** Somebody stands at the shut door and waits for what is made, and nothing moves there any more: what he will not see at once may come after what he will. */
+  wanted = false;
+  /** Something has been drawn on the page's own picture in this frame: it has to be drawn over. */
+  drawnOn = false;
   /** False: everything at once. */
   limited: boolean;
   private until = 0;

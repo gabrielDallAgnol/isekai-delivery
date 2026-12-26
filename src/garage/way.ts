@@ -110,8 +110,16 @@ export class Way {
     if (sinceLast > this.usual * 1.5) this.rest = Math.max(LEAST, this.rest * 0.6);
     else this.rest = Math.min(MOST, this.rest + 0.25);
     this.goes = this.going ? this.goes + sinceLast : 0;
+    this.pace.wanted = this.going && this.goes > STANDS;
+    this.pace.drawnOn = false;
+    // (He is on his way out, and this is drawn over at once. What does not get its turn here has it on the road.)
+    if (this.ready && !busy) this.valley!.later();
     const { usual } = this;
     this.pace.give(this.going ? (this.goes > STANDS ? Math.max(ALL, usual * ALL_SHARE) : Math.max(GOING, usual * GOING_SHARE)) : busy ? BUSY : Math.max(this.rest, usual * SHARE));
+  }
+  /** The car has come to the shut door and stands there, and nobody has drawn on the page: the garage need not be drawn again, and all the time there is goes to the valley. */
+  get stands(): boolean {
+    return this.going && this.pace.wanted && !this.pace.drawnOn;
   }
   /** He has pressed Drive, and it is not there yet; and for how long, ms. */
   going = false;

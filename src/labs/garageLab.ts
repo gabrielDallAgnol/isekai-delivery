@@ -903,6 +903,8 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
   let screened = 0;
   const size = new THREE.Vector2();
   let manual = false;
+  /** Whether the garage's picture that is on the page was drawn when nothing moved in it any more. */
+  let asLast = false;
   /** For checking: something other than a hand that says what is asked of the car. */
   let pilot: (() => DriveInput) | null = null;
   const frame = (dt: number, draws = true, between?: number) => {
@@ -913,6 +915,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
       renderer.setSize(innerWidth, innerHeight, false);
       home.resize();
       road?.resize();
+      asLast = false;
       paint(true);
     }
     ui.step(dt);
@@ -1028,7 +1031,9 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
       // (Behind the computer's own page, once it covers all, the room need not be drawn.)
       screened = s.panel === 'computer' ? screened + dt : 0;
       ui.computer.step(dt, save, draws);
-      if (draws && screened < 0.8) grade.draw(renderer, home.painted.scene, home.painted.camera);
+      // (Nor again while the car stands still at the shut door: what is on the page stays there, and the chip has the valley to see to.)
+      const again = !(way?.stands && asLast && home.still);
+      if (draws && again && screened < 0.8) (asLast = home.still), grade.draw(renderer, home.painted.scene, home.painted.camera);
     }
     if (fade) {
       fade.t += (dt / FADE) * fade.way;
@@ -1049,14 +1054,20 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
   // (Money earned and not brought home before the page was shut is waiting on the bench.)
   if (save.owed) payday();
   let last = -1;
+  /** So much of a late picture is made up for on the way out, seconds. */
+  const LATE = 0.3;
   const tick = (now: number) => {
     if (last < 0) last = now;
-    const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+    let dt = Math.max(0, (now - last) / 1000);
     const was = last;
     last = now;
     // (Asked for first: a fault in one picture must not be the last of the game.)
     requestAnimationFrame(tick);
-    if (!manual && !busy) frame(dt, true, now - was);
+    if (manual || busy) return;
+    // (On the way out the clock is kept even if a picture was late, as one may be when the chip is given something new: he
+    // has pressed Drive, and what the garage does then is only in his way. Else what was missed is left out.)
+    for (dt = Math.min(dt, mode === 'leaving' ? LATE : 0.05); dt > 0.05 && mode === 'leaving'; dt -= 0.05) frame(0.05, false);
+    frame(Math.min(dt, 0.05), true, now - was);
   };
   // What is made of the valley behind the garage is made before the garage is drawn, frame by frame: some of it is drawn
   // small in a corner of the picture, and must be covered again before anybody sees it (valley/ready.ts).
