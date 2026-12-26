@@ -77,13 +77,14 @@ export class Way {
    * make every shader of the valley ready a second time, since the page's picture has its edges softened and that one had
    * not: it was the longest piece of all.)
    */
-  private door: THREE.FramebufferTexture | null = null;
+  private door = new THREE.FramebufferTexture(1, 1);
   /** Which part of the garage's picture is the door, in shares of it from the lower left: only that much of the view is drawn. */
   readonly part = new THREE.Vector4();
   private seen: boolean | null = null;
   failed = false;
 
   constructor(private asks: WayAsks) {
+    this.door.minFilter = this.door.magFilter = THREE.LinearFilter;
     const box = new THREE.Box2();
     const eye = garageCamera();
     eye.aspect = asks.view.shape;
@@ -156,7 +157,7 @@ export class Way {
   /** What is seen through the open door, at the hour of the job in hand. */
   throughTheDoor(): THREE.Texture {
     if (this.seen !== this.asks.late()) this.look();
-    return this.door!;
+    return this.door;
   }
   private look(): void {
     const { part } = this;
@@ -166,10 +167,11 @@ export class Way {
     const wide = (part.z / part.w) * shape;
     const high = Math.floor(Math.min(this.asks.view.high, 0.6 * page.y, page.x / wide));
     const width = Math.floor(high * wide);
-    if (this.door?.image.width !== width || this.door.image.height !== high) {
-      this.door?.dispose();
-      this.door = new THREE.FramebufferTexture(width, high);
-      this.door.minFilter = this.door.magFilter = THREE.LinearFilter;
+    // (It stays the same picture, whatever its size: the garage may be showing it while he rolls in.)
+    if (this.door.image.width !== width || this.door.image.height !== high) {
+      this.door.dispose();
+      Object.assign(this.door.image, { width, height: high });
+      this.door.needsUpdate = true;
     }
     // The garage's eye, set down as far behind the gate as it is from the door, looking at no more than the door.
     const eye = garageCamera();
@@ -195,7 +197,7 @@ export class Way {
     valley.enter(aside, this.asks.car.length / 2 + 0.4, speed, steer, late);
     valley.jobs.fetch(job);
     // (The view through the door is a megabyte that nobody needs out here.)
-    this.door?.dispose();
+    this.door.dispose();
   }
   /** Home again: and what stands round the gate is seen to at once, for the next time out. */
   leave(): void {
