@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { seasonNow, SNOW } from '../look/season';
 import { toonMaterial } from '../look/toon';
+import { RED_GARDENS } from './districts/shoreTrees';
 import { GRASSES, LIGHTEST, STAND, STANDS } from './woodsCards';
 import { BARE, BROAD, KINDS, MAPLE, CHERRY, WILLOW, THIN, TREES, TREE_SIZE, type KindName } from './woodsKinds';
 
@@ -52,6 +53,8 @@ export const woodsUniforms = {
   /** How large a crown is, of itself: they shrink before they are bare. */
   uLeafSize: { value: new Float32Array(TREES.length + 1).fill(1) },
   uBare: { value: 0 },
+  uRedGardens: { value: RED_GARDENS.map(([x, z, r]) => new THREE.Vector3(x, z, r)) },
+  uRedLeaf: { value: [new THREE.Vector3(...new THREE.Color(0x8c3320).toArray()), new THREE.Vector3(...new THREE.Color(0xb0532c).toArray())] },
 };
 const was = new THREE.Vector4(-1, 0, 0, 0);
 /** Turn the colours with the season. True if anything changed. */
@@ -89,11 +92,20 @@ const swap = (text: string, from: string, to: string) => {
 
 const TELLING = /* glsl */ `
 uniform float uWoodsTime;
+uniform vec3 uRedLeaf[2];
+uniform float uBare;
 uniform vec3 uWoodsEye;
 uniform vec3 uLeafA[${KINDS.length}];
 uniform vec3 uLeafB[${KINDS.length}];
 /** What a tree has of its two colours, from where it stands: some of it its own, some of it its neighbours' too. */
 float woodsOwn(vec2 at) { return clamp(0.5 + 0.34 * sin(at.x * 0.021 + 2.0 * sin(at.y * 0.013)) + 0.6 * (fract(sin(dot(at, vec2(0.1299, 0.7823))) * 437.5) - 0.5), 0.0, 1.0); }
+uniform vec3 uRedGardens[${RED_GARDENS.length}];
+/** The colour of its leaves. In a few gardens the maples are of the kind that is red from its first leaf to its last. */
+vec3 woodsLeaf(int kind, vec2 at) {
+  vec3 leaf = mix(uLeafA[kind], uLeafB[kind], woodsOwn(at));
+  if (kind == ${MAPLE}) for (int i = 0; i < ${RED_GARDENS.length}; i++) if (distance(at, uRedGardens[i].xy) < uRedGardens[i].z) leaf = mix(leaf, mix(uRedLeaf[0], uRedLeaf[1], woodsOwn(at)), 1.0 - uBare);
+  return leaf;
+}
 vec2 woodsWind(vec2 at) {
   float t = uWoodsTime * 1.3 + at.x * 0.11 + at.y * 0.07;
   return vec2(sin(t) + 0.4 * sin(t * 2.7), cos(t * 0.8));
@@ -134,7 +146,7 @@ export function nearMaterial({ kind, marks, sheet, sway, reach }: NearLook): THR
       '#include <begin_vertex>',
       `vec3 transformed = position;
       vec2 woodsAt = instanceMatrix[3].xz;
-      vTint = mix(vec3(1.0), mix(uLeafA[uKind], uLeafB[uKind], woodsOwn(woodsAt)), leaf);
+      vTint = mix(vec3(1.0), woodsLeaf(uKind, woodsAt), leaf);
       ${tree ? 'transformed = mix(transformed, mix(vec3(0.0, uCrown, 0.0), transformed, uLeafSize[uKind]), leaf);' : ''}
       transformed.xz += woodsWind(woodsAt) * uSway * position.y * position.y;
       if (uReach > 0.0) transformed *= 1.0 - smoothstep(uReach * 0.72, uReach, distance(uWoodsEye.xz, woodsAt));`
@@ -166,7 +178,7 @@ export function cardMaterial(sheet: THREE.Texture, one: boolean): THREE.MeshToon
       uniform vec2 uSizes[16];
       uniform float uKinds[16];
       uniform vec3 uBarks[8];
-      uniform float uBare, uWoodsFar;
+      uniform float uWoodsFar;
       uniform vec3 uWoodsSwap;
       varying vec3 vTint;
       varying vec3 vBark;
@@ -179,7 +191,7 @@ export function cardMaterial(sheet: THREE.Texture, one: boolean): THREE.MeshToon
       int cardKind = int(uKinds[int(how.x)]);
       float cell = how.x;
       if (uBare > 0.5 && cardKind >= ${BROAD} && cardKind <= ${WILLOW}) cell = cell < 7.5 ? ${BARE}.0 : 15.0;
-      vTint = mix(uLeafA[cardKind], uLeafB[cardKind], cardOwn);
+      vTint = woodsLeaf(cardKind, at.xz);
       vBark = uBarks[cell < 7.5 ? int(cell) : cardKind];
       // (Half of them are seen the other way round.)
       vec2 cardUv = vec2(fract(cardOwn * 77.0) > 0.5 ? 0.5 - position.x : 0.5 + position.x, position.y);

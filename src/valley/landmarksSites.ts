@@ -76,6 +76,18 @@ const STANDING: Array<[string, number, number, number, number, number, string?]>
   ['wall_tower', -76, -834.5, -17, 7, 6.5],
   ['wall_tower', 50, -828, 11, 7, 6.5],
   ['fishers', 80, -393, 0, 9, 7],
+  // At the ends of the post town's streets and roads (landmarksPost.ts): the wards' watch towers on the roofs of houses that
+  // stand there anyway, the mill in the middle of the river road, the barges under its bank, and two that stand by the sea.
+  ['roof_watch', 452, -218.2, 0, 2, 2],
+  ['roof_watch', -452, -213.6, 0, 2, 2],
+  ['roof_watch', 12.3, -23.4, 0, 2, 2],
+  ['river_mill', 371, -365, 0, 7, 6],
+  ['river_boats', 280, -406, 0, 32, 5],
+  ['river_boats', -110, -405, 0, 28, 5],
+  ['river_boats', -335, -410, 0, 34, 5],
+  ['river_boats', 520, -404, 0, 30, 5],
+  ['shore_lantern', 938, -213, -70, 4, 4],
+  ['fish_watch', 949, 50, 0, 4, 4],
   // The samurai quarter (landmarksSamurai.ts): what is seen over the walls ahead in Spear Street and in Saddle Street, and two gates with their barracks.
   ['spear_stand', -465, -827, 90, 4.6, 1.4],
   ['fire_tower', -467.5, -1319.5, 0, 2.5, 2.5],
@@ -112,13 +124,16 @@ const STANDING: Array<[string, number, number, number, number, number, string?]>
   ['sand_ribs', 1148.6, 1282.5, -33, 3, 5, 'the way over the sand runs through 1143, 1279 itself: a mark is something to go round, so it stands six metres beside it'],
   ['sand_pine', 1040, 1420, 0, 3, 3],
   ['sand_cloth', 899.2, 1474.4, 0, 2, 2, 'the way over the sand runs through 901, 1481 itself'],
+  // And one pair on the east highway, where it goes between the pines: over them stand the only broad crowns of that road.
+  ['mile_mound', 700, 65.5, 180, 6, 6],
+  ['mile_mound', 700, 34.5, 0, 6, 6],
   // The hills: a mound with a tree on either side of the west highway, by which travellers count how far they have come.
   ['mile_mound', -930.5, 85, 180, 6, 6],
   ['mile_mound', -930.5, 55, 0, 6, 6],
 ];
 
 /** Sights that are built round a house of the plan, which stays there with its door: they take no ground from the houses. */
-export const ROUND_A_HOUSE = new Set(['barrack_gate']);
+export const ROUND_A_HOUSE = new Set(['barrack_gate', 'roof_watch']);
 
 /** Gates and roofs that stand over a road, with the car going through: [name, road, near this place, half across, half deep]. */
 const OVER: Array<[string, string, number, number, number, number]> = [

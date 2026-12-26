@@ -50,6 +50,11 @@ const SPRINGS: Clearing[] = [
 
 /** The way one looks from the headland road, coming from the valley, to the two rocks in the sea over the brow of the headland: from Cape Lantern's grass back to the road. */
 const COAST: Clearing[] = [
+  // Round the lantern of stone where the river road meets the shore, so that it stands against the sky and not in the pines.
+  [938, -213, 17],
+  [922, -221, 9],
+  [956, -206, 16],
+  [972, -199, 15],
   [1390, 855, 26],
   [1430, 868, 28],
   [1470, 880, 30],

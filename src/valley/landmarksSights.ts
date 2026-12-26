@@ -2,10 +2,12 @@ import { castleGate, cityGate, cityWall, moatFront, townGate, wallTower } from '
 import { canalLamp, harbourLight, harbourShip, quayEdge } from './landmarksHarbour';
 import { fishers } from './landmarksRiver';
 import { bayStakes, boatSlip, ropeRocks, saltYard, sandCloth, sandPine, sandRibs, seaGate, wreck } from './landmarksCoast';
+import { boatHouse } from './landmarksBoats';
+import { fishWatch, mill, riverBoats, roofWatch, shoreLantern } from './landmarksPost';
 import { longFall, mileMound, stageTemple } from './landmarksHills';
 import { C, chance, Kit, type Paint, type Point, type RoofPaints } from './landmarksKit';
 import { foamRound } from './waterFoam';
-import { offRoad, type Site } from './landmarksSites';
+import { landmarkSites, offRoad, type Site } from './landmarksSites';
 import { festivalStage, goldPond, pagodaCourt } from './landmarksTemples';
 import { cairns, iceJetty, springField } from './landmarksSprings';
 import { BARK, COPPER, patch, PLASTERED, THATCH, TILED, tower, turret, wallGate, walls, whiteWall } from './landmarksWalls';
@@ -442,31 +444,34 @@ function redBridge(k: Kit): void {
   for (const z of [-0.36, 0.36]) for (const s of [1, -1]) k.box(C.redDeep, 0.5, 9, 0.5, s * wide * 0.8, y(0.5 + z / 2) - 9.6, z * half);
   for (const e of [1, -1]) k.stopBox(0, e * half, 2.2, 0.3);
 }
-/** Houses with the sea for a ground floor, along the inner shore of the bay. */
+/**
+ * Houses with the sea for a ground floor, along the inner shore of the bay: wall to wall like a street, whose road is
+ * water. They leave a gap before each slip of Boat House Lane, and one here and there of their own.
+ */
 function* boatHouses(k: Kit, far: boolean, _site: Site, land: ValleyLand): Generator<void> {
-  for (let i = 0; i < 10; i++) {
-    const z = 436 + i * 27;
+  const slips = landmarkSites(land).filter((site) => site.name === 'boat_slip');
+  let done = 0;
+  for (let i = 0, z = 424; z < 700; i++) {
+    const [w, d] = [4.2 + 0.7 * chance(i, 2), 6.1 + 0.6 * chance(i, 5)];
+    z += w;
     let x = 740;
-    while (x < 930 && land.height(x, z) > SEA - 0.1) x += 2;
-    if (offRoad(land, x - 6, z) < 9) continue;
-    k.stand(x, SEA, z, QUARTER + 0.12 * (chance(i, 1) - 0.5));
-    const [w, d] = [4.3 + 0.7 * chance(i, 2), 6.2];
-    const tone = i % 3 ? C.timber : C.timberPale;
-    for (const s of [1, -1]) k.box(tone, 0.4, 5.6, d * 2, s * (w - 0.2), -2.4, 0);
-    k.box(tone, w * 2, 5.6, 0.4, 0, -2.4, -d + 0.2);
-    k.box(tone, w * 2, 2.9, d * 2, 0, 3.2, 0, 0, true, 0.95);
-    if (!far) {
-      patch(k, C.hollow, 0, 0, -d + 0.45, w * 1.8, 3);
-      patch(k, C.paper, 0, 4, d + 0.05, w * 1.1, 1.3);
-      patch(k, C.timberDark, 0, 3.2, d + 0.06, w * 2, 0.3);
-      if (i % 2) {
-        // Its boat, drawn in.
-        k.taper(C.timberPale, 1, 4.6, 1.9, 6.2, 0.9, 0, -0.35, 1.8);
-        k.taper(C.timberDark, 1.5, 5.4, 1.5, 5.4, 0.02, 0, 0.56, 1.8);
-      }
-    }
-    k.within(0, 0, 0, QUARTER, () => k.gable({ w: d + 0.9, d: w + 0.9, y: 6, rise: 3.1, cols: far ? 1 : 6, rows: far ? 1 : 2, sag: 0.15, thick: 0.22, inset: 0.9 }, i % 3 === 1 ? THATCH : TILED, C.ivoryDim));
-    if (i % 4 === 3) yield;
+    while (x < 930 && land.height(x, z) > SEA - 0.1) x += 1;
+    const at = z;
+    z += w + 0.5 + (chance(i, 7) < 0.24 ? 9 : 0);
+    if (offRoad(land, x - 6, at) < 9) continue;
+    // (A slip looks out over the bay along its own line, and nothing may stand on that.)
+    if (slips.some((s) => Math.abs((x - s.x) * Math.cos(s.turn) - (at - s.z) * Math.sin(s.turn)) < w + 3.4 && (x - s.x) * Math.sin(s.turn) + (at - s.z) * Math.cos(s.turn) < 90)) continue;
+    // Each stands at right angles to the shore, which bends round the bay.
+    let [x0, x1] = [x, x];
+    while (x0 > 720 && x0 < 960 && land.height(x0, at - 9) > SEA - 0.1) x0 += 1;
+    while (x1 > 720 && x1 < 960 && land.height(x1, at + 9) > SEA - 0.1) x1 += 1;
+    while (x0 > 720 && land.height(x0 - 1, at - 9) < SEA - 0.1) x0 -= 1;
+    while (x1 > 720 && land.height(x1 - 1, at + 9) < SEA - 0.1) x1 -= 1;
+    k.stand(x, SEA, at, QUARTER + Math.max(-0.7, Math.min(0.7, Math.atan2(x0 - x1, 18))) + 0.08 * (chance(i, 1) - 0.5));
+    boatHouse(k, far, w, d, i, (eave) =>
+      k.within(0, 0, 0, QUARTER, () => k.gable({ w: d + 1.5, d: w + 0.5, y: eave, rise: 3 + 0.5 * chance(i, 3), cols: far ? 1 : 5, rows: far ? 1 : 2, sag: 0.12, thick: 0.24, inset: 1.45 }, i % 4 === 1 ? THATCH : TILED, i % 4 === 2 ? C.ivoryDim : i % 3 === 1 ? C.plankOld : C.timber))
+    );
+    if (++done % 3 === 0) yield;
   }
 }
 
@@ -506,6 +511,11 @@ export const SIGHT_KINDS: Record<string, SightKind> = {
   pine_islands: { make: pineIslands, sees: 480, far: true },
   rope_rocks: { make: ropeRocks, sees: 420, far: true },
   boat_houses: { make: boatHouses, sees: 420, far: true },
+  roof_watch: { make: roofWatch, sees: 420, far: true },
+  river_mill: { make: mill, sees: 420, far: true },
+  river_boats: { make: riverBoats, sees: 420, far: true },
+  shore_lantern: { make: shoreLantern, sees: 420, far: true },
+  fish_watch: { make: fishWatch, sees: 420, far: true },
   red_gate: { make: (k, far) => (far ? k.shrineGate(8.7, 15.5, 0.66, 0) : gateOverRoad(k, 8.7, 15.5, 0.66, true)), sees: 420, far: true },
   shrine_gate_south: { make: (k, far) => (far ? k.shrineGate(5.6, 11.5, 0.46, 0) : gateOverRoad(k, 5.6, 11.5, 0.46, true)), sees: 380, far: true },
   shrine_gate_north: { make: (k, far) => (far ? k.shrineGate(5.6, 11.5, 0.46, 0) : gateOverRoad(k, 5.6, 11.5, 0.46, true)), sees: 380, far: true },

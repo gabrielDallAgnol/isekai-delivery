@@ -1,5 +1,6 @@
 import { KEEP } from '../map/valley';
 import { CLEARINGS } from './districts/clearings';
+import { SHORE_TREES } from './districts/shoreTrees';
 import { YARD_TREES } from './districts/templesClearings';
 import { gateSites, landmarkSites, MOUND } from './landmarksSites';
 import { paddied } from './paddies';
@@ -525,9 +526,9 @@ export class WoodsPlan {
     return this.sorted(x0, z0);
   }
 
-  /** The trees behind the walls of the temple quarter, each in its own place (districts/templesClearings.ts). */
+  /** The trees that have a place of their own: behind the walls of the temple quarter (districts/templesClearings.ts), and round the post town and the coast (districts/shoreTrees.ts). */
   private yards(x0: number, z0: number): void {
-    for (const [trees, kind] of [[YARD_TREES.cherry, CHERRY], [YARD_TREES.maple, MAPLE], [YARD_TREES.pine, PINE]] as const)
+    for (const [trees, kind] of [[YARD_TREES.cherry, CHERRY], [YARD_TREES.maple, MAPLE], [YARD_TREES.pine, PINE], [SHORE_TREES.maple, MAPLE], [SHORE_TREES.willow, WILLOW], [SHORE_TREES.cherry, CHERRY], [SHORE_TREES.pine, PINE]] as const)
       for (const [x, z, size] of trees) {
         if (x < x0 || x >= x0 + SQUARE || z < z0 || z >= z0 + SQUARE) continue;
         this.tree(kind, x, z, this.land.height(x, z), chance(Math.round(x), Math.round(z), 9), size);
