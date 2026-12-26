@@ -17,7 +17,7 @@ import { watersOf } from './landmarksPaint';
 import { bankWall, wallGate, whiteWall } from './landmarksWalls';
 import { paced, type Work as Slow } from './paceWork';
 import type { ValleyAsks, ValleyEye, ValleyPart } from './part';
-import { FarSights } from './landmarksFar';
+import { FarSights, type PlainSight } from './landmarksFar';
 import type { ValleyLand } from './valleyLand';
 
 /**
@@ -106,7 +106,7 @@ export async function makeLandmarks({ land, light, obstacles, pace }: ValleyAsks
     if (site) FIRES.uFires.value[k].set(site.x, site.y, site.z, up as number);
   });
   const behind = new Hidden(land);
-  const plains: ConstructorParameters<typeof FarSights>[0] = [];
+  const plains: PlainSight[] = [];
   const small: Array<{ x: number; y: number; z: number; r: number; work: Work }> = [];
   for (const site of sites) {
     const kind = SIGHT_KINDS[site.name];
@@ -130,7 +130,8 @@ export async function makeLandmarks({ land, light, obstacles, pace }: ValleyAsks
     const { min, max } = plain.boundingBox!;
     behind.watch(Hidden.topOf(min.x, max.x, max.y, min.z, max.z), (is) => ((group.hidden = is), show(group)));
   }
-  const far = new FarSights(plains);
+  const far = new FarSights();
+  await paced(pace, far.take(plains));
   mesh(far.geometry, 'sights far', false).frustumCulled = false;
   if (pace.due) await pace.rest();
   const decks: Deck[] = [];
