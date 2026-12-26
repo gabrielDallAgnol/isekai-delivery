@@ -373,6 +373,17 @@ export function wreck(pieces: Pieces, part: Part, blow: Blow | null, dice: () =>
       lay(LUMP, STRAW, STRAW, 0, high, 0, 0.24, 0.16, 0.24);
       break;
     }
+    case 'snow': {
+      // Wet and heavy: it goes up in lumps, and most of them come down again close by.
+      const [radius, high] = n;
+      burst(2, 3.4, 0.6, 5, 34, 0.25);
+      for (let k = 0; k < 9; k++) {
+        const a = chance() * Math.PI * 2;
+        const big = 0.18 + 0.34 * chance() * high;
+        fling(LUMP, PLASTER, PLASTER, Math.sin(a) * radius * 0.6 * chance(), high * (0.2 + 0.6 * chance()), Math.cos(a) * radius * 0.5 * chance(), big * 1.3, big, big);
+      }
+      break;
+    }
     case 'stack': {
       // The sheaves that leaned round the pole, the hat that was tied over them, and a great deal of loose straw.
       const [radius, high] = n;

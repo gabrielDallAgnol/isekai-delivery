@@ -66,6 +66,7 @@ const KINDS: Record<PartKind, [needs: number, weighs: number, worth: number]> = 
   shed: [9, 450, 15],
   // (Hardly more than a walking pace: it stops nobody, and below that the car would go through it like a ghost.)
   rail: [1.4, 6, 0],
+  snow: [1.4, 60, 0],
 };
 /** What a kind is called when the trouble is told of it, where that is not its own name. */
 const CALLED: Partial<Record<PartKind, string>> = { leanto: 'lean-to', pails: 'rain barrel', pine: 'pot', stack: 'straw stack', rail: 'fence' };
@@ -81,7 +82,7 @@ const KEEPS = 0.6;
  * umbrella, cloth) costs what it weighs and no more: that is the fun of it. (A length of roadside fence weighs nothing to
  * speak of, but it stands where the road ends, and has to say so: some two kilometres an hour each, and a slide that goes wide takes three or four.)
  */
-const HEAVY: Partial<Record<PartKind, number>> = { cart: 0.13, firewood: 0.08, cask: 0.045, trough: 0.05, crate: 0.04, bale: 0.03, barrel: 0.03, stack: 0.06, rail: 0.03 };
+const HEAVY: Partial<Record<PartKind, number>> = { cart: 0.13, firewood: 0.08, cask: 0.045, trough: 0.05, crate: 0.04, bale: 0.03, barrel: 0.03, stack: 0.06, rail: 0.03, snow: 0.05 };
 const HEAVY_MOST = 0.18;
 const HEAVY_FROM = 14;
 /** And it throws the nose this far aside, radians, for the whole of its speed: about two degrees for a cart. */

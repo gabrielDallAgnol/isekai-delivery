@@ -38,10 +38,11 @@ export interface Ring {
  *   leanto [w, d, high, fall, out]   a shop's lean-to: its roof and rail, in the building's own place
  *   shed [w, d, h, eaves, ridge, tone]
  *   rail [long, high]          one length of a fence along a road, from its stake on; with no length, a stake alone
+ *   snow [radius, high]        a heap of old snow at a road's edge
  *
  * `log`: how long what lies there is, if it is trunks, which lie along x, and not split wood with its ends to the front.
  */
-export type PartKind = 'barrel' | 'pails' | 'tub' | 'bucket' | 'cask' | 'bale' | 'crate' | 'cart' | 'lantern' | 'curtain' | 'banner' | 'sign' | 'firewood' | 'ladder' | 'broom' | 'pine' | 'trough' | 'bench' | 'tray' | 'parasol' | 'fence' | 'stack' | 'post' | 'leanto' | 'shed' | 'rail';
+export type PartKind = 'barrel' | 'pails' | 'tub' | 'bucket' | 'cask' | 'bale' | 'crate' | 'cart' | 'lantern' | 'curtain' | 'banner' | 'sign' | 'firewood' | 'ladder' | 'broom' | 'pine' | 'trough' | 'bench' | 'tray' | 'parasol' | 'fence' | 'stack' | 'post' | 'leanto' | 'shed' | 'rail' | 'snow';
 
 export interface Part {
   kind: PartKind;

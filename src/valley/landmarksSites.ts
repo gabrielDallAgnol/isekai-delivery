@@ -193,6 +193,8 @@ const OVER: Array<[string, string, number, number, number, number]> = [
   // The long wood in the south of the valley ring (landmarksPost.ts).
   ['wisteria', 'The valley ring', -436, 1309, 11, 31],
   ['lantern_row', 'The valley ring', 560, 1351, 11, 46],
+  // One old cedar in the very middle of the ring, where the dark wood behind the last bridge opens: a side has to be chosen, with six metres on either.
+  ['ring_cedar', 'The valley ring', -954, 1100, 5, 8],
   ['hide_barn', 'Through the open barns', -1440, -300, 6, 9],
   ['hide_boat_shed', 'Down the river bed', 95, -425, 6, 7],
   ['hide_garden', 'Through the castle garden', -175, -1255, 5, 8],

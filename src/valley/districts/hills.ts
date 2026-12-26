@@ -134,6 +134,8 @@ function* layLongRoads(ground: StreetGround): Steps<void> {
   // The south of the great ring, forty-eight seconds through the woods: what the woodcutters and the charcoal burners bring to the road.
   yield* reaches(ground, 'The valley ring', [[-841, 1172, 1, FELLED], [-612, 1282, -1, BURNT], [-105, 1266, 1, STRAW], [110, 1270, -1, FELLED], [270, 1303, 1, BURNT]]);
   // Before that, from the last bridge to the cedars, and after it: the same people's loads at the edge, ready to be fetched.
+  // Twice they stand in pairs, one from the left and the next from the right, to be steered through; and between the two pairs one drives round the old cedar (ringCedar).
+  yield* reaches(ground, 'The valley ring', [[-1194, 615, 1, STRAW], [-1181, 678, -1, BURNT], [-1140, 858, -1, FELLED], [-1114, 917, 1, STRAW]]);
   yield* layWayside(ground, { name: 'The valley ring', from: 1500, to: 2230, every: 125, pieces: FETCHED });
   // Between the fields south of the city: the rice hangs at the road, where the wind goes.
   yield* reaches(ground, 'The west fields road', [[-440, 260, -1, REAPED_LOW], [-440, 440, 1, REAPED], [-440, 530, -1, REAPED_LOW]]);

@@ -39,34 +39,40 @@ export function lineOf(road: ValleyRoad, from: number, to: number, every: number
 
 const OLD_BARK = paint(0x6b4436);
 
+/** The foot of a cedar older than the road, and a girdle of rope with paper round it. The tree on it is the woods' own (CEDARS). */
+function oldCedar(k: Kit, x: number, own: number): void {
+  const { thick } = CEDARS;
+  const y = k.floor(x, 0);
+  // The trunk, with roots that stand out from it, over the thin one that a tree of the woods has.
+  k.rod(OLD_BARK, thick * 1.2, thick * 0.92, 3, x, y - 0.6, 0, 9, false);
+  k.rod(OLD_BARK, thick * 0.92, thick * 0.7, 8, x, y + 2.4, 0, 9, false, 0, 0, 0.92);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + own;
+    const [rx, rz] = [Math.sin(a), Math.cos(a)];
+    const out = thick * (1.7 + 0.5 * chance(i, own));
+    k.beam(OLD_BARK, [x + rx * thick * 0.75, y + 1.35, rz * thick * 0.75], [x + rx * out, k.floor(x + rx * out, rz * out) - 0.15, rz * out], 0.62, 0.62, false, 0.86);
+  }
+  // A girdle of rope round it, and paper on that.
+  for (const up of [0, 0.42]) k.rod(C.rope, thick * 0.95 + 0.14, thick * 0.94 + 0.14, 0.34, x, y + 5.9 + up, 0, 9, true, 0, 0, up ? 1.05 : 0.9);
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + 0.4;
+    const r = thick + 0.24;
+    const [px, pz] = [x + Math.sin(a) * r, Math.cos(a) * r];
+    const [ux, uz] = [Math.cos(a) * 0.24, -Math.sin(a) * 0.24];
+    k.sheet([px - ux, y + 4.5, pz - uz], [px + ux, y + 4.5, pz + uz], [px + ux, y + 5.9, pz + uz], [px - ux, y + 5.9, pz - uz], C.paper);
+  }
+  k.stopPost(x, 0, thick * 1.15);
+}
+
 /**
  * Two cedars older than the road, on either side of it, and between them a rope of straw as thick as a man, with paper hung
  * from it: this side is the wood and that side the mountain's. It is the end of the long way up between the trees, seen
  * all the way from the last bend, and from the open moor it is the door into the dark.
  */
 export function ropeCedars(k: Kit): void {
-  const { off, thick } = CEDARS;
+  const { off } = CEDARS;
   for (const s of [1, -1]) {
-    const y = k.floor(s * off, 0);
-    // The trunk, with roots that stand out from it, over the thin one that a tree of the woods has.
-    k.rod(OLD_BARK, thick * 1.2, thick * 0.92, 3, s * off, y - 0.6, 0, 9, false);
-    k.rod(OLD_BARK, thick * 0.92, thick * 0.7, 8, s * off, y + 2.4, 0, 9, false, 0, 0, 0.92);
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2 + s;
-      const [rx, rz] = [Math.sin(a), Math.cos(a)];
-      const out = thick * (1.7 + 0.5 * chance(i, s));
-      k.beam(OLD_BARK, [s * off + rx * thick * 0.75, y + 1.35, rz * thick * 0.75], [s * off + rx * out, k.floor(s * off + rx * out, rz * out) - 0.15, rz * out], 0.62, 0.62, false, 0.86);
-    }
-    // A girdle of rope round it, and paper on that.
-    for (const up of [0, 0.42]) k.rod(C.rope, thick * 0.95 + 0.14, thick * 0.94 + 0.14, 0.34, s * off, y + 5.9 + up, 0, 9, true, 0, 0, up ? 1.05 : 0.9);
-    for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * Math.PI * 2 + 0.4;
-      const r = thick + 0.24;
-      const [px, pz] = [s * off + Math.sin(a) * r, Math.cos(a) * r];
-      const [ux, uz] = [Math.cos(a) * 0.24, -Math.sin(a) * 0.24];
-      k.sheet([px - ux, y + 4.5, pz - uz], [px + ux, y + 4.5, pz + uz], [px + ux, y + 5.9, pz + uz], [px - ux, y + 5.9, pz - uz], C.paper);
-    }
-    k.stopPost(s * off, 0, thick * 1.15);
+    oldCedar(k, s * off, s);
     // A lantern before each on both sides, for the evening: they stand no nearer to the road than the trees.
     for (const z of [5.2, -5.2]) k.stoneLantern(s * (off - 1.3), k.floor(s * (off - 1.3), z) - 0.1, z, 2.6);
   }
@@ -87,6 +93,23 @@ export function ropeCedars(k: Kit): void {
     }
     for (let j = 0; j < 3; j++) k.sheet([x - 0.32 + (j - 1) * 0.2, y - 0.9 - (j + 1) * 0.5, 0], [x + 0.32 + (j - 1) * 0.2, y - 0.9 - (j + 1) * 0.5, 0], [x + 0.32 + (j - 1) * 0.2, y - 0.4 - j * 0.5, 0], [x - 0.32 + (j - 1) * 0.2, y - 0.4 - j * 0.5, 0], C.paper);
   }
+}
+
+/**
+ * The same tree by itself, in the middle of the valley ring: whoever laid the road did not dare to fell it. Behind the last
+ * bridge there are thirty seconds of wood with the hands still; here one chooses a side, at full speed. It is seen for two
+ * hundred metres both ways, a lantern before and behind it says at dusk where it stands, and a car that brushes it glances off.
+ */
+export function ringCedar(k: Kit): void {
+  oldCedar(k, 0, 2);
+  // (Stones round its roots, no wider than those: there are six metres of road to each side.)
+  for (let i = 0; i < 12; i++) {
+    const a = ((i + 0.5) / 12) * Math.PI * 2;
+    const [x, z] = [Math.sin(a) * 1.75, Math.cos(a) * 3.7];
+    k.rock(i % 3 ? C.stone : C.stonePale, x, k.floor(x, z) - 0.2, z, 0.5, 0.45 + 0.25 * chance(i, 4), 0.62, i, 5, 2, 0.3);
+  }
+  for (const z of [4.9, -4.9]) k.stoneLantern(0, k.floor(0, z) - 0.1, z, 3);
+  for (const z of [2.2, -2.2]) k.stopPost(0, z, 1.5);
 }
 
 // ---- The cutting through the snow.

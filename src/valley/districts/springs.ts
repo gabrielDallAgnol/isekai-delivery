@@ -6,7 +6,7 @@ import { lamp, lantern, put, seat as resting, stack, trunks } from '../dressStre
 import { layRow, layWayside, reach, type Piece } from '../dressStreetRows';
 import { CUTTING } from '../landmarksSites';
 import type { District } from './district';
-import { BATHING, bathTubs, cooling, dryTowels, FELLED, flume, forGuests, ICED, icePile, iceSledge, leak, oldSnow, redParasol, sawyers, sheers, towelRack, tubPile } from './springsThings';
+import { BATHING, bathTubs, cooling, dryTowels, FELLED, flume, forGuests, heaped, ICED, icePile, iceSledge, leak, oldSnow, redParasol, sawyers, sheers, towelRack, tubPile } from './springsThings';
 
 /**
  * The hot springs, the white mountain, the lake, the falls, the moor, the northern cliffs: the one mountain in the valley that
@@ -85,22 +85,41 @@ function layField(ground: StreetGround): void {
   ground.adorn(field, [...put(resting, 14.6, 5.6, 2), ...put(tubPile([2, 1]), 15.4, -5.4, 1.9), ...put(lantern, 13.8, -8.4)]);
 }
 
-/** Old snow along the ring, where the mountain's shadow falls: on the slope's side mostly, and thinning out toward both ends. */
+/** Old snow along the ring behind the cutting, where the mountain's shadow falls: on the slope's side mostly, and thinning out. */
 function* laySnow(ground: StreetGround): Steps<void> {
   const road = ground.road('The white mountain road');
   let k = 0;
-  for (let at = 1405; at < 2250; at += 13 + 9 * Math.abs(at - 1830) / 420 + 5 * (k % 3)) {
+  for (let at = CUTTING.to + 16; at < 2250; at += 13 + 9 * Math.abs(at - 1830) / 420 + 5 * (k % 3)) {
     yield;
     k++;
     const way = ground.on(road, 's', at);
-    // (In the cutting it stands to both sides as high as a house already.)
-    if (!way || (at > CUTTING.from - 12 && at < CUTTING.to + 12) || ground.meets(road, way.x, way.z, 5)) continue;
+    if (!way || ground.meets(road, way.x, way.z, 5)) continue;
     const size = 1.05 + 0.35 * ((k * 7) % 5) / 4;
     // (The road runs west and then south there, and the mountain is on its left.)
     const side = k % 4 === 2 ? 1 : -1;
     const off = road.width / 2 + 0.7 * size;
     const [x, z] = [way.x - way.dz * side * off, way.z + way.dx * side * off];
     if (ground.free(x, z, 0.8)) ground.stand(x, z, facing(way.dz * side, -way.dx * side), oldSnow(size));
+  }
+}
+
+/**
+ * The last three hundred metres before the cutting: heaps at both edges, knee high at first and at the end as high as the walls
+ * begin. One sees for seven seconds that something is coming, where there was only the same wood on the left and on the right.
+ */
+function* layHeaps(ground: StreetGround): Steps<void> {
+  const road = ground.road(CUTTING.road);
+  const [from, to] = [1340, CUTTING.from - 4];
+  for (let at = from, k = 0; at < to; at += 17 - 6 * ((at - from) / (to - from)), k++) {
+    yield;
+    const way = ground.on(road, 's', at);
+    if (!way) continue;
+    const grown = (at - from) / (to - from);
+    const side = k % 2 ? 1 : -1;
+    const [r, high] = [1.5 + 1.3 * grown + 0.4 * ((k * 5) % 3) / 2, 0.55 + 1.25 * grown + 0.3 * ((k * 7) % 4) / 3];
+    const off = road.width / 2 + 0.72 * r;
+    const [x, z] = [way.x - way.dz * side * off, way.z + way.dx * side * off];
+    if (ground.free(x, z, 0.8)) ground.stand(x, z, facing(way.dz * side, -way.dx * side), heaped(r, high, k));
   }
 }
 
@@ -153,6 +172,7 @@ export const springs: District = {
     yield* layFlumes(ground);
     layField(ground);
     yield;
+    yield* layHeaps(ground);
     yield* laySnow(ground);
     yield* layIce(ground);
     // The bends of the ring that are met at speed: down to the broken ground, over it, and out of it again.

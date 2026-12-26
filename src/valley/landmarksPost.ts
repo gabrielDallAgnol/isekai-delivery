@@ -275,9 +275,9 @@ export function* wisteria(k: Kit, far: boolean): Generator<void> {
   }
 }
 
-/** Stone lanterns on both sides of the valley ring, two by two, fourteen metres from one pair to the next: they count for whoever drives past, and all of them burn in the evening. The road runs along z. */
+/** Stone lanterns on both sides of the valley ring, two by two, eleven metres from one pair to the next and as tall as two men, for the road is a wide one: they count for whoever drives past, and all of them burn in the evening. The road runs along z. */
 export function lanternRow(k: Kit, _far: boolean, site: Site, land: ValleyLand): void {
-  for (let z = -site.halfD + 4; z < site.halfD; z += 14) {
+  for (let z = -site.halfD + 4; z < site.halfD; z += 11) {
     // (Each stands by the road as it is there, which bends.)
     const [wx, wz] = k.world(0, z);
     const at = land.roadAt(wx, wz, 40, (road) => road.name === 'The valley ring');
@@ -289,7 +289,7 @@ export function lanternRow(k: Kit, _far: boolean, site: Site, land: ValleyLand):
       const [x, zz] = [mx + (s * (road.width / 2 + 2.1) * at.dz) / long, mz - (s * (road.width / 2 + 2.1) * at.dx) / long];
       const [dx, dz] = [x - site.x, zz - site.z];
       const [lx, lz] = [dx * Math.cos(site.turn) - dz * Math.sin(site.turn), dx * Math.sin(site.turn) + dz * Math.cos(site.turn)];
-      k.stoneLantern(lx, k.floor(lx, lz) - 0.1, lz, 3);
+      k.stoneLantern(lx, k.floor(lx, lz) - 0.1, lz, 4);
     }
   }
 }
