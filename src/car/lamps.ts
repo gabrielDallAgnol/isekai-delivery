@@ -268,7 +268,8 @@ export function makeCarLamps(ground: (x: number, z: number) => number = () => 0,
       places.needsUpdate = tints.needsUpdate = true;
 
       // ---- The lines: only at dusk and after, and only while the tail is swinging or the brake is on.
-      const drawn = dusk * Math.min(1, swing * 1.6 + 0.5 * braked);
+      // (Without the beam the picture is a quieter one, and so are they: a stroke of light and not a rail.)
+      const drawn = dusk * Math.min(1, swing * 1.6 + 0.5 * braked) * (beams ? 1 : 0.55);
       trailUniforms.uTrail.value += (drawn - trailUniforms.uTrail.value) * Math.min(1, dt * 6);
       trails.visible = trailUniforms.uTrail.value > 0.01;
       owed += dt;

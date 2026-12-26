@@ -46,8 +46,12 @@ const compare = (road, name) => {
   const whole = grab();
   const a = costs();
   road.on();
+  // (The dark under her belongs to the road and not to her: it is not compared.)
+  const shade = g.valley.scene.getObjectByName('road_shade');
+  if (shade) shade.visible = false;
   grab();
   const driven = grab();
+  if (shade) shade.visible = true;
   const b = costs();
   const [over, far] = differ(whole, driven);
   figures[name] = { dots: over.join(' / '), frameWhole: a.join(' '), frameRoad: b.join(' ') };

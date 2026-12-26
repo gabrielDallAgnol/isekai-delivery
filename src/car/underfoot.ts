@@ -56,13 +56,16 @@ export function makeUnderfoot(land: ValleyLand, dust: Dust, light: boolean, grou
   const look = ({ x, z }: LabDrive) => {
     const at = land.roadAt(x, z, 14);
     const onRoad = !!at && at.far < at.road.width / 2 + 0.6;
+    // (A road through the woods is no wood itself: it is asked on both sides of it as well.)
+    const [dx, dz, by] = at ? [at.dx, at.dz, at.road.width / 2 + 4] : [0, 0, 0];
     const wood = land.cover('wood', x, z);
+    const trees = Math.max(wood, 0.8 * land.cover('wood', x - dz * by, z + dx * by), 0.8 * land.cover('wood', x + dz * by, z - dx * by));
     const name = onRoad ? (at.road.on[at.i] || at.road.on[at.i + 1] ? 'planks' : land.cover('sand', x, z) > 0.55 ? 'sand' : at.road.kind === 'highway' ? 'highway' : at.road.city ? 'town' : 'way') : wood > 0.45 ? 'wood' : land.cover('sand', x, z) > 0.45 ? 'sand' : land.cover('field', x, z) > 0.45 ? 'field' : 'grass';
     goal.colour.set(GROUND[name][0]);
     goal.loose = GROUND[name][1];
     // (Leaves lie where trees stand, also on the road that goes through them; most of them in autumn.)
-    goal.leaves = Math.min(1, wood * (0.35 + 0.65 * seasonNow.z + 0.15 * seasonNow.x)) * (name === 'planks' ? 0.3 : 1);
-    goal.shade = Math.min(1, wood * 1.2);
+    goal.leaves = Math.min(1, trees * (0.35 + 0.65 * seasonNow.z + 0.15 * seasonNow.x)) * (name === 'planks' ? 0.3 : 1);
+    goal.shade = Math.min(1, Math.max(wood * (0.9 + 0.3 * airUniforms.uGolden.value), onRoad && at.road.city ? 0.7 * airUniforms.uGolden.value : 0));
   };
   const water = { x: 0, z: 0, w: 0, d: 0, y: 0 };
   let wet = 0;

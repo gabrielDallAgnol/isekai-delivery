@@ -529,9 +529,9 @@ export function makeRoadCar(root: THREE.Object3D, body: THREE.Object3D, wheels: 
     off() {
       if (!out) return;
       out = shade.visible = false;
-      // (Indoors no street's lantern reaches her, nobody brakes, and the floor under her is boards.)
+      // (Indoors no street's lantern reaches her, nobody brakes, and the floor under her is concrete.)
       carWorld.uCarLantern.value.w = carLights.uBrake.value = 0;
-      carWorld.uCarGround.value.set(0x8a6f52);
+      carWorld.uCarGround.value.set(0xa39c8c);
       onBody.removeFromParent();
       inFrame.removeFromParent();
       // (In the order they stood in, and with whatever has been put there meanwhile.)

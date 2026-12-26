@@ -110,7 +110,7 @@ export function makeDust(most = 96): Dust {
       #include <common>
       #include <fog_pars_fragment>
       void main() {
-        vec3 warm = mix(mix(vec3(1.10, 1.03, 0.94), vec3(1.06, 0.72, 0.48), uGolden), vec3(0.36, 0.44, 0.70), uNight);
+        vec3 warm = mix(mix(vec3(1.10, 1.03, 0.94), vec3(0.98, 0.68, 0.47), uGolden), vec3(0.36, 0.44, 0.70), uNight);
         vec3 cool = mix(mix(vec3(0.60, 0.59, 0.78), vec3(0.58, 0.40, 0.52), uGolden), vec3(0.19, 0.23, 0.44), uNight);
         vec3 c;
         float a;
@@ -140,7 +140,7 @@ export function makeDust(most = 96): Dust {
           float shape_ = leaf ? length(vec2(q.x, q.y * 2.1 + 0.5 * q.x * q.x)) : max(q.x * 0.9 + q.y * 0.45, q.y * 1.1);
           a = 1.0 - smoothstep(0.86, 0.94, shape_);
           c = vTint * mix(cool, warm, step(0.0, vAt.y + (leaf ? 0.0 : 0.3 * vAt.x)));
-          c *= leaf ? 1.0 - 0.4 * smoothstep(0.66, 0.72, shape_) : 1.0 - 0.75 * smoothstep(0.62, 0.68, shape_);
+          c *= leaf ? 1.0 - 0.4 * smoothstep(0.66, 0.72, shape_) : 1.0 - 0.5 * smoothstep(0.70, 0.76, shape_);
           a *= smoothstep(1.0, 0.85, vLife.x) * smoothstep(0.3, 0.8, vWhere.w);
         }
         if (a < 0.004) discard;
@@ -181,6 +181,8 @@ export function makeDust(most = 96): Dust {
     return at * KEPT;
   };
   const mixed = new THREE.Color();
+  const gloom = new THREE.Color();
+  const GLOOM = new THREE.Color().setRGB(0.52, 0.50, 0.68);
   const SNOWY = new THREE.Color(0xe6ebf5);
   /** One wheel's one puff, leaf or stone. `side` is the wheel, `hard` how hard it was thrown, 0 to 1. */
   const thrown = (drive: LabDrive, what: number, side: number, hard: number, vx: number, vz: number, kicks: number, on: LiesThere | undefined) => {
@@ -200,15 +202,16 @@ export function makeDust(most = 96): Dust {
     kept[k + 5] = vz * along + (chance() - 0.5) * wild;
     kept[k + 6] = 0;
     kept[k + 7] = what === PUFF ? (0.55 + 0.5 * hard + chance() * 0.5) * (1 + 0.5 * dust.thick) : what === LEAF ? 1.1 + chance() * 0.9 : 0.75;
-    kept[k + 8] = what === PUFF ? (0.7 + 0.95 * hard + chance() * chance() * (0.5 + 1.5 * hard)) * (1 + 0.75 * dust.thick) : what === LEAF ? 0.11 + chance() * 0.10 : 0.04 + chance() * chance() * 0.09;
+    kept[k + 8] = what === PUFF ? (0.7 + 0.95 * hard + chance() * chance() * (0.5 + 1.5 * hard)) * (1 + 0.75 * dust.thick) : what === LEAF ? 0.12 + chance() * 0.12 : 0.05 + chance() * chance() * 0.10;
     kept[k + 9] = chance();
     // (A puff that was hardly thrown is a thin one: that is told by the part of a whole number over PUFF.)
-    kept[k + 10] = what === PUFF ? 0.4 * (1 - hard) * (kicks > 0 ? 0.5 : 1) : what;
+    kept[k + 10] = what === PUFF ? 0.2 * (1 - hard) * (kicks > 0 ? 0.5 : 1) : what;
     mixed.copy(dust.colour);
     if (what === LEAF) mixed.copy(LEAVES[seasonNow.toArray().indexOf(Math.max(...seasonNow.toArray()))][chance() < 0.5 ? 0 : 1]);
     else if (kicks > 0) mixed.lerp(SNOWY, Math.min(1, kicks));
     if (what === STONE) mixed.multiplyScalar(0.55 + 0.3 * chance());
-    mixed.multiplyScalar(1 - 0.38 * (on?.shade ?? 0));
+    // (In the shade of trees and, in the evening, of the houses it is as cool as the road is there.)
+    mixed.lerp(gloom.copy(mixed).multiply(GLOOM), on?.shade ?? 0);
     mixed.toArray(kept, k + 11);
     kept[k + 14] = drive.y;
   };
@@ -216,7 +219,7 @@ export function makeDust(most = 96): Dust {
   const update = (drive: LabDrive, dt: number, kicks = 0, on?: LiesThere) => {
     // What the ground gives: in a slide much, and at speed a little of it where it is dry and loose.
     const quick = Math.min(1, Math.max(0, (Math.abs(drive.speed) - 7) / 16));
-    const loose = kicks < 0 ? 0 : Math.max(drive.sliding, kicks * 0.42 * Math.min(1, Math.max(0, (Math.abs(drive.speed) - 3) / 9)), 0.12 * Math.sign(quick) * (on?.loose ?? 0) + 0.17 * quick * (on?.loose ?? 0));
+    const loose = kicks < 0 ? 0 : Math.max(drive.sliding, kicks * 0.42 * Math.min(1, Math.max(0, (Math.abs(drive.speed) - 3) / 9)), (0.12 + 0.22 * (on?.loose ?? 0)) * quick * Math.min(1, 3 * (on?.loose ?? 0)));
     const wanted = loose > FROM;
     const leafy = kicks < 0 ? 0 : (on?.leaves ?? 0) * Math.max(quick, drive.sliding);
     if (!live && !wanted && leafy < 0.05) {
@@ -235,7 +238,7 @@ export function makeDust(most = 96): Dust {
 
     if (wanted) {
       const hard = Math.min(1, (loose - FROM) / (0.7 - FROM));
-      owed += RATE * 2 * (1 + 0.9 * dust.thick) * Math.max(hard, 0.4 * quick) * dt;
+      owed += RATE * 2 * (1 + 0.9 * dust.thick) * Math.max(hard, 0.72 * quick) * dt;
       while (owed >= 1) {
         owed -= 1;
         const side = left ? ASIDE : -ASIDE;
@@ -245,10 +248,10 @@ export function makeDust(most = 96): Dust {
       }
     }
     if (leafy > 0.05) {
-      leaves += 22 * leafy * dt;
+      leaves += 34 * leafy * dt;
       for (; leaves >= 1; leaves -= 1) thrown(drive, LEAF, (chance() - 0.5) * 2 * ASIDE, 1, vx, vz, 0, on);
     }
-    const lamps = Math.max(carLights.uBrake.value, 0.4 * airUniforms.uLamp.value);
+    const lamps = Math.max(carLights.uBrake.value, 0.2 * airUniforms.uLamp.value * (1 + airUniforms.uNight.value));
     tail.value.set(drive.x + Math.sin(drive.heading) * 2.2, drive.y + 0.75, drive.z + Math.cos(drive.heading) * 2.2, lamps * (0.55 + 0.45 * Math.max(airUniforms.uGolden.value, airUniforms.uNight.value)));
 
     const slows = Math.exp(-dt * 2.6);
