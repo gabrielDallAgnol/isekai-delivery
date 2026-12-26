@@ -137,7 +137,8 @@ export async function makeCourses(asks: CoursesAsks) {
     const marks = { clock: markOf(def.clock, done.seconds, true), slide: markOf(def.slide, done.slide.total, false) };
     const { was, better, first } = kept.home(def.name, done.seconds, done.slide.total, marks, () => done.tape.packed());
     const pays = (['clock', 'slide'] as const).reduce((sum, way) => sum + first[way].reduce((a, k) => a + PAYS[way][k], 0), 0);
-    if (pays) asks.coins?.(pays, def.title);
+    // (At home it is said as "From the marks on the cloud road".)
+    if (pays) asks.coins?.(pays, `the marks ${def.title.replace(/^The /, 'on the ').replace(/^Round /, 'round ').replace(', ', ' ')}`);
     shines = { gate: ends.get(done.course)!.to, left: 1.6 };
     homeAt = COURSES.indexOf(def);
     paper.home({ def, seconds: done.seconds, points: done.slide.total, marks, was, better, pays, tin: !!asks.coins }, wantsTouch() ? '' : hasPad() ? ' (Y)' : ' (T)');
