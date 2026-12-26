@@ -113,7 +113,7 @@ vec3 skyAt(vec3 d) {
 `;
 
 /** The painted clouds' picture: half the way round the sky, and up to 48 degrees. */
-const CLOUDS = { wide: 1024, high: 256 };
+const CLOUDS = { wide: 1536, high: 384 };
 const HEAPS = /* glsl */ `
 varying vec2 vUv;
 ${NOISE_PARS}
@@ -131,7 +131,8 @@ void main() {
   vec2 p = vUv * vec2(180.0, 48.0);
   vec2 bent = p + (vec2(ringNoise(p / 3.0, 60.0), ringNoise(p / 3.0 + vec2(0.0, 40.0), 60.0)) - 0.5) * 2.4 + (vec2(ringNoise(p / 1.2, 150.0), ringNoise(p / 1.2 + vec2(0.0, 90.0), 150.0)) - 0.5) * 1.1;
   float inside = 0.0;
-  vec2 facing = vec2(0.0);
+  // (How a place is turned: each round top's own way, the nearest counting by far the most, so that one runs into the next.)
+  vec3 facing = vec3(0.0);
   for (int k = 0; k < 19; k++) {
     float one = float(k);
     // Heaps in three rows: great ones, smaller ones higher up, and a low bank far off.
@@ -155,12 +156,11 @@ void main() {
       float here = 1.0 - 0.5 * length(to) / round_;
       // (Cut off level at its foot.)
       here = min(here, 0.5 + 0.16 * (p.y + 0.35 * (bent.y - p.y) - foot + 0.25 * size));
-      if (here > inside) {
-        inside = here;
-        facing = to / round_;
-      }
+      inside = max(inside, here);
+      if (here > 0.0) facing += vec3(to / round_, 1.0) * exp2(48.0 * here - 24.0);
     }
   }
+  facing.xy /= max(facing.z, 1e-9);
   float thin = 0.55 * ringNoise(vec2(p.x / 9.0, p.y / 1.6 + p.x * 0.03), 20.0) + 0.3 * ringNoise(vec2(p.x / 3.0, p.y / 0.7), 60.0) + 0.15 * ringNoise(p / 0.75, 240.0);
   gl_FragColor = vec4(inside, clamp(0.5 + 0.5 * facing.y, 0.0, 1.0), clamp(0.5 + 0.5 * facing.x, 0.0, 1.0), thin);
 }`;

@@ -41,7 +41,7 @@ const LIGHT: Record<Season, { day: Hour; evening: Hour }> = {
     evening: { low: 0xe6a2aa, high: 0x7086c6, cloud: 0xe2b0bc, shade: 0x9a84b4, overcast: 0.16, gold: 0xffc48c, sun: 0xffbe80, sunPower: 3.2, above: 0xb8b2ea, below: 0x8f6256, fill: 1.95 },
   },
   summer: {
-    day: { low: 0xc2d8ee, high: 0x3a7ad2, cloud: 0xfffbf2, shade: 0xbfcae2, overcast: 0.2, gold: 0xf6f3ea, sun: 0xffe8c4, sunPower: 4.3, above: 0x99abec, below: 0x876a56, fill: 2.05 },
+    day: { low: 0xc2d8ee, high: 0x3a7ad2, cloud: 0xfffdf8, shade: 0xbfcae4, overcast: 0.2, gold: 0xf6f3ea, sun: 0xffe8c4, sunPower: 4.3, above: 0x9dafea, below: 0x876a56, fill: 2.05 },
     evening: { low: 0xdb9c94, high: 0x5b78bb, cloud: 0xd49ca4, shade: 0x8c78aa, overcast: 0.14, gold: 0xffbe7c, sun: 0xffb866, sunPower: 3.3, above: 0xa9b0e6, below: 0x8a5c4c, fill: 1.9 },
   },
   // High and clear, and a yellower sun.
@@ -85,7 +85,8 @@ const TIME: Record<'day' | 'evening' | 'night', Time> = {
     mist: 0,
     warm: 0.45,
     rim: 0.3,
-    look: { dark: [0.012, 0.012, 0.04], light: [1.03, 1.01, 0.96], colour: 1.16, contrast: 0.16, corners: 0.2, glow: 0.5 },
+    // (No glow: laid side by side by day, nobody could have told which of the two had it, and it is ten more things to draw.)
+    look: { dark: [0.012, 0.012, 0.04], light: [1.03, 1.01, 0.96], colour: 1.16, contrast: 0.16, corners: 0.2, glow: 0 },
   },
   evening: {
     bands: { light: [0.17, 0.33, 0.885, 1], full: 0.75 },
@@ -104,7 +105,7 @@ const TIME: Record<'day' | 'evening' | 'night', Time> = {
     warm: 1,
     rim: 1,
     // (Blue in the dark, the lamps left warm, more colour than the day has, and a glow round every light.)
-    look: { dark: [0.008, 0.016, 0.055], light: [1.05, 1.0, 0.93], colour: 1.24, contrast: 0.3, corners: 0.3, glow: 1.3, night: 0.72 },
+    look: { dark: [0.008, 0.016, 0.055], light: [1.05, 1.0, 0.93], colour: 1.24, contrast: 0.3, corners: 0.3, glow: 1.3, shafts: 1, night: 0.72 },
   },
 };
 /**
@@ -208,6 +209,7 @@ function lookBetween(from: Look, to: Look, t: number): Look {
     contrast: mix(from.contrast, to.contrast),
     corners: mix(from.corners, to.corners),
     glow: mix(from.glow, to.glow),
+    shafts: mix(from.shafts ?? 0, to.shafts ?? 0),
     night: mix(from.night ?? 0, to.night ?? 0),
   };
 }

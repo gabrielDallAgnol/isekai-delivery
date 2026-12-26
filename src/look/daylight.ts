@@ -43,7 +43,7 @@ function softShadows(): void {
 					texture( shadowMap, vec3( shadowCoord.xy + vec2( 1.5, 0.5 ) * washEdge, shadowCoord.z ) )
 				);
 				vec2 washRim = abs( shadowCoord.xy - 0.5 );
-				shadow = mix( shadow, 1.0, smoothstep( 0.37, 0.49, max( washRim.x, washRim.y ) ) );`;
+				shadow = mix( shadow, 1.0, smoothstep( 0.27, 0.49, max( washRim.x, washRim.y ) ) );`;
   chunks.shadowmap_pars_fragment = old.slice(0, a) + washed + old.slice(b + to.length);
 }
 
