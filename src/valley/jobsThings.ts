@@ -4,7 +4,10 @@ import { RIDES } from '../car/roadCar';
 import { LOAD_BACK, roofHeight } from '../garage/load';
 import { addInk, toonMaterial } from '../look/toon';
 import { RING, type DoorPlace } from './jobsPlace';
-import type { ValleyJobName } from './jobsList';
+import type { Look } from './boardLoads';
+import { AS_WRITTEN, BOARD_LOADS } from './boardThings';
+import type { WrittenJob } from './jobsList';
+import { BLUE, box, CREAM, DARK, piece, RED, ROPE, round, STRAW, WOOD } from './jobsShapes';
 import type { ValleyLand } from './valleyLand';
 
 /**
@@ -17,31 +20,8 @@ import type { ValleyLand } from './valleyLand';
  * the ground is one dot high: without something upright nobody knows where to brake.
  */
 
-const at = new THREE.Matrix4();
-/** One plain shape in one colour, put in its place. */
-function piece(geometry: THREE.BufferGeometry, colour: number, x: number, y: number, z: number, turn: [number, number, number] = [0, 0, 0]): THREE.BufferGeometry {
-  geometry.deleteAttribute('uv');
-  geometry.applyMatrix4(at.makeRotationFromEuler(new THREE.Euler(...turn)).setPosition(x, y, z));
-  const { r, g, b } = new THREE.Color(colour);
-  const n = geometry.getAttribute('position').count;
-  const colours = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) colours.set([r, g, b], i * 3);
-  geometry.setAttribute('color', new THREE.BufferAttribute(colours, 3));
-  return geometry;
-}
-const box = (colour: number, w: number, h: number, d: number, x: number, y: number, z: number, turn?: [number, number, number]) => piece(new THREE.BoxGeometry(w, h, d), colour, x, y, z, turn);
-const round = (colour: number, top: number, foot: number, h: number, x: number, y: number, z: number, sides = 10, turn?: [number, number, number]) => piece(new THREE.CylinderGeometry(top, foot, h, sides), colour, x, y, z, turn);
-
-const WOOD = 0xb58a55;
-const DARK = 0x4a3326;
-const ROPE = 0xe2d3a8;
-const STRAW = 0xd9b45c;
-const RED = 0xc8412f;
-const BLUE = 0x2f4f8f;
-const CREAM = 0xf4ead2;
-
 /** The bowls are the one load that can be seen to be broken. */
-type Load = ValleyJobName | 'pieces';
+type Load = WrittenJob | 'pieces' | `board ${Look}`;
 /** What is on the roof: x across the car, z toward its nose, y up from the roof. */
 const LOADS: Partial<Record<Load, () => THREE.BufferGeometry[]>> = {
   // An open crate, straw, and the bowls turned over in it.
@@ -243,8 +223,10 @@ export class JobThings {
     this.carries = job;
     if (this.load) this.load.visible = false;
     this.load = null;
-    const shapes = job && LOADS[job];
-    if (!shapes) return;
+    // (Those of the day's board have a file of their own, but for the few that look like one of these.)
+    const look = job?.startsWith('board ') ? (job.slice(6) as Look) : null;
+    const shapes = look ? (BOARD_LOADS[look] ?? LOADS[AS_WRITTEN[look]!]) : job && LOADS[job as WrittenJob];
+    if (!job || !shapes) return;
     this.roof ??= roofHeight(this.body);
     let mesh = this.loads.get(job);
     if (!mesh) {
