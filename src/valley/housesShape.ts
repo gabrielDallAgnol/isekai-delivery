@@ -99,7 +99,8 @@ const WALLS: Record<Quarter, THREE.Color[]> = {
   craftsmen: colours(0xe6d3bd, 0xd6c3ae, 0xdccab8),
   samurai: colours(0xffffff, 0xf6f2ea),
   temple: colours(0xffffff, 0xfbf0e0),
-  harbour: colours(0xffffff, 0xf4f4f2, 0xeceae4),
+  // (One storehouse in four is washed in sand and not in lime.)
+  harbour: colours(0xffffff, 0xf4f4f2, 0xeceae4, 0xf0dab4),
   fan: colours(0xfffaf0, 0xf3f0e6),
   inns: colours(0xf6d8c4, 0xeccab4, 0xffe6d0),
   post: colours(0xfff0dc, 0xf0e0c8, 0xe6d6c0),
@@ -108,6 +109,8 @@ const WALLS: Record<Quarter, THREE.Color[]> = {
   tea: colours(0xffeed8, 0xf2dcc0),
   farms: colours(0xf4e2c6, 0xe2cfb2),
 };
+/** The harbour's timber storehouses: boards that were tarred against the salt. */
+const TARRED = colours(0xb39e8c, 0x9c8c82, 0xc4ae96);
 const DYES = colours(0x4a5f86, 0x96473c, 0x6a7a4e, 0xb98a56);
 const SOFFIT = new THREE.Color(0x6a5a50);
 const RAFTERS = TRIM.rafters;
@@ -452,7 +455,7 @@ function addRow(to: Pieces, lot: Lot): void {
 function addGable(to: Pieces, lot: Lot): void {
   const f = frame(lot);
   const { x, z, y, level, seed, over } = lot;
-  const wall = of(WALLS[lot.quarter], seed);
+  const wall = of(lot.quarter === 'harbour' && lot.face === 'boards' ? TARRED : WALLS[lot.quarter], seed);
   const roof = of(ROOFS[lot.quarter], again(seed, 1));
   const eave = level + lot.eave;
   const edge = eave + thick(lot);

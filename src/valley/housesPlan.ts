@@ -170,7 +170,9 @@ function next(quarter: Quarter, x: number, z: number, last: Lot | null): Design 
     case 'harbour': {
       if (t < 0.12) return { ...HOUSE, wide: bays(4, 5), deep: 12, floors: 2, eave: 4.9, face: 'nagaya', upper: 'lattice' };
       if (t < 0.2) return { ...WALL, wide: bays(4, 5) };
-      return { ...STORE, kind: 'gable', wide: bays(4, 5), deep: 13, eave: height([3.9, 4.3]), pitch: 0.56 };
+      const store: Design = { ...STORE, kind: 'gable', wide: bays(4, 5), deep: 13, eave: height([3.9, 4.3]), pitch: 0.56 };
+      // (About one in three is of dark boards and not of white plaster: nine streets of nothing but white were one street.)
+      return diceAt(x, z, 19)() < 0.34 ? { ...store, face: 'boards', upper: 'boards', side: 'boards' } : store;
     }
     case 'fan':
       return { ...HOUSE, wide: bays(4, 5), deep: 9, floors: 2, eave: 5.1, pitch: 0.55, face: t < 0.4 ? 'store' : 'plain', upper: t < 0.6 ? 'lattice' : 'paper', side: 'store' };

@@ -300,6 +300,40 @@ export type Overhead = keyof typeof OVER;
 /** One of them, on two canes `half` metres to either side of the street's middle: they give way, and all of it comes down. */
 export const over = (what: Overhead, half: number): Stood[] => [{ make: (b, at) => onCanes(b, at, half, MIDDLE, () => OVER[what](b, at, half)), weighs: what === 'net' ? 420 : 520, itself: true, feet: [[-half, 0, 0.15], [half, 0, 0.15]] }];
 
+// ---- On the walls: a cloth over the doors of every second storehouse, in its street's two colours.
+
+/** How it hangs: one long cloth with a stripe along its foot; lengths side by side, now of the one dye and now of the other; or an awning, so far out over the door and never lower than a car with a load on it. */
+export type Hung = 'band' | 'lengths' | 'awning';
+/** Its place is at the foot of the wall, `top` below the cloth's head (40 to 110). */
+export function wallCloth(b: TownBuilder, at: THREE.Matrix4, how: Hung, wide: number, top: number, dye: number, other: number): void {
+  if (how === 'awning') {
+    const [out, drop] = [1.05, 0.62];
+    const strips = Math.round(wide / 0.8) | 1;
+    const each = wide / strips;
+    for (let i = 0; i < strips; i++) {
+      const x = (i - (strips - 1) / 2) * each;
+      dyed(b, sheet(each, Math.hypot(out, drop), 0, 0).rotateX(-Math.atan2(out, drop)).translate(x, top, 0.06), i % 2 ? other : dye, at);
+      dyed(b, sheet(each - 0.03, 0.34, x, top - drop, out + 0.06), i % 2 ? other : dye, at);
+    }
+    b.add(bar([-wide / 2 - 0.12, top - drop, out + 0.06], [wide / 2 + 0.12, top - drop, out + 0.06], 0.07, 4), WOOD(b), at, LINE);
+    for (const s of [-1, 1]) b.add(bar([(s * wide) / 2, top - drop, out + 0.04], [(s * wide) / 2, top - drop - 0.5, 0], 0.06, 3), WOOD(b), at);
+    return;
+  }
+  b.add(bar([-wide / 2 - 0.2, top, 0.16], [wide / 2 + 0.2, top, 0.16], 0.09, 4), WOOD(b), at, LINE);
+  if (how === 'band') {
+    const parts = Math.round(wide / 1.9);
+    const each = wide / parts;
+    for (let i = 0; i < parts; i++) {
+      const x = (i - (parts - 1) / 2) * each;
+      dyed(b, sheet(each - 0.05, 0.82, x, top - 0.02, 0.17), dye, at);
+      dyed(b, sheet(each - 0.05, 0.34, x, top - 0.84, 0.17), other, at);
+    }
+    return;
+  }
+  const many = Math.round(wide / 1.05) | 1;
+  for (let i = 0; i < many; i++) dyed(b, sheet(wide / many - 0.07, i % 2 ? 1.55 : 1.8, (i - (many - 1) / 2) * (wide / many), top - 0.02, 0.17), i % 2 ? other : dye, at);
+}
+
 // ---- Under the willows.
 
 /** A young willow in a great tub: a green shower taller than a house's door, which a car goes through like a curtain (about 900). */

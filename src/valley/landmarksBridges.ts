@@ -206,8 +206,8 @@ export function* buildBridge(k: Kit, land: ValleyLand, b: Bridge, decks: Deck[] 
       for (let j = 0; j < planks; j++) {
         const [t0, t1] = [j / planks, (j + 1) / planks];
         // (Between the vine bridge's boards one sees down, and under the others a little light falls through: when snow lies on
-        // them, that is what still says that they are planks.)
-        const gap = b.style === 'vine' ? 0.16 : b.style === 'walk' ? 0 : 0.09;
+        // them, that is what still says that they are planks. Close over the ground they lie tight, or bright earth would shine up.)
+        const gap = b.style === 'vine' ? 0.16 : b.style === 'arches' || (b.style !== 'walk' && points[i].y - land.height(points[i].x, points[i].z) > 1.2) ? 0.09 : 0;
         k.quad(at(i, t0, half, lift), at(i, t1 - gap * (t1 - t0), half, lift), at(i, t1 - gap * (t1 - t0), -half, lift), at(i, t0, -half, lift), look.planks, 0.9 + 0.17 * (((i * 5 + j * 3) % 7) / 6));
       }
     }
