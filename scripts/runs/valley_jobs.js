@@ -1,6 +1,6 @@
 // npm run play -- "?valley&quality=low&blind" run=scripts/runs/valley_jobs.js   The valley's deliveries, each driven from its ring to its door on the real page by the test bench's own drivers (src/bench/driver.ts) in the car as it was found, and the marks to set by it.
 // Run it again when a street of the stretch has got something new standing in it, or the car drives otherwise: it says what each driver came to beside the marks as they are, and what the marks would be by the bench's rule. The marks are one table, MARKS in src/valley/jobsList.ts.
-// More switches: &job=ice for one job; &by=steady for one driver (careful, steady, quick, gentle, easy, slides, passer, wrecker); &only=none leaves the valley bare, to know what the things in the streets cost; &check does only the checks (begun, given up, begun again, the map and the list one at a time, carried off by the map, put back on the road, rescued from the river, late for the bell, a slide that does not count, a result kept before its paper, rubbish in what is kept).
+// More switches: &job=ice for one job; &by=steady for one driver (careful, steady, quick, gentle, easy, level, slides, passer, wrecker); &only=none leaves the valley bare, to know what the things in the streets cost; &check does only the checks (begun, given up, begun again, the map and the list one at a time, carried off by the map, put back on the road, rescued from the river, late for the bell, a slide that does not count, a result kept before its paper, rubbish in what is kept).
 // What the drivers are: `careful` never goes over 60 (the third mark against the clock is his), `steady` is an ordinary good drive and has no nitro, `quick` cuts the bends and uses it. The bowls are driven by one who takes the arches at 45 km/h, one at 80 and one who does not mind them, the carp by the three ordinary ones, whatever is sideways by one who slides at every corner (and swings from side to side on the sand). In the market and in the harbour somebody drives at whatever can break.
 const asks = new URLSearchParams(location.search);
 const { driverFor, skillNamed } = await import('/src/bench/driver.ts');
@@ -31,7 +31,7 @@ const WAYS = {
   rake: { 'round the wreck': ['Boat House Lane', 'The valley ring', ['Over the sand', [1090, 1370]], [1010, 1450], [992, 1500], [955, 1492], [962, 1450], [1010, 1430], [1090, 1370], 'Over the sand', 'The valley ring', 'Boat House Lane'] },
   carp: {
     'by the hairpins': ['The shrine touge', 'The cliff shrine road'],
-    'through the gates': [['The shrine touge', [-1470, 520]], ['The gate road', [-1460, 1120]], 'The shrine touge', 'The cliff shrine road'],
+    'through the gates': [['The shrine touge', [-1470, 520]], [-1470, 533], [-1470, 551], ['The gate road', [-1460, 1120]], 'The shrine touge', 'The cliff shrine road'],
   },
   eggs: { 'by the pilgrims’ way': [['Steam Street', [-1090, -1150]], 'The springs ring', "The pilgrims' way", 'The white mountain road'] },
 };
@@ -205,6 +205,23 @@ function gentleFor(route, kmh) {
     return over > -0.5 ? { ...asked, throttle: over > 0 ? 0 : 0.3, brake: Math.max(0, Math.min(0.6, over / 5)), nitro: false } : asked;
   };
 }
+/** One who minds the water: he looks at how hard each bend ahead will push it, and is slow enough for it in time. On the straight he is in a hurry. */
+function levelFor(route) {
+  const { line } = route;
+  const follow = followerFor(route, 9, 50);
+  const { way } = follow;
+  // (How hard he bends and brakes, m/s²: a little less than the water bears.)
+  const [BENDS, STOPS] = [5.5, 5];
+  const may = line.map((_, i) => Math.sqrt((BENDS * 14) / Math.max(0.02, Math.abs(wrap(way(Math.min(line.length - 5, i + 4)) - way(Math.max(0, i - 3)))))));
+  for (let i = line.length - 2; i >= 0; i--) may[i] = Math.min(may[i], Math.sqrt(may[i + 1] ** 2 + 2 * STOPS * 2));
+  return () => {
+    follow.go();
+    const { at } = follow;
+    const left = (line.length - 1 - at) * 2;
+    const ahead = line[Math.min(line.length - 1, at + 3 + Math.round(Math.max(0, drive.speed) / 4))];
+    return follow.to(ahead.x, ahead.z, Math.min(may[Math.min(line.length - 1, at + 2)], Math.sqrt(2 * STOPS * Math.max(0, left - 1)) + 1));
+  };
+}
 /** A whole delivery, by the page: taken, driven, handed in, its paper shown. */
 function deliver(job, way, by) {
   g.part('dress')?.mend?.();
@@ -216,7 +233,7 @@ function deliver(job, way, by) {
   // (Whoever means to go the other way than the car was put has turned it round before he sets off.)
   const [here, ahead] = [route.line[0], route.line[8]];
   if (Math.abs(wrap(Math.atan2(-(ahead.x - here.x), -(ahead.z - here.z)) - drive.heading)) > 2) drive.heading += Math.PI;
-  const pilot = by === 'slides' ? sliderFor(route) : by === 'wrecker' ? wreckerFor(route, job === 'storm' ? 0.34 : 0.2) : by === 'passer' ? wreckerFor(route, 0.09) : by === 'gentle' ? gentleFor(route, 45) : by === 'easy' ? gentleFor(route, 80) : driverFor(build, route, skillNamed(by));
+  const pilot = by === 'slides' ? sliderFor(route) : by === 'wrecker' ? wreckerFor(route, job === 'storm' ? 0.34 : 0.2) : by === 'passer' ? wreckerFor(route, 0.09) : by === 'gentle' ? gentleFor(route, 45) : by === 'easy' ? gentleFor(route, 80) : by === 'level' ? levelFor(route) : driverFor(build, route, skillNamed(by));
   let [knocks, whole, top] = [[], 1, 0];
   let said = null;
   // (He is stuck when he has gone nowhere for a while: he backs out, as anyone would.)
@@ -247,7 +264,7 @@ const lines = [];
 const wanted = VALLEY_JOBS.filter((job) => !asks.get('job') || asks.get('job') === job.name);
 if (!asks.has('check')) {
   for (const job of wanted) {
-    const drivers = asks.get('by')?.split(',') ?? (job.kind === 'sideways' ? ['slides'] : job.kind === 'trouble' ? ['passer', 'wrecker'] : job.name === 'bowls' ? ['gentle', 'easy', 'steady'] : ['careful', 'steady', 'quick']);
+    const drivers = asks.get('by')?.split(',') ?? (job.kind === 'sideways' ? ['slides'] : job.kind === 'trouble' ? ['passer', 'wrecker'] : job.name === 'bowls' ? ['gentle', 'easy', 'steady'] : job.name === 'carp' ? ['careful', 'level', 'steady', 'quick'] : ['careful', 'steady', 'quick']);
     const times = {};
     for (const way of Object.keys(WAYS[job.name]))
       for (const by of drivers) {
@@ -361,14 +378,14 @@ if (!asks.get('job') && !asks.get('by')) {
   drivenFor('bowls', 3);
   const leapt = { x: drive.x, z: drive.z };
   map.show(true);
-  await press('#v-map .list button', 'A place on the map');
+  await press('#v-map .list button:not([hidden])', 'A place on the map');
   check(large() && !document.querySelector('#v-map .ask').hidden && drive.x === leapt.x && drive.z === leapt.z, 'the map asks before it leaves a load behind');
   await press('#v-map [data-do=keep]', 'Keep the load');
   key('Escape');
   frames(2);
   check(jobs.state().phase === 'on' && drive.z !== leapt.z, 'the load is kept, and the car drives on');
   map.show(true);
-  await press('#v-map .list button', 'A place on the map');
+  await press('#v-map .list button:not([hidden])', 'A place on the map');
   await press('#v-map [data-do=leave]', 'Leave it');
   now = jobs.state();
   check(now.phase === 'idle' && !jobs.open && !large() && Math.hypot(drive.x - leapt.x, drive.z - leapt.z) > 100, `a jump by the map leaves the load: ${now.phase}`);
@@ -403,6 +420,25 @@ if (!asks.get('job') && !asks.get('by')) {
   const slides = [slide(0.6), slide(1), slide(1)];
   check(/Too short/.test(slides[0]) && /Clean/.test(slides[1]) && /here already/.test(slides[2]), `each slide is told of: ${slides.join(' / ')}`);
   jobs.giveUp();
+  frames(40);
+  // Where the work is not on the way to the door, the line says so first; and a load brought there with nothing done for it opens no further work.
+  jobs.begin('rake');
+  frames(10);
+  const line = () => document.querySelector('#vj-line .to').textContent;
+  check(line() === 'the dunes', `the rake leads to the dunes first: ${line()}`);
+  g.place(1150, 1290, 90);
+  frames(20);
+  for (let v = 2; v < 12; v += 0.2) (drive.speed = v), (drive.x -= Math.sin(drive.heading) * v * DT), (drive.z -= Math.cos(drive.heading) * v * DT), jobs.stepped(DT);
+  slide(1);
+  check(jobs.state().slides === 1 && line() === 'the mender', `after a slide on the sand it leads home: ${jobs.state().slides}, ${line()}`);
+  const { done: doneBefore } = jobs.state();
+  jobs.begin('rake');
+  drivenFor('rake', 2);
+  g.place(places.rake.to.x, places.rake.to.z, 0);
+  hands = REST;
+  until(() => jobs.open, 6);
+  check(jobs.open && jobs.state().bests.rake?.paid > 0 && jobs.state().done === doneBefore, `brought and not raked, it is paid for and does not count: ${jobs.state().done}, before ${doneBefore}`);
+  jobs.show(false);
   frames(40);
   // Stopping in a ring offers its load, once; and shutting the paper is no for as long as the car stands there.
   g.place(places.umbrellas.from.x, places.umbrellas.from.z, -90);
