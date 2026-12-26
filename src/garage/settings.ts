@@ -59,7 +59,7 @@ const ROWS: Row[] = [
     name: 'net',
     title: 'Without the net',
     there: () => offline.is !== 'no',
-    says: () => ({ no: '', waits: 'Not yet. It is made ready when the net has time for it.', coming: `Being made ready: ${Math.floor(offline.share * 100)} %`, whole: 'Ready. The game opens and plays with no net at all.' })[offline.is],
+    says: () => ({ no: '', waits: 'Not yet. It is made ready when the net has time for it.', coming: `Being made ready: ${Math.floor(offline.share * 100)} %`, full: 'Your phone has too little room left for it.', whole: 'Ready. The game opens and plays with no net at all.' })[offline.is],
   },
 ];
 /** `before` is the name of the row it stands before; without one it is the last. */
@@ -81,7 +81,7 @@ export const SETTINGS_CSS = `
 #g-sheet .two-of { display:flex; gap:10px; margin:9px 0 0; } #g-sheet .two-of > * { flex:1; }
 .g .quiet { min-height:46px; padding:6px 12px 7px; border:var(--line); border-radius:3px; font-weight:900; font-size:14.5px; text-align:center; background:rgba(251,238,211,.07); }
 #g-sheet .wrong { margin:9px 0 0; color:#ffab8f; font-weight:900; font-size:14px; line-height:1.35; }
-#g-sheet table.held td, #g-sheet table.held th { padding:6px 0 6px 10px; font-size:14px; } #g-sheet table.held th { font-weight:900; font-size:12.5px; line-height:1.2; color:var(--soft); text-align:right; vertical-align:bottom; } #g-sheet table.held td:first-child { padding-left:0; } #g-sheet table.held td + td { text-align:right; font-weight:900; } #g-sheet table.held td:nth-child(3) { color:var(--soft); } #g-sheet table.held tr:last-child td { font-size:14px; border-bottom:0; }
+#g-sheet table.held td, #g-sheet table.held th { padding:6px 0 6px 10px; font-size:14px; } #g-sheet table.held th { font-weight:900; font-size:12.5px; line-height:1.2; color:var(--soft); text-align:right; vertical-align:bottom; } #g-sheet table.held td:first-child { padding-left:0; } #g-sheet table.held td + td { text-align:right; font-weight:900; } #g-sheet table.held td:nth-child(3) { color:var(--soft); } #g-sheet table.held tr:last-child td { font-size:14px; border-bottom:0; } #g-sheet table.held tr:last-child td:first-child { font-weight:inherit; } @media (max-height:430px) { #g-sheet table.held td, #g-sheet table.held th { padding-top:3px; padding-bottom:3px; } #g-sheet table.held th { white-space:nowrap; } }
 #g-sheet ol { margin:0; padding:0 0 0 24px; font-size:14.5px; line-height:1.4; } #g-sheet ol li { padding:0 0 11px 4px; } #g-sheet ol li::marker { font-weight:900; color:#ff8a72; } #g-sheet ol .quiet { display:block; width:100%; margin-top:7px; }
 `;
 /** The small wheel. It has eight teeth, and a dot when it has something to say. */

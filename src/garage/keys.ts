@@ -119,9 +119,13 @@ export function garageKeys({ page, now, act }: GarageKeys): void {
       const name = nameOf(press);
       const was = top();
       const page_ = page.querySelector<HTMLElement>('#g-bar')?.dataset.page;
+      /** The settings' pages lie one behind another in the same sheet, and are written a moment later: by their titles they are known. */
+      const title = () => page.querySelector('#g-sheet .set, #g-sheet .to-rows') && page.querySelector('#g-sheet h2')!.textContent;
+      const title_ = title();
       press.click();
       // (Deeper in, what was pressed is what one comes back to.)
       if (top() !== was || page.querySelector<HTMLElement>('#g-bar')?.dataset.page !== page_) trail.push(name);
+      else if (title_ && !press.matches('.shut')) requestAnimationFrame(() => title() !== title_ && trail.push(name));
       // (After a plate the next one: a job is taken, and then one drives.)
       const plate = press.matches('.main, .go');
       requestAnimationFrame(() => plate && ['home', 'sheet'].includes(now()) && !marked() && mark(next()));

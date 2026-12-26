@@ -4,7 +4,7 @@ Built on 26 December 2026. What it is for: a phone's browser takes a fifth of a 
 
 ## Checking it
 
-`NODE_PATH=$(npm root -g) node scripts/runs/keep.mjs` builds the game as the public page has it, serves it from a sub-path and does all of the below; with `built` and a name (`saves`, `refused`, `code`, `offline`, `update`, `off`, `frame`) only that part, in one to two minutes on a busy machine. It ends with "All checks hold.", or says what does not. What a first visit fetches: `scripts/loading.mjs`.
+`NODE_PATH=$(npm root -g) node scripts/runs/keep.mjs` builds the game as the public page has it, serves it from a sub-path and does all of the below; with `built` and a name (`saves`, `refused`, `code`, `offline`, `update`, `off`, `back`, `frame`) only that part, in one to two minutes on a busy machine. It ends with "All checks hold.", or says what does not. What a first visit fetches: `scripts/loading.mjs`.
 
 ## The settings
 
@@ -24,8 +24,10 @@ Everything a player has done is in the browser's own store under names that begi
 |---|---|---|
 | localStorage, each under its name | as it is now | always |
 | localStorage, `isekai-earlier` | all of them together, as they were when the game was opened, and then never more than some three minutes behind | a name that is there and cannot be read |
-| IndexedDB, `isekai-delivery` | all of them, a second behind | the first store is empty or broken as the game opens; it goes before the earlier copy, since it is newer |
+| IndexedDB, `isekai-delivery` | all of them, a second behind | the first store is empty or broken as the game opens, or had no room; it goes before the earlier copy, since it is newer |
 | localStorage, `isekai-aside` (and beside it in IndexedDB) | what was here before a save code took its place | "Before the last code" on the page for codes |
+
+**When the store is full** (every page of one address shares its five megabytes), the earlier copy goes first and then what was set aside, which is still in the second store. What finds no room even so stands in the second store alone, and an empty text under its name in the first says so. Without that the next visit would believe what stood there before. A save code changes all or nothing.
 
 A text is looked at before it is trusted: it must be whole, and a garage must have money and cars in it. If the garage had to be taken from a copy, one line says so. If both stores are refused, the game is played as ever, and the garage says that nothing is kept.
 
@@ -49,9 +51,13 @@ The colour while it opens is the garage's dark, `#1a120e`, in the manifest, the 
 
 **Two versions cannot mix.** Every file a page asks for has what is in it as a part of its name, and the page names them all. So `land/valley.json` gets such a name in a build too (`vite.config.ts`). A page that is still open keeps its files until it is closed; the new version is only used when all of it has come and each file has the right sum. **A new file that the game fetches by itself must have such a name**, or be made by the build; if it is a picture in `art/ready` or a script it has one. `npm run build:portable` writes the list, and says how much it is.
 
+**It is never in the way.** If the phone's store of files is broken, or does not answer within three seconds, the net has to do, and the store is asked no more until the worker is started anew. If less than 16 MB are free it is not begun, and if the room ends on the way all that has come is thrown away again: the save needs it more. The settings say so.
+
 There is no worker in another site's frame, at the root of an address (a file server: it would rule all that is served there afterwards), or while developing.
 
-**To switch it off for good,** if it ever goes wrong: in `scripts/portable.mjs` set `OFFLINE` to `'off'` and put the page up. `sw.js` is then `scripts/worker/off.js`. Every browser looks for a newer `sw.js` by itself whenever the game is opened, past all that is kept and whatever state the page is in, and this one throws away what was kept and gives itself up; the page does the same from its side. It must stay up for as long as somebody may come back who still has the old one, so do not delete `sw.js`: with the file gone a browser keeps the old worker.
+**To switch it off for good,** if it ever goes wrong: in `scripts/portable.mjs` set `OFFLINE` to `'off'` and put the page up. `sw.js` is then `scripts/worker/off.js`. Every browser looks for a newer `sw.js` by itself whenever the game is opened, past all that is kept and whatever state the page is in, and this one throws away what was kept and gives itself up; the page does the same from its side. It must stay up for as long as somebody may come back who still has the old one, so do not delete `sw.js`: with the file gone a browser keeps the old worker. It was tried with the worst there can be, a page that is no page any more and nothing beside it but the switch: the first visit still opened the kept game, and at the second the worker and all it had kept were gone. The save is not touched by any of it.
+
+**If a release from before all this is put up again** (commit ef5de38 or older, which have no worker and no list), the worker knows it for the game by its title, opens it, and gives itself up. So the page must keep the title `Isekai Delivery` and its list; the build stops if it has not.
 
 ## The first visit
 

@@ -7,7 +7,8 @@
  *   - one EARLIER copy of all the names together, a few minutes old, in the same store. A name that cannot be read is read
  *     from there;
  *   - a SECOND HOME in the browser's other store (IndexedDB), written a moment after the first. It is looked into when the
- *     first is empty or broken as the game opens;
+ *     first is empty or broken as the game opens. What found no room in the first stands only here, and in the first there
+ *     is an empty text under its name, which says so;
  *   - what was SET ASIDE when a save code took its place (saveCode.ts), to be brought back.
  *
  * To keep something new: write it with `keepText` and read it with `readKept`, under a name that begins with `isekai-`. It
@@ -69,11 +70,13 @@ const peek = (name: string): string | null => {
   }
 };
 const put = (name: string, text: string): boolean => {
-  // (If there is no room, the copies make some: what is being written goes before them. The last save code's is the last to go.)
-  for (const less of [null, EARLIER, ASIDE]) {
+  // (If there is no room, the copies make some: what is being written goes before them. The last save code's is the last to go, and is
+  // asked for in the second home then. For what is not the player's own, the ghost's runs for one, nothing makes room.)
+  for (const less of STAYS.includes(name) && name !== ASIDE ? [null] : [null, EARLIER, ASIDE]) {
     try {
       if (less === name) break;
       if (less) localStorage.removeItem(less);
+      if (less === ASIDE) localStorage.setItem(ASIDE, '');
       localStorage.setItem(name, text);
       memory.delete(name);
       return true;
@@ -117,14 +120,15 @@ export const isSet = (x: unknown): x is Kept => isObject(x) && typeof x.at === '
 // ---- The second home.
 const HOME = 'isekai-delivery';
 const ROOM = 'kept';
-/** The second home answers or it does not: nobody waits longer than this for it, ms. */
+/** The second home answers or it does not: nobody waits longer than this for it, ms. But where the garage is known to be in it and nowhere else, one waits as long as it may take a phone that has just been woken. */
 const ANSWERS = 1500;
+const SURELY = 6000;
+const orNothing = <T>(work: Promise<T | null>, ms: number): Promise<T | null> => Promise.race([work, new Promise<null>((done) => setTimeout(done, ms, null))]);
 let door: Promise<IDBDatabase | null> | null = null;
 /** Whether it has taken something in: then nothing is lost, even where the first home is refused. */
 let takes = false;
 const open = (): Promise<IDBDatabase | null> =>
   (door ??= new Promise((done) => {
-    setTimeout(done, ANSWERS, null);
     try {
       const ask = indexedDB.open(HOME, 1);
       ask.onupgradeneeded = () => void ask.result.createObjectStore(ROOM);
@@ -141,22 +145,25 @@ const open = (): Promise<IDBDatabase | null> =>
       done(null);
     }
   }));
-async function atHome<T>(mode: IDBTransactionMode, does: (room: IDBObjectStore) => IDBRequest<T>): Promise<T | null> {
-  const home = await open();
-  if (!home) return null;
-  return new Promise((done) => {
-    try {
-      const work = home.transaction(ROOM, mode);
-      const ask = does(work.objectStore(ROOM));
-      work.oncomplete = () => done(ask.result);
-      work.onerror = work.onabort = () => done(null);
-      setTimeout(done, ANSWERS, null);
-    } catch {
-      // (It has been shut in the meantime.)
-      door = null;
-      done(null);
-    }
-  });
+/** (An entry that is not there is undefined; null is no answer.) */
+async function atHome<T>(mode: IDBTransactionMode, does: (room: IDBObjectStore) => IDBRequest<T>, ms = ANSWERS): Promise<T | null> {
+  const asks = open().then(
+    (home) =>
+      home &&
+      new Promise<T | null>((done) => {
+        try {
+          const work = home.transaction(ROOM, mode);
+          const ask = does(work.objectStore(ROOM));
+          work.oncomplete = () => done(ask.result);
+          work.onerror = work.onabort = () => done(null);
+        } catch {
+          // (It has been shut in the meantime.)
+          door = null;
+          done(null);
+        }
+      })
+  );
+  return orNothing(asks, ms);
 }
 let last = '';
 /** Take everything there is to the second home. */
@@ -166,8 +173,19 @@ async function second(): Promise<void> {
   if (is === last || is === '{}') return;
   last = is;
   const key = await atHome('readwrite', (room) => room.put(now, 'now'));
-  if (key === null) last = '';
-  else takes = true;
+  if (key === null) return void (last = '');
+  takes = true;
+  // (What the first home had no room for is still there as it was before, and would be believed the next time: so that goes, and an
+  // empty text says where to look. Nothing is taken away before it is safe here.)
+  for (const [name, text] of memory) {
+    if (name !== ASIDE && text !== now.kept[name]) continue;
+    try {
+      localStorage.removeItem(name);
+      localStorage.setItem(name, '');
+    } catch {
+      // (No store at all. Then there is nothing in it to be believed either.)
+    }
+  }
 }
 
 // ---- The earlier copy.
@@ -195,7 +213,8 @@ export function keepText(name: string, text: string): boolean {
   if (opened && Date.now() - earlierAt > OLD) earlier();
   const kept = put(name, text);
   clearTimeout(soon);
-  soon = setTimeout(() => void second(), 700);
+  // (What the first home did not take must not wait for it.)
+  soon = setTimeout(() => void second(), kept ? 700 : 0);
   return kept || takes;
 }
 /** Read it: what was written, or, if that is broken, what stood there a little earlier; or undefined. */
@@ -216,17 +235,21 @@ export async function openSafe(): Promise<void> {
   const before = readSet(EARLIER);
   const wanted = new Set([GARAGE, ...names(), ...Object.keys(before?.kept ?? {}).filter(isOurs)]);
   const bad = [...wanted].filter((name) => sound(name, peek(name)) === undefined);
-  if (bad.length) {
-    const there = await atHome('readonly', (room) => room.get('now') as IDBRequest<unknown>);
+  const asideAway = peek(ASIDE) === '';
+  if (bad.length || asideAway) {
+    const there = await atHome('readonly', (room) => room.get('now') as IDBRequest<unknown>, wanted.size > 1 || peek(GARAGE) !== null ? SURELY : ANSWERS);
     const home = isSet(there) ? there : null;
     const aside = !peek(ASIDE) && home && (await atHome('readonly', (room) => room.get('aside') as IDBRequest<unknown>));
     if (isSet(aside)) put(ASIDE, JSON.stringify(aside));
+    // (If the first home has lost the garage, it may have lost other names without a trace.)
+    if (bad.includes(GARAGE)) bad.push(...Object.keys(home?.kept ?? {}).filter((name) => isOurs(name) && peek(name) === null && !bad.includes(name)));
     for (const name of bad) {
       // (The second home is a second behind, and the earlier copy some minutes.)
       const text = [home?.kept[name], before?.kept[name]].find((each) => sound(name, each) !== undefined);
       if (text === undefined) continue;
+      // (An empty text is only the word that there was no room: nothing was damaged, and nothing is said.)
+      if (name === GARAGE && peek(name) !== '') mended.is = true;
       put(name, text);
-      if (name === GARAGE) mended.is = true;
     }
   }
   opened = true;
@@ -241,15 +264,22 @@ export async function openSafe(): Promise<void> {
 /** Another save takes this one's place, all of it; what there was is set aside. The page has to be opened again after it. */
 export async function replaceAll(by: Kept): Promise<boolean> {
   const was = allKept();
+  const aside = () => atHome('readwrite', (room) => room.put(was, 'aside'));
   // (If there is no room for what was, nothing is changed.)
   const room = put(ASIDE, JSON.stringify(was));
-  if (!room && !takes) return drop(ASIDE), false;
-  await atHome('readwrite', (at) => at.put(was, 'aside'));
-  for (const name of names()) drop(name);
-  for (const [name, text] of Object.entries(by.kept)) if (isOurs(name) && sound(name, text) !== undefined) put(name, text);
-  earlier();
-  last = '';
+  if (!room && (await aside()) === null) return drop(ASIDE), false;
+  // (All of this in one go: another page that is open begins again as soon as it hears of ASIDE, and must not find half of it.)
+  const all = ({ kept }: Kept) => {
+    for (const name of names()) drop(name);
+    for (const [name, text] of Object.entries(kept)) if (isOurs(name) && sound(name, text) !== undefined) put(name, text);
+    earlier();
+    last = '';
+  };
+  all(by);
+  if (room) await aside();
   await second();
+  // (It found room in neither home, and would be gone when the page begins again: so all is as it was.)
+  if (!last && names().some((name) => memory.has(name))) return all(was), await second(), false;
   shut = true;
   return true;
 }
