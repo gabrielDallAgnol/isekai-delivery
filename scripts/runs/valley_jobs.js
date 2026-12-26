@@ -1,6 +1,6 @@
 // npm run play -- "?valley&quality=low&blind" run=scripts/runs/valley_jobs.js   The valley's deliveries, each driven from its ring to its door on the real page by the test bench's own drivers (src/bench/driver.ts) in the car as it was found, and the marks to set by it.
 // Run it again when a street of the stretch has got something new standing in it, or the car drives otherwise: it says what each driver came to beside the marks as they are, and what the marks would be by the bench's rule. The marks are one table, MARKS in src/valley/jobsList.ts.
-// More switches: &job=ice for one job; &by=steady for one driver (careful, steady, quick, gentle, easy, level, slides, taps, crude, passer, wrecker); &stage=3 puts every part on the car at that stage; &only=none leaves the valley bare, to know what the things in the streets cost; &check does only the checks (begun, given up, begun again, the map and the list one at a time, carried off by the map, put back on the road, rescued from the river, late for the bell, a slide that does not count, a result kept before its paper, rubbish in what is kept).
+// More switches: &job=ice for one job; &by=steady for one driver (careful, steady, quick, gentle, easy, level, slides, taps, crude, passer, wrecker); &stage=3 puts every part on the car at that stage; &record says what stands along the two sideways ways and does nothing else (`npm run bench -- streets record`); &only=none leaves the valley bare, to know what the things in the streets cost; &check does only the checks (begun, given up, begun again, the map and the list one at a time, carried off by the map, put back on the road, rescued from the river, late for the bell, a slide that does not count, a result kept before its paper, rubbish in what is kept).
 // What the drivers are: `careful` never goes over 60 (the third mark against the clock is his), `steady` is an ordinary good drive and has no nitro, `quick` cuts the bends and uses it. The bowls are driven by one who takes the arches at 45 km/h, one at 80 and one who does not mind them, the carp by the three ordinary ones, whatever is sideways by one who slides at every corner as a person does (`taps` is the same one with keys; `crude` comes to every corner at fifty with the wheel full over, and is the one who swings from side to side on the sand). In the market and in the harbour somebody drives at whatever can break.
 const asks = new URLSearchParams(location.search);
 const { driverFor, skillNamed } = await import('/src/bench/driver.ts');
@@ -178,15 +178,29 @@ function sliderFor(route) {
     return { ...asked, throttle: 0, brake: 0 };
   };
 }
-/** One who slides as a person does (src/bench/streetSlider.ts): he has seen what stands along the way. */
-function personFor(route, who) {
+/** What stands along a way: posts and walls. */
+function thingsOn(route) {
   const [posts, blocks] = [new Set(), new Set()];
   for (let i = 0; i < route.line.length; i += 6) {
     obstacles.gather(route.line[i].x, route.line[i].z);
     for (const post of obstacles.nearPosts) posts.add(post);
     for (const block of obstacles.nearBlocks) blocks.add(block);
   }
-  return streetSlider(build, route.line, { posts: [...posts], blocks: [...blocks] }, who);
+  return { posts: [...posts], blocks: [...blocks] };
+}
+if (asks.has('record')) {
+  const { keep } = await import('/src/bench/streets.ts');
+  const kept = {};
+  for (const job of ['umbrellas', 'letter']) {
+    const route = routeOf(job, Object.values(WAYS[job])[0]);
+    // (He is taken along it once, so that all of it is made; what he stood in on the way is put back; and at last he stands where he begins.)
+    for (let i = 0; i < route.line.length; i += 6) g.place(route.line[i].x, route.line[i].z, 0), frames(3);
+    g.part('dress')?.mend?.();
+    const things = thingsOn(route);
+    jobs.begin(job), frames(1);
+    kept[job] = keep(route.line, things, land, drive, places[job].to);
+  }
+  return JSON.stringify(kept);
 }
 /** One who drives at things: along the way, at whatever can break within reach ahead, and home. A greedy one takes all he can see, another only what stands near his way. (In the harbour the goods lie close to the walls: there he looks further aside.) */
 function wreckerFor(route, sees) {
@@ -248,7 +262,7 @@ function deliver(job, way, by) {
   // (Whoever means to go the other way than the car was put has turned it round before he sets off.)
   const [here, ahead] = [route.line[0], route.line[8]];
   if (Math.abs(wrap(Math.atan2(-(ahead.x - here.x), -(ahead.z - here.z)) - drive.heading)) > 2) drive.heading += Math.PI;
-  const pilot = by === 'crude' || (by === 'slides' && job === 'rake') ? sliderFor(route) : by === 'slides' || by === 'taps' ? personFor(route, by === 'taps' ? FINGERS : THUMB) : by === 'wrecker' ? wreckerFor(route, job === 'storm' ? 0.34 : 0.2) : by === 'passer' ? wreckerFor(route, 0.09) : by === 'gentle' ? gentleFor(route, 45) : by === 'easy' ? gentleFor(route, 80) : by === 'level' ? levelFor(route) : driverFor(build, route, skillNamed(by));
+  const pilot = by === 'crude' || (by === 'slides' && job === 'rake') ? sliderFor(route) : by === 'slides' || by === 'taps' ? streetSlider(build, route.line, thingsOn(route), by === 'taps' ? FINGERS : THUMB) : by === 'wrecker' ? wreckerFor(route, job === 'storm' ? 0.34 : 0.2) : by === 'passer' ? wreckerFor(route, 0.09) : by === 'gentle' ? gentleFor(route, 45) : by === 'easy' ? gentleFor(route, 80) : by === 'level' ? levelFor(route) : driverFor(build, route, skillNamed(by));
   let [knocks, whole, top] = [[], 1, 0];
   let said = null;
   // (He is stuck when he has gone nowhere for a while: he backs out, as anyone would.)

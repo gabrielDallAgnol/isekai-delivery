@@ -1,6 +1,7 @@
 import { drive as drives, driverFor, lineOf, skillNamed, type Skill, type SkillName } from './driver';
-import { Rig, STEP, type Build } from './rig';
+import { plain, Rig, STEP, type Build } from './rig';
 import type { Route } from './roads';
+import { drawsAt } from './streetSlider';
 import type { Course } from '../valley/coursesLine';
 import { Run } from '../valley/coursesRun';
 import type { SlideCount } from '../valley/coursesSlide';
@@ -59,17 +60,20 @@ const turnOf = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 /** What a car draws its way in by, m/s², when it slides with its tail so far out (measured with the bench's rig in the car as found: 11 at 14 degrees, 14 at 20, 17 at 27, 20 at 35). */
 const holds = (out: number): number => 4.6 + (out / D) * 0.45;
 const outFor = (pull: number): number => ((pull - 4.6) / 0.45) * D;
+/** How much harder than the car as found this one draws its way in with its tail as far out. He knows his car: he comes to a bend as fast as this one goes round it sideways. */
+const harder = (build: Build): number => drawsAt(build, 30 * D) / drawsAt({ ...plain(), easy: build.easy }, 30 * D);
 interface Bend { from: number; to: number; side: number; turn: number }
 
 /**
  * One who slides on purpose: asked sixty times a second, he says what his hands do. (As the bench's other driver is, driver.ts: so a run
  * file can put him into the real game.)
  */
-export function sliderFor(course: Course, name: SliderName, pace = 1, weaves = false): { look(drive: LabDrive): DriveInput; readonly slides: number } {
+export function sliderFor(course: Course, name: SliderName, pace = 1, weaves = false, build: Build = plain()): { look(drive: LabDrive): DriveInput; readonly slides: number } {
   const how = { ...SLIDERS[name], dares: SLIDERS[name].dares * pace };
   const route = routeFor(course);
   const line = lineOf(route, 0.45);
   const n = line.s.length;
+  const more = harder(build);
   // The bends he slides: where the line turns, taken together.
   const bends: Bend[] = [];
   for (let i = 2; i < n - 2; i++) {
@@ -82,7 +86,7 @@ export function sliderFor(course: Course, name: SliderName, pace = 1, weaves = f
   }
   // How fast each place may be come to, from the end backwards.
   const v = new Float64Array(n);
-  for (let i = 0; i < n; i++) v[i] = Math.min(60, Math.sqrt((holds(how.out) * how.dares) / Math.max(1e-4, Math.abs(line.bend[i]))));
+  for (let i = 0; i < n; i++) v[i] = Math.min(60, Math.sqrt((holds(how.out) * more * how.dares) / Math.max(1e-4, Math.abs(line.bend[i]))));
   const gentle = 5.5 * how.dares;
   for (let i = n - 2; i >= 0; i--) v[i] = Math.min(v[i], Math.sqrt(v[i + 1] ** 2 + 2 * gentle * (line.s[i + 1] - line.s[i])));
 
@@ -155,7 +159,7 @@ export function sliderFor(course: Course, name: SliderName, pace = 1, weaves = f
         return { steer: Math.max(-1, Math.min(1, -wants * 8)), throttle: 0.15, brake: over > 2 ? 0.4 : 0, handbrake: 0, reset: false };
       }
     }
-    const target = Math.max(13 * D, Math.min(52 * D, outFor(Math.max(0, pull * now.side))));
+    const target = Math.max(13 * D, Math.min(52 * D, outFor(Math.max(0, pull * now.side) / more)));
     let hand = held < 6 * D ? 1 : Math.max(-1, Math.min(1, (target - held) * 5.2 - rate * 1.05 + 0.3 + target * 0.5));
     if (now.t < 0.34 && held < 14 * D) hand = 1;
     return { steer: -now.side * hand, throttle: over < 1 ? 1 : 0.35, brake: over > 3.5 && now.t > 0.4 ? 0.3 : 0, handbrake: now.t < 0.16 ? 1 : 0, reset: false };
@@ -182,7 +186,7 @@ export function slide(build: Build, course: Course, name: SliderName, pace = 1, 
   const route = routeFor(course);
   const { line } = route;
   const n = line.length;
-  const his = sliderFor(course, name, pace, weaves);
+  const his = sliderFor(course, name, pace, weaves, build);
   const rig = new Rig(build);
   const { drive } = rig;
   let at = 1;
@@ -236,7 +240,7 @@ export function slideBest(build: Build, course: Course, name: SliderName): Slid 
   const good = (r: Slid) => r.done && r.off < 1.2;
   for (const pace of [1, 0.92, 0.84, 0.76, 0.68, 0.6]) {
     const run = { ...slide(build, course, name, pace), pace };
-    if (!best || (good(run) && !good(best)) || (good(run) === good(best) && (good(run) ? run.points > best.points : run.off < best.off))) best = run;
+    if (!best || (good(run) && !good(best)) || (good(run) === good(best) && (good(run) ? run.points > best.points : run.done === best.done ? run.off < best.off : run.done))) best = run;
   }
   return best!;
 }

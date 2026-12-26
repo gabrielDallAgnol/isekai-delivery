@@ -263,7 +263,7 @@ Nine kinds, three stages each, from ¥3,000 to ¥58,000; the best of everything 
 | Brakes | Pads, discs, calipers | Stops shorter |
 | Suspension | Dampers, matched springs, coilovers | Flatter, and kinder to the load |
 | Differential | Tightened, plate, two-way | A slide that can go deeper, and a better pull out of the bend |
-| Steering | Bushes, quick rack, rally rack | Answers sooner, turns further |
+| Steering | Bushes, quick rack, rally rack | Answers sooner, turns further. In a slide it leaves the wheels to the hands |
 | Weight | Back seat out, stripped, light panels | A little of everything |
 | Nitro | Small bottle, big bottle, twin bottles | The burst at the top of the stick (Shift on keys). **The car as found has none** |
 
@@ -279,7 +279,7 @@ The bottle lies in the boot, which opens when nitro is chosen. Its place in the 
 
 **The differential and the turbo were made stronger the same day**, because the [test bench](bench.md) said that neither was worth its price. The three differentials now deepen a slide by 13, 18 and 26% (they were 2, 4 and 6; street handling was [changed again](town.md#a-tap-is-a-drift) since, which doubled it), and the three turbos shorten 60 to 120 km/h by 18, 34 and 47% (9, 17 and 26).
 
-**The two-way differential gives back what the best tyres take (26 December 2026).** With everything on the car she went sideways later and less far than as she was found (0.40 s and 46° for 0.34 s and 52°), and the third differential was no better than the second. It now lets the nose bite, eases the tail and makes the handbrake throw it out: the slide is 24% deeper with it alone (the second: 13%), and the car with everything is sideways after 0.35 s, goes to 54° and keeps every slide through a correction (it was 96 in a hundred). The first stages of steering and weight are half as strong again, since neither could be felt. By the bench: nothing odd in any part, and the car with everything rates 125.0 (it was 123.9).
+**The two-way differential gives back what the best tyres take (26 December 2026).** With everything on the car she went sideways later and less far than as she was found (0.40 s and 46° for 0.34 s and 52°), and the third differential was no better than the second. It now lets the nose bite, eases the tail and makes the handbrake throw it out: the slide is 24% deeper with it alone (the second: 13%), and the car with everything is sideways after 0.35 s, goes to 54° and keeps every slide through a correction (it was 96 in a hundred). Later the same day the reason was found to be the steering box, which worked against the hands in a slide, and that was put right ([bench.md](bench.md#in-the-streets-with-every-part)): so the two-way differential has less of all this, 19% deeper by itself, and the car with everything goes to 59°. The first stages of steering and weight are half as strong again, since neither could be felt. By the bench: nothing odd in any part, and the car with everything rates 124.5 (it was 123.9).
 
 Measured on flat, open ground with the same hands on the same pedals:
 

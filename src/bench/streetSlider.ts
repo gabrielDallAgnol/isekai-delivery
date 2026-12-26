@@ -79,6 +79,9 @@ const between = (xs: number[], ys: number[], x: number): number => {
   return ys[i - 1] + ((ys[i] - ys[i - 1]) * (x - xs[i - 1])) / (xs[i] - xs[i - 1]);
 };
 
+/** How hard this car draws its way round with its tail so far out, m/s². */
+export const drawsAt = (build: Build, out: number): number => between(learnSlide(build).angles, learnSlide(build).pulls, out);
+
 interface Corner { s: number; turn: number; radius: number; from: number; to: number; speed: number; cx: number; cz: number }
 
 export interface Things { posts: Post[]; blocks: Block[] }
@@ -209,7 +212,7 @@ export function streetSlider(build: Build, middle: StreetSpot[], things: Things,
   for (let i = 1; i < n; i++) s[i] = s[i - 1] + Math.hypot(px[i] - px[i - 1], pz[i] - pz[i - 1]);
   const wayOf = (i: number) => Math.atan2(-(px[Math.min(n - 1, i + 1)] - px[Math.max(0, i)]), -(pz[Math.min(n - 1, i + 1)] - pz[Math.max(0, i)]));
   const ends = s[n - 1];
-  const at30 = between(car.angles, car.pulls, 30 * D);
+  const at30 = drawsAt(build, 30 * D);
   for (const a of arcs) a.speed = Math.min(20, Math.sqrt(at30 * a.radius * hands.dares));
   for (let i = 0; i < n; i++) {
     let v = 20;
