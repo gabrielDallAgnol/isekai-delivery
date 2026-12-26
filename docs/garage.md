@@ -76,7 +76,7 @@ The first three and the last were timed on a machine nearly quiet, the old build
 - The page itself asks for the garage's code and first pictures before any script has run (`askedForAtOnce` in `vite.config.ts`). What only the shop shows comes after the garage is there.
 - On a slow line the loading page says how much of that has come. The pictures are kept for whoever asks for them (`src/look/readyArt.ts`) and are not preload links: a link's picture that was still on its way when it was asked for failed in Chromium and was fetched a second time, as the large original. The valley's code waits until they are here. At 400 KB a second the garage was there after 13 s where it took 22, at 100 KB a second after 44 where it took 55 (one run each, in this machine's Chromium).
 - A helper is given up after 15 s without a word, but only once it has said its first: until then its file may still be on its way.
-- The valley's shaders are made once and not twice, 69 programs instead of 104: the picture seen through the door is now drawn in the same way as the screen.
+- The valley's shaders are made once and not twice, 69 programs instead of 104: the picture seen through the door is drawn on the page itself.
 - The car's photograph for the shop is taken when the garage has been seen, and the chip no longer keeps a copy of every picture for a reader that is only there in tests.
 
 | The built page on a phone's settings, processor slowed four times, 6 Mbit/s and 0.1 s to the host, nothing kept from before, Drive pressed at once | Before | Now |
@@ -106,6 +106,22 @@ Timed one after the other on a machine shared with others. Two more pairs, when 
 | Pictures kept by the chip on the road | 118 MB | 72 MB |
 
 Timed by turns on a nearly quiet machine, with no graphics chip: a real phone has still not been measured.
+
+**Pressed at once, he waits only for what he will see (26 December 2026, before morning)**
+
+- The view through the door is drawn in the page's own corner before the garage covers it, and copied (`throughTheDoor` in `src/valley/valley.ts`). On a picture of its own, whose edges are not softened, the chip had to make every shader of the valley ready a second time: 3.4 s in one piece here. Only the part of the view with the door is drawn, and it is sharper for it.
+- While the car stands at the shut door (`wanted` in `src/valley/pace.ts`) only what is seen from the gate is drawn once before the door goes up. The rest has its turn one by one while the door flies up and the car rolls out, and what is still left then on the road, one in every ninth frame (`src/valley/ready.ts`).
+- The garage is not drawn again while the car stands still there and nothing has been drawn on the page (`stands` in `src/garage/way.ts`).
+- On the way out the clock is kept when a picture was late, up to 0.3 s. A slow phone used to lengthen the roll out of the door.
+- The page's plates and papers are packed beside the page (`fileOf` in `src/garage/skin.ts`).
+
+| The built page, slowed four times, 6 Mbit/s, Drive pressed at once, by turns, on a machine two to three times as busy as it has cores | Before | Now |
+|---|---|---|
+| From Drive to the road, four pairs | 23.5, 47.7, 24.4, 28.5 s | 13.7, 16.4, 15.3, 22.1 s |
+| Processor time from Drive to the road, the page and the chip's part together | 35 to 48 s | 20 to 23 s |
+| The page's own thread until the garage is there, three pairs | 5.9, 4.7, 5.1 s | 5.1, 4.3, 4.7 s |
+
+The seconds are longer than in the tables above because the machine was busier, so compare them only with each other. What is left before the door is mostly the chip making some thirty shaders ready, which is the processor's work here: a phone's own figure is still not known.
 
 **On the road**: the car driven over every road for 15 minutes of game time, 38 km, leaves nothing behind (memory, shapes, pictures and shaders stay where they were after the first minute). A dot of the picture is shaded 1.2 to 1.7 times, since what is near is drawn first. More than half of all shading is the ground's (`src/valley/terrainSkin.ts`): whoever wants a phone to work less begins there.
 
