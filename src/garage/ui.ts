@@ -12,6 +12,7 @@ import { Pins, PIN_CSS } from './pins';
 import { PLACES, SPOT_NAMES, SPOTS, type PlaceName, type SpotName } from './place';
 import { owns, type Save } from './save';
 import { basket, GROUPS, KIT_CHOICES, kitOf, kitWorn, SHELVES, shelvesOf, sold, wornLines, type GroupName, type Line, type Picks, type Shelf } from './shop';
+import { gear, Settings, SETTINGS_CSS } from './settings';
 import { layOutSkin } from './skin';
 import { bars, DIALS, PRESETS, same, setUp, type Dials } from './tuning';
 
@@ -25,7 +26,7 @@ import { bars, DIALS, PRESETS, same, setUp, type Dials } from './tuning';
  * out, and the one red plate at its right is always what comes next: drive, or pay for what has been picked. The few
  * things that are more than a row (the job board, every dial of the ECU, the receipt) are sheets.
  */
-export type Panel = 'computer' | 'car' | 'room' | 'ecu' | 'stance' | 'pay' | 'fit' | 'note' | null;
+export type Panel = 'computer' | 'car' | 'room' | 'settings' | 'ecu' | 'stance' | 'pay' | 'fit' | 'note' | null;
 export type Side = 'looks' | 'parts' | 'feel';
 export interface Showing {
   panel: Panel;
@@ -221,6 +222,7 @@ body.at-home #g-toast { top:calc(64px + env(safe-area-inset-top)); }
 body.at-home #pedals { display:none!important; }
 ${PIN_CSS}
 ${COMPUTER_CSS}
+${SETTINGS_CSS}
 `;
 
 /** Where a thing comes from that is not sold in the room: given with a job, won at a game, or on the computer's market. */
@@ -243,6 +245,8 @@ export class Ui {
   private hint = document.createElement('div');
   readonly pins = new Pins();
   readonly computer: Computer;
+  /** The card behind the small wheel (settings.ts). */
+  readonly settings: Settings;
   private sheet = document.createElement('div');
   private road = document.createElement('div');
   /** The left of the paper on the road: whatever else belongs under the job is put in here. */
@@ -270,6 +274,7 @@ export class Ui {
     private photo: (shelf: Shelf, option: string) => string
   ) {
     void layOutSkin(this.art.frames);
+    this.settings = new Settings(() => act('set', ''), (words, good) => this.say(words, good, 2.6));
     this.computer = new Computer(art, (name) => this.image('decor', name), paysFor, act);
     const style = document.createElement('style');
     style.textContent = CSS;
@@ -344,7 +349,7 @@ export class Ui {
     this.root.addEventListener('pointerdown', (e) => {
       if ((e.target as HTMLElement).closest('#g-hold')) (e.preventDefault(), hold(true));
     });
-    this.root.addEventListener('contextmenu', (e) => e.preventDefault());
+    this.root.addEventListener('contextmenu', (e) => !(e.target as HTMLElement).closest('textarea') && e.preventDefault());
     for (const end of ['pointerup', 'pointercancel', 'blur']) addEventListener(end, () => hold(false));
     this.root.addEventListener('keydown', (e) => {
       if (['Space', 'Enter'].includes(e.code) && (e.target as HTMLElement).id === 'g-hold') (e.preventDefault(), hold(true));
@@ -430,7 +435,8 @@ export class Ui {
     this.hint.style.display = hint ? 'block' : 'none';
     this.hint.textContent = hint;
     this.hint.className = mode === 'leaving' ? 'top' : '';
-    this.root.querySelector('#g-stay')?.remove();
+    this.root.querySelectorAll('#g-stay, #g-gear').forEach((b) => b.remove());
+    if (mode === 'home' && !s.panel) this.root.insertAdjacentHTML('beforeend', gear());
     // (One word at the top right, when there is one: to stay after all, or to throw the whole car open.)
     const top = mode === 'leaving' ? ['stay', '', 'Stay'] : mode === 'home' && s.panel === 'car' && !s.group && !s.kind && s.side !== 'feel' ? ['swing', 'all', s.opens ? 'Shut her up' : 'Open her up'] : null;
     if (top) this.root.insertAdjacentHTML('beforeend', `<button data-act="${top[0]}" data-with="${top[1]}" id="g-stay">${top[2]}</button>`);
@@ -467,6 +473,7 @@ export class Ui {
     sheet.className = s.panel === 'ecu' ? 'ecu' : s.panel === 'note' ? 'note' : '';
     this.middle();
     if (!sheetUp) return;
+    if (s.panel === 'settings') return this.settings.into(sheet);
     const [title, body, foot] = this.panel(save, s);
     sheet.innerHTML = `<header><h2>${title}</h2>${s.panel === 'note' || s.panel === 'fit' ? '' : '<button class="shut" data-act="back" aria-label="Close"></button>'}</header><div class="in">${body}</div>${foot ? `<div class="foot ${s.panel === 'note' ? 'two' : ''}">${foot}</div>` : ''}`;
     sheet.querySelector('.in')!.scrollTop = kept;

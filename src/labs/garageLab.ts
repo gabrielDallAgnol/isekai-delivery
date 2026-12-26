@@ -16,7 +16,6 @@ import { GAMES, type GameName } from '../garage/games';
 import { computerFrom, layOutSkin } from '../garage/skin';
 import { BARE as carBare, LEVEL, LOOK_NAMES, LOOKS, STANCE, STANDS, type LookName, type StanceName, type Wears } from '../car/wardrobe';
 import { ERRANDS, errandJob, type Errand } from '../garage/errands';
-import { faceOf } from '../garage/faces';
 import { decorNamed, DECOR, fits, fittedFrom, HEAT, KEEPSAKE_WHOLE, kindNamed, KINDS, yen, type DecorName, type Fitted, type Job, type KindName } from '../garage/goods';
 import { PART_FOCUS, shelfFocus, wholeCar, type Focus } from '../garage/focus';
 import { Home, type View } from '../garage/home';
@@ -33,6 +32,8 @@ import { bars, DIALS, dialNamed, OWN_SETUPS, PRESETS, setUp, tidy } from '../gar
 import { Turbo } from '../garage/turbo';
 import { askForValley, Way } from '../garage/way';
 import { heardOf } from '../kept';
+import { isOutdated, keepOffline } from '../homeScreen';
+import { askToKeep, mended } from '../safe';
 import { board, inShort, OLD_TOWN, WORK } from '../garage/work';
 import { clock, paysFor, Ui, type Panel, type RoadView, type Showing, type Side } from '../garage/ui';
 import { Input, isLight, wantsTouch, type DriveInput } from '../input';
@@ -43,6 +44,8 @@ import { firstPictures } from '../look/readyArt';
 import { trouble } from '../town/trouble';
 import { makeTroubleMarks } from '../town/troubleMarks';
 
+/** The road is ready: so long after that the net has nothing more to do for the game, and it is kept for playing without (homeScreen.ts), ms. */
+const CALM = 5000;
 /** How the picture is finished indoors: quieter than out of doors, so a paint on the car is the paint in the pot. */
 const INDOORS: Look = { ...STORYBOOK_DAY, colour: 0.98, contrast: 0.16 };
 
@@ -78,11 +81,15 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
   let save: Save = asks.has('fresh') ? fresh() : readSave();
   // (What hangs on the walls, what is still to be given to him, and the rims he drives on are waited for. The shop's other pictures are not.)
   const seenAtOnce = new Set<string>([...Object.values(save.hung), ...(save.owed?.gifts ?? []), save.cars[save.car]!.wears.wheel]);
-  const pictures = loadArt({}, seenAtOnce, { framed: layOutSkin, canvas: OLD_TOWN });
+  /**
+   * What the garage's own first pictures leave of the line goes to the road next, and the shop's pictures, as large as all the
+   * rest together, wait for its code: on a slow line it came after them. Whoever opens the shop has them sent for at once.
+   */
+  let shopOpens = () => {};
+  const roadHere = OLD_TOWN ? Promise.resolve() : firstPictures.then(askForValley);
+  const pictures = loadArt({}, seenAtOnce, { framed: layOutSkin, canvas: OLD_TOWN, after: Promise.race([roadHere, new Promise<void>((done) => (shopOpens = done))]) });
   pictures.catch(() => {});
   const coming = loadCar(import.meta.env.BASE_URL, asks.get('car'));
-  // (After the garage's own pictures: on a slow line it would share the line with them, and the garage come seconds later.)
-  if (!OLD_TOWN) void firstPictures.then(askForValley);
   // The garage's own pictures are some megabytes. Until they are here the page has nothing to wait for but them: so all
   // that does not need one is done now, a piece at a time, and the graphics chip has the shaders to make meanwhile.
   const car = await coming;
@@ -251,6 +258,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     const swung = (name: Opens) => mode === 'home' && (byHand[name] ?? !!on?.opens?.includes(name));
     s.opens = OPENS.every(swung);
     document.body.classList.toggle('at-home', mode === 'home' || (mode === 'leaving' && !home.driving) || (mode === 'road' && !!s.panel));
+    if (s.panel && s.panel !== 'settings' && s.panel !== 'note') shopOpens();
     ui.show(mode, save, s, hint());
     ui.pins.set(pins());
     // (In the valley a load waits where it comes from: nothing is on the roof at home.)
@@ -295,6 +303,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     if (save.job) ui.say('The load went back. It waits where it came from', false, 6);
   };
   const tellLost = () => {
+    if (mended.is && mode === 'home' && ui.quiet && !s.panel) (mended.is = false), ui.say('The save was damaged. This is the one kept beside it', false, 6);
     if (lost !== 'to be told' || mode !== 'home' || !ui.quiet) return;
     lost = 'told';
     ui.say('Nothing is saved in this browser', false, 6);
@@ -318,6 +327,8 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     if (until) void Promise.race([until.catch(() => {}), new Promise((done) => setTimeout(done, 2000))]).then(() => (dark.waits = false));
   };
 
+  /** (The people of the town of before are fetched with it, and not by whoever plays in the valley.) */
+  let faceOf: typeof import('../garage/faces').faceOf | null = null;
   const openRoad = async (): Promise<Road | null> => {
     if (road) return road;
     busy = true;
@@ -325,7 +336,8 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     // (Let the words be drawn before the seconds of building.)
     await new Promise((done) => setTimeout(done, 60));
     try {
-      const { Road } = await import('../garage/road');
+      const [{ Road }, faces] = await Promise.all([import('../garage/road'), import('../garage/faces')]);
+      faceOf = faces.faceOf;
       road = await Road.build(car, looks, load, { light, easy: s.easy, people: asks.has('people') ? Number(asks.get('people')) : null, standIns: asks.has('standins'), errands: save.errands });
       road.setWithin(room.canvas!);
       road.resize();
@@ -385,6 +397,13 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
   };
   const job = () => WORK.find((j) => j.name === save.job) ?? null;
 
+  /** A new version was put up while this page was open, and the host has thrown away what this one had not fetched yet: then only the new one has a road. */
+  const newerOne = async () => {
+    if (!(await isOutdated()) || mode !== 'home') return;
+    s.panel = 'note';
+    s.note = { title: 'There is a newer game', rows: [], words: 'This page is from an older one, and its road is no longer there. Open the new one: all you have is kept.', buttons: [['anew', 'Open the new one'], ['close', 'Later']] };
+    paint();
+  };
   const leave = async () => {
     if (busy || mode !== 'home') return;
     // (Still rolling in from the last time out: it stands at once, and what it earned is in the tin.)
@@ -408,6 +427,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
           if (mode !== 'leaving' || !way.failed) return;
           act('stay');
           ui.say('The road would not open', false, 4);
+          void newerOne();
         });
       }
       return paint();
@@ -474,6 +494,8 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     if (!owed) return paint();
     save.money += owed.pay;
     save.owed = null;
+    // (There is something to lose from now on.)
+    askToKeep();
     const gifts = owed.gifts.filter((g) => !save.decor.includes(g));
     save.decor.push(...gifts);
     const gift = gifts[0];
@@ -549,7 +571,8 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
       if (s.panel === 'ecu') road?.retune(driven()), way?.fit(driven());
       s.panel = null;
       way?.valley?.hud(true);
-    } else if (s.panel === 'ecu') s.panel = 'car';
+    } else if (s.panel === 'settings' && ui.settings.back()) return;
+    else if (s.panel === 'ecu') s.panel = 'car';
     else if (s.panel === 'stance') s.panel = 'car';
     else if (s.panel === 'pay') s.panel = s.leaving ? null : fromRoom ? 'room' : 'car';
     else if (s.panel === 'car' && s.side === 'looks' && s.group) s.group = null;
@@ -571,6 +594,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
       // (Until the first part has been bought: that is what the first money is for, and looks can wait.)
       if (with_ === 'car' && nothingBought()) s.side = 'parts';
       if (with_ === 'room') s.place = null;
+      if (with_ === 'settings') ui.settings.begin();
     } else if (what === 'back') back();
     else if (what === 'close') s.panel = s.note = null, (toPlace = []);
     else if (what === 'job') {
@@ -585,6 +609,12 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
       const names: Opens[] = with_ === 'all' ? [...OPENS] : with_ === 'doors' ? ['left', 'right'] : [with_ as Opens];
       const to = with_ === 'all' ? !s.opens : !names.some((n) => looks.panels!.want[n]);
       for (const n of names) byHand[n] = to;
+      return paint();
+    }
+    // ---- The settings (garage/settings.ts): a row, or something on the page behind one. ('': something in them has changed by itself.)
+    else if (what === 'set') {
+      if (s.panel !== 'settings') return;
+      if (with_) await ui.settings.press(with_);
       return paint();
     }
     // ---- The computer: a program, a job that is read, a thing from the market, a game, a wallpaper.
@@ -800,6 +830,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
       mode = 'home';
       home.putBack();
     } else if (what === 'home') return void goHome();
+    else if (what === 'anew') return location.reload();
     else if (what === 'drive') (s.panel = null), (s.note = null);
     else if (what === 'take' || what === 'leave_it') {
       // An errand offered in the street: taken, it is roped to the roof and its door has a kite over it.
@@ -879,7 +910,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
   /** The face of a kind of townsperson, from the sheet the town's people are drawn from. */
   const face = (who: string): string => {
     const figures = road?.world.people?.figures;
-    return figures ? faceOf(figures.sheet, figures.kind(who)) : '';
+    return figures && faceOf ? faceOf(figures.sheet, figures.kind(who)) : '';
   };
   /** What is in his pocket grows: it is counted out at home. */
   const pocket = (pay: number, from: string, gift: DecorName | null = null) => {
@@ -1144,7 +1175,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
   if (way) {
     requestAnimationFrame(make);
     // (The garage is seen first, and answers the first finger.)
-    setTimeout(() => void way.open().then(() => home.outsideAhead(renderer)), asks.has('late') ? 1e9 : 100);
+    setTimeout(() => void way.open().then(() => (home.outsideAhead(renderer), setTimeout(() => void keepOffline(), CALM))), asks.has('late') ? 1e9 : 100);
   }
   requestAnimationFrame(tick);
   // (The car's own picture on the bar is taken once the garage has been seen.)

@@ -162,9 +162,7 @@ function ringAt({ x, y, z }: { x: number; y: number; z: number }): THREE.Mesh {
 }
 
 /** The code of every part asked for, before anybody has a moment to make one. */
-export const askForParts = (): void => {
-  for (const [, , code] of PARTS) code().catch(() => {});
-};
+export const askForParts = (): Promise<unknown> => Promise.allSettled(PARTS.map(([, , code]) => code()));
 
 export async function openValley(asks: ValleyWants) {
   const { renderer, input, base, light, car, pace } = asks;

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -189,9 +190,21 @@ function askedForAtOnce(): Plugin {
   };
 }
 
+/**
+ * The land of the valley is a file like the page's code: a new one goes with new code. So a build gives it a name with what
+ * is in it, as the code has: no page can then ever read another version's (docs/keep.md).
+ */
+const LAND = 'land/valley.json';
+const landNamed = LAND.replace('.json', `.${createHash('sha256').update(fs.readFileSync(path.resolve(__dirname, 'public', LAND))).digest('hex').slice(0, 8)}.json`);
+function landByName(): Plugin {
+  let out = '';
+  return { name: 'land-by-name', apply: 'build', configResolved: (config) => void (out = path.resolve(config.root, config.build.outDir)), writeBundle: () => fs.renameSync(path.join(out, LAND), path.join(out, landNamed)) };
+}
+
 export default defineConfig(({ command }) => ({
-  plugins: [art(), askedForAtOnce()],
+  plugins: [art(), askedForAtOnce(), landByName()],
   define: {
+    'import.meta.env.VITE_VALLEY_LAND': JSON.stringify(command === 'build' ? landNamed : LAND),
     // (Which of the garage's pictures there are: src/garage/art.ts.)
     'import.meta.env.VITE_GARAGE_ART': JSON.stringify(fs.readdirSync(path.resolve(__dirname, 'public/art/garage')).join(' ')),
     // The pictures made ready beforehand (src/look/readyArt.ts). The development server uses the owner's own, always.

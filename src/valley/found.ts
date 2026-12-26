@@ -1,6 +1,7 @@
 import type { LabDrive } from '../car/labDrive';
 import { districtAt, HIDES, VIEWS, type DistrictName } from '../map/valley';
 import { heardOf } from '../kept';
+import { keepText, readKept } from '../safe';
 import type { ValleyLand } from './valleyLand';
 
 /**
@@ -79,13 +80,8 @@ export interface Found {
 }
 
 function read(all: Find[]): Set<string> {
-  try {
-    const kept: unknown = JSON.parse(localStorage.getItem(KEY) ?? '[]');
-    return new Set(Array.isArray(kept) ? all.map((f) => f.title).filter((title) => kept.includes(title)) : []);
-  } catch {
-    // (Nothing kept, or nothing that can be read.)
-    return new Set();
-  }
+  const kept = readKept(KEY);
+  return new Set(Array.isArray(kept) ? all.map((f) => f.title).filter((title) => kept.includes(title)) : []);
 }
 
 export function makeFound(land: ValleyLand, drive: LabDrive, tell: (find: Find, coins: number, all: boolean) => void): Found {
@@ -102,11 +98,7 @@ export function makeFound(land: ValleyLand, drive: LabDrive, tell: (find: Find, 
 
   const find = (what: Find) => {
     found.add(what.title);
-    try {
-      localStorage.setItem(KEY, JSON.stringify([...found]));
-    } catch {
-      // (A browser that keeps nothing: it lasts as long as the page.)
-    }
+    keepText(KEY, JSON.stringify([...found]));
     tell(what, COINS[what.kind], all.every((f) => f.district !== what.district || found.has(f.title)));
   };
 
