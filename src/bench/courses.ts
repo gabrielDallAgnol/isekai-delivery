@@ -4,6 +4,7 @@ import type { Route } from './roads';
 import type { Course } from '../valley/coursesLine';
 import { Run } from '../valley/coursesRun';
 import type { SlideCount } from '../valley/coursesSlide';
+import type { LabDrive } from '../car/labDrive';
 import type { DriveInput } from '../input';
 
 /**
@@ -14,7 +15,9 @@ import type { DriveInput } from '../input';
  * What the bench does not know: the lanterns, fences and houses beside the road. A run that leaves the road is called unclean.
  */
 export function routeOf(course: Course): Route {
-  const line = Array.from(course.x, (x, i) => ({ x, z: course.z[i], y: course.y[i], half: course.half[i] }));
+  // (Where one street is left for another something stands in the corner: nobody cuts that one.)
+  const corner = (x: number, z: number) => course.joints.some((j) => Math.hypot(j.x - x, j.z - z) < 24);
+  const line = Array.from(course.x, (x, i) => ({ x, z: course.z[i], y: course.y[i], half: corner(x, course.z[i]) ? 2.4 : course.half[i] }));
   return { name: course.def.name, title: course.def.title, line, length: course.s[course.s.length - 1], enters: 12, stops: false, job: null, posts: [], blocks: [], roads: [], square: null };
 }
 const routes = new WeakMap<Course, Route>();
@@ -58,8 +61,11 @@ const holds = (out: number): number => 4.6 + (out / D) * 0.45;
 const outFor = (pull: number): number => ((pull - 4.6) / 0.45) * D;
 interface Bend { from: number; to: number; side: number; turn: number }
 
-/** One go of his at a road. `each` is told of every step. */
-export function slide(build: Build, course: Course, name: SliderName, pace = 1, each?: (rig: Rig, run: Run | null) => void, weaves = false): Slid {
+/**
+ * One who slides on purpose: asked sixty times a second, he says what his hands do. (As the bench's other driver is, driver.ts: so a run
+ * file can put him into the real game.)
+ */
+export function sliderFor(course: Course, name: SliderName, pace = 1, weaves = false): { look(drive: LabDrive): DriveInput; readonly slides: number } {
   const how = { ...SLIDERS[name], dares: SLIDERS[name].dares * pace };
   const route = routeFor(course);
   const line = lineOf(route, 0.45);
@@ -80,29 +86,16 @@ export function slide(build: Build, course: Course, name: SliderName, pace = 1, 
   const gentle = 5.5 * how.dares;
   for (let i = n - 2; i >= 0; i--) v[i] = Math.min(v[i], Math.sqrt(v[i + 1] ** 2 + 2 * gentle * (line.s[i + 1] - line.s[i])));
 
-  const rig = new Rig(build);
-  const { drive } = rig;
-  let at = 1;
-  drive.ground = (x, z) => {
-    const i = Math.min(n - 2, Math.max(1, at));
-    const [a, b] = [route.line[i - 1], route.line[i + 1]];
-    const [dx, dz] = [b.x - a.x, b.z - a.z];
-    return a.y + ((b.y - a.y) * ((x - a.x) * dx + (z - a.z) * dz)) / Math.max(1e-6, dx * dx + dz * dz);
-  };
-  drive.place(line.x[0], line.z[0], Math.atan2(-(line.x[2] - line.x[0]), -(line.z[2] - line.z[0])));
-  drive.speed = route.enters;
 
-  let run: Run | null = null;
-  let off = 0;
+  let at = 1;
+  let clock = 0;
   let slides = 0;
-  let spun = 0;
   let now: { side: number; t: number } | null = null;
   let was = 0;
   let wasWay: number | null = null;
   const queue: DriveInput[] = [];
   const wait = Math.round(how.late * 60);
-  let asked: DriveInput = { steer: 0, throttle: 1, brake: 0, handbrake: 0, reset: false };
-  const look = (): DriveInput => {
+  const look = (drive: LabDrive): DriveInput => {
     const going = Math.max(3, drive.going);
     // (He knows his own hands are late, and looks at where the car is about to be.)
     const goes = drive.heading + drive.slip;
@@ -128,9 +121,9 @@ export function slide(build: Build, course: Course, name: SliderName, pace = 1, 
     const pedals = { throttle: over < -0.3 ? 1 : over < 0.4 ? 0.5 : 0, brake: over > 0.6 ? Math.min(1, over * 0.4) : 0 };
     if (weaves) {
       // (For the count's own sake: he swings her from side to side all the way, bend or no bend, and keeps to the road.)
-      const beat = Math.floor(rig.seconds / 1.1) % 2 ? 1 : -1;
+      const beat = Math.floor(clock / 1.1) % 2 ? 1 : -1;
       const back = Math.abs(left) > 1.5 && Math.sign(left) === -beat;
-      return { steer: Math.max(-1, Math.min(1, -wants * 8 + (back ? 0.1 : 0.8) * beat)), throttle: drive.speed < 17 ? 0.9 : 0.35, brake: drive.speed > 20 ? 0.5 : 0, handbrake: rig.seconds % 1.1 < 0.2 ? 1 : 0, reset: false };
+      return { steer: Math.max(-1, Math.min(1, -wants * 8 + (back ? 0.1 : 0.8) * beat)), throttle: drive.speed < 17 ? 0.9 : 0.35, brake: drive.speed > 20 ? 0.5 : 0, handbrake: clock % 1.1 < 0.2 ? 1 : 0, reset: false };
     }
     if (!now && bend && going > 8 && here > bend.from - going * 0.42 && here < bend.to - Math.max(6, going * 0.45)) {
       now = { side: bend.side, t: 0 };
@@ -167,18 +160,51 @@ export function slide(build: Build, course: Course, name: SliderName, pace = 1, 
     if (now.t < 0.34 && held < 14 * D) hand = 1;
     return { steer: -now.side * hand, throttle: over < 1 ? 1 : 0.35, brake: over > 3.5 && now.t > 0.4 ? 0.3 : 0, handbrake: now.t < 0.16 ? 1 : 0, reset: false };
   };
+  return {
+    get slides() {
+      return slides;
+    },
+    look(drive) {
+      clock += 1 / 60;
+      let best = Infinity;
+      for (let i = Math.max(0, at - 6), to = Math.min(n - 2, at + 10), from = i; i <= to; i++) {
+        const far = Math.hypot(line.x[i] - drive.x, line.z[i] - drive.z) + (i - from) * 1e-6;
+        if (far < best) (best = far), (at = i);
+      }
+      queue.push(look(drive));
+      return queue.length > wait ? queue.shift()! : { steer: 0, throttle: 1, brake: 0, handbrake: 0, reset: false };
+    },
+  };
+}
+
+/** One go of his at a road. `each` is told of every step. */
+export function slide(build: Build, course: Course, name: SliderName, pace = 1, each?: (rig: Rig, run: Run | null) => void, weaves = false): Slid {
+  const route = routeFor(course);
+  const { line } = route;
+  const n = line.length;
+  const his = sliderFor(course, name, pace, weaves);
+  const rig = new Rig(build);
+  const { drive } = rig;
+  let at = 1;
+  drive.ground = (x, z) => {
+    const i = Math.min(n - 2, Math.max(1, at));
+    const [a, b] = [line[i - 1], line[i + 1]];
+    const [dx, dz] = [b.x - a.x, b.z - a.z];
+    return a.y + ((b.y - a.y) * ((x - a.x) * dx + (z - a.z) * dz)) / Math.max(1e-6, dx * dx + dz * dz);
+  };
+  drive.place(line[0].x, line[0].z, Math.atan2(-(line[2].x - line[0].x), -(line[2].z - line[0].z)));
+  drive.speed = route.enters;
+  let run: Run | null = null;
+  let [off, spun, half] = [0, 0, 0];
+  let asked: DriveInput = { steer: 0, throttle: 1, brake: 0, handbrake: 0, reset: false };
   const limit = 90 + route.length / 5;
-  let half = 0;
   while (rig.seconds < limit) {
     let best = Infinity;
-    for (let i = Math.max(0, at - 4), to = Math.min(n - 2, at + 8), from = i; i <= to; i++) {
-      const far = Math.hypot(line.x[i] - drive.x, line.z[i] - drive.z) + (i - from) * 1e-6;
+    for (let i = Math.max(0, at - 6), to = Math.min(n - 2, at + 10), from = i; i <= to; i++) {
+      const far = Math.hypot(line[i].x - drive.x, line[i].z - drive.z) + (i - from) * 1e-6;
       if (far < best) (best = far), (at = i);
     }
-    if (half++ % 2 === 0) {
-      queue.push(look());
-      if (queue.length > wait) asked = queue.shift()!;
-    }
+    if (half++ % 2 === 0) asked = his.look(drive);
     rig.step(asked);
     if (run) {
       const { slide } = run;
@@ -201,7 +227,7 @@ export function slide(build: Build, course: Course, name: SliderName, pace = 1, 
     }
   }
   const count: SlideCount | undefined = run?.slide;
-  return { done: run?.state === 'home', seconds: run?.seconds ?? 0, points: count?.total ?? 0, best: count?.best ?? 0, bends: course.many, off, slides, spun };
+  return { done: run?.state === 'home', seconds: run?.seconds ?? 0, points: count?.total ?? 0, best: count?.best ?? 0, bends: course.many, off, slides: his.slides, spun };
 }
 
 /** What he comes to when he has tried it a few times, some of them slower: the run with the most points of those that stayed on the road, but for a moment. */

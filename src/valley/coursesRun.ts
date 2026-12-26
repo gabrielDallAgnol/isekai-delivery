@@ -74,7 +74,7 @@ export class Run {
       this.seconds -= over * dt;
       this.far = this.length;
       this.slide.finish();
-      this.tape.take(this.seconds, drive);
+      this.tape.take(this.seconds, drive, true);
       return (this.state = 'home');
     }
     this.far += ahead;

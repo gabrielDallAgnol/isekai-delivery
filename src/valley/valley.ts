@@ -23,6 +23,7 @@ import { inPieces } from '../steps';
 import { districtNamed, SIGHTS, SQUARES, VIEWS } from '../map/valley';
 import { Chase } from '../world/chase';
 import type { DressPart } from './dressing';
+import { makeCourses } from './courses';
 import { ALL_FOUND, makeFound, type Find } from './found';
 import { helperTook, isComing } from './helper';
 import { lotsOf } from './housesPlan';
@@ -147,8 +148,8 @@ export interface ValleyWants {
   paid?(sum: number, job: ValleyJob, mark: number, worth: number): void;
   /** Every delivery has been made once: what is said of that at home. */
   round?(text: string): void;
-  /** A few coins lay where he has just been for the first time. */
-  coins?(sum: number): void;
+  /** A few coins lay where he has just been for the first time; or `from` a road he has driven well. */
+  coins?(sum: number, from?: string): void;
 }
 export type Valley = Awaited<ReturnType<typeof openValley>>;
 
@@ -407,6 +408,10 @@ export async function openValley(asks: ValleyWants) {
   if (pace.limited) await pace.rest();
   const jobs = makeJobs({ land, lots: lotsOf(land), drive, scene, camera: chase.camera, base, light, car: car.group, page, cargo: asks.cargo, hand: asks.hand, paid: (sum, job, mark, worth) => (asks.paid?.(sum, job, mark, worth), relabel()), mark: (at) => map.mark(at), evening: (on) => ((evening = on), relabel()), go, mend: () => parts.forEach((part) => part.mend?.()), home: !!asks.home, hidden: () => found.all.filter(({ title }) => !found.has(title)).length, round: asks.round, showSlide: (on) => input.light(on ? 'HANDBRAKE' : null), slides: () => `To slide: steer into a bend and ${wantsTouch() ? 'flick the right thumb to HAND BRAKE' : hasPad() ? 'tap A' : 'tap Space'}.` });
   dress?.onBroke.push((what) => jobs.broke(what));
+  pace.who = 'the roads to drive well';
+  const courses = await makeCourses({ land, drive, car, obstacles, page, camera: chase.camera, pace, go, place: (title, under) => jobs.place(title, under), coins: asks.coins && ((sum, from) => (asks.coins!(sum, from), relabel())) });
+  scene.add(courses.object);
+  map.roads(courses.list);
 
   // ---- Every picture is handed to the graphics chip and every shader is made ready now, behind the loading screen or
   // the garage. One that is met for the first time while driving stops the picture for as long as it takes: in a slide,
@@ -481,6 +486,7 @@ export async function openValley(asks: ValleyWants) {
     if (may !== mayGoBack) (mayGoBack = may), relabel();
   };
   if (asks.setUp) button(() => 'Set up the car', () => asks.setUp!(), true);
+  button(courses.ghostSays, courses.ghostNext, true);
   button(() => (evening ? 'Day' : 'Evening'), () => (evening = !evening), true);
   button(() => `Season: ${season}`, () => (season = SEASONS[(SEASONS.indexOf(season) + 1) % 4]), true);
   if (asks.purse) {
@@ -633,7 +639,8 @@ export async function openValley(asks: ValleyWants) {
     }
     // (Behind the large map the valley waits: nothing moves there and nothing is drawn.)
     if (map.open) return map.update(dt);
-    if (read.reset) back();
+    // (While the paper of a road is up, what puts him back puts him back to its start.)
+    if (read.reset && !(courses.paper && courses.again())) back();
     if (!wantsTouch() && how !== howTo()) saysAnew();
     if (hint && !jobs.open && ((hinted += dt) > HINT || (read.throttle > 0.3 && (pressed += dt) > FOUND_IT))) hint.remove(), (hint = null), jobs.teach('');
     // (All steps of a frame are equally long. What was left over used to be a step by itself, and as short as chance had it:
@@ -653,6 +660,7 @@ export async function openValley(asks: ValleyWants) {
         break;
       }
       jobs.stepped(step);
+      courses.stepped(step);
     }
     dress?.after(dt);
     mindWhere(dt);
@@ -681,6 +689,7 @@ export async function openValley(asks: ValleyWants) {
     else if (chase.glance) chase.beside = { right: 0, up: 0 };
     chase.update(dt);
     fog.near = AIR_FROM;
+    courses.update(dt, hour);
     look();
     // (The time there is for building is for all the parts together: each is given what those before it have left, and
     // another one is first in every frame. One that is given nothing still does one small step of what it has begun.)
@@ -747,6 +756,7 @@ export async function openValley(asks: ValleyWants) {
     eye,
     map,
     jobs,
+    courses,
     found,
     dress,
     madeIn,
@@ -841,6 +851,7 @@ export async function openValley(asks: ValleyWants) {
       out = false;
       map.show(false);
       jobs.leave();
+      courses.leave();
       hud(false);
       // (Home now: it is not to be seen from there through the door.)
       scene.remove(car.group);

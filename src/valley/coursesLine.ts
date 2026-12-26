@@ -26,6 +26,8 @@ export interface Course {
   from: number;
   to: number;
   many: number;
+  /** Where one road is left for another: there houses, walls and gates stand in the corner. */
+  joints: Array<{ x: number; z: number }>;
 }
 /** Metres between two points. */
 export const EVERY = 2;
@@ -140,7 +142,7 @@ function lay(land: ValleyLand, def: CourseDef): Course {
   }
   const from = def.from ?? FROM;
   return {
-    def, s, bends, sides, which, many, from,
+    def, s, bends, sides, which, many, from, joints,
     x: Float64Array.from(line, (p) => p.x), y: Float64Array.from(line, (p) => p.y), z: Float64Array.from(line, (p) => p.z), half: Float32Array.from(line, (p) => p.half),
     left: Float32Array.from(line, (p) => p.left), right: Float32Array.from(line, (p) => p.right),
     // (Round, the last pair is the first: what was laid over the beginning is as long as the way to it, and a little more.)
