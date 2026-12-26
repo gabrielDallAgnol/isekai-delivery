@@ -1,7 +1,9 @@
 import type { Art } from './art';
 import { GAMES, newGame, type Game, type GameName } from './games';
 import { DECOR, decorNamed, yen, type DecorName, type Job } from './goods';
-import { board, isFurther, OLD_TOWN, partOf, WORK } from './work';
+import { boardHead } from '../valley/boardWords';
+import { giftToday } from './dayGift';
+import { board, isFurther, isRare, OLD_TOWN, partOf, waiting, WORK } from './work';
 import type { Save } from './save';
 
 /**
@@ -93,6 +95,7 @@ export const COMPUTER_CSS = `
 #g-pc .work { padding:0; display:grid; grid-template-columns:minmax(210px,42%) 1fr; overflow:hidden; } #g-pc .work .list { overflow:auto; border-right:2px solid #231a16; touch-action:pan-y; overscroll-behavior:contain; } #g-pc .work .read { overflow:hidden; min-height:0; padding:12px 16px; display:flex; flex-direction:column; align-items:flex-start; gap:8px; } #g-pc .work .read .text { flex:1 1 auto; min-height:0; overflow:auto; touch-action:pan-y; overscroll-behavior:contain; }
 #g-pc .job { display:grid; grid-template-columns:1fr auto; gap:1px 8px; width:100%; text-align:left; padding:9px 12px 10px; min-height:54px; border-bottom:1.5px solid #cdbb95; } #g-pc .job b { font-size:14.5px; line-height:1.2; } #g-pc .job .num { font-weight:900; font-size:14px; } #g-pc .job em { font-style:normal; font-size:12.5px; color:#6a5140; } #g-pc .job.on { background:#2c5568; color:#fbeed3; } #g-pc .job.on em { color:#cfe0e6; } #g-pc .job .has { color:#a63a28; font-weight:900; } #g-pc .job.on .has { color:#ffd08a; }
 #g-pc .job s { text-decoration:none; } #g-pc .job s::before { content:"\\00b7"; padding:0 5px; } #g-pc .got { display:flex; gap:3px; align-items:center; justify-content:flex-end; } #g-pc .got i { width:9px; height:9px; box-sizing:border-box; border:1.5px solid currentColor; transform:rotate(45deg) scale(.85); } #g-pc .got .yes { background:#c8412f; border-color:#c8412f; } #g-pc .job.on .got .yes { background:#ffb547; border-color:#ffb547; }
+#g-pc .work h4 { margin:0; padding:6px 12px 6px; display:flex; gap:10px; align-items:baseline; background:#e4d3ab; border-bottom:1.5px solid #cdbb95; font:400 13.5px/1.2 var(--sign); } #g-pc .work h4 span { flex:1; text-align:right; font:500 12.5px/1.2 "Zen Maru Gothic",sans-serif; color:#6a5140; }
 #g-pc .work .more { margin:0; padding:10px 14px 14px; font-size:13px; line-height:1.35; color:#6a5140; }
 #g-pc .rates { display:grid; grid-template-columns:repeat(3,1fr); margin:0 0 7px; border:solid #cdbb95; border-width:1.5px 0; } #g-pc .rates span { padding:5px 4px 5px 8px; font-size:12.5px; line-height:1.25; white-space:nowrap; } #g-pc .rates span:first-child { padding-left:0; } #g-pc .rates span + span { border-left:1.5px solid #cdbb95; } #g-pc .rates .got { justify-content:flex-start; margin:2px 0 4px 1px; } #g-pc .rates b { display:block; font-size:14px; }
 #g-pc .read ul { margin:0 0 10px; padding:0; list-style:none; font-size:14px; } #g-pc .read li { padding:2px 0 2px 16px; position:relative; } #g-pc .read li::before { content:""; position:absolute; left:2px; top:10px; width:7px; height:7px; background:#c8412f; border-radius:50%; } #g-pc .read .go { margin-top:auto; flex:none; }
@@ -182,7 +185,7 @@ export class Computer {
     this.el.dataset.app = app ?? '';
     const time = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
     const about = APPS.find((a) => a.name === app);
-    const badge: Partial<Record<AppName, string>> = { work: save.job ? '' : String(board(null).jobs.length), market: save.seen === save.trips ? '' : 'new' };
+    const badge: Partial<Record<AppName, string>> = { work: save.job ? '' : String(waiting()), market: save.seen === save.trips ? '' : 'new' };
     this.el.innerHTML = `<div class="screen"><div class="top"><i class="sun"></i><b>Garage</b><span class="num">${yen(save.money)}</span><span class="num">${time}</span><button class="off" data-act="close">Leave</button></div>
       <div class="desk">${APPS.map((a) => `<button class="app" data-act="app" data-with="${a.name}">${this.picture(a.name)}<span class="t">${a.title}</span>${badge[a.name] ? `<span class="n">${badge[a.name]}</span>` : ''}</button>`).join('')}</div>
       ${about ? `<section class="win" style="--bar:${about.bar}"><header><h2>${about.title}</h2><button class="x" data-act="app" data-with="" aria-label="Close ${about.title}"></button></header>${this.inside(save, about.name, peek)}</section>` : ''}</div>`;
@@ -196,21 +199,25 @@ export class Computer {
 
   private inside(save: Save, app: AppName, peek: string | null): string {
     if (app === 'work') {
-      const { jobs, more, bests } = board(save.job);
+      const { jobs: written, days, today, waits, more, bests } = board(save.job);
+      const jobs = [...days, ...written];
       const marks = (name: string) => bests[name as keyof typeof bests]?.mark;
       // (Whoever has not chosen is shown the first he has never done; when there is none, the first with a mark left to be had.)
-      const read = jobs.find((j) => j.name === (peek ?? save.job)) ?? jobs.find((j) => marks(j.name) === undefined && !save.best[j.name]) ?? jobs.find((j) => (marks(j.name) ?? 3) > 0) ?? jobs[0];
+      const read = jobs.find((j) => j.name === (peek ?? save.job)) ?? [...written, ...days].find((j) => marks(j.name) === undefined && !save.best[j.name]) ?? written.find((j) => (marks(j.name) ?? 3) > 0) ?? jobs[0];
       /** Taken; or the marks it has been done with; or, of the further ones, that it has never been done. */
       const says = (j: Job) => {
         const mark = marks(j.name);
         if (save.job === j.name) return `<em class="has">${OLD_TOWN ? 'Loaded' : 'Taken'}</em>`;
         if (mark !== undefined) return `<em class="got" role="img" aria-label="${3 - mark} of 3 marks">${[2, 1, 0].map((k) => `<i class="${mark <= k ? 'yes' : ''}"></i>`).join('')}</em>`;
-        return `<em class="has">${isFurther(j) ? 'New' : ''}</em>`;
+        return `<em class="has">${isRare(j) ? 'Rare' : isFurther(j) ? 'New' : ''}</em>`;
       };
       const most = (j: Job) => yen(j.kind === 'sideways' ? j.slide * (j.most ?? 4) + j.pays : j.pays);
       const on = save.job === read.name;
-      const best = save.best[read.name];
-      return `<div class="in work"><div class="list">${jobs.map((j) => `<button class="job ${j === read ? 'on' : ''}" data-act="peek" data-with="${j.name}"><b>${j.title}</b><span class="num">${most(j)}</span><em>${{ careful: 'Careful', sideways: 'Sideways', clock: 'Against the clock', trouble: 'Trouble' }[j.kind]}${partOf(j) ? `<s>${partOf(j)}</s>` : ''}</em>${says(j)}</button>`).join('')}${more ? `<p class="more">${more}</p>` : ''}</div>
+      const best = save.best[read.name] ?? bests[read.name as keyof typeof bests]?.paid;
+      const row = (j: Job): string => `<button class="job ${j === read ? 'on' : ''}" data-act="peek" data-with="${j.name}"><b>${j.title}</b><span class="num">${most(j)}</span><em>${{ careful: 'Careful', sideways: 'Sideways', clock: 'Against the clock', trouble: 'Trouble' }[j.kind]}${partOf(j) ? `<s>${partOf(j)}</s>` : ''}</em>${says(j)}</button>`;
+      // (The day's stand first, once there are any: they are what is new. Until then it is said below that they will come.)
+      const day = today && days.length ? `${boardHead({ ...today, gift: giftToday(save, this.art.known) }, 'h4')}${days.map(row).join('')}${waits ? `<p class="more">${waits}</p>` : ''}<h4>Any day</h4>` : '';
+      return `<div class="in work"><div class="list">${day}${written.map(row).join('')}${more ? `<p class="more">${more}</p>` : ''}${waits && !days.length ? `<p class="more">${waits}</p>` : ''}</div>
         <div class="read"><div class="text"><h3>${read.title}</h3><p>${read.asks}</p>${read.rates ? `<div class="rates">${read.rates.map(([asks, pays], k) => `<span><em class="got">${[2, 1, 0].map((i) => `<i class="${k <= i ? 'yes' : ''}"></i>`).join('')}</em>${asks}<b class="num">${pays}</b></span>`).join('')}</div>` : ''}<ul>${[...this.paysFor(read), ...(best ? [`Your best: ${yen(best)}`] : [])].map((l) => `<li>${l}</li>`).join('')}</ul></div><button class="go ${on ? 'two' : ''}" data-act="job" data-with="${read.name}">${on ? 'Put it back' : 'Take this job'}</button></div></div>`;
     }
     if (app === 'market') {

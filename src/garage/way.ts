@@ -32,6 +32,8 @@ export interface WayAsks {
   hand(job: ValleyJob | null, loaded?: boolean): void;
   paid(sum: number, job: ValleyJob, mark: number, worth: number): void;
   round(text: string): void;
+  /** What there is for whoever has done the five of a day, by its name; empty when he has had it. */
+  gift(day?: number): string;
   coins(sum: number, from?: string): void;
   /** The garage's picture, as wide to high; how many dots high the view through its open door is drawn; and whether it is evening out there, for the job in hand. */
   view: { shape: number; high: number };

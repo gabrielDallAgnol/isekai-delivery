@@ -2,10 +2,12 @@ import dela from '../garage/fonts/dela-gothic-one-400.woff2?inline';
 import zen from '../garage/fonts/zen-maru-gothic-500.woff2?inline';
 import zenBlack from '../garage/fonts/zen-maru-gothic-900.woff2?inline';
 import { yen } from '../garage/goods';
+import { boardAbout, boardHead } from './boardWords';
+import { FIVE, moreToday, type Board } from './board';
 import { clock } from './clock';
 import { doneIn, figureOf, time, WAYS, type Bests } from './jobsBest';
 import { desk } from './jobsDesk';
-import { AGAIN, asksFor, nextOpens, SHARES, VALLEY_JOBS, type ValleyJob, type ValleyJobName } from './jobsList';
+import { AGAIN, asksFor, nextOpens, SHARES, valleyJob, VALLEY_JOBS, type ValleyJob, type ValleyJobName } from './jobsList';
 
 /**
  * The deliveries' papers: the list of jobs, the one line that is read while driving, and the paper when a load has been
@@ -97,6 +99,7 @@ const CSS = `
 #vj-cards .rows { overflow-y:auto; min-height:0; touch-action:pan-y; overscroll-behavior:contain; border-right:2px solid var(--ink); }
 #vj-cards .row { display:grid; grid-template-columns:22px minmax(0,1fr) auto; gap:0 10px; align-items:center; width:100%; min-height:56px; padding:6px 10px 7px 12px; text-align:left; border-bottom:1.5px solid #33261f33; } #vj-cards .row:last-child { border-bottom:0; }
 #vj-cards .row b { display:block; font-size:14.5px; line-height:1.15; } #vj-cards .row em { font-style:normal; font-size:12px; line-height:1.22; opacity:.82; }
+#vj-cards .rows h3 { margin:0; padding:7px 12px 6px 14px; background:var(--ink); color:#fbeed3; font:400 13.5px/1.2 var(--sign); display:flex; gap:10px; align-items:baseline; } #vj-cards .rows h3 span { flex:1; text-align:right; font:500 12px/1.2 "Zen Maru Gothic",sans-serif; }
 #vj-cards .more { margin:0; padding:9px 14px 12px; font-size:12.5px; line-height:1.3; border-top:1.5px solid #33261f33; opacity:.85; }
 #vj-cards .row .r { text-align:right; font-size:12px; line-height:1.3; } #vj-cards .row .r b { font-size:14px; }
 #vj-cards .row.on { background:#fffaf0; box-shadow:inset 5px 0 0 var(--red); }
@@ -159,7 +162,7 @@ export interface Cards {
   readonly open: boolean;
   /** The list of the jobs that are to be had, with this one looked at; `on` is the one that is under way. */
   /** `taken`: the one in hand is not on the roof yet. `forLess`: which of them would be paid as done before if he were put there now. */
-  list(bests: Bests, open: ValleyJob[], look: ValleyJobName, on: ValleyJobName | null, taken?: boolean, forLess?: (name: ValleyJobName) => boolean): void;
+  list(bests: Bests, open: ValleyJob[], look: ValleyJobName, on: ValleyJobName | null, taken?: boolean, forLess?: (name: ValleyJobName) => boolean, today?: Board & { gift: string }): void;
   /** `far`: how far off the next one waits. */
   finish(what: Finished, next: ValleyJob, far: string): void;
   shut(): void;
@@ -220,7 +223,7 @@ export function makeCards(asks: CardsAsks): Cards {
   asks.page.append(sheet, hang);
 
   let open = false;
-  let showing: { bests: Bests; jobs: ValleyJob[]; on: ValleyJobName | null; taken: boolean; forLess: (name: ValleyJobName) => boolean } | null = null;
+  let showing: { bests: Bests; jobs: ValleyJob[]; on: ValleyJobName | null; taken: boolean; forLess: (name: ValleyJobName) => boolean; today: (Board & { gift: string }) | null } | null = null;
   let look: ValleyJobName = VALLEY_JOBS[0].name;
   let under: ValleyJob | false = false;
   let going = false;
@@ -249,24 +252,31 @@ export function makeCards(asks: CardsAsks): Cards {
   for (const what of ['resize', 'visibilitychange']) addEventListener(what, () => (desk.waits = false));
 
   const draw = () => {
-    const { bests, jobs, on, taken, forLess } = showing!;
-    const job = VALLEY_JOBS.find((j) => j.name === look)!;
+    const { bests, jobs, on, taken, forLess, today } = showing!;
+    const job = valleyJob(look)!;
     const got = VALLEY_JOBS.reduce((sum, j) => sum + 3 - (bests[j.name]?.mark ?? 3), 0);
-    const rows = jobs.map((j) => {
+    const written = jobs.filter((j) => !j.board);
+    const row = (j: ValleyJob) => {
       const best = bests[j.name];
-      return `<button class="row ${j === job ? 'on' : ''}" data-look="${j.name}">${sigil(j.kind)}<span><b>${j.title}</b><em>${j.part}</em></span><span class="r"><b>${yen(most(j))}</b>${on === j.name ? (taken ? 'taken' : 'on the way') : best ? `${pips(3 - best.mark)}<br>${yen(best.paid)}` : 'not done yet'}</span></button>`;
-    }).join('');
-    const more = nextOpens(jobs, doneIn(bests));
+      return `<button class="row ${j === job ? 'on' : ''}" data-look="${j.name}">${sigil(j.kind)}<span><b>${j.title}</b><em>${j.part}</em></span><span class="r"><b>${yen(most(j))}</b>${on === j.name ? (taken ? 'taken' : 'on the way') : best ? `${pips(3 - best.mark)}<br>${yen(best.paid)}` : j.board?.rare ? 'rare' : 'not done yet'}</span></button>`;
+    };
+    // (The day's stand first, once there are any: they are what is new. Until then it is said below that they will come.)
+    const more = nextOpens(written, doneIn(bests));
+    const waits = today ? moreToday(today, doneIn(bests)) : '';
+    const those = jobs.filter((j) => j.board);
+    const day = today && those.length ? `${boardHead(today, 'h3')}${those.map(row).join('')}${waits ? `<p class="more">${waits}</p>` : ''}<h3>Any day</h3>` : '';
+    const rows = day + written.map(row).join('');
     const marks = ([0, 1, 2] as const).map((k) => `${pips(3 - k)}<span><b>${job.words[k]}</b>${asksFor(job, k)}</span><span class="v">${paysFor(job, k)}</span>`).join('') + (job.slide && job.most! > job.marks![0] ? `<span></span><span>and each one more, up to ${job.most}</span><span class="v">${yen(job.slide)}</span>` : '');
     const best = bests[job.name];
+    const via = boardAbout(job);
     const ways = WAYS.filter(([way]) => best?.ways?.[way] !== undefined).map(([way, called]) => `${called.toLowerCase()} ${time(best!.ways![way]!)}`);
     const yours = best?.figure === undefined ? '' : `<p class="yours">Your best: ${ways.length ? ways.join(', ') : figureOf(job, best.figure)}</p>`;
     // (One that has been done is worth its price again to whoever drives to its load; so that is the red button then, and
     // being put there is the other. What that costs is said over the two.)
     const less = forLess(job.name) && (on !== job.name || taken);
-    const costs = less ? `<p class="yours">Fetch it yourself, and it pays the whole price again. Put there, it pays ${yen(Math.round((best!.paid * AGAIN) / 100) * 100)}, and what you do better.</p>` : '';
-    const buttons = less && on !== job.name ? `<button class="main" data-do="next" data-with="${job.name}">Fetch it</button><button class="plain" data-do="take">Take me there</button>` : on === job.name ? `<button class="main" data-do="shut">Drive on</button><button class="plain" data-do="take">${taken ? 'Take me there' : 'Begin again'}</button><button class="plain" data-do="up">Give up</button>` : `<button class="main" data-do="take">${on ? 'Take this instead' : 'Take it'}</button>`;
-    sheet.innerHTML = `<div class="paper list"><header><h2>Deliveries</h2><span>${got} of ${jobs.length * 3} marks</span><button class="x" data-do="shut" aria-label="Close"></button></header><div class="two"><div class="rows">${rows}${more ? `<p class="more">${more}</p>` : ''}</div><div class="one"><div class="words"><h2>${job.title}</h2><p class="says">${job.says}</p><p class="way">${job.load ? `<b>${job.load}</b>, from` : 'From'} ${job.from.called} to <b>${job.to.called}</b>.</p><div class="marks">${marks}</div>${on === job.name || less ? '' : `<p class="rule">${job.rule ?? RULE[job.kind]}</p>`}${yours}${costs}</div><div class="do">${buttons}</div></div></div></div>`;
+    const costs = less && job.board ? `<p class="yours">Handed in. Once more pays ${yen(Math.round((best!.paid * AGAIN) / 100) * 100)}, and what you do better.</p>` : less ? `<p class="yours">Fetch it yourself, and it pays the whole price again. Put there, it pays ${yen(Math.round((best!.paid * AGAIN) / 100) * 100)}, and what you do better.</p>` : '';
+    const buttons = less && on !== job.name && !job.board ? `<button class="main" data-do="next" data-with="${job.name}">Fetch it</button><button class="plain" data-do="take">Take me there</button>` : on === job.name ? `<button class="main" data-do="shut">Drive on</button><button class="plain" data-do="take">${taken ? 'Take me there' : 'Begin again'}</button><button class="plain" data-do="up">Give up</button>` : `<button class="main" data-do="take">${on ? 'Take this instead' : less ? 'Do it again' : 'Take it'}</button>`;
+    sheet.innerHTML = `<div class="paper list"><header><h2>Deliveries</h2><span>${those.length ? `${today!.done} of ${FIVE} today, ` : ''}${got} of ${written.length * 3} marks</span><button class="x" data-do="shut" aria-label="Close"></button></header><div class="two"><div class="rows">${rows}${more ? `<p class="more">${more}</p>` : ''}${waits && !those.length ? `<p class="more">${waits}</p>` : ''}</div><div class="one"><div class="words"><h2>${job.title}</h2><p class="says">${job.says}</p><p class="way">${job.load ? `<b>${job.load}</b>, from` : 'From'} ${job.from.called}${via} to <b>${job.to.called}</b>.</p><div class="marks">${marks}</div>${on === job.name || less ? '' : `<p class="rule">${job.rule ?? RULE[job.kind]}</p>`}${yours}${costs}</div><div class="do">${buttons}</div></div></div></div>`;
   };
   /** Putting the car there builds everything round it, which takes a moment: the button says so before the page is busy. */
   const take = (name: ValleyJobName, button: HTMLElement) => {
@@ -354,8 +364,10 @@ export function makeCards(asks: CardsAsks): Cards {
     get open() {
       return open;
     },
-    list(bests, jobs, at, on, taken = false, forLess = () => false) {
-      showing = { bests, jobs, on, taken, forLess };
+    list(bests, jobs, at, on, taken = false, forLess = () => false, today = undefined) {
+      // (In the order in which they stand in the list, for whoever goes through it by keys.)
+      jobs = [...jobs.filter((j) => j.board), ...jobs.filter((j) => !j.board)];
+      showing = { bests, jobs, on, taken, forLess, today: today ?? null };
       look = at;
       open = true;
       going = false;
@@ -370,7 +382,8 @@ export function makeCards(asks: CardsAsks): Cards {
       open = true;
       going = false;
       look = job.name;
-      const again = paid > 0 && !less ? ` Again pays ${yen(Math.round((worth * AGAIN) / 100) * 100)}, and what you do better.` : '';
+      // (Not when there is something better to say: a phone held flat has no room for both.)
+      const again = paid > 0 && !less && !tells.length ? ` Again pays ${yen(Math.round((worth * AGAIN) / 100) * 100)}, and what you do better.` : '';
       const more = less ? `<i class="new" style="font-style:normal">${less}</i>` : best ? `<i class="new" style="font-style:normal">${was === null ? 'your first' : `your best, was ${yen(was)}`}</i>` : '';
       // (The red one is what there is to do now: the next job, or this one once more if there is much left to be had from it.)
       const red = mark < 2 ? 'next' : 'again';

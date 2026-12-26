@@ -2,7 +2,7 @@ import { CARS, type CarName } from '../car/cars';
 import { BARE, isFree, LEVEL, LOOK_NAMES, LOOKS, optionNamed, STANCE, STANCE_NAMES, type LookName, type Stance, type Wears } from '../car/wardrobe';
 import { isWall, type WallName } from './computer';
 import { ERRANDS } from './errands';
-import { EVER, WORK } from './work';
+import { EVER, workNamed } from './work';
 import { GAMES, type GameName } from './games';
 import { DECOR, decorNamed, fits, KINDS, type DecorName, type Hung, type Stages } from './goods';
 import { SPOT_NAMES } from './place';
@@ -48,13 +48,15 @@ export interface Save {
   finds: { at: number; names: DecorName[] };
   games: Partial<Record<GameName, number>>;
   wall: WallName;
+  /** The days whose five deliveries have all been done, and that there has been something for (dayGift.ts). */
+  days: number[];
 }
 export const KEY = 'isekai-garage-2';
 /** The first garage's (24 December 2026, for a day): read once and turned into the new one. */
 const OLD = 'isekai-garage-1';
 
 export const freshCar = (): CarSave => ({ bought: {}, fitted: {}, dials: {}, setups: Array.from({ length: OWN_SETUPS }, () => null), wears: { ...BARE }, stance: { ...LEVEL }, owned: [] });
-export const fresh = (): Save => ({ money: 3000, owed: null, job: null, loaded: false, done: {}, best: {}, errands: {}, car: 'coupe', cars: { coupe: freshCar() }, owned: [], decor: [], hung: {}, trips: 0, seen: -1, finds: { at: -1, names: [] }, games: {}, wall: 'dusk' });
+export const fresh = (): Save => ({ money: 3000, owed: null, job: null, loaded: false, done: {}, best: {}, errands: {}, car: 'coupe', cars: { coupe: freshCar() }, owned: [], decor: [], hung: {}, trips: 0, seen: -1, finds: { at: -1, names: [] }, games: {}, wall: 'dusk', days: [] });
 
 export const owns = (save: Save, look: LookName, name: string): boolean => isFree(look, name) || (LOOKS[look].shared ? save.owned : save.cars[save.car]!.owned).includes(key(look, name));
 /** (A second colour is a paint like any other: bought once.) */
@@ -86,7 +88,7 @@ export function readSave(given: unknown = readKept(KEY)): Save {
     // (A save of before knew of one gift only.)
     for (const name of Array.isArray(gifts) ? gifts : [keepsake]) if (decorNamed(name as string)) save.owed.gifts.push(decorNamed(name as string)!.name);
   }
-  save.job = WORK.find((j) => j.name === from.job)?.name ?? null;
+  save.job = workNamed(from.job)?.name ?? null;
   save.loaded = !!save.job && from.loaded === true;
   if (isObject(from.done)) for (const name of EVER) if (sum(from.done[name])) save.done[name] = sum(from.done[name]);
   if (isObject(from.best)) for (const name of EVER) if (sum(from.best[name])) save.best[name] = sum(from.best[name]);
@@ -111,6 +113,7 @@ export function readSave(given: unknown = readKept(KEY)): Save {
   if (isObject(from.finds) && Array.isArray(from.finds.names)) save.finds = { at: sum(from.finds.at), names: DECOR.filter((d) => d.price && (from.finds as { names: unknown[] }).names.includes(d.name)).map((d) => d.name) };
   if (isObject(from.games)) for (const game of Object.keys(GAMES) as GameName[]) if (sum(from.games[game])) save.games[game] = sum(from.games[game]);
   if (isWall(from.wall)) save.wall = from.wall;
+  if (Array.isArray(from.days)) save.days = from.days.filter((day): day is number => Number.isInteger(day));
   if (!kept) return fromOld(save, from);
 
   const things = (list: unknown, shared: boolean): string[] =>

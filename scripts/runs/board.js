@@ -8,7 +8,9 @@ const wait = (seconds) => {
   g.step(1 / 60);
 };
 const KEY = 'isekai-valley-jobs';
-const rows = () => [...document.querySelectorAll('#g-pc .job')].map((row) => row.dataset.with);
+// (Without the day's own, which stand above them: valley_board.js and day_board.js look at those.)
+const rows = () => [...document.querySelectorAll('#g-pc .job')].map((row) => row.dataset.with).filter((name) => !name.startsWith('day:'));
+const days = () => document.querySelectorAll('#g-pc .job[data-with^="day:"]').length;
 const must = (so, says) => {
   if (!so) throw new Error(says);
 };
@@ -18,13 +20,13 @@ const steps = [
   async () => {
     localStorage.setItem(KEY, JSON.stringify({ bowls: { mark: 1, paid: 12000 }, eel: { mark: 0, paid: 18000, figure: 25.4 }, ice: { mark: 3, paid: 3000 } }));
     await open();
-    must(rows().length === 7 && rows().at(-1) === 'candle', `an old save with three done has two more: ${rows()}`);
+    must(rows().length === 7 && rows().at(-1) === 'candle' && !days(), `an old save with three done has two more: ${rows()}`);
   },
   async () => {
     const all = ['bowls', 'eel', 'umbrellas', 'market', 'ice', 'letter', 'candle'];
     localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(all.map((name, k) => [name, { mark: k % 4, paid: 9000, times: 2 }]))));
     await open();
-    must(rows().length === 11 && !document.querySelector('#g-pc .more'), `all of them: ${rows()}`);
+    must(rows().length === 11 && days() === 5 && !document.querySelector('#g-pc .more'), `all of them, and the day's five: ${rows()}, ${days()}`);
   },
   async () => (await g.act('peek', 'eggs'), wait(0.4), must(document.querySelector('#g-pc .job.on')?.dataset.with === 'eggs', 'the last can be read')),
 ];

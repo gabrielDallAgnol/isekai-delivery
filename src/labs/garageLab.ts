@@ -34,7 +34,8 @@ import { askForValley, Way } from '../garage/way';
 import { heardOf } from '../kept';
 import { isOutdated, keepOffline } from '../homeScreen';
 import { askToKeep, mended } from '../safe';
-import { board, inShort, OLD_TOWN, WORK } from '../garage/work';
+import { giftFor, giftToday } from '../garage/dayGift';
+import { inShort, OLD_TOWN, waiting, workNamed } from '../garage/work';
 import { clock, paysFor, Ui, type Panel, type RoadView, type Showing, type Side } from '../garage/ui';
 import { Input, isLight, wantsTouch, type DriveInput } from '../input';
 import { developPicture } from '../look/daylight';
@@ -267,7 +268,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     road?.cover(innerWidth - free.right, innerHeight - free.bottom);
     if (mode !== 'road' || s.panel) pointer.hide();
     home.furnish({ ...mine().fitted, ...s.picks.parts }, { ...save.hung, ...s.picks.hung });
-    home.say(save.job ? [OLD_TOWN ? 'Loaded' : 'Taken', WORK.find((j) => j.name === save.job)!.tag] : [`${board(null).jobs.length} jobs`, 'new'], WALLS[save.wall].dab);
+    home.say(save.job ? [OLD_TOWN ? 'Loaded' : 'Taken', workNamed(save.job)!.tag] : [waiting() === 1 ? '1 job' : `${waiting()} jobs`, 'new'], WALLS[save.wall].dab);
     const view: View = mode === 'leaving' ? 'leave' : on ? { car: on.at, wide: on.wide * (s.fit ? 0.9 : 1) } : s.panel === 'computer' ? 'screen' : s.panel === 'room' && s.place ? { spot: s.spot } : s.panel === 'note' ? 'car' : 'all';
     // (What is chosen for a place is looked at below the price tag, and not behind it.)
     home.look(view, typeof view === 'object' && 'spot' in view ? { ...free, top: free.top + 46 } : free, at_once);
@@ -371,18 +372,22 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
           write();
         },
         paid(sum, { name }, mark, worth) {
-          const about = WORK.find((j) => j.name === name)!;
+          const about = workNamed(name)!;
           const gift = mark < 2 && about.keepsake && !save.decor.includes(about.keepsake) ? about.keepsake : null;
-          if (mark < 2) save.done[name] = (save.done[name] ?? 0) + 1;
-          if (worth > (save.best[name] ?? 0)) save.best[name] = worth;
+          // (The day's have their own count, in the valley: a save is not to grow by five names a day.)
+          if (mark < 2 && !name.startsWith('day:')) save.done[name] = (save.done[name] ?? 0) + 1;
+          if (worth > (save.best[name] ?? 0) && !name.startsWith('day:')) save.best[name] = worth;
           // (Nothing brought, nothing counted.)
           if (sum) save.trips++, pocket(sum, inShort(name), gift);
+          const all = giftFor(save, art.known, name);
+          if (all) pocket(all.sum, 'the whole board', all.name);
           write();
         },
         round(text) {
           if (save.owed) save.owed.words = text;
           write();
         },
+        gift: (day) => giftToday(save, art.known, day),
         coins(sum, from = 'under a stone') {
           pocket(sum, from);
           write();
@@ -395,7 +400,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     home.setOutside(way!.throughTheDoor(), way!.part);
     home.opens = true;
   };
-  const job = () => WORK.find((j) => j.name === save.job) ?? null;
+  const job = () => workNamed(save.job) ?? null;
 
   /** A new version was put up while this page was open, and the host has thrown away what this one had not fetched yet: then only the new one has a road. */
   const newerOne = async () => {
@@ -598,7 +603,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     } else if (what === 'back') back();
     else if (what === 'close') s.panel = s.note = null, (toPlace = []);
     else if (what === 'job') {
-      save.job = save.job === with_ ? null : (WORK.find((j) => j.name === with_)?.name ?? null);
+      save.job = save.job === with_ ? null : (workNamed(with_)?.name ?? null);
       if (save.job) {
         s.panel = null;
         ui.say(`${job()!.load || job()!.title}: ${OLD_TOWN && job()!.load ? 'loaded' : 'taken'}`, true, 2.2);
@@ -626,7 +631,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
         if (save.finds.at !== save.trips) save.finds = { at: save.trips, names: newFinds(save, (n) => art.known.has(n)) };
         save.seen = save.trips;
       }
-    } else if (what === 'peek') s.peek = WORK.find((j) => j.name === with_)?.name ?? null;
+    } else if (what === 'peek') s.peek = workNamed(with_)?.name ?? null;
     else if (what === 'wall') {
       if (isWall(with_)) save.wall = with_;
     } else if (what === 'find') {

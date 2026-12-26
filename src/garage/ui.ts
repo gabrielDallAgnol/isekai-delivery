@@ -1,5 +1,5 @@
 import type { Art, IconName } from './art';
-import { OLD_TOWN, WORK } from './work';
+import { OLD_TOWN, WORK, workNamed } from './work';
 import { STANCE, STANCE_NAMES, STANDS, isFree, optionsOf, type LookName, type StanceName, type Wears } from '../car/wardrobe';
 import { wantsTouch } from '../input';
 import { hasPad } from '../pad';
@@ -497,7 +497,7 @@ export class Ui {
     const { lines, sum } = basket(save, s.wears, s.picks);
     const pay = lines.length ? `<button class="main num" data-act="pay">Checkout<small><span class="n">${lines.length} thing${lines.length > 1 ? 's' : ''}, </span>${yen(sum)}</small></button>` : '';
     if (!s.panel) {
-      const job = WORK.find((j) => j.name === save.job);
+      const job = workNamed(save.job);
       const to = (act: string, words: string, icon: string, wide = '') => `<button class="far-to" data-act="open" data-with="${act}"><span>${this.icon(icon).replace('<img', `<img class="${wide}"`)}</span>${words}</button>`;
       return ['far', `<div class="head">${to('computer', 'Computer', 'jobs')}${to('car', 'Car', 'car', 'wide')}${to('room', 'Garage', 'room')}${wantsTouch() ? '' : keysSaid()}<button class="main" data-act="out">Drive<small>${lines.length ? `${lines.length} not paid for` : job ? job.load || job.title : 'No load'}</small></button></div>`];
     }

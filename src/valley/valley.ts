@@ -149,6 +149,8 @@ export interface ValleyWants {
   paid?(sum: number, job: ValleyJob, mark: number, worth: number): void;
   /** Every delivery has been made once: what is said of that at home. */
   round?(text: string): void;
+  /** What there is at home for whoever has done the five of the day. */
+  gift?(day?: number): string;
   /** A few coins lay where he has just been for the first time; or `from` a road he has driven well. */
   coins?(sum: number, from?: string): void;
 }
@@ -402,7 +404,7 @@ export async function openValley(asks: ValleyWants) {
   const map = makeValleyMap({ land, drive, base, go, painted: await paintValleyMap(land, pace), found, there: (title) => jobs.say(`Here it is: ${title.replace(/^The /, 'the ')}`) });
   page.appendChild(map.el);
   if (pace.limited) await pace.rest();
-  const jobs = makeJobs({ land, lots: lotsOf(land), drive, scene, camera: chase.camera, base, light, car: car.group, page, cargo: asks.cargo, hand: asks.hand, paid: (sum, job, mark, worth) => (asks.paid?.(sum, job, mark, worth), relabel()), mark: (at) => map.mark(at), evening: (on) => (time.wants(on), relabel()), go, mend: () => parts.forEach((part) => part.mend?.()), home: !!asks.home, hidden: () => found.all.filter(({ title }) => !found.has(title)).length, round: asks.round, showSlide: (on) => input.light(on ? 'HANDBRAKE' : null), slides: () => `To slide: steer into a bend and ${wantsTouch() ? 'flick the right thumb to HAND BRAKE' : hasPad() ? 'tap A' : 'tap Space'}.` });
+  const jobs = makeJobs({ land, lots: lotsOf(land), drive, scene, camera: chase.camera, base, light, car: car.group, page, cargo: asks.cargo, hand: asks.hand, paid: (sum, job, mark, worth) => (asks.paid?.(sum, job, mark, worth), relabel()), mark: (at) => map.mark(at), evening: (on) => (time.wants(on), relabel()), season: (name) => void (season = name ?? asks.season), gift: asks.gift, go, mend: () => parts.forEach((part) => part.mend?.()), home: !!asks.home, hidden: () => found.all.filter(({ title }) => !found.has(title)).length, round: asks.round, showSlide: (on) => input.light(on ? 'HANDBRAKE' : null), slides: () => `To slide: steer into a bend and ${wantsTouch() ? 'flick the right thumb to HAND BRAKE' : hasPad() ? 'tap A' : 'tap Space'}.` });
   dress?.onBroke.push((what) => jobs.broke(what));
   pace.who = 'the roads to drive well';
   const courses = await makeCourses({ land, drive, car, obstacles, page, camera: chase.camera, pace, go, mend: () => parts.forEach((part) => part.mend?.()), place: (title, under) => jobs.place(title, under), follow: (way) => map.follow(way), coins: asks.coins && ((sum, from) => (asks.coins!(sum, from), relabel())) });
@@ -596,9 +598,9 @@ export async function openValley(asks: ValleyWants) {
   const comesFree = makeWayOut(drive);
   /** Whether the car stands in the ring of the job it has, or of the load that waits: whoever stands there is where he is to be. */
   const inRing = (): boolean => {
-    const { job, waits, places } = jobs.state() as { job: string | null; waits: string | null; places: Record<string, Record<'from' | 'to', { x: number; z: number }>> };
+    const { job, waits, places } = jobs.state() as { job: string | null; waits: string | null; places: Record<string, Record<'from' | 'to' | 'first', { x: number; z: number } | null>> };
     const place = places[job ?? waits ?? ''];
-    return !!place && [place.from, place.to].some((ring) => Math.hypot(drive.x - ring.x, drive.z - ring.z) < HAND_OVER);
+    return !!place && [place.from, place.to, place.first].some((ring) => !!ring && Math.hypot(drive.x - ring.x, drive.z - ring.z) < HAND_OVER);
   };
   const holdsFast = makeLastResort(drive);
 
@@ -851,6 +853,7 @@ export async function openValley(asks: ValleyWants) {
       map.show(false);
       jobs.leave();
       courses.leave();
+      turnTo(season, 1);
       hud(false);
       // (Home now: it is not to be seen from there through the door.)
       scene.remove(car.group);

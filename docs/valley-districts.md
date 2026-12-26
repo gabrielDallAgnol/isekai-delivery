@@ -88,7 +88,7 @@ The last line is `not as it should be`. `&road=Quay` keeps to the roads with tha
 
 All seven districts say "nothing" there. A house's own story (`dressHousesFront.ts`) sets nothing down in the wall of the house next door or before its door any more, and in an alley at a house's side it keeps to its own half.
 
-Then `npx tsc --noEmit`, and if a street of a delivery has changed, `scripts/runs/valley_jobs.js` with `&check`.
+Then `npx tsc --noEmit`, and if a street of a delivery has changed, `scripts/runs/valley_jobs.js` with `&check`. The day's deliveries go to 58 doors all over the valley: `scripts/runs/valley_board.js` says whether each is still to be had.
 
 ## The play that leads across all of them
 
