@@ -244,8 +244,10 @@ export async function openValley(asks: ValleyWants) {
   drive.ground = ground;
   const dust = makeDust();
   scene.add(dust.mesh);
+  if (pace.due) await pace.rest();
   const underfoot = makeUnderfoot(land, dust, light, ground);
   scene.add(underfoot.group);
+  if (pace.due) await pace.rest();
   const dress = parts.find((part) => part.name === 'dress') as DressPart | undefined;
   if (pace.due) await pace.rest();
   dress?.meet(drive, dust);
