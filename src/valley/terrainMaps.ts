@@ -1,11 +1,14 @@
 import * as THREE from 'three';
 import { paintTiles, tileOf } from '../look/ground';
 import { helped } from './helper';
+import { lotsOf } from './housesPlan';
 import type { Pace } from './pace';
 import { atOnce, paced, type Work } from './paceWork';
 import { shoulderAt, slidesOf } from './slides';
 import type { Reach } from './terrain';
 import { ON_BRIDGE, type ValleyLand } from './valleyLand';
+import { BAMBOO, BUSH, TREE_SIZE, TRUNK } from './woodsKinds';
+import { SQUARE, STRIDE, WoodsPlan } from './woodsPlan';
 
 /**
  * What the valley's ground is painted from: pictures of the whole valley, made once from the land and its roads. The
@@ -13,7 +16,8 @@ import { ON_BRIDGE, type ValleyLand } from './valleyLand';
  *
  *   heights   how high each corner of the land is, whole numbers of centimetres
  *   normals   which way the land faces there: read for every pixel, so a coarse far tile is shaded as finely as a near one
- *   roads     how far it is to the nearest road's edge, and how far across that road
+ *   roads     how far it is to the nearest road's edge, and how far across that road; how far it is to the nearest wall;
+ *             and how dark it is under trees and bushes
  *   cover     wood, sand, bare rock, dry grass
  *   works     fields, built ground, highway, crossings
  *   waters    how high the water stands that is nearest
@@ -25,6 +29,9 @@ export const ROAD_IN = 10;
 export const ROAD_OUT = 15.5;
 /** Steps to a metre in it. */
 export const ROAD_FINE = 10;
+/** The same for walls: this far within them it begins, and so many steps to a metre. */
+export const WALL_IN = 3;
+export const WALL_FINE = 20;
 /** Heights are kept as whole numbers of these, from this far down. (Twice as fine as the land's own file, so nothing is lost.) */
 export const HIGH_UNIT = 0.01;
 export const HIGH_BASE = -60;
@@ -210,10 +217,10 @@ function near(p: Piece, reach: number, x0: number, z0: number, step: number, cou
  * points, two metres apart, an edge and a wheel rut are still straight lines. Where two roads meet, whichever's edge is
  * nearer (or whoever is deeper inside) has the say, which makes one outline of the two.
  */
-function* roadMap(land: ValleyLand, all: Piece[], side: number, crossed?: Uint8Array): Work<Uint8Array> {
-  const out = new Uint8Array(side * side * 2);
-  // (Nowhere near a road: 255, and 128 for the middle of it.)
-  const both = new Uint16Array(out.buffer).fill(255 + 128 * 256, 0, 1);
+function* roadMap(land: ValleyLand, all: Piece[], side: number, crossed?: Uint8Array, wood?: WoodsPlan): Work<Uint8Array> {
+  const out = new Uint8Array(side * side * 4);
+  // (Nowhere near a road: 255, and 128 for the middle of it. Nowhere near a wall: 255. And no shade.)
+  const both = new Uint32Array(out.buffer).fill(255 + 128 * 256 + 255 * 65536, 0, 1);
   for (let full = 1; full < both.length; full *= 2) {
     both.copyWithin(full, 0, full);
     yield;
@@ -226,15 +233,15 @@ function* roadMap(land: ValleyLand, all: Piece[], side: number, crossed?: Uint8A
     const lift = ROAD_IN - p.half;
     near(p, p.half + ROAD_OUT, land.x0 + step / 2, land.z0 + step / 2, step, side, (at, far, across) => {
       const d = Math.max(0, Math.round((far + lift) * ROAD_FINE));
-      const was = out[at * 2];
+      const was = out[at * 4];
       if (owner && d < inside && was < inside && owner[at] !== id) {
         const i = Math.round((((at % side) + 0.5) * step) / coarse.step);
         const j = Math.round(((Math.floor(at / side) + 0.5) * step) / coarse.step);
         crossed![j * coarse.count + i] = 255;
       }
       if (d >= was) return;
-      out[at * 2] = d;
-      out[at * 2 + 1] = Math.max(1, Math.min(255, 128 + Math.round(across * ROAD_FINE)));
+      out[at * 4] = d;
+      out[at * 4 + 1] = Math.max(1, Math.min(255, 128 + Math.round(across * ROAD_FINE)));
       if (owner) owner[at] = id;
     });
     yield;
@@ -258,16 +265,87 @@ function* roadMap(land: ValleyLand, all: Piece[], side: number, crossed?: Uint8A
           near(p, p.half + wider + 6, land.x0 + step / 2, land.z0 + step / 2, step, side, (to, far, across) => {
             if (across * slide.out <= 0) return;
             const d = Math.max(0, Math.round((far + lift - wider * Math.min(1, far / p.half)) * ROAD_FINE));
-            if (d >= out[to * 2]) return;
-            out[to * 2] = d;
-            out[to * 2 + 1] = Math.max(1, Math.min(255, 128 + Math.round(across * ROAD_FINE)));
+            if (d >= out[to * 4]) return;
+            out[to * 4] = d;
+            out[to * 4 + 1] = Math.max(1, Math.min(255, 128 + Math.round(across * ROAD_FINE)));
           });
         }
       along += all;
     }
     yield;
   }
+  yield* wallsInto(out, land, side, step);
+  yield* shadeInto(out, land, side, step, wood);
   return out;
+}
+
+/**
+ * How far it is to the nearest wall of a house, less than nothing within it. As with the roads this changes evenly over
+ * the ground, so that two metres from point to point are enough for a straight line at the foot of a wall: there the ground
+ * is a little darker, as it is wherever two things meet, and nothing has to be worked out for that in a frame.
+ */
+function* wallsInto(out: Uint8Array, land: ValleyLand, side: number, step: number): Work<void> {
+  const reach = 255 / WALL_FINE - WALL_IN;
+  const [x0, z0] = [land.x0 + step / 2, land.z0 + step / 2];
+  const one = (x: number[], z: number[]) => {
+    const [i0, i1] = [Math.max(0, Math.ceil((Math.min(...x) - reach - x0) / step)), Math.min(side - 1, Math.floor((Math.max(...x) + reach - x0) / step))];
+    const [j0, j1] = [Math.max(0, Math.ceil((Math.min(...z) - reach - z0) / step)), Math.min(side - 1, Math.floor((Math.max(...z) + reach - z0) / step))];
+    // (Which way round its corners go is not said.)
+    let round = 0;
+    for (let k = 0, l = 3; k < 4; l = k++) round += x[l] * z[k] - x[k] * z[l];
+    const way = Math.sign(round) || 1;
+    for (let j = j0; j <= j1; j++)
+      for (let i = i0; i <= i1; i++) {
+        const [px, pz] = [x0 + i * step, z0 + j * step];
+        let [near, within] = [Infinity, -Infinity];
+        for (let k = 0, l = 3; k < 4; l = k++) {
+          const [bx, bz, qx, qz] = [x[k] - x[l], z[k] - z[l], px - x[l], pz - z[l]];
+          const long = bx * bx + bz * bz || 1;
+          const t = Math.min(1, Math.max(0, (qx * bx + qz * bz) / long));
+          near = Math.min(near, (qx - bx * t) ** 2 + (qz - bz * t) ** 2);
+          within = Math.max(within, (way * (bz * qx - bx * qz)) / Math.sqrt(long));
+        }
+        const v = Math.max(0, Math.round(((within < 0 ? within : Math.sqrt(near)) + WALL_IN) * WALL_FINE));
+        const at = (j * side + i) * 4 + 2;
+        if (v < out[at]) out[at] = v;
+      }
+  };
+  for (const [k, { x, z }] of lotsOf(land).entries()) {
+    one(x, z);
+    if (k % 24 === 23) yield;
+  }
+}
+
+/** How dark it is under trees and bushes: a soft patch round the foot of each that can be seen from a road. */
+function* shadeInto(out: Uint8Array, land: ValleyLand, side: number, step: number, wood?: WoodsPlan): Work<void> {
+  const plan = wood ?? (yield* WoodsPlan.made(land, 0));
+  const patch = (x: number, z: number, r: number, much: number) => {
+    const [cx, cz] = [(x - land.x0) / step - 0.5, (z - land.z0) / step - 0.5];
+    const w = r / step;
+    for (let j = Math.max(0, Math.ceil(cz - w)); j <= Math.min(side - 1, cz + w); j++)
+      for (let i = Math.max(0, Math.ceil(cx - w)); i <= Math.min(side - 1, cx + w); i++) {
+        const t = 1 - ((i - cx) ** 2 + (j - cz) ** 2) / (w * w);
+        const at = (j * side + i) * 4 + 3;
+        // (Two that stand close are darker between them, and never black.)
+        if (t > 0) out[at] = 255 * (1 - (1 - out[at] / 255) * (1 - much * t));
+      }
+  };
+  const many = Math.ceil((land.x1 - land.x0) / SQUARE);
+  for (let i = 0; i < many; i++)
+    for (let j = 0; j < many; j++) {
+      const { things } = yield* plan.fill(i, j);
+      for (const [kind, list] of things.entries()) {
+        const bush = kind === BUSH;
+        if (!list || (!bush && kind >= TRUNK.length)) continue;
+        for (let k = 0; k < list.length; k += STRIDE) {
+          const size = list[k + 6];
+          // (No smaller than the picture's own points can hold.)
+          if (bush) patch(list[k], list[k + 2], Math.max(2.1, 1.7 * size), 0.55);
+          else patch(list[k], list[k + 2], Math.max(2.3, (kind === BAMBOO ? 0.3 : 0.42) * TREE_SIZE[kind].wide * size), 0.72);
+        }
+      }
+      yield;
+    }
 }
 
 // ---- What covers it.
@@ -451,13 +529,14 @@ export interface GroundNumbers extends Record<'heights' | 'normals' | 'roads' | 
   reaches: Reach[];
   top: { x: number; z: number };
 }
-export function* groundPictures(land: ValleyLand): Work<Omit<GroundNumbers, 'reaches' | 'top'>> {
+/** `wood`: the plan of the woods with nothing small on it, if whoever asks has what one is made of. */
+export function* groundPictures(land: ValleyLand, wood?: WoodsPlan): Work<Omit<GroundNumbers, 'reaches' | 'top'>> {
   const all = pieces(land);
   const cells = land.coverGrid('wood').count;
   const crossed = new Uint8Array(cells * cells);
   const heights = yield* heightUnits(land);
   const normals = yield* facings(land);
-  const roads = yield* roadMap(land, all, ROADS_SIDE, crossed);
+  const roads = yield* roadMap(land, all, ROADS_SIDE, crossed, wood);
   return { heights, normals, roads, cover: yield* covers(land), works: yield* works(land, all, crossed), waters: yield* waterLevels(land), noise: yield* unevenness() };
 }
 
@@ -465,10 +544,12 @@ export function* groundPictures(land: ValleyLand): Work<Omit<GroundNumbers, 'rea
 const ROADS_SIDE = 2048;
 /** The game's own painted tiles, smaller for a phone: a tile of 2.6 m needs no thousand points there. */
 export const tileSide = (light: boolean): number => (light ? 512 : 1024);
+/** Bare earth is half of what is seen while driving, and its tile covers twice as many metres: painted with as many points to a metre as the others. */
+export const earthSide = (light: boolean): number => 2 * tileSide(light);
 async function tiles(light: boolean, pace: Pace): Promise<Pick<TerrainMaps, 'turf' | 'earth' | 'mould'>> {
   const side = tileSide(light);
   const sent = await helped('tiles', pace);
-  const all = sent ? { turf: tileOf(sent.turf, side), earth: tileOf(sent.earth, side), mould: tileOf(sent.mould, side) } : await paced(pace, paintTiles(side));
+  const all = sent ? { turf: tileOf(sent.turf, side), earth: tileOf(sent.earth, earthSide(light)), mould: tileOf(sent.mould, side) } : await paced(pace, paintTiles(side, earthSide(light)));
   if (light) for (const map of Object.values(all)) map.anisotropy = 2;
   return all;
 }
@@ -501,7 +582,7 @@ export async function makeTerrainMaps(land: ValleyLand, light: boolean, pace: Pa
   const crossed = new Uint8Array(cells * cells);
   let first: Uint8Array | null = crossed;
   const roads = await timed('roads', () =>
-    picture(pace, side, THREE.RGFormat, made?.roads, () => {
+    picture(pace, side, THREE.RGBAFormat, made?.roads, () => {
       const into = first ?? undefined;
       first = null;
       return roadMap(land, all, side, into);
@@ -516,6 +597,6 @@ export async function makeTerrainMaps(land: ValleyLand, light: boolean, pace: Pa
   const painted = await timed('painted', () => tiles(light, pace));
 
   const third = 4 / 3;
-  const bytes = count * count * 2 + (count * count * 2 + side * side * 2 + cells * cells * 9 + NOISE * NOISE * 4 + 3 * tile * tile * 4) * third;
+  const bytes = count * count * 2 + (count * count * 2 + side * side * 4 + cells * cells * 9 + NOISE * NOISE * 4 + 2 * tile * tile * 4 + earthSide(light) ** 2 * 4) * third;
   return { heights, normals, roads, cover, works: works_, waters, noise, ...painted, bytes: Math.round(bytes), took };
 }
