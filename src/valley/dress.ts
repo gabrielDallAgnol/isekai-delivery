@@ -415,7 +415,10 @@ export async function makeDress({ land, base, light, obstacles, pace }: ValleyAs
     const [cx, cz] = [Math.floor(eye.x / CELL), Math.floor(eye.z / CELL)];
     for (let gx = cx - reach; gx <= cx + reach; gx++)
       for (let gz = cz - reach; gz <= cz + reach; gz++) {
-        for (const cell of cells.get(keyOf(gx, gz)) ?? NONE) {
+        // (By their numbers: a list gone through the short way leaves a scrap behind for every cell, in every frame.)
+        const here = cells.get(keyOf(gx, gz)) ?? NONE;
+        for (let k = 0; k < here.length; k++) {
+          const cell = here[k];
           if (cell.up || !cell.items.length) continue;
           const far = farTo(cell, eye);
           if (far > reachTo(cell, eye) || isBehind(eye, cell.x + CELL / 2 - eye.x, cell.z + CELL / 2 - eye.z, far)) continue;
@@ -445,8 +448,8 @@ export async function makeDress({ land, base, light, obstacles, pace }: ValleyAs
     for (const cell of up) {
       const { solid, ink, joined, box } = cell.up!;
       const { min, max } = box;
-      const far = Math.hypot(Math.max(min.x - eye.x, 0, eye.x - max.x), Math.max(min.y - eye.y, 0, eye.y - max.y), Math.max(min.z - eye.z, 0, eye.z - max.z));
-      const farthest = Math.hypot(Math.max(max.x - eye.x, eye.x - min.x), Math.max(max.z - eye.z, eye.z - min.z), Math.max(max.y - eye.y, eye.y - min.y));
+      const far = long(Math.max(min.x - eye.x, 0, eye.x - max.x), Math.max(min.y - eye.y, 0, eye.y - max.y), Math.max(min.z - eye.z, 0, eye.z - max.z));
+      const farthest = long(Math.max(max.x - eye.x, eye.x - min.x), Math.max(max.z - eye.z, eye.z - min.z), Math.max(max.y - eye.y, eye.y - min.y));
       if (moved || cell.up!.fresh) (cell.hidden = far < seen.to && behindRows(cell.up!)), (cell.up!.fresh = false);
       const sees = far < seen.to && !cell.hidden && view.intersectsBox(box);
       // (What throws a shadow from behind a row of houses throws it on the row.)
@@ -614,15 +617,21 @@ function scaffoldIn(thing: Thing, things: Thing[]): { thing: Thing; block: Block
   return { thing, block: { x: (x + thing.x) / 2, z: (z + thing.z) / 2, halfW: Math.hypot(b.x - a.x, b.z - a.z) / 2, halfD: Math.hypot(x - thing.x, z - thing.z) / 2, angle: Math.atan2(a.z - b.z, b.x - a.x), tall: true } };
 }
 
+/** (Not Math.hypot: it is slow, and leaves a scrap to be cleared away for every cell in every frame.) */
+const long = (x: number, y: number, z: number): number => Math.sqrt(x * x + y * y + z * z);
+
 /** How far it is from the eye to the nearest side of a cell, metres. */
-function farTo({ over: [x0, z0, x1, z1] }: Cell, eye: ValleyEye): number {
-  return Math.hypot(Math.max(x0 - SPILLS - eye.x, 0, eye.x - x1 - SPILLS), Math.max(z0 - SPILLS - eye.z, 0, eye.z - z1 - SPILLS));
+function farTo({ over }: Cell, eye: ValleyEye): number {
+  const dx = Math.max(over[0] - SPILLS - eye.x, 0, eye.x - over[2] - SPILLS);
+  const dz = Math.max(over[1] - SPILLS - eye.z, 0, eye.z - over[3] - SPILLS);
+  return Math.sqrt(dx * dx + dz * dz);
 }
 
 /** Where a cell is as the eye looks: 1 straight ahead, -1 behind. */
 function aheadOf({ x, z }: Cell, eye: ValleyEye): number {
-  const [dx, dz] = [x + CELL / 2 - eye.x, z + CELL / 2 - eye.z];
-  return (dx * eye.dx + dz * eye.dz) / (Math.hypot(dx, dz) || 1);
+  const dx = x + CELL / 2 - eye.x;
+  const dz = z + CELL / 2 - eye.z;
+  return (dx * eye.dx + dz * eye.dz) / (Math.sqrt(dx * dx + dz * dz) || 1);
 }
 
 /** A lot's front: its middle, the way it runs, and how long it is. (Its street is on the side of (-uz, ux).) */

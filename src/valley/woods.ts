@@ -267,7 +267,7 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
       for (let c = 0; c < PATCHES * PATCHES; c++) {
         const dx = square.x + ((c % PATCHES) + 0.5) * side - SQUARE / 2 - eye.x;
         const dz = square.z + (Math.floor(c / PATCHES) + 0.5) * side - SQUARE / 2 - eye.z;
-        const d = Math.hypot(dx, dz);
+        const d = Math.sqrt(dx * dx + dz * dz);
         if (d > WIDEST + round || patchMany >= patches.length) continue;
         // (What stands close behind the eye still throws its shadow forward.)
         if (d > set.shade + round) {
@@ -314,7 +314,7 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
         const tall = list[i + 6];
         const ay = tree ? 0 : list[i + 4];
         // Its depth is square to its length: as much as its width, but for the long things, which are always as deep.
-        const deep = long ? 1 / (Math.hypot(ax, az) || 1) : 1;
+        const deep = long ? 1 / (Math.sqrt(ax * ax + az * az) || 1) : 1;
         const o = n * 16;
         (out[o] = ax), (out[o + 1] = ay), (out[o + 2] = az), (out[o + 3] = 0);
         (out[o + 4] = 0), (out[o + 5] = tall), (out[o + 6] = 0), (out[o + 7] = 0);
