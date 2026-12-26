@@ -159,17 +159,17 @@ In this order, each finished before the next is begun:
 
 The country is mostly land, trees and road, so it costs far less than the city. Its empty land stays empty on purpose.
 
-**Built (26 December 2026):** all six districts beside the first stretch, of this step and the one before it, and gone over a second time. On phone settings, looked at from the car's camera on every road, the heaviest frame of each:
+**Built (26 December 2026):** all six districts beside the first stretch, of this step and the one before it, gone over a second time, and played through by reviewers. On phone settings, by day, looked at from the car's camera on every road (`valley_district.js`, `part=draw`), the heaviest frame of each:
 
 | District | Triangles | Most things drawn |
 |---|---|---|
-| Stretch (post town, long streets) | 376,000 (driven, at dusk) | 163 |
-| Samurai quarter and castle | 327,000 | 135 |
-| Temples and cherry hill | 344,000 | 151 |
-| Harbour and Fan Island | 354,000 | 156 |
-| White mountain, moor and springs | 326,000 | 140 |
-| Coast and dunes | 340,000 | 138 |
-| Terraces, shrine road and maples | 332,000 | 142 |
+| Stretch (post town, long streets) | 323,000 | 137 |
+| Samurai quarter and castle | 293,000 | 133 |
+| Temples and cherry hill | 302,000 | 147 |
+| Harbour and Fan Island | 314,000 | 149 |
+| White mountain, moor and springs | 296,000 | 137 |
+| Coast and dunes | 322,000 | 138 |
+| Terraces, shrine road and maples | 303,000 | 142 |
 
 Not done: people and animals, on purpose; drawings where simple shapes stand in (below); and none of it has been measured on a real phone yet.
 
@@ -177,7 +177,7 @@ Not done: people and animals, on purpose; drawings where simple shapes stand in 
 
 Jobs between districts, the watch in each, discoveries, and the map screen with the painting in it (a first version was made and set aside). Then the PC and Mac app, then the phone apps. Jobs begin in step 3 and grow with each district; this step joins them up.
 
-**Done of it (26 December 2026):** eleven deliveries over the whole map, each beginning near where the last one ended ([garage.md](garage.md)); six lookouts, thirteen secrets and eight short cuts to find; the painted map with the way drawn on it. **Left:** the watch, which waits for the people; sound, of which the game has none; and the apps.
+**Done of it (26 December 2026):** eleven deliveries over the whole map, each beginning near where the last one ended ([garage.md](garage.md)); six lookouts, thirteen secrets and eight short cuts to find; the painted map with the way drawn on it. **Left:** sliding that pays on the mountain roads (their bends have room for it now, but a clean line is still as quick or quicker: that is the car's handling, or a reward); the watch, which waits for the people; sound, of which the game has none; and the apps.
 
 ## Limits to keep
 
