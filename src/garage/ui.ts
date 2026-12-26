@@ -2,6 +2,7 @@ import type { Art, IconName } from './art';
 import { OLD_TOWN, WORK } from './work';
 import { STANCE, STANCE_NAMES, STANDS, isFree, optionsOf, type LookName, type StanceName, type Wears } from '../car/wardrobe';
 import { wantsTouch } from '../input';
+import { hasPad } from '../pad';
 import { Computer, COMPUTER_CSS } from './computer';
 import type { AppName } from './computer';
 import { DECOR, fits as canGo, fittedFrom, HEAT, KINDS, kindNamed, TROUBLE_DOCKS, yen, type Decor, type DecorName, type Job, type KindName } from './goods';
@@ -80,7 +81,7 @@ export interface RoadView {
 const NOTHING = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 
 /** Said on the page with the three ways in, and nowhere else. */
-const KEYS_SAID = '<span class="keys">Arrow keys choose, Enter takes it, Esc goes back, J is the job board</span>';
+const keysSaid = () => `<span class="keys">${hasPad() ? 'The cross chooses, A takes it, B goes back, the menu button is the job board' : 'Arrow keys choose, Enter takes it, Esc goes back, J is the job board'}</span>`;
 
 /** Minutes and seconds, as a clock shows them. */
 export const clock = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
@@ -491,7 +492,7 @@ export class Ui {
     if (!s.panel) {
       const job = WORK.find((j) => j.name === save.job);
       const to = (act: string, words: string, icon: string, wide = '') => `<button class="far-to" data-act="open" data-with="${act}"><span>${this.icon(icon).replace('<img', `<img class="${wide}"`)}</span>${words}</button>`;
-      return ['far', `<div class="head">${to('computer', 'Computer', 'jobs')}${to('car', 'Car', 'car', 'wide')}${to('room', 'Garage', 'room')}${wantsTouch() ? '' : KEYS_SAID}<button class="main" data-act="out">Drive<small>${lines.length ? `${lines.length} not paid for` : job ? job.load || job.title : 'No load'}</small></button></div>`];
+      return ['far', `<div class="head">${to('computer', 'Computer', 'jobs')}${to('car', 'Car', 'car', 'wide')}${to('room', 'Garage', 'room')}${wantsTouch() ? '' : keysSaid()}<button class="main" data-act="out">Drive<small>${lines.length ? `${lines.length} not paid for` : job ? job.load || job.title : 'No load'}</small></button></div>`];
     }
     const back = '<button class="back" data-act="back" aria-label="Back"></button>';
     const tabs = (list: Array<[string, string, string]>, on: string, cls = '') => (list.length > 1 ? `<div class="tabs ${cls}">${list.map(([act, name, title]) => `<button class="${name === on ? 'on' : ''}" data-act="${act}" data-with="${name}" aria-pressed="${name === on}">${title}</button>`).join('')}</div>` : '');

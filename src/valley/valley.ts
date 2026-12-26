@@ -19,10 +19,10 @@ import { yen } from '../garage/goods';
 import { hasPad } from '../pad';
 import { swayTrees } from '../look/trees';
 import { inPieces } from '../steps';
-import { SIGHTS, SQUARES, VIEWS } from '../map/valley';
+import { districtNamed, SIGHTS, SQUARES, VIEWS } from '../map/valley';
 import { Chase } from '../world/chase';
 import type { DressPart } from './dressing';
-import { makeFound, type Find } from './found';
+import { ALL_FOUND, makeFound, type Find } from './found';
 import { helperTook, isComing } from './helper';
 import { lotsOf } from './housesPlan';
 import { makeJobs } from './jobs';
@@ -378,10 +378,12 @@ export async function openValley(asks: ValleyWants) {
   desk.away = true;
   /** What a place is, when it has just been found; and what lay there. */
   const FOUND: Record<Find['kind'], string> = { lookout: 'A lookout', secret: 'A hidden place', cut: 'A short cut' };
-  const found = makeFound(land, drive, ({ title, kind }, coins) => {
+  const found = makeFound(land, drive, ({ title, kind, district }, coins, all) => {
     // (There is a tin only where there is a garage.)
-    if (coins && asks.coins) asks.coins(coins), relabel();
-    jobs.place(title, `${FOUND[kind]}${coins && asks.coins ? `, and ${yen(coins)} under a stone` : ''}. It is on the map now.`);
+    const sum = coins + (all ? ALL_FOUND : 0);
+    if (sum && asks.coins) asks.coins(sum), relabel();
+    const whole = all ? ` That is all there is in ${districtNamed(district).title}${asks.coins ? `: ${yen(ALL_FOUND)} more` : ''}.` : '';
+    jobs.place(title, `${FOUND[kind]}${coins && asks.coins ? `, and ${yen(coins)} under a stone` : ''}. ${all ? whole.trim() : 'It is on the map now.'}`);
   });
   pace.who = 'the net of roads';
   await netOf(land).soon(pace);
@@ -474,11 +476,11 @@ export async function openValley(asks: ValleyWants) {
     bar.appendChild(tin);
   }
   // (With keys or a gamepad: what drives, for whoever looks for it again. A phone's thumbs have it before their eyes.)
-  const howTo = () => (hasPad() ? 'Left stick and triggers drive, A is the handbrake. The two small buttons are the map and the jobs, Y puts you back on the road.' : 'Arrow keys drive, Space is the handbrake. M is the map, J the jobs, R puts you back on the road.');
+  const howTo = () => (hasPad() ? `Left stick and triggers drive, A is the handbrake${drive.nitrous ? ', X is nitro' : ''}. The two small buttons are the map and the jobs, Y puts you back on the road.` : `Arrow keys drive, Space is the handbrake${drive.nitrous ? ', Shift is nitro' : ''}. M is the map, J the jobs, R puts you back on the road.`);
   if (!wantsTouch()) {
     const says = document.createElement('div');
     says.style.cssText = 'flex:0 0 min(460px,60vw);padding:7px 12px;border-radius:8px;background:rgba(16,18,26,.72);color:#efe7d6;font-weight:500;font-size:13px;line-height:1.35;pointer-events:none;box-sizing:border-box';
-    labels.push(() => ((says.textContent = howTo()), (says.style.display = more ? '' : 'none')));
+    labels.push(() => ((says.textContent = howTo()), (says.style.display = more ? '' : 'none'), hint && (hint.style.display = more ? 'none' : '')));
     bar.appendChild(says);
   }
   // (However many rows of buttons there are, the job's line stands under the last one, and on a narrow page the figures
@@ -495,15 +497,32 @@ export async function openValley(asks: ValleyWants) {
   // ---- How to drive, said once, until the pedal has been found. To thumbs it is said where all else is said on the road,
   // and nothing else is until they know it (jobs.ts, `lead`). With no thumbs on the page its left corner is free: there
   // the words lie over nothing one looks at.
-  let hint: HTMLElement | null = document.createElement('div');
-  if (wantsTouch()) jobs.teach('Left thumb steers. GAS is on the right.');
-  else {
-    hint.textContent = howTo();
-    hint.style.cssText = 'position:fixed;left:14px;bottom:14px;width:max-content;max-width:min(330px, 28vw);box-sizing:border-box;padding:8px 14px;border-radius:8px;background:rgba(16,18,26,.72);color:#efe7d6;font:14px/1.35 ui-sans-serif,system-ui,sans-serif;pointer-events:none;z-index:4';
-    page.appendChild(hint);
-  }
+  let hint: HTMLElement | null = null;
+  let how = howTo();
   let hinted = 0;
   let pressed = 0;
+  const sayHow = () => {
+    [hinted, pressed] = [0, 0];
+    hint?.remove();
+    hint = document.createElement('div');
+    if (wantsTouch()) return;
+    hint.textContent = how;
+    hint.style.cssText = 'position:fixed;left:14px;bottom:14px;width:max-content;max-width:min(330px, 28vw);box-sizing:border-box;padding:8px 14px;border-radius:8px;background:rgba(16,18,26,.72);color:#efe7d6;font:14px/1.35 ui-sans-serif,system-ui,sans-serif;pointer-events:none;z-index:4';
+    // (More says the same words above.)
+    hint.style.display = more ? 'none' : '';
+    page.appendChild(hint);
+  };
+  if (wantsTouch()) jobs.teach('Left thumb steers. GAS is on the right.');
+  sayHow();
+  let bottle = !!drive.nitrous;
+  /** A gamepad has been put in, or the garage has put nitro on the car: the words are others now, and with nitro they are said again. */
+  const saysAnew = () => {
+    how = howTo();
+    relabel();
+    if (hint) hint.textContent = how;
+    if (drive.nitrous && !bottle) sayHow();
+    bottle = !!drive.nitrous;
+  };
 
   // ---- Out of deep water, and back from the edge of the land. Shallows only slow the car. Where it would swim, or where
   // the land ends, the picture goes dark for a moment and it stands on the road again where it last was, facing the way
@@ -596,6 +615,7 @@ export async function openValley(asks: ValleyWants) {
     // (Behind the large map the valley waits: nothing moves there and nothing is drawn.)
     if (map.open) return map.update(dt);
     if (read.reset) back();
+    if (!wantsTouch() && how !== howTo()) saysAnew();
     if (hint && !jobs.open && ((hinted += dt) > HINT || (read.throttle > 0.3 && (pressed += dt) > FOUND_IT))) hint.remove(), (hint = null), jobs.teach('');
     // (All steps of a frame are equally long. What was left over used to be a step by itself, and as short as chance had it:
     // the lip at a bridge's end, met in a ten-thousandth of a second, was a fall that broke half the load.)
