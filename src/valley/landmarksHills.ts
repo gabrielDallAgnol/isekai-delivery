@@ -265,7 +265,25 @@ export function* longFall(k: Kit, far: boolean, site: Site): Generator<void> {
     }
     if (i % 4 === 3) yield;
   }
-  if (!far) for (let i = -4; i <= 4; i++) k.stopBox(i * 9.5, (Math.abs(i) < 2 ? -8.6 : -8.4 - 26 * (Math.abs(i) / 5.2) ** 2.6), 5, 3, -Math.sign(i) * 0.09 * i * i);
+  // What the car runs into: boxes along the rock's own face, and square ones behind them to where the hill is as high as its brow. All of it
+  // has to be shut: what drives round an end of it, or comes down from above, would be under its top, on a slope it cannot
+  // climb, with nothing but dark hillside to see. (Behind the water the face stands further back, so that one can drive in.)
+  if (!far) {
+    const face = (i: number): [number, number] => {
+      const [low, high] = [grid[i][0], grid[i][1]];
+      if (Math.abs(low[0]) < 0.3 * WIDE) return [low[0], -5.6];
+      const t = Math.min(1, Math.max(0, (k.floor(low[0], low[2]) + 1 - low[1]) / (high[1] - low[1])));
+      return [low[0] + (high[0] - low[0]) * t, low[2] + (high[2] - low[2]) * t];
+    };
+    for (let i = 2; i + 3 < cols; i += 3) {
+      const [[ax, az], [bx, bz]] = [face(i), face(i + 3)];
+      const turn = Math.atan2(az - bz, bx - ax);
+      k.stopBox((ax + bx) / 2 - Math.sin(turn) * 3, (az + bz) / 2 - Math.cos(turn) * 3, Math.hypot(bx - ax, bz - az) / 2 + 0.1, 3, turn);
+      const front = Math.min(az, bz) - 1;
+      const deep = (front - slopeAt((ax + bx) / 2, grid[i + 1][rows][1] - 0.7)) / 2;
+      if (deep > 0) k.stopBox((ax + bx) / 2, front - deep, (bx - ax) / 2 + 0.1, deep);
+    }
+  }
 
   // The river to the lip, then out and down in one long sheet, and a thin one beside it.
   k.quad([-LIP, HIGH - 1.1, -8], [LIP, HIGH - 1.1, -8], [LIP * 0.8, HIGH + 0.6, -50], [-LIP * 0.8, HIGH + 0.6, -50], C.water);
