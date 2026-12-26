@@ -118,6 +118,8 @@ const SANDY = 0.35;
  * seconds: on the clock, that was the eel's two better marks gone before he had set out.
  */
 const OFF = 9;
+/** And so far while his way still lies behind him, or he is on the other side of the ring from it: he has driven on to turn where it is wider. */
+const OFF_BEHIND = 25;
 /** Trouble: so many times straight across is the way out of it, and so fast it is driven, m/s; with that and so many seconds more left before the bell he is told to go. */
 const ROUND = 1.3;
 const LEAVES = 20;
@@ -158,6 +160,8 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
   let lost = false;
   /** Trouble: he has been told that it is time to go. */
   let hurried = false;
+  /** Trouble: the way over is shown. */
+  let over = false;
   /** Somebody who has never taken a load: he is shown where one waits, and has been told so. */
   let fresh = Object.keys(bests).length === 0;
   let toldFresh = false;
@@ -203,12 +207,17 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
   // (Flown once and pulled in: it has its paper, and is drawn with all else before anybody drives out.)
   fly(VALLEY_JOBS[0].kind, places.get(VALLEY_JOBS[0].name)!.from);
   kite.land();
+  /** On the maps. Whoever is out for trouble is not shown the way over to the other side until he has made enough of it, or has to go. */
+  const onMap = () => {
+    const at = there ?? places.get(job.name)!.to;
+    mark({ x: at.x, z: at.z, title: at.called, way: job.kind !== 'trouble' || over });
+  };
   /** The kite, the maps and the line all say where to go now: to where the job is done, if that is not on the way, and then to its door. */
   const point = (first: DoorPlace | null) => {
     there = first;
     const at = first ?? places.get(job.name)!.to;
     fly(job.kind, at);
-    mark({ x: at.x, z: at.z, title: at.called, way: true });
+    onMap();
     cards.say('to', first ? job.first!.goal : job.goal);
   };
   const here = () => {
@@ -241,7 +250,7 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
     if (job.kind === 'trouble') mend?.();
     delivery = new DeliveryOf(job, cargo?.() ?? 1);
     down = off = 0;
-    short = bridge = touched = lost = hurried = fresh = false;
+    short = bridge = touched = lost = hurried = over = fresh = false;
     refused = looked = way = null;
     here();
     things.carry(name);
@@ -255,7 +264,7 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
     phase = 'ready';
     line();
     // (Of a clock only where there is one; and of turning round only to whoever has the way behind him.)
-    const behind = -Math.sin(drive.heading) * job.faces.x - Math.cos(drive.heading) * job.faces.z < -0.2;
+    const behind = nose() < -0.2;
     const waits = job.kind === 'sideways' ? (job.first ? `First to ${job.first.goal}, where the kite is.` : 'Every clean slide is paid.') : behind ? 'Turn round, the clock waits.' : 'The clock starts when you drive off.';
     cards.news([job.load && 'Roped on.', waits].filter(Boolean).join(' '), false, 4);
   };
@@ -315,6 +324,7 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
     cards.say('left', says || (left < Infinity ? clock(Math.ceil(left)) : ''));
     cards.got(3 - now, left < 6, whole < (job.kind === 'clock' ? 0.9 : 0.6));
     if (job.kind === 'trouble' && !hurried && now < 3 && left < (metres * ROUND) / LEAVES + IN_HAND) (hurried = true), cards.news(`Time to go: ${job.counts!.out.toLowerCase()} before the bell`, false, 3.5);
+    if (job.kind === 'trouble' && !over && (now < 3 || hurried)) (over = true), onMap();
     // Nothing more to be had from this go: it is said once, and there is a quick way to begin again.
     if (job.name === 'bowls') things.carry(whole < job.marks![2] ? 'pieces' : 'bowls');
     const nothing = (job.kind === 'careful' || job.kind === 'clock') && (now === 3 || whole === 0);
@@ -499,6 +509,13 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
     }
   };
   /** The car is not where its last step left it: it was put back on the road. (What the map does is told beforehand: desk.carriedOff.) */
+  /** How far the car's nose points along the way out of the ring: 1 along it, -1 against it. */
+  const nose = () => -Math.sin(drive.heading) * job.faces.x - Math.cos(drive.heading) * job.faces.z;
+  /** Whether he has set out: turned round, if he had to, and on that side of the ring that the way leads out of. */
+  const setOut = () => {
+    const { x, z } = places.get(job.name)!.from;
+    return nose() > 0.3 && (drive.x - x) * job.faces.x + (drive.z - z) * job.faces.z > 0;
+  };
   const carried = () => {
     delivery.moved();
     here();
@@ -576,7 +593,7 @@ export function makeJobs({ land, lots, drive, scene, camera, car, mark, evening,
       const far = Math.hypot(drive.x - was.x, drive.z - was.z);
       if (far > 1 + Math.abs(drive.speed) * dt * 3) return carried();
       if (phase === 'ready') {
-        if (from(job.name) < OFF) return here();
+        if (from(job.name) < (setOut() ? OFF : OFF_BEHIND)) return here();
         phase = 'on';
         // (Before that it was only being turned round.)
         delivery.moved();

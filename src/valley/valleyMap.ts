@@ -33,7 +33,7 @@ export interface Marked {
   z: number;
   title: string;
   waits?: boolean;
-  /** It is his own business to get there, and the way is shown: the load in hand, or the one he means to fetch. */
+  /** The way there is shown: with the load in hand, or to the one he means to fetch. */
   way?: boolean;
 }
 export interface ValleyMap {
@@ -755,7 +755,7 @@ export function makeValleyMap({ land, drive, go, painted = atOnce(paintingMap(la
       marked = at;
       leads();
       goal.hidden = !at;
-      home.hidden = !!at?.way;
+      home.hidden = !!at && (!!at.way || !at.waits);
       if (at) goal.innerHTML = goalSvg(at.waits ? WAITS_PAINT : GOAL_PAINT);
       anew = true;
       if (open) findWays();

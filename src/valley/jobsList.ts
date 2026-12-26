@@ -99,7 +99,8 @@ export interface ValleyJob extends Paid {
  * `careful` to `quick` are the bench's drivers: slow, ordinary, and fast but clean. Against the clock the best mark is by
  * `quick`, the second by `steady`, and the third by `careful` on the slower of the ways there are: whoever brings it in
  * one piece, never over 60, has one whichever way was taken. (Turning the car round before setting out costs nothing, so no
- * mark allows for it.) Sideways, the best mark is what the bench's own slider comes to, who is no artist. Trouble is by one who drives at things: in the harbour a greedy one brings down 84 to 195 on
+ * mark allows for it; but the eel's two better ones have two seconds more, since it is the first of these there is, and
+ * whoever brings the bowls first has the way behind him there, in a narrow street.) Sideways, the best mark is what the bench's own slider comes to, who is no artist. Trouble is by one who drives at things: in the harbour a greedy one brings down 84 to 195 on
  * his way round, most often about 110, one who aims at things half the time about 60, and one who only takes what stands in
  * his way 34. (The carp's marks are for the hairpins. Its bell is late enough for the thousand gates as well: by them it
  * is 1,600 m, and the bench's `level`, who slows down for each bend, is at the door after 80 seconds with nine tenths of the
@@ -107,7 +108,7 @@ export interface ValleyJob extends Paid {
  */
 export const MARKS: Record<ValleyJobName, [number, number, number]> = {
   bowls: [0.94, 0.8, 0.5],
-  eel: [25, 30, 55],
+  eel: [27, 32, 55],
   umbrellas: [4, 2, 1],
   market: [130, 65, 25],
   ice: [53, 62, 119],
