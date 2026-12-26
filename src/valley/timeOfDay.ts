@@ -49,7 +49,9 @@ export interface TimeOfDay {
   put(at: number): void;
   /** Out of the garage: whether it is evening out there because a delivery wants it. It is that at once. */
   comesOut(evening: boolean): void;
-  /** The light there will be for whoever comes out, laid on for a look through the door. */
+  /** The place of the wheel for whoever comes out of the garage now. */
+  outside(evening: boolean): number;
+  /** The light there will be then, laid on for a look through the door. */
   asSeen(evening: boolean): void;
 }
 
@@ -91,6 +93,8 @@ export function makeTime(hours: Hours, start: { held: Held; at: number }, kept: 
   const show = (place = at) => hours.wheel(Math.floor(place) + smooth(place - Math.floor(place)));
   /** Where it has to be, if it has to be somewhere. */
   const goal = (): number | null => (wanted ? 1 : held === 'passes' ? null : PLACES[held]);
+  /** (Nobody comes out between two hours: it is the one it was going to.) */
+  const outside = (evening: boolean): number => (evening ? 1 : held === 'passes' ? Math.ceil(at - 1e-6) % 4 : PLACES[held]);
   show();
 
   return {
@@ -156,12 +160,11 @@ export function makeTime(hours: Hours, start: { held: Held; at: number }, kept: 
       show();
     },
     comesOut(evening) {
+      at = outside(evening);
       wanted = evening;
-      at = goal() ?? Math.ceil(at - 1e-6) % 4;
       show();
     },
-    asSeen(evening) {
-      show(evening ? 1 : held === 'passes' ? Math.ceil(at - 1e-6) % 4 : PLACES[held]);
-    },
+    outside,
+    asSeen: (evening) => show(outside(evening)),
   };
 }
