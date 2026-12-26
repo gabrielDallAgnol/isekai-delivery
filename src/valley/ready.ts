@@ -118,12 +118,16 @@ export async function makeReady({ renderer, scene, camera, car, pace, evening, f
     renderer.setScissor(cut);
     renderer.setScissorTest(was);
   };
+  // (Three draws most shadows with one paint for all, turns it to the side that each thing needs, and does not notice that
+  // another side is another shader: whatever came before had to do. The right one was then made on the road, for the car's
+  // own shadow, in the first picture after the door. Told that the paint is new, it looks.)
+  const asksAnew: THREE.Object3D['onBeforeShadow'] = (_renderer, _object, _camera, _sun, _shape, paint) => void (paint.needsUpdate = true);
   const drawn = (some: THREE.Mesh[]) => {
     const back: Array<() => void> = [];
     for (const mesh of some as THREE.InstancedMesh[]) {
       const { visible, frustumCulled, count, onBeforeShadow, onAfterShadow } = mesh;
       for (let up = mesh.parent; up; up = up.parent) if (!up.visible) { const top = up; back.push(() => (top.visible = false)), (up.visible = true); }
-      Object.assign(mesh, { visible: true, frustumCulled: false, onBeforeShadow() {}, onAfterShadow() {} }, mesh.isInstancedMesh ? { count: Math.max(1, count) } : null);
+      Object.assign(mesh, { visible: true, frustumCulled: false, onBeforeShadow: asksAnew, onAfterShadow() {} }, mesh.isInstancedMesh ? { count: Math.max(1, count) } : null);
       mesh.layers.enable(ALONE);
       back.push(() => {
         mesh.layers.disable(ALONE);
