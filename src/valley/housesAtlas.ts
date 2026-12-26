@@ -38,6 +38,7 @@ import { valleyKit } from './wallKit';
  *   trim         metres 0 to 4 a dark beam, 4 to 8 rafters as seen from under an eave (the wall at the foot), 8 to 16 the round ends of tiles, 16 to 20 the cut edge of straw, 20 to 24 cloth
  *
  * Roofs, straw and cloth are drawn pale and nearly without colour: each house gives them its own (houses.ts).
+ * What years and the eaves' own shade do to it is laid over the finished drawing (housesAge.ts, and AGES below, which says how much of it each row gets).
  * A second, smaller picture, laid the same way, says where there is a lamp behind the paper in the evening.
  */
 export const ACROSS = 24;
