@@ -131,7 +131,7 @@ const TIME: Record<'day' | 'evening' | 'night' | 'morning', Time> = {
     warm: 1,
     rim: 1,
     edge: 0x7fa0f0,
-    dusky: 0x584c80,
+    dusky: 0x463e68,
     // (Blue in the dark, the lamps left warm, more colour than the day has, and a glow round every light.)
     look: { dark: [0.008, 0.016, 0.055], light: [1.05, 1.0, 0.93], colour: 1.24, contrast: 0.3, corners: 0.3, glow: 1.3, shafts: 1, night: 0.72 },
   },

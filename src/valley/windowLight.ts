@@ -20,6 +20,7 @@ const SEEN = { light: 240, full: 400 };
 const MOST = { light: 200, full: 460 };
 /** How far the eye goes before it is asked again which squares are near. */
 const MOVES = 10;
+const HOUSES = 5;
 /** How far a fan reaches out, metres, and how bright it is: before paper, and before an open shop or a lattice with a lamp behind it. */
 const PAPER = { reach: 4.8, bright: 0.45 };
 const SHOP = { reach: 3.6, bright: 0.3 };
@@ -38,13 +39,16 @@ export function makeWindowLight(lots: readonly Lot[], land: ValleyLand, light: b
     z: number;
     lots: Lot[];
     pools: Pool[] | null;
+    /** What is worked out of it so far, and of how many houses. */
+    making: Pool[];
+    done: number;
   }
   const squares = new Map<string, Square>();
   for (const lot of lots) {
     if (lot.kind !== 'row' || (lot.face !== 'shop' && lot.face !== 'plain')) continue;
     const [gx, gz] = [Math.floor(lot.x[0] / SQUARE), Math.floor(lot.z[0] / SQUARE)];
     const key = `${gx} ${gz}`;
-    (squares.get(key) ?? squares.set(key, { x: (gx + 0.5) * SQUARE, z: (gz + 0.5) * SQUARE, lots: [], pools: null }).get(key)!).lots.push(lot);
+    (squares.get(key) ?? squares.set(key, { x: (gx + 0.5) * SQUARE, z: (gz + 0.5) * SQUARE, lots: [], pools: null, making: [], done: 0 }).get(key)!).lots.push(lot);
   }
   const before = (lot: Lot): Pool[] => {
     const [wall] = frontWalls(lot);
@@ -73,15 +77,19 @@ export function makeWindowLight(lots: readonly Lot[], land: ValleyLand, light: b
     update(dt, strength, eye) {
       if (strength > 0.002) {
         if (!(Math.hypot(eye.x - at.x, eye.z - at.z) < MOVES)) {
-          const jumped = !(Math.hypot(eye.x - at.x, eye.z - at.z) < 60);
+          // (Put somewhere else, or out of the garage into the night: it is all there at once. When it only gets dark, it comes square by square.)
+          const jumped = Number.isNaN(at.x) ? strength > 0.5 : Math.hypot(eye.x - at.x, eye.z - at.z) > 60;
           Object.assign(at, { x: eye.x, z: eye.z });
           near = [...squares.values()].filter(({ x, z }) => Math.hypot(x - eye.x, z - eye.z) < seen + SQUARE);
           if (jumped) for (const square of near) square.pools ??= square.lots.flatMap(before);
           pools.set(near.flatMap((square) => square.pools ?? []));
         }
-        // (One square in a frame: it is some hundred questions to the land.)
+        // (A few houses in a frame, for each is a dozen questions to the land; and a square is lit when it is whole.)
         const next = near.find((square) => !square.pools);
-        if (next) (next.pools = next.lots.flatMap(before)), pools.set(near.flatMap((square) => square.pools ?? []));
+        if (next) {
+          next.making.push(...next.lots.slice(next.done, (next.done += HOUSES)).flatMap(before));
+          if (next.done >= next.lots.length) (next.pools = next.making), pools.set(near.flatMap((square) => square.pools ?? []));
+        }
       }
       pools.update(dt, strength, eye);
     },

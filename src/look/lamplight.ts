@@ -41,7 +41,7 @@ float beamAt(vec3 to, float ahead) {
   vec3 side = normalize(vec3(-uBeamWay.z, 0.0, uBeamWay.x));
   float across = abs(dot(to, side));
   float up = dot(to, cross(side, uBeamWay));
-  float middle = 1.0 - smoothstep(0.58, 1.0, across / (1.3 + 0.30 * ahead));
+  float middle = 1.0 - smoothstep(0.3, 1.0, across / (1.45 + 0.33 * ahead));
   float skirt = 1.0 - smoothstep(0.2, 1.0, across / (1.9 + 0.95 * ahead));
   float gone = ahead / 34.0;
   float near = ahead / 27.0;
