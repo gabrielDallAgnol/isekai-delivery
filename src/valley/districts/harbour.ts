@@ -98,11 +98,11 @@ const tall = (dye: number) => mark(dye, UNDYED, 5.8);
  * circle of a metre and a quarter: when these came nearer, they took a car that kept to the very middle by the wing. Now that car
  * goes by with a hand to spare, and only whoever drifts is caught.)
  */
-const STACKED: Reach = [...put(barrelsUp([3, 2, 1], PERSIMMON), -2.9), ...put(tall(INDIGO), -1.3, -0.9)];
-const ROLLED: Reach = [...put(barrelsUp([3, 2, 1], PERSIMMON), -2.9, 0.4), ...put(casks([2, 1]), -4.35, -0.5), ...put(tall(INDIGO), -1.4, -0.8)];
+const STACKED: Reach = [...put(barrelsUp([3, 2, 1], PERSIMMON), -2.9), ...put(barrelsUp([3, 2], PERSIMMON), -3.1, 1.35), ...put(tall(INDIGO), -1.3, -0.9)];
+const ROLLED: Reach = [...put(barrelsUp([3, 2, 1], PERSIMMON), -2.9, 0.4), ...put(casks([2, 1]), -4.35, -0.5), ...put(casks([3, 2]), -3.3, 1.5), ...put(tall(INDIGO), -1.4, -0.8)];
 const HOISTED: Reach = [...put(crane(MOSS), -4.05, 0, Math.PI / 2), ...put(bales([3, 2]), -2.45, 0.2), ...put(bales([2, 1]), -3.4, -1)];
 const CRATED: Reach = [...put(crane(PERSIMMON), -4.05, -1.7, Math.PI / 2), ...put(cart('bales'), -2.95, 0.4)];
-const RINGED: Reach = [...put(poles([4.6, 5.2, 4.4, 5]), -2.8), ...put(ropes([2, 1]), -3.8, -1.1)];
+const RINGED: Reach = [...put(poles([4.6, 5.2, 4.4, 5]), -2.8), ...put(ropes([2, 1]), -3.8, -1.1), ...put(casks([3, 2]), -3.2, 1.2)];
 const SAILS = (dye: number): Reach => put(sail(3.8, dye), -2.5);
 
 const LANES: Lane[] = [
