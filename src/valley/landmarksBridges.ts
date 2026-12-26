@@ -150,7 +150,7 @@ export function* buildBridge(k: Kit, land: ValleyLand, b: Bridge, decks: Deck[] 
   const sill = b.style !== 'causeway' && b.style !== 'vine' && b.style !== 'walk' && b.style !== 'red' && road.width > 7;
   const on = (p: ReturnType<typeof lineOf>, q: ReturnType<typeof lineOf>) => {
     const long = Math.hypot(p.x - q.x, p.z - q.z) || 1;
-    return { x: p.x + ((p.x - q.x) / long) * (sill ? 1.3 : 1.8), y: p.y - (sill ? 0.01 : lift + 0.1), z: p.z + ((p.z - q.z) / long) * 1.8, sx: p.sx, sz: p.sz };
+    return { x: p.x + ((p.x - q.x) / long) * (sill ? 0.95 : 1.8), y: p.y - (sill ? 0.01 : lift + 0.1), z: p.z + ((p.z - q.z) / long) * 1.8, sx: p.sx, sz: p.sz };
   };
   const first = points[0];
   const last = points[points.length - 1];
@@ -191,10 +191,11 @@ export function* buildBridge(k: Kit, land: ValleyLand, b: Bridge, decks: Deck[] 
       }
     } else if (sill && ((i === 0 && !b.before) || (i + 2 === points.length && !b.after))) {
       const [up, end] = [lift + 0.012, i === 0 && !b.before ? 0 : 1];
-      // Five long stones, and their face where the land lies lower than they do.
-      for (let j = 0; j < 5; j++) {
-        const [l, r] = [half * (1 - (2 * (j + 1)) / 5), half * (1 - (2 * j) / 5)];
-        const shade = 0.94 + 0.12 * chance(b.x + i, b.z, j);
+      // Long stones side by side, and their face where the land lies lower than they do.
+      const stones = Math.round(half);
+      for (let j = 0; j < stones; j++) {
+        const [l, r] = [half * (1 - (2 * (j + 1)) / stones), half * (1 - (2 * j) / stones)];
+        const shade = 0.74 + 0.16 * chance(b.x + i, b.z, j);
         k.quad(at(i, 0, r, up), at(i, 1, r, up), at(i, 1, l, up), at(i, 0, l, up), C.stonePale, shade);
         if (end) k.quad(at(i, 1, r, -0.8), at(i, 1, l, -0.8), at(i, 1, l, up), at(i, 1, r, up), C.stone, shade);
         else k.quad(at(i, 0, l, -0.8), at(i, 0, r, -0.8), at(i, 0, r, up), at(i, 0, l, up), C.stone, shade);
