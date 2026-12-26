@@ -8,6 +8,7 @@ import { drumStage, flatBoat, greatPine, landing, lanternTower, roundKerb } from
 import { clothFrame, flag, notices, roofedWell, scaffold, UNDYED, type Wares } from '../dressStreetThings';
 import { diceAt } from '../housesPlan';
 import { layUpperPostEast } from './coastUpperPost';
+import { layPostCrafts } from './crafts';
 import type { District } from './district';
 import { layWestRoads } from './hills';
 
@@ -366,6 +367,7 @@ export const stretch: District = {
       yield;
     }
     yield* layStreets(ground);
+    yield* layPostCrafts(ground);
     yield* layUpperPostEast(ground);
     // (The west half of two of its roads belongs to the hills' story.)
     yield* layWestRoads(ground);

@@ -7,6 +7,7 @@ import { innerOf, layRow, reach, type Piece } from '../dressStreetRows';
 import { flatBoat } from '../dressStreetSquares';
 import { UNDYED } from '../dressStreetThings';
 import { diceAt } from '../housesPlan';
+import { layCraftLanes } from './crafts';
 import type { District } from './district';
 import { barrelsUp, cedar, chests, crane, irons, lanterns, net, over, poles, ropeRack, ropes, sail, wallCloth, willow, type Hung, type Overhead } from './harbourThings';
 
@@ -275,5 +276,7 @@ export const harbour: District = {
     yield* layCanal(ground);
     yield* layIsland(ground);
     yield* layEast(ground);
+    // (The last steps of the craftsmen's four lanes, before the boulevard.)
+    yield* layCraftLanes(ground, 'east');
   },
 };

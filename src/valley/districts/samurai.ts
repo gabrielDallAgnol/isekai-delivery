@@ -7,6 +7,7 @@ import { innerOf, layRow, reach, type Piece, type RowStreet } from '../dressStre
 import { UNDYED } from '../dressStreetThings';
 import { KEEP } from '../../map/valley';
 import type { ValleyRoad } from '../valleyLand';
+import { layCraftLanes } from './crafts';
 import { farFrom, type Box, type District } from './district';
 import { arrowsOf, boardOn, bowsOf, buttsOf, cone, drum, fire, fireBasket, mountingStone, over, perchOf, rail, saddleOf, sandCone, sheaves, spearsOf, stavesOf, targetOf } from './samuraiThings';
 import { bellsBefore } from './templesPlaces';
@@ -324,6 +325,7 @@ export const samurai: District = {
       yield;
     }
     for (const street of ROWS) yield* layRow(ground, street);
+    yield* layCraftLanes(ground, 'west');
     yield* layWalls(ground);
     yield* layCorners(ground);
     yield* layBells(ground);

@@ -10,6 +10,7 @@ import { festivalStage, goldPond, pagodaCourt } from './landmarksTemples';
 import { cairns, iceJetty, springField } from './landmarksSprings';
 import { BARK, COPPER, patch, PLASTERED, THATCH, TILED, tower, turret, wallGate, walls, whiteWall } from './landmarksWalls';
 import { barrackGate, fireTower, ridingSand, spearStand } from './landmarksSamurai';
+import { clothGate, CRAFT_NAMES, craftSign, drumGate, lanternGate, streetGate } from './landmarksWards';
 import type { ValleyLand } from './valleyLand';
 
 /**
@@ -537,4 +538,10 @@ export const SIGHT_KINDS: Record<string, SightKind> = {
   sand_ribs: { make: (k) => sandRibs(k), sees: 420 },
   sand_pine: { make: (k) => sandPine(k), sees: 420 },
   sand_cloth: { make: (k) => sandCloth(k), sees: 420 },
+  // (`street` is from the middle to a post, and a little more: landmarksSites.ts.)
+  drum_gate: { make: (k, _far, site) => drumGate(k, site.street! - 0.4), sees: 420 },
+  street_gate: { make: (k, _far, site) => streetGate(k, site.street! - 0.4), sees: 420 },
+  lantern_gate: { make: (k, _far, site) => lanternGate(k, site.street! - 0.4), sees: 420 },
+  cloth_gate: { make: (k, _far, site) => clothGate(k, site.street! - 0.4, Math.abs(Math.round(site.x))), sees: 420 },
+  ...Object.fromEntries(CRAFT_NAMES.map((name) => [`sign_${name}`, { make: (k: Kit, _far: boolean, site: Site) => craftSign(k, name, site.street! - 0.4), sees: 420 }])),
 };

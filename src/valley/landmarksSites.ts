@@ -20,6 +20,8 @@ export interface Site {
   halfW: number;
   halfD: number;
   moved?: string;
+  /** How far across to either side nothing of a street's own stands, where that is more than half the ground it takes: a gate's posts are at the street's edges, and the houses begin right behind them. */
+  street?: number;
 }
 
 const deg = (d: number) => (d * Math.PI) / 180;
@@ -140,6 +142,45 @@ const OVER: Array<[string, string, number, number, number, number]> = [
   ['hide_canal', 'Along the canal', 454, -960, 4.4, 9],
 ];
 
+/**
+ * What stands over the city's streets (landmarksWards.ts): [name, road, near this place, half the way across from post to post].
+ * The ward gates of the three long streets, where they come to Horse Street, to the great avenue and to the boulevard; and
+ * the signs of the trades at the mouths of the streets that are named after one, just inside, so that the row of houses frames them.
+ */
+const WARDS: Array<[string, string, number, number, number]> = [
+  ...([[-421, 'drum_gate'], [-33, 'street_gate'], [33, 'street_gate'], [404, 'drum_gate']] as const).map(([x, name]): [string, string, number, number, number] => [name, 'Long Street', x, -640, 6.9]),
+  ...([-421, -68, 68, 404]).map((x): [string, string, number, number, number] => ['cloth_gate', 'Cloth Street', x, -712, 4.4]),
+  ...([-421, -56, 56, 404]).map((x): [string, string, number, number, number] => ['lantern_gate', 'Paper Street', x, -580, 4.4]),
+  ['sign_salt', 'Salt Lane', 234, -830, 4.4],
+  ['sign_salt', 'Salt Lane', 407, -830, 4.4],
+  ['sign_ink', 'Ink Lane', 313, -950, 4.4],
+  ['sign_ink', 'Ink Lane', 408, -950, 4.4],
+  ['sign_silk', 'Silk Lane', 341, -1080, 4.4],
+  ['sign_silk', 'Silk Lane', 428, -1080, 4.4],
+  ['sign_lacquer', 'Lacquer Lane', 319, -1200, 4.4],
+  ['sign_lacquer', 'Lacquer Lane', 456, -1200, 4.4],
+  ['sign_miso', 'Miso Street', -108, -548, 4.4],
+  ['sign_miso', 'Miso Street', -108, -690, 4.4],
+  ['sign_rice', 'Rice Street', -215, -551, 4.4],
+  ['sign_rice', 'Rice Street', -215, -690, 4.4],
+  ['sign_cooper', 'Cooper Street', -325, -547, 4.4],
+  ['sign_cooper', 'Cooper Street', -325, -690, 4.4],
+  ['sign_fan', 'Fan Street', 108, -531, 4.4],
+  ['sign_fan', 'Fan Street', 108, -690, 4.4],
+  ['sign_comb', 'Comb Street', 215, -524, 4.4],
+  ['sign_comb', 'Comb Street', 215, -690, 4.4],
+  ['sign_needle', 'Needle Street', 325, -529, 4.4],
+  ['sign_needle', 'Needle Street', 325, -690, 4.4],
+  ['sign_lantern', 'Lantern Street', -325, -328, 3.9],
+  ['sign_lantern', 'Lantern Street', -325, -31, 3.9],
+  ['sign_weaver', 'Weaver Street', -210, -328, 3.9],
+  ['sign_weaver', 'Weaver Street', -210, -31, 3.9],
+  ['sign_dyer', 'Dyer Street', 210, -328, 3.9],
+  ['sign_dyer', 'Dyer Street', 210, -31, 3.9],
+  ['sign_potter', 'Potter Street', 325, -328, 3.9],
+  ['sign_potter', 'Potter Street', 325, -31, 3.9],
+];
+
 export const alongRoad = (dx: number, dz: number): number => Math.atan2(dx, dz);
 
 /** The place on a road that is nearest to a spot. */
@@ -243,6 +284,11 @@ export function landmarkSites(land: ValleyLand): Site[] {
     ...OVER.map(([name, road, nx, nz, halfW, halfD]): Site => {
       const { x, y, z, turn } = onRoad(land, road, nx, nz);
       return { name, x, y, z, turn, halfW, halfD };
+    }),
+    // (The ground they take is a step narrower than the street: no house gives way to one.)
+    ...WARDS.map(([name, road, nx, nz, half]): Site => {
+      const { x, y, z, turn } = onRoad(land, road, nx, nz);
+      return { name, x, y, z, turn, halfW: half - 1.4, halfD: 1.2, street: half + 0.4 };
     }),
     ...canalLamps(land),
     ...lookoutSites(land),

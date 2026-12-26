@@ -1,0 +1,46 @@
+import type { Steps } from '../../steps';
+import { INDIGO, MOSS, PERSIMMON } from '../../town/props';
+import type { StreetGround } from '../dressStreetGround';
+import { basketPile, cart, casks, cloths, curtain, mark, trunks } from '../dressStreetGroups';
+import { layRow, type RowStreet } from '../dressStreetRows';
+import { UNDYED } from '../dressStreetThings';
+import { bags, bowls, boxes, cakes, clay, dips, hanks, OVER_INDIGO, OVER_INK, OVER_LACQUER, OVER_LANTERNS, OVER_SALT, OVER_SILK, OVER_THREAD, pots, salt, thread, trays } from './craftsThings';
+import { lanterns } from './harbourThings';
+
+/**
+ * The streets of one trade each: the four lanes east of the castle's moat, and the four that lead from the river road
+ * through the post town. They were eight rows of brown boards that nobody could tell apart. Now each has its two colours, at
+ * its sides and over it, and what stands there is light and goes to pieces well:
+ *
+ *   Salt Lane is white, Ink Lane black, Silk Lane every colour there is, Lacquer Lane red in black; Lantern Street glows,
+ *   Weaver Street is green and pale, Dyer Street blue, Potter Street brown as clay.
+ *
+ * They are eight and nine metres wide, so everything stays close to the walls, now on the one side and now on the other.
+ */
+
+/** Metres are along the lane from Outer moat street, where each begins. */
+const LANES: RowStreet[] = [
+  { name: 'Salt Lane', axis: 's', from: 26, to: 198, every: 15, over: OVER_SALT, overEvery: 26, pieces: [[salt, 0.55], [bags([3, 2, 1]), 0.42], [salt, 0.55], [bags([4, 3]), 0.42], [mark(INDIGO, UNDYED), 0.3], [bags([2, 1]), 0.42]] },
+  { name: 'Ink Lane', axis: 's', from: 16, to: 112, every: 13, over: OVER_INK, overEvery: 24, pieces: [[cakes(3), 0.5], [basketPile([2, 1]), 0.45], [cakes(2.2), 0.5], [casks([2, 1]), 0.45]] },
+  { name: 'Silk Lane', axis: 's', from: 18, to: 104, every: 12, over: OVER_SILK, overEvery: 21, pieces: [[hanks(3.4), 0.45], [trays(3), 0.45], [hanks(2.6, 2), 0.45], [trays(2), 0.45], [hanks(3, 4), 0.45]] },
+  { name: 'Lacquer Lane', axis: 's', from: 18, to: 154, every: 14, over: OVER_LACQUER, overEvery: 24, pieces: [[bowls(2.8), 0.45], [boxes([3, 2, 1]), 0.45], [bowls(2.2), 0.45], [boxes([4, 3, 1]), 0.45], [mark(PERSIMMON, UNDYED), 0.3]] },
+];
+/** And from the river road, which each of the four leaves. */
+const POST: RowStreet[] = [
+  { name: 'Lantern Street', axis: 's', from: 24, to: 318, every: 24, over: OVER_LANTERNS, overEvery: 27, pieces: [[lanterns(3, PERSIMMON), 0.5], [basketPile([3, 2]), 0.45], [lanterns(2.2, INDIGO), 0.5], [mark(PERSIMMON, UNDYED), 0.3]] },
+  { name: 'Weaver Street', axis: 's', from: 24, to: 318, every: 20, over: OVER_THREAD, overEvery: 30, pieces: [[thread([4, 3]), 0.45], [cloths([MOSS, MOSS]), 0.95], [thread([3, 2, 1]), 0.45], [basketPile([3, 2]), 0.45], [curtain(3, [MOSS, UNDYED, MOSS]), 0.45]] },
+  { name: 'Dyer Street', axis: 's', from: 24, to: 318, every: 19, over: OVER_INDIGO, overEvery: 26, pieces: [[dips, 0.5], [cloths([INDIGO, INDIGO, INDIGO]), 0.95], [dips, 0.5], [casks([3, 2]), 0.45], [curtain(3, [INDIGO, UNDYED, INDIGO]), 0.45]] },
+  { name: 'Potter Street', axis: 's', from: 24, to: 318, every: 13, pieces: [[clay([1.7, 1.3, 1.6, 1.2]), 0.45], [pots, 0.42], [clay([1.2, 1.8, 1.3]), 0.45], [mark(PERSIMMON, UNDYED), 0.3], [cart('crates'), 0.8], [pots, 0.42], [clay([1.5, 1.5, 1.1, 1.8, 1.2]), 0.45], [trunks, 0.8]] },
+];
+
+/** The lanes run out of the samurai's ground into the harbour's, 400 m east: each of the two districts lays its own part of them. */
+const EDGE = 400;
+export function* layCraftLanes(ground: StreetGround, part: 'west' | 'east'): Steps<void> {
+  for (const street of LANES) {
+    const edge = EDGE - ground.road(street.name).x[0];
+    yield* layRow(ground, part === 'west' ? { ...street, to: Math.min(street.to, edge) } : { ...street, from: Math.max(street.from, edge + 6) });
+  }
+}
+export function* layPostCrafts(ground: StreetGround): Steps<void> {
+  for (const street of POST) yield* layRow(ground, street);
+}
