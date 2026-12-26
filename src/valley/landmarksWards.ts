@@ -25,6 +25,8 @@ const PALE = paint(0xa9bfd0);
 const PERSIMMON = paint(0xc8792f);
 const MOSS = paint(0x5d6a3c);
 const UNDYED = paint(0xe9dcc0);
+const STRAW = paint(0xd9a94e);
+const LEAF = paint(0x8a9a4e);
 /** Bamboo that has been cut and has dried: a green one shone out of the street like nothing else in it. */
 const CANE = paint(0xb59a5e);
 /** Lacquer, soot and the glaze of a jar: smooth things, without the grain that timber has. */
@@ -178,8 +180,16 @@ export function lanternGate(k: Kit, half: number): void {
   k.gable({ w: half + 1.5, d: 1.9, y: 9.25, rise: 1.45, sag: 0.3, curl: 0.4, cols: 7, rows: 1, thick: 0.24 }, TILED, C.timberDark);
 }
 
+/** What each ward of Cloth Street dyes with, as in the street itself (districts/stretch.ts), and undyed cloth between. (Never red beside undyed: that is a short cut's.) */
+const DYED = {
+  west: [INDIGO, UNDYED, SKY, PALE],
+  middle: [PERSIMMON, UNDYED, STRAW, PERSIMMON],
+  east: [MOSS, UNDYED, LEAF, UNDYED],
+};
 /** Cloth Street's: the dyers' drying frame, thirteen metres of bamboo across the street, two rows of cloth on it one over the other. */
-export function clothGate(k: Kit, half: number, seed: number): void {
+export function clothGate(k: Kit, half: number, x: number): void {
+  const seed = Math.abs(Math.round(x));
+  const ward = x < 0 ? 'west' : x < 220 ? 'middle' : 'east';
   const high = 13;
   for (const s of [1, -1]) {
     const y = k.floor(s * half, 0);
@@ -188,7 +198,7 @@ export function clothGate(k: Kit, half: number, seed: number): void {
     k.stopPost(s * half, -0.8, 0.22);
     for (const up of [3.4, 8.6]) k.beam(CANE, [s * half, up, 0.95 - up * 0.06], [s * half, up, up * 0.06 - 0.95], 0.13, 0.13);
   }
-  const dyes = [INDIGO, UNDYED, MOSS, SKY, PERSIMMON, UNDYED, INDIGO, PALE];
+  const dyes = DYED[ward];
   const many = 7;
   const each = (half * 2 - 0.7) / many;
   // (Seen from far off as two bands of colour over the roofs. No two next to each other are the red and the white of a short cut.)
@@ -198,7 +208,7 @@ export function clothGate(k: Kit, half: number, seed: number): void {
       const x = (i - (many - 1) / 2) * each;
       const [w, foot] = [each * 0.45, top - long + 0.55 * chance(seed + i, row, 3)];
       const mid = (top + foot) / 2;
-      const tone = dyes[(i * 3 + row * 2 + seed) % dyes.length];
+      const tone = dyes[(i + row * 2 + seed) % dyes.length];
       // (It hangs over the pole, and the wind has the lower half of it.)
       const blown = 0.28 + 0.2 * chance(i, seed, row);
       k.sheet([x - w, mid, 0.05], [x + w, mid, 0.05], [x + w, top + 0.15, 0], [x - w, top + 0.15, 0], tone);

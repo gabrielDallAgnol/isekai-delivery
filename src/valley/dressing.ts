@@ -3,6 +3,7 @@ import type { Block, LabDrive } from '../car/labDrive';
 import type { Steps } from '../steps';
 import type { TownBuilder } from '../town/builder';
 import type { Circle } from '../town/props';
+import type { Boxed } from './dressHidden';
 import type { Stories } from './dressHousesFront';
 import type { Lot } from './housesPlan';
 import type { ValleyPart } from './part';
@@ -68,6 +69,8 @@ export interface Broke {
 
 /** The part of the valley that dress.ts makes. */
 export interface DressPart extends ValleyPart {
+  /** Whether a row of houses near the eye stands before all of a box, wherever that box is. */
+  hides(box: Boxed): boolean;
   /** The car, once there is one: from now on things break. */
   meet(drive: LabDrive, dust: Dust | null): void;
   /** Once a frame, after the car has moved and before the picture is drawn. */

@@ -10,9 +10,9 @@ import { bar, block, BOLD, DARK, disc, dyed, heap, lend, lid, LINE, PALE, ROPE, 
  * says what it is thrown by when it breaks. Behind each is about what it comes to in triangles, its ink counted.
  */
 
-/** The plain shapes a sign carries: a round, a ring, a square on its corner, a three-cornered leaf, a fan, two bars. */
-export type Shape = 'disc' | 'ring' | 'diamond' | 'leaf' | 'fan' | 'bars';
-const SHAPES: Shape[] = ['disc', 'ring', 'diamond', 'leaf', 'fan', 'bars'];
+/** The plain shapes a sign carries: a round, a ring, a square on its corner, a three-cornered leaf, a fan, a half round. (Two level bars were one of them once, and are a written two.) */
+export type Shape = 'disc' | 'ring' | 'diamond' | 'leaf' | 'fan' | 'half';
+const SHAPES: Shape[] = ['disc', 'ring', 'diamond', 'leaf', 'fan', 'half'];
 export const shapeOf = (t: number): Shape => SHAPES[Math.min(5, Math.floor(t * 6))];
 const mark = (shape: Shape, r: number) => lend(`mark ${shape} ${r}`, () => markOf(shape, r));
 function markOf(shape: Shape, r: number): THREE.BufferGeometry {
@@ -21,7 +21,7 @@ function markOf(shape: Shape, r: number): THREE.BufferGeometry {
   if (shape === 'diamond') return new THREE.CircleGeometry(r * 1.1, 4);
   if (shape === 'leaf') return new THREE.CircleGeometry(r * 1.15, 3, Math.PI / 2);
   if (shape === 'fan') return new THREE.CircleGeometry(r * 1.5, 5, Math.PI / 4, Math.PI / 2).translate(0, -r * 0.8, 0);
-  return new THREE.PlaneGeometry(r * 2, r * 0.55);
+  return new THREE.CircleGeometry(r * 1.2, 6, 0, Math.PI).translate(0, -r * 0.5, 0);
 }
 
 /** A shop's sign that stands out from the wall, across the street's own way, so that whoever drives down it sees its face (90). `at`: where its arm leaves the wall. */
@@ -36,8 +36,7 @@ export function sideSign(b: TownBuilder, at: THREE.Matrix4, dye: number, shape: 
   for (const turn of [0, Math.PI]) {
     const face = within(here, 0, 0, turn);
     const paint = (geo: THREE.BufferGeometry) => slight(b, geo, coloured ? PALE(b) : b.cloth(dye), face);
-    if (shape === 'bars') for (const y of [0.36, 0.62]) paint(mark(shape, 0.2).translate(0, y, 0.034));
-    else paint(mark(shape, 0.21).translate(0, 0.5, 0.034));
+    paint(mark(shape, 0.21).translate(0, 0.5, 0.034));
   }
 }
 

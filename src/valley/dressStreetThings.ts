@@ -150,13 +150,20 @@ export function baleWall(b: TownBuilder, at: THREE.Matrix4, rows: number[]): voi
   });
 }
 
+/**
+ * What the parasols that dry in the street are dyed with. (Not red: with the pale ring of its paper a red one was a target in front
+ * of every tenth house, and in winter, with snow on it, a red round on white.)
+ */
+const DRYING = [INDIGO, PERSIMMON, MOSS];
 /** Oil paper parasols, set out open on the ground to dry: [x, z, turn] of each (about 90 each). */
 export function umbrellas(b: TownBuilder, at: THREE.Matrix4, places: number[][]): void {
+  // (By its place, for most of them lie there alone.)
+  const first = Math.abs(Math.round(at.elements[12] + at.elements[14]));
   places.forEach(([x, z, turn], i) => {
     // (It lies on its rim and the end of its handle, so its canopy looks up at whoever comes.)
     const here = within(at, x, z, turn, 0.62).multiply(new THREE.Matrix4().makeRotationX(0.95));
     b.things.part('parasol', within(at, x, z, turn, -1.6));
-    const colour = [MADDER, PERSIMMON, MADDER, INDIGO][i % 4];
+    const colour = DRYING[(first + i) % DRYING.length];
     const reach = 0.95;
     dyed(b, heap(reach, 0.34, 10, -0.17), colour, here, LINE);
     slight(b, round(reach * 0.62, reach * 0.74, 0.044, 10, -0.075), PALE(b), here);
@@ -269,6 +276,10 @@ export function lampPost(b: TownBuilder, at: THREE.Matrix4): void {
 
 /** A long banner on a pole, its cloth toward +x, a white band near its head and its foot: seen from the other end of a street (46). */
 export function flag(b: TownBuilder, at: THREE.Matrix4, dye: number, band: number, high = 5.2): void {
+  // (A tall red cloth with white on it is the sign of a short cut, and from a moving car a persimmon one is red enough: neither has any white.)
+  const warm = dye === MADDER || dye === PERSIMMON;
+  const hem = warm ? INDIGO : UNDYED;
+  if (warm && band === UNDYED) band = INDIGO;
   b.things.part('banner', at, dye, band, 1);
   const wide = high * 0.15;
   const long = high * 0.6;
@@ -277,7 +288,7 @@ export function flag(b: TownBuilder, at: THREE.Matrix4, dye: number, band: numbe
   b.add(round(0.035, 0.06, high, 5), WOOD(b), at, LINE);
   b.add(block(wide + 0.16, 0.045, 0.045, x, top, 0), WOOD(b), at);
   dyed(b, sheet(wide, long, x, top - 0.02), dye, at);
-  for (const [y, colour] of [[top - long * 0.13, band], [top - long * 0.88, UNDYED]])
+  for (const [y, colour] of [[top - long * 0.13, band], [top - long * 0.88, hem]])
     for (const face of [1, -1]) dyed(b, sheet(wide, long * 0.09, 0, long * 0.045).rotateY(face < 0 ? Math.PI : 0).translate(x, y, face * 0.014), colour, at);
 }
 /** Such banners in a row, `step` apart: each is a thing of its own. */

@@ -1,4 +1,4 @@
-import { C, chance, Kit, type Point } from './landmarksKit';
+import { C, chance, Kit, paint, type Point } from './landmarksKit';
 import { type Site } from './landmarksSites';
 import { BARK, patch, TILED, tower, turret, walls, whiteWall } from './landmarksWalls';
 import type { ValleyLand } from './valleyLand';
@@ -12,6 +12,8 @@ import type { ValleyLand } from './valleyLand';
  *
  * In a gate's own space the way through runs along z, and +z is the side one arrives from.
  */
+
+const INDIGO = paint(0x2f4f8f);
 
 interface GreatGate {
   /** Half the way through. */
@@ -142,8 +144,8 @@ export function* cityGate(k: Kit, far: boolean, site: Site): Generator<void> {
     turret(k, s * (reach + 14), 0, 0, 1.2, far);
     if (far) continue;
     yield;
-    // Two tall cloths on the shoulders, and a stone lantern as high as a man on a horse at either side of the way.
-    for (const [x, tone, other] of [[13.6, C.cloth, C.ivory], [20.6, C.ivory, C.cloth]] as const) {
+    // Two tall cloths on the shoulders (blue: red and white ones say that there is a short cut), and a stone lantern as high as a man on a horse at either side of the way.
+    for (const [x, tone, other] of [[13.6, INDIGO, C.ivory], [20.6, C.ivory, INDIGO]] as const) {
       const z = deep + 2.2;
       const y = k.floor(s * x, z);
       k.rod(C.timberDark, 0.11, 0.07, 8.6, s * x, y - 0.3, z, 5, false);

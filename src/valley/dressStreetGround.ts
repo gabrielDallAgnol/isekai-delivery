@@ -54,6 +54,8 @@ const MARGIN = 60;
 const BOX = 16;
 /** The least there is between a thing and a house: a cat's way. */
 const CLEAR = 0.25;
+/** The gates that stand across a street of the city, and are read from its other end. */
+const GATES = new Set(['ward_gate', 'cloth_gate', 'lantern_gate', 'drum_gate', 'street_gate']);
 /** The most the ground may rise and fall under one thing. */
 const UNEVEN = 0.45;
 
@@ -158,6 +160,11 @@ export class StreetGround {
   /** Whether it is nobody's and nothing of the street's stands there either. */
   clear(x: number, z: number, radius: number): boolean {
     return this.stood.every((foot) => Math.hypot(foot.x - x, foot.z - z) > foot.radius + radius) && this.free(x, z, radius);
+  }
+
+  /** Whether one of the gates across the city's long streets is within so many metres of a place. */
+  gated(x: number, z: number, near: number): boolean {
+    return this.sites.some((site) => GATES.has(site.name) && Math.hypot(site.x - x, site.z - z) < near);
   }
 
   /** Whether a place is on dry land. */

@@ -1,11 +1,12 @@
 import type { Steps } from '../../steps';
 import { INDIGO, MOSS, PERSIMMON } from '../../town/props';
 import type { StreetGround } from '../dressStreetGround';
-import { basketPile, cart, casks, cloths, curtain, mark, trunks } from '../dressStreetGroups';
-import { layRow, type RowStreet } from '../dressStreetRows';
+import { bales, basketPile, cart, casks, cloths, curtain, mark, put, stack, trunks, type Reach } from '../dressStreetGroups';
+import { hang, layRow, reach, type RowStreet } from '../dressStreetRows';
 import { UNDYED } from '../dressStreetThings';
 import { bags, bowls, boxes, cakes, clay, dips, hanks, OVER_INDIGO, OVER_INK, OVER_LACQUER, OVER_LANTERNS, OVER_SALT, OVER_SILK, OVER_THREAD, pots, salt, thread, trays } from './craftsThings';
-import { lanterns } from './harbourThings';
+import { farFrom, type Box } from './district';
+import { lanterns, willow } from './harbourThings';
 
 /**
  * The streets of one trade each: the four lanes east of the castle's moat, and the four that lead from the river road
@@ -43,4 +44,44 @@ export function* layCraftLanes(ground: StreetGround, part: 'west' | 'east'): Ste
 }
 export function* layPostCrafts(ground: StreetGround): Steps<void> {
   for (const street of POST) yield* layRow(ground, street);
+}
+
+// ---- The outer side of Outer moat street.
+
+/** One heap of a trade between two tall banners, close to the outer wall: nothing of it comes nearer to the street's middle than four metres. Told from the street's left edge. */
+const between = (dye: number, things: Reach): Reach => [...things, ...put(mark(dye, UNDYED, 6.2), -6, 5.2), ...put(mark(dye, UNDYED, 6.2), -6, -5.2)];
+const WAITING: Reach[] = [
+  between(INDIGO, [...put(casks([3, 2, 1]), -5.4, 1), ...put(casks([2, 1]), -5.6, -2)]),
+  between(MOSS, [...put(willow, -5.8, 0)]),
+  between(INDIGO, [...put(bales([3, 2, 1]), -5.4, 1.2), ...put(stack(1, 2.7), -5.7, -1.8)]),
+  between(MOSS, [...put(basketPile([3, 2, 1]), -5.5, 1), ...put(basketPile([2, 1]), -5.6, -1.4)]),
+];
+/** Metres from one to the next, and from one to the next line of lanterns, which hangs half way between two of them where houses stand on both sides. */
+const APART = 122;
+/**
+ * Two kilometres of one even bend with nothing in it: the ground stays free, for it is there to be held in one slide. But a driver
+ * counts what goes by, and here nothing did. So every hundred and twenty metres something waits at the outer wall between two
+ * banners, and between them lanterns hang across. It runs through the ground of three districts: each lays what lies in its own.
+ */
+export function* layMoatSide(ground: StreetGround, mine: readonly Box[]): Steps<void> {
+  const road = ground.road('Outer moat street');
+  const long = ground.long(road);
+  for (let k = 0; k * APART + 40 < long - 60; k++) {
+    // (Where a street comes in, a few steps on.)
+    for (const more of [0, 6, -6, 12, -12, 18, -18, 24, -24]) {
+      yield;
+      const way = ground.on(road, 's', k * APART + 40 + more);
+      if (!way || farFrom(mine, way.x, way.z) > 0 || ground.meets(road, way.x, way.z, 11)) continue;
+      // (It goes round with the castle on its right, so its left is the outer side. On the squares there is no wall to stand against.)
+      if (!ground.front(way.x, way.z, way.dz, -way.dx, 13)) continue;
+      reach(ground, way, -1, WAITING[k % WAITING.length]);
+      break;
+    }
+    for (const more of [0, 5, -5, 10, -10, 15, -15]) {
+      yield;
+      const at = (k + 0.5) * APART + 40 + more;
+      const way = ground.on(road, 's', at);
+      if (way && farFrom(mine, way.x, way.z) === 0 && !ground.meets(road, way.x, way.z, 3) && hang(ground, { name: road.name, axis: 's', over: 'lanterns' }, at, k)) break;
+    }
+  }
 }

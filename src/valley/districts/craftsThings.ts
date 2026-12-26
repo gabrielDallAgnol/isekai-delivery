@@ -208,7 +208,7 @@ const cord = (b: TownBuilder, at: THREE.Matrix4, half: number, left: number, rig
   return on;
 };
 /** Short lengths side by side, in these dyes: the same row, and the next one begins with the next dye. */
-const lengths = (dyes: number[], drop: number): Over => ({
+export const lengths = (dyes: number[], drop: number): Over => ({
   make: (b, at, half, left, right, k) => clothLine(b, at, half, left, right, Array.from({ length: 7 }, (_, i) => dyes[(i + k) % dyes.length]), drop),
   weighs: () => 90,
 });

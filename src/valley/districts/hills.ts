@@ -2,7 +2,7 @@ import type { Steps } from '../../steps';
 import { barrels, lamps, leaning, seat, wood, type Told } from '../dressHousesFront';
 import { CALM } from '../dressHousesStories';
 import type { OnWay, Stood, StreetGround } from '../dressStreetGround';
-import { bales, basketPile, cart, DYED, lamp, lantern, LOADING, put, ROLLED, stack, trunks, type Reach } from '../dressStreetGroups';
+import { aside, bales, basketPile, cart, DYED, lamp, lantern, LOADING, put, ROLLED, stack, trunks, type Reach } from '../dressStreetGroups';
 import { layWayside, reach, type Piece } from '../dressStreetRows';
 import { farFrom, type District } from './district';
 import { bendLight, bundle, dryPersimmons, loose, rice, sacks, sheaf, strawByTheDoor, strawLoad, tea, threshed } from './hillsThings';
@@ -146,7 +146,7 @@ function* layLongRoads(ground: StreetGround): Steps<void> {
 export function* layWestRoads(ground: StreetGround): Steps<void> {
   yield* reaches(ground, 'The river road', [[-265, -345, 1, RAFTED], [-385, -345, -1, CUT]]);
   yield* reaches(ground, 'The west fields road', [[-440, 170, 1, REAPED]]);
-  yield* reaches(ground, 'Upper Post Street', [[-60, -215, 1, back(LOADING, 1)], [-150, -215, -1, back(ROLLED, 1)], [-265, -215, 1, back(DYED, 0.9)], [-385, -215, -1, back(LOADING, 1)]]);
+  yield* reaches(ground, 'Upper Post Street', [[-60, -215, 1, aside(LOADING)], [-140, -215, -1, aside(ROLLED)], [-265, -215, 1, back(DYED, 2.2)], [-385, -215, -1, aside(LOADING)]]);
 }
 
 // ---- The passes.

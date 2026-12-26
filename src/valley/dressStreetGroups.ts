@@ -1,4 +1,4 @@
-import { bench, fence, handcart, INDIGO, MADDER, parasol, PERSIMMON, rainBarrel, stoneLantern, strawStack, teaTray, trough, within } from '../town/props';
+import { bench, fence, handcart, INDIGO, MOSS, parasol, PERSIMMON, rainBarrel, stoneLantern, strawStack, teaTray, trough, within } from '../town/props';
 import type { Stood } from './dressStreetGround';
 import { tubPine } from './dressStreetSquares';
 import { banners, baskets, baleWall, caskWall, clothFrame, firePoint, fishRack, flag, lampPost, lanternPoles, lumber, paperBoards, stall, tilePile, umbrellas, UNDYED, type Wares } from './dressStreetThings';
@@ -60,6 +60,8 @@ export const lights = (half: number, high: number, count: number): Stood[] => [{
 export type Reach = Stood[];
 export const LOADING: Reach = [...put(cart('bales'), -0.6), ...put(bales([3, 2]), -2.9, 0.4), ...put(bales([4, 3, 2]), -5, 0.1), ...put(mark(INDIGO, UNDYED), 0.7, -0.6)];
 export const DYED: Reach = [...put(curtain(3.4, [INDIGO, UNDYED, INDIGO]), -0.75, 0.3), ...put(curtain(3.4, [UNDYED, INDIGO, UNDYED]), -4.4, -0.3)];
-export const ROLLED: Reach = [...put(casks([3, 2, 1]), -0.1, 0.3), ...put(casks([3, 2]), -2.5, -0.2), ...put(basketPile([3, 2]), -4.9, 0.1), ...put(mark(MADDER, UNDYED), -1.4, -0.7)];
+export const ROLLED: Reach = [...put(casks([3, 2, 1]), -0.1, 0.3), ...put(casks([3, 2]), -2.5, -0.2), ...put(basketPile([3, 2]), -4.9, 0.1), ...put(mark(MOSS, UNDYED), -1.4, -0.7)];
 export const TIMBERED: Reach = [...put(trunks, -0.95, 0.2), ...put(trunks, -4.7, -0.2), ...put(mark(INDIGO, UNDYED), 0.6, -0.7)];
+/** The same moved so far out that its last thing ends a metre and a third short of the street's middle: whoever keeps to the middle goes by with a hand to spare, and whoever has drifted is caught. (What finds no room at the houses any more is left out.) */
+export const aside = (things: Reach): Reach => put(things, -2.4);
 export const SELLING: Reach = [...put(stallOf('fruit', INDIGO), -0.5), ...put(stallOf('pots', INDIGO, PERSIMMON), -3.7, 0.2), ...put(bales([1, 1]), -5.6, 0.2)];

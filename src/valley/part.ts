@@ -23,6 +23,8 @@ export interface ValleyEye {
   dx: number;
   dz: number;
   camera: THREE.PerspectiveCamera;
+  /** Whether a row of houses near the eye stands before all of a box. Not there before the houses' own things are, which know it. */
+  hides?: (box: THREE.Box3) => boolean;
   /** Metres a second the car is going, for looking further ahead when it goes fast. */
   speed: number;
   /**

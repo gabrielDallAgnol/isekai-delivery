@@ -2,7 +2,7 @@ import type { Steps } from '../../steps';
 import { INDIGO, MADDER, MOSS, PERSIMMON } from '../../town/props';
 import { lamps } from '../dressHousesFront';
 import { facing, type Along, type Stood, type StreetGround } from '../dressStreetGround';
-import { bales, basketPile, boards, cart, casks, lamp, lantern, lights, mark, parasols, pine, put, seat, stallOf, trunks, water, type Reach } from '../dressStreetGroups';
+import { aside, bales, basketPile, boards, cart, casks, lamp, lantern, lights, mark, parasols, pine, put, seat, stallOf, trunks, water, type Reach } from '../dressStreetGroups';
 import { innerOf, layRow, reach, type Piece } from '../dressStreetRows';
 import { flatBoat } from '../dressStreetSquares';
 import { UNDYED } from '../dressStreetThings';
@@ -103,7 +103,8 @@ const STACKED: Reach = [...put(barrelsUp([3, 2, 1], PERSIMMON), -2.9), ...put(ba
 const ROLLED: Reach = [...put(barrelsUp([3, 2, 1], PERSIMMON), -2.9, 0.4), ...put(casks([2, 1]), -4.35, -0.5), ...put(casks([3, 2]), -3.3, 1.5), ...put(tall(INDIGO), -1.4, -0.8)];
 const HOISTED: Reach = [...put(crane(MOSS), -4.05, 0, Math.PI / 2), ...put(bales([3, 2]), -2.45, 0.2), ...put(bales([2, 1]), -3.4, -1)];
 const CRATED: Reach = [...put(crane(PERSIMMON), -4.05, -1.7, Math.PI / 2), ...put(cart('bales'), -2.95, 0.4)];
-const RINGED: Reach = [...put(poles([4.6, 5.2, 4.4, 5]), -2.8), ...put(ropes([2, 1]), -3.8, -1.1), ...put(casks([3, 2]), -3.2, 1.2)];
+// (Three poles and close to the wall: a fourth stood where the car's wing went by, and fell across the picture.)
+const RINGED: Reach = [...put(poles([4.6, 5.2, 4.4]), -3.25), ...put(ropes([2, 1]), -3.8, -1.1), ...put(casks([3, 2]), -3.2, 1.2)];
 const SAILS = (dye: number): Reach => put(sail(3.8, dye), -2.5);
 
 const LANES: Lane[] = [
@@ -202,9 +203,9 @@ function* layQuay(ground: StreetGround): Steps<void> {
 
 // ---- Willow Boulevard and the canal.
 
-/** From its left edge to a metre past its middle: two willows, and lanterns between them. */
-const EVENING = (dye: number): Reach => [...put(willow, -0.1), ...put(lanterns(3.4, dye), -2.9, 0.1), ...put(willow, -5.6)];
-const BOULEVARD: Array<[z: number, things: Reach]> = [[-760, EVENING(INDIGO)], [-867, EVENING(MADDER)], [-980, EVENING(INDIGO)], [-1330, EVENING(MADDER)]];
+/** From its left edge to a step before its middle: two willows, and lanterns between them. */
+const EVENING = (dye: number): Reach => [...put(willow, -1.9), ...put(lanterns(2.6, dye), -4, 0.1), ...put(willow, -6.1)];
+const BOULEVARD: Array<[z: number, things: Reach]> = [[-760, EVENING(INDIGO)], [-867, EVENING(MADDER)], [-980, EVENING(INDIGO)], [-1130, EVENING(MADDER)], [-1240, EVENING(INDIGO)], [-1345, EVENING(MADDER)]];
 
 function* layBoulevard(ground: StreetGround): Steps<void> {
   const road = ground.road('Willow Boulevard');
@@ -213,15 +214,15 @@ function* layBoulevard(ground: StreetGround): Steps<void> {
     const way = ground.on(road, 'z', z);
     if (way) reach(ground, way, n % 2 ? 1 : -1, things);
   }
-  // Between them willows at the edge, one on this side and one on that: a driver counts them.
-  let side = 1;
-  for (let z = -640; z > -1352; z -= 31) {
+  // Between them willows at the edge in pairs, one on either side: a driver goes through one gate of them after the other. (One by one, now here and now there, they were lost before the houses.)
+  for (let z = -640; z > -1352; z -= 34) {
     yield;
     const way = ground.on(road, 'z', z);
     if (!way || ground.meets(road, way.x, way.z, 5) || BOULEVARD.some(([at]) => Math.abs(at - z) < 17)) continue;
-    const off = 6.4 * side;
-    const [x, zz] = [way.x - way.dz * off, way.z + way.dx * off];
-    if (ground.clear(x, zz, 0.8) && ground.stand(x, zz, z, willow)) side = -side;
+    for (const off of [6.4, -6.4]) {
+      const [x, zz] = [way.x - way.dz * off, way.z + way.dx * off];
+      if (ground.clear(x, zz, 0.8)) ground.stand(x, zz, z + off, willow);
+    }
   }
 }
 
@@ -317,7 +318,7 @@ function* layYard(ground: StreetGround): Steps<void> {
 const BETWEEN: Piece[] = [[casks([3, 2]), 0.45], [basketPile([3, 2, 1]), 0.45], [boards, 0.95], [bales([3, 2]), 0.5], [water, 0.6]];
 
 function* layEast(ground: StreetGround): Steps<void> {
-  yield* layRow(ground, { name: 'Long Street', axis: 'x', from: 500, to: 842, every: 22, over: 'lanterns', overEvery: 44, narrows: [[590, -1, [...put(cart('bales'), -0.6), ...put(bales([4, 3, 2]), -3.4, 0.4), ...put(tall(INDIGO), 0.7, -0.6)]], [710, 1, [...put(trunks, -0.95, 0.2), ...put(trunks, -4.7, -0.2), ...put(tall(INDIGO), 0.6, -0.7)]]], pieces: [[cart('bales'), 0.8], [trunks, 0.8], [casks([4, 3, 2]), 0.45], [stallOf('pots', INDIGO, MOSS), 1], [basketPile([4, 3, 2]), 0.45], [bales([5, 4, 3]), 0.5]] });
+  yield* layRow(ground, { name: 'Long Street', axis: 'x', from: 500, to: 842, every: 22, over: 'lanterns', overEvery: 44, narrows: [[590, -1, aside([...put(cart('bales'), -0.6), ...put(bales([4, 3, 2]), -3.4, 0.4), ...put(tall(INDIGO), 0.7, -0.6)])], [710, 1, aside([...put(trunks, -0.95, 0.2), ...put(tall(INDIGO), 0.6, -0.7)])]], pieces: [[cart('bales'), 0.8], [trunks, 0.8], [casks([4, 3, 2]), 0.45], [stallOf('pots', INDIGO, MOSS), 1], [basketPile([4, 3, 2]), 0.45], [bales([5, 4, 3]), 0.5]] });
   yield* layRow(ground, { name: 'Paper Street', axis: 'x', from: 440, to: 806, narrows: [[503, -1, SCREEN_MEN], [598, 1, LANTERN_MEN], [710, -1, UMBRELLA_MEN]], every: 27, over: 'lanterns', overEvery: 40, pieces: [[boards, 0.95], [parasols, 0.8], [basketPile([3, 2, 1]), 0.45], [boards, 0.95], [water, 0.6]] });
   for (const name of ['Eel Street', 'Reed Street', 'Ferry Street']) yield* layLane(ground, { name, from: 14, every: 22, pieces: BETWEEN });
   yield* layLane(ground, { name: 'The diagonal', from: 200, every: 22, pieces: [[bales([4, 3, 2]), 0.5], [casks([3, 2]), 0.45], [cart('bales'), 0.8], [chests([3, 2]), 0.5]] });
