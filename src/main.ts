@@ -88,5 +88,10 @@ async function start(): Promise<void> {
 start().catch((err) => {
   console.error(err);
   const loading = document.getElementById('loading');
-  if (loading) loading.textContent = `It did not start: ${err instanceof Error ? err.message : String(err)}`;
+  if (!loading) return;
+  // (Opened from the home screen there is no button of a browser to load it again: so a tap anywhere does.)
+  loading.style.whiteSpace = 'pre-line';
+  loading.style.textAlign = 'center';
+  loading.textContent = `The game did not start. Tap to try again.\n\n${err instanceof Error ? err.message : String(err)}`;
+  loading.onclick = () => location.reload();
 });

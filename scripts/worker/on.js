@@ -39,7 +39,8 @@ const soon = (work) => Promise.race([work, new Promise((done) => setTimeout(done
  * may keep the game from opening. So a store that has once let us wait is waited for no more, as long as this worker lives.
  */
 let lame = false;
-const look = async (store, url) => (await caches.open(store)).match(url, { ignoreVary: true });
+// (Not by opening it: that would make an empty one where there is none.)
+const look = async (store, url) => caches.match(url, { cacheName: store, ignoreVary: true });
 async function kept(store, url) {
   if (lame) return undefined;
   const none = {};

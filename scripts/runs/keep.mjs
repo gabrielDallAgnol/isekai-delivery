@@ -6,11 +6,12 @@
  *   NODE_PATH=$(npm root -g) node scripts/runs/keep.mjs built saves code     only these parts, each about a minute or less
  *
  *   saves     a save that is broken, cut off or gone, in many ways: what the garage opens with
- *   refused   a browser that keeps nothing, or has no room
+ *   refused   a browser that keeps nothing, or has no room; and one whose store is full to the last letter
  *   code      a save code there and back, rubbish instead of one, and the same game open on a second page meanwhile
  *   offline   a first visit; then no net at all: the garage, the road, a delivery's cards, and home; a line that hangs
  *   update    a new version is put up while somebody plays; whether any page ever has files of two; and one half put up
  *   off       the switch: a later release that takes the worker away for good
+ *   back      a release from before there was a worker is put up again; a phone with no room for the files; one whose store of files is broken
  *   frame     in another site's frame, as the private page is, and at the root of a file server: no worker and no errors
  *
  * It ends with "All checks hold.", or says what does not. What it is all about: docs/keep.md.
@@ -23,7 +24,7 @@ import path from 'node:path';
 import { serve } from '../site.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const PARTS = ['saves', 'refused', 'code', 'offline', 'update', 'off', 'frame'];
+const PARTS = ['saves', 'refused', 'code', 'offline', 'update', 'off', 'back', 'frame'];
 const asked = process.argv.slice(2);
 const parts = PARTS.filter((part) => asked.includes(part));
 const wants = (part) => !parts.length || parts.includes(part);
@@ -147,7 +148,27 @@ if (wants('saves')) {
 
 if (wants('refused')) {
   says('A browser that refuses');
-  const { url, close } = await serve(A);
+  const { url, close } = await serve(A, { more: { '/isekai-delivery/safe': bare } });
+  // Another page of the same address has filled the store: what no longer fits is had back from the second one, and not what was there before it.
+  const context = await browser.newContext(SMALL);
+  const page = quiet(await context.newPage());
+  await page.goto(`${url}safe`);
+  await page.evaluate(async () => {
+    await SAFE.openSafe();
+    SAFE.writeSave({ ...SAFE.fresh(), money: 1000 });
+    SAFE.keepText('isekai-valley-jobs', '{"eel":{"times":2}}');
+    await new Promise((done) => setTimeout(done, 900));
+    localStorage.removeItem('isekai-earlier');
+    for (let n = 1 << 20; n >= 1; ) try { localStorage.setItem(`other${Math.random()}`, 'x'.repeat(n)); } catch { n >>= 1; }
+    SAFE.writeSave({ ...SAFE.fresh(), money: 987654321 });
+    SAFE.keepText('isekai-valley-jobs', '{"eel":{"times":3},"tea":{"times":1}}');
+    await new Promise((done) => setTimeout(done, 900));
+  });
+  const opened = () => page.goto(`${url}safe`).then(() => page.evaluate(async () => (await SAFE.openSafe(), [SAFE.readSave().money, SAFE.readKept('isekai-valley-jobs')?.tea?.times, SAFE.mended.is, SAFE.setAside() && JSON.parse(SAFE.setAside().kept['isekai-garage-2']).money])));
+  is(String(await opened()) === '987654321,1,false,', `a store that is full: it opens with ${await opened()}`);
+  is(await page.evaluate(() => SAFE.replaceAll({ at: 1, kept: { 'isekai-garage-2': JSON.stringify({ ...SAFE.fresh(), money: 77 }) } })), 'a store that is full takes no code');
+  is(String(await opened()) === '77,,false,987654321', `a store that is full, after a code: it opens with ${await opened()}`);
+  await context.close();
   const refuse = {
     'the first store cannot be written to': () => (Storage.prototype.setItem = () => { throw new DOMException('no', 'QuotaExceededError'); }),
     'no store at all': () => {
@@ -403,6 +424,57 @@ if (wants('off')) {
   is(!(await page.evaluate(() => navigator.serviceWorker.controller)), 'a worker still answers for the page');
   await context.close();
   await close();
+}
+
+if (wants('back')) {
+  says('A release from before the worker, and phones that will not keep the files');
+  const before = path.join(root, 'before');
+  fs.rmSync(before, { recursive: true, force: true });
+  fs.cpSync(A, before, { recursive: true });
+  for (const name of ['sw.js', listOf(A)]) fs.rmSync(path.join(before, name));
+  fs.writeFileSync(path.join(before, 'index.html'), fs.readFileSync(path.join(A, 'index.html'), 'utf8').replace(/<meta name="files"[^>]*>/, ''));
+  const { url, site, close } = await serve(A);
+  const context = await browser.newContext(SMALL);
+  const page = quiet(await context.newPage());
+  await up(page, `${url}?quality=low`);
+  await page.evaluate(() => (__LAB__.money(616), __LAB__.way.pace.hurry()));
+  await whole(page);
+  site.folder = before;
+  await up(page, url + GARAGE);
+  is(!(await page.evaluate(() => document.querySelector('meta[name=files]'))) && (await money(page)) === 616, 'an older release was put back, and it is not what opens');
+  is(!(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length + (await caches.keys()).length)), 'an older release was put back, and the worker is still there');
+  await context.close();
+  // No room: nothing of it stays, and the settings say so.
+  site.folder = A;
+  const small = await browser.newContext(SMALL);
+  const tight = quiet(await small.newPage());
+  await (await small.newCDPSession(tight)).send('Storage.overrideQuotaForOrigin', { origin: new URL(url).origin, quotaSize: 4e6 });
+  await up(tight, url + GARAGE);
+  const told = await tight.evaluate(async () => {
+    const heard = new Promise((done) => navigator.serviceWorker.addEventListener('message', ({ data }) => (data.offline?.failed || data.offline?.whole) && done(data.offline)));
+    navigator.serviceWorker.startMessages();
+    await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
+    (await navigator.serviceWorker.ready).active.postMessage({ do: 'keep' });
+    return heard;
+  });
+  is(told.failed === 'room' && !(await inStore(tight)).length, `a phone with no room for the files: ${JSON.stringify(told)}`);
+  await small.close();
+  await close();
+  // A store that refuses, and one that never answers: the net has to do.
+  for (const [what, does] of [['refuses', "Promise.reject(new Error('broken'))"], ['never answers', 'new Promise(() => {})']]) {
+    const lame = path.join(root, 'lame');
+    fs.rmSync(lame, { recursive: true, force: true });
+    fs.cpSync(A, lame, { recursive: true });
+    fs.writeFileSync(path.join(lame, 'sw.js'), `caches.open = caches.match = () => ${does};${fs.readFileSync(path.join(A, 'sw.js'), 'utf8')}`);
+    const { url, close } = await serve(lame);
+    const context = await browser.newContext(SMALL);
+    const page = await context.newPage();
+    await page.goto(`${url}icons/icon-48.png`);
+    await page.evaluate(async () => (await navigator.serviceWorker.register('../sw.js'), await new Promise((done) => setTimeout(done, 800))));
+    await up(page, url + GARAGE).catch(() => is(false, `the store of files ${what}: the game does not open`));
+    await context.close();
+    await close();
+  }
 }
 
 if (wants('frame')) {
