@@ -39,7 +39,7 @@ export function* feetOf(shape: THREE.BufferGeometry, height: (x: number, z: numb
     return one;
   };
   for (let t = 0; t < index.length; t += 3) {
-    if (t % 1800 === 1797) yield;
+    if (t % 900 === 897) yield;
     const [a, b, c] = [index[t] * 3, index[t + 1] * 3, index[t + 2] * 3];
     // (Only what is solid: no water, grass, leaves or light.)
     if (tint[index[t] * 4 + 3] < 247) continue;
@@ -71,7 +71,8 @@ export function* feetOf(shape: THREE.BufferGeometry, height: (x: number, z: numb
   // (As the ink line keeps it: a way, and a thickness that is less than nothing where a corner is no line but this.)
   const welded = new Int8Array(lines.length * 16);
   const marks = new Uint32Array(lines.length * 6);
-  lines.forEach(([p, q], k) => {
+  for (const [k, [p, q]] of lines.entries()) {
+    if (k % 300 === 299) yield;
     // (Which of its ends comes first is how the strip knows its upper side.)
     const [mx, mz] = [p.nx + q.nx, p.nz + q.nz];
     const [one, two] = (q.x - p.x) * mz - (q.z - p.z) * mx < 0 ? [p, q] : [q, p];
@@ -84,7 +85,7 @@ export function* feetOf(shape: THREE.BufferGeometry, height: (x: number, z: numb
     const c = k * 4;
     // (Seen from above they are seen from behind: that is the side the ink's paint draws.)
     marks.set([c, c + 1, c + 3, c, c + 3, c + 2], k * 6);
-  });
+  }
   yield;
   const feet = new THREE.BufferGeometry();
   feet.setAttribute('position', new THREE.BufferAttribute(place, 3));
