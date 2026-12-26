@@ -151,7 +151,17 @@ const DRAWN = /* glsl */ `{
   float cLit = carSun * smoothstep(-0.02, 0.24, dot(cN, carSunV));
   float cOpen = mix(0.6, 1.0, carSun);
   float cPlain = 1.0 - tgGlass;
+  vec3 cPale = carLow() * cOpen;
 
+  float cGraze = cRim * cRim;
+  float cAt = cSees.y + 0.010 * sin(vBodyAt.x * 7.0 + vBodyAt.z * 4.0);
+  float cSoft = max(fwidth(cAt), 0.012);
+  float cOver = smoothstep(0.0, cSoft * 1.4, cAt);
+  // (Along the car on her sides, across her on the two screens; and it goes by as she turns under the sky.)
+  float cSlant = (abs(vBodyAt.x) > 0.62 && abs(cN.y) < 0.9 ? vBodyAt.z : vBodyAt.x) + vBodyAt.y * 1.1 + 0.9 * normalize(vec2(uCarIn[0].x, uCarIn[2].x) + 1e-4).y;
+  float cEdge = fwidth(cSlant) * 0.8;
+  // (Whatever is all glass has no need of what the paint is made of.)
+  if (tgGlass < 1.0) {
   // (Her own colour is never lost in the shade: she is the strongest thing in the picture.)
   outgoingLight += diffuseColor.rgb * tgPaint * (1.0 - carSun) * mix(0.08, 0.20, uGolden) * (1.0 - uNight);
   // ---- The form: two washes, warm and cool, lighter above and deeper below.
@@ -166,17 +176,13 @@ const DRAWN = /* glsl */ `{
 
   // ---- The shine of paint.
   float cGloss = min(uShine * 3.0, 1.0) * tgPaint;
-  float cAt = cSees.y + 0.010 * sin(vBodyAt.x * 7.0 + vBodyAt.z * 4.0);
-  float cSoft = max(fwidth(cAt), 0.012);
-  float cOver = smoothstep(0.0, cSoft * 1.4, cAt);
   float cSky = cOver * (1.0 - smoothstep(0.30, 0.46, cAt));
   float cLine = cOver * (1.0 - smoothstep(0.06, 0.06 + cSoft * 2.0, cAt));
-  float cGraze = cRim * cRim;
   // (The lighter tone of her own paint leans to the sun's yellow: a red that is only whitened is pink.)
-  vec3 cLighter = mix(outgoingLight * vec3(1.62, 1.75, 1.45) + vec3(0.030, 0.024, 0.018), carLow() * cOpen, 0.13);
+  vec3 cLighter = mix(outgoingLight * vec3(1.62, 1.75, 1.45) + vec3(0.030, 0.024, 0.018), cPale, 0.13);
   outgoingLight = mix(outgoingLight, cLighter, cSky * (0.16 + 0.62 * cGraze) * cGloss);
   outgoingLight = mix(outgoingLight, carHigh() * cOpen, smoothstep(0.46, 0.50, cAt) * (0.03 + 0.30 * cGraze) * cGloss);
-  outgoingLight = mix(outgoingLight, carLow() * cOpen, cLine * (0.16 + 0.42 * cRim) * cGloss);
+  outgoingLight = mix(outgoingLight, cPale, cLine * (0.16 + 0.42 * cRim) * cGloss);
   // (Just under that line the land is darkest, and nearer it is the road again.)
   outgoingLight *= 1.0 - 0.30 * (1.0 - cOver) * smoothstep(-0.42, -0.02, cAt) * cGloss;
   outgoingLight += carLand() * 0.05 * smoothstep(-0.15, -0.6, cAt) * cGloss;
@@ -187,15 +193,16 @@ const DRAWN = /* glsl */ `{
 
   // ---- Metal: ground, a dark line, sky.
   if (tgMetal > 0.0) {
-    vec3 cBand = mix(carLand() * 0.40, carLow() * cOpen, smoothstep(-0.02, 0.03, cAt));
+    vec3 cBand = mix(carLand() * 0.40, cPale, smoothstep(-0.02, 0.03, cAt));
     cBand *= 1.0 - 0.7 * smoothstep(-0.30, -0.04, cAt) * (1.0 - smoothstep(-0.02, 0.03, cAt));
     outgoingLight = mix(outgoingLight, cBand * (diffuseColor.rgb * 0.8 + 0.15), 0.6 * tgMetal);
+  }
   }
 
   // ---- Glass: dark, with the room behind it, the sky down from its upper edge, and a slanting light that slides as she turns.
   if (tgGlass > 0.0) {
     vec3 cGlass = vec3(0.010, 0.016, 0.028);
-    vec3 cDay = carLow() * vec3(0.10, 0.145, 0.17) * cOpen;
+    vec3 cDay = cPale * vec3(0.10, 0.145, 0.17);
     vec3 cIn = mat3(uCarIn) * cW * -cV;
     if (vBodyAt.z < -0.9 && cIn.z > 0.05 && uCarThere > 0.0) {
       // The windscreen's light seen through her, and the two seats before it.
@@ -207,14 +214,10 @@ const DRAWN = /* glsl */ `{
       cGlass = mix(cGlass, cDay, cThrough * (1.0 - cSeats));
     }
     cGlass += carHigh() * cOpen * 0.42 * smoothstep(1.02, 1.33, vBodyAt.y);
-    // (Along the car on her sides, across her on the two screens; and it goes by as she turns under the sky.)
-    vec2 cHead = normalize(vec2(uCarIn[0].x, uCarIn[2].x) + 1e-4);
-    float cSlant = (abs(vBodyAt.x) > 0.62 && abs(cN.y) < 0.9 ? vBodyAt.z : vBodyAt.x) + vBodyAt.y * 1.1 + 0.9 * cHead.y;
     float cStreak = fract(cSlant * 0.55 + 0.05);
-    float cEdge = fwidth(cSlant) * 0.8;
     cStreak = smoothstep(0.30, 0.30 + cEdge, cStreak) * (1.0 - smoothstep(0.32, 0.50, cStreak)) + 0.8 * smoothstep(0.56, 0.56 + cEdge, cStreak) * (1.0 - smoothstep(0.585, 0.585 + cEdge, cStreak));
-    cGlass = mix(cGlass, carLow() * cOpen * 0.7, cStreak * 0.36);
-    cGlass = mix(cGlass, carLow() * cOpen, 0.40 * cGraze * cRim * cOver);
+    cGlass = mix(cGlass, cPale * 0.7, cStreak * 0.36);
+    cGlass = mix(cGlass, cPale, 0.40 * cGraze * cRim * cOver);
     outgoingLight = mix(outgoingLight, cGlass, tgGlass);
   }
   outgoingLight += (diffuseColor.rgb * cPlain + 0.03) * carLantern(cNw);

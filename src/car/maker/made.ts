@@ -224,7 +224,7 @@ export function makeWheels(): THREE.Object3D[] {
   // (From the rim's edge out over the wall, round the shoulder, across the tread, and back.)
   const half = [[RIM, 0.8], [RIM + 0.02, 0.98], [RIM + 0.055, 1], [RADIUS - 0.026, 0.95], [RADIUS - 0.011, 0.86], [RADIUS - 0.003, 0.73], [RADIUS, 0.55]];
   const profile = [...half.map(([r, y]) => [r, -y]), ...[...half].reverse()].map(([r, y]) => new THREE.Vector2(r, y * HALF));
-  const tyre = new THREE.LatheGeometry(profile, 56).rotateZ(-Math.PI / 2);
+  const tyre = new THREE.LatheGeometry(profile, 44).rotateZ(-Math.PI / 2);
   const face = new THREE.Shape(Array.from({ length: 48 }, (_, i) => new THREE.Vector2(Math.cos((i / 24) * Math.PI) * RIM, Math.sin((i / 24) * Math.PI) * RIM)));
   const polar = (r: number, a: number): [number, number] => [Math.cos(a) * r, Math.sin(a) * r];
   for (let i = 0; i < 5; i++) {
