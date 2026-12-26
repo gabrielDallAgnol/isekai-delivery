@@ -147,6 +147,29 @@ if (first) {
   for (let k = 0; k < 180; k++) step(GAS), k > 5 && check(!courses.run || wrong.includes('the wrong way through the lanterns begins a run'), 'the wrong way through the lanterns begins a run');
 }
 
+// ---- Off one of the eight and straight on to another: that one begins, though the first is not over yet.
+{
+  const { placeAt } = await import('/src/valley/coursesLine.ts');
+  const round = named('mountain');
+  setOff(round);
+  for (let t = 0; t < 8 && !courses.run; t += DT) step(GAS);
+  check(courses.run?.course === round, 'the round the mountain does not begin');
+  const quick = handsOf(round, 'quick');
+  let turning = 0;
+  round.x.forEach((x, i) => Math.hypot(x - maple.x[0], round.z[i] - maple.z[0]) < Math.hypot(round.x[turning] - maple.x[0], round.z[turning] - maple.z[0]) && (turning = i));
+  for (let t = 0; t < 60 && courses.run && courses.run.on.i < turning - 30; t += DT) step({ ...REST, ...quick() });
+  let at = 0;
+  for (let t = 0; t < 14 && courses.run?.course !== maple; t += DT) {
+    while (at < 90 && Math.hypot(placeAt(maple, at).x - drive.x, placeAt(maple, at).z - drive.z) < 11) at += 3;
+    const p = placeAt(maple, at);
+    const aside = Math.atan2(-(p.x - drive.x), -(p.z - drive.z)) - drive.heading;
+    step({ ...REST, steer: Math.max(-1, Math.min(1, -3 * Math.atan2(Math.sin(aside), Math.cos(aside)))), throttle: drive.speed < 16 ? 0.7 : 0, brake: drive.speed > 19 ? 0.6 : 0 });
+  }
+  check(courses.run?.course === maple, 'whoever turns off the mountain round on to the cloud road goes through its lanterns, and nothing begins');
+  g.place(0, 150, 0);
+  step();
+}
+
 // ---- With something in hand nothing begins, and the lanterns are dark.
 {
   const { inHand } = desk;
