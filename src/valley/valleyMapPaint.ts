@@ -257,11 +257,11 @@ export function drawUnfound(g: G, x: number, z: number, r: number): void {
   g.stroke();
 }
 /** A way by road, laid over the roads and under every mark. The canvas is set to metres; `scale` is the page's pixels to one. */
-export function drawWay(g: G, way: { x: number[]; z: number[] }, paint: string, scale: number): void {
+export function drawWay(g: G, way: { x: number[]; z: number[] }, paint: string, scale: number, edge = '#fffaf0'): void {
   const path = new Path2D();
   way.x.forEach((x, i) => path.lineTo(x, way.z[i]));
   g.lineJoin = g.lineCap = 'round';
-  for (const [wide, colour] of [[9, INK], [6.6, '#fffaf0'], [4, paint]] as const) {
+  for (const [wide, colour] of [[9, INK], [6.6, edge], [4, paint]] as const) {
     g.lineWidth = wide / scale;
     g.strokeStyle = colour;
     g.stroke(path);
