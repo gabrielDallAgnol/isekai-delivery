@@ -43,6 +43,24 @@ The car is the one that stands in the garage: its parts, its turbo, its springs 
 
 The first three and the last were timed on a machine nearly quiet, the old build and the new one by turns. What is left between the garage and the open door is nearly all the graphics chip's work, which is done by the processor here: a phone's own figure is not known. A phone has not been measured yet. The run is `scripts/runs/way.js` (with `&soon` for whoever presses Drive at once), the whole loop `scripts/runs/loop.js`. On the valley's own page `__LAB__.valley.beside` says how long the helpers took over each thing.
 
+**Less to fetch, and in the right order (26 December 2026)**
+
+- The garage's sheets are cut up **before** the game is built, and packed closer, with no difference that can be seen: `public/art/ready/`, made by `node scripts/ready_art.mjs`. **Run it again after changing a picture in `public/art/garage/`, the houses' two pictures, or the code that cuts them** (`src/garage/sheets.ts`). If it was forgotten nothing breaks: the build sees that the list does not fit any more, says so, and the page cuts the pictures up itself as before, only more slowly. The development server always cuts them itself.
+- The page itself asks for the garage's code and first pictures before any script has run (`askedForAtOnce` in `vite.config.ts`). What only the shop shows comes after the garage is there.
+- The valley's shaders are made once and not twice, 69 programs instead of 104: the picture seen through the door is now drawn in the same way as the screen.
+- The car's photograph for the shop is taken when the garage has been seen, and the chip no longer keeps a copy of every picture for a reader that is only there in tests.
+
+| The built page on a phone's settings, processor slowed four times, 6 Mbit/s and 0.1 s to the host, nothing kept from before, Drive pressed at once | Before | Now |
+|---|---|---|
+| Over the network, all in all | 8.5 MB | 5.9 MB |
+| To the garage | 15.2 s | 7.8 s |
+| To the road | 37.0 s | 27.5 s |
+| To the garage at 1.6 Mbit/s | 46.8 s | 22.5 s |
+
+Timed one after the other on a machine shared with others. Two more pairs, when it was busier, gave 23.4 and 12.4 s to the garage, and without the slowing 16.8 and 10.9 s. A second visit asks the host once for each file and gets none of them again. There is no service worker: it would save those questions, and the garage waits for the processor by then, not for them.
+
+**On the road**: the car driven over every road for 15 minutes of game time, 38 km, leaves nothing behind (memory, shapes, pictures and shaders stay where they were after the first minute). A dot of the picture is shaded 1.2 to 1.7 times, since what is near is drawn first. More than half of all shading is the ground's (`src/valley/terrainSkin.ts`): whoever wants a phone to work less begins there.
+
 ## Running it
 
 - `npm run dev`, then `http://127.0.0.1:5174/`. Since 25 December 2026 the page with no switch in its address is the game, and the garage's page is the game: `?garage` opens the same thing. (`#garage` works too, for a host that drops the `?`.) The town on its own, with a lab's buttons, is `?town`.
