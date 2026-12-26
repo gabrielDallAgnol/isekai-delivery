@@ -32,7 +32,10 @@ export interface Bands {
 const RAMP = 128;
 const SOFT = 0.022;
 
-/** Light in bands, from shade to full. (Until an hour is set: an even day.) */
+/** The tones where there is no hour: in a room, and in whatever shows a thing by itself. */
+export const EVEN: Bands = { light: [0.42, 0.65, 0.87, 1], full: 0.75 };
+
+/** Light in bands, from shade to full. */
 export function toonRamp(): THREE.DataTexture {
   if (sharedRamp) return sharedRamp;
   const tex = new THREE.DataTexture(new Uint8Array(RAMP * 4).fill(255), RAMP, 1, THREE.RGBAFormat);
@@ -40,7 +43,7 @@ export function toonRamp(): THREE.DataTexture {
   tex.magFilter = THREE.LinearFilter;
   tex.generateMipmaps = false;
   sharedRamp = tex;
-  setBands({ light: [0.42, 0.65, 0.87, 1], full: 0.75 });
+  setBands(EVEN);
   return tex;
 }
 

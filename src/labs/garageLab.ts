@@ -38,6 +38,7 @@ import { clock, paysFor, Ui, type Panel, type RoadView, type Showing, type Side 
 import { Input, isLight, wantsTouch, type DriveInput } from '../input';
 import { developPicture } from '../look/daylight';
 import { Grade, STORYBOOK_DAY, type Look } from '../look/grade';
+import { indoors } from '../look/hour';
 import { firstPictures } from '../look/readyArt';
 import { trouble } from '../town/trouble';
 import { makeTroubleMarks } from '../town/troubleMarks';
@@ -1071,7 +1072,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
       ui.computer.step(dt, save, draws);
       // (Nor again while the car stands still at the shut door: what is on the page stays there, and the chip has the valley to see to.)
       const again = !(way?.stands && asLast && home.still);
-      if (draws && again && screened < 0.8) (asLast = home.still), grade.draw(renderer, home.painted.scene, home.painted.camera);
+      if (draws && again && screened < 0.8) (asLast = home.still), indoors(), grade.draw(renderer, home.painted.scene, home.painted.camera);
     }
     if (fade) {
       fade.t += (dt / FADE) * fade.way;

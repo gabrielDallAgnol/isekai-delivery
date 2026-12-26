@@ -4,7 +4,7 @@ import { DAY_SUN, EVENING_SUN, type OpenDaylight } from './daylight';
 import { EVENING_GOLD, type Grade, type Look } from './grade';
 import { skyUniforms } from './sky';
 import { SEASONS, seasonColour, seasonNow, type Season } from './season';
-import { setBands, type Bands } from './toon';
+import { EVEN, setBands, type Bands } from './toon';
 
 /**
  * The hour: the day (0) and a golden evening (1), and everything between, so the one can turn into the other while you
@@ -124,6 +124,20 @@ const MOON_LIGHT = new THREE.Vector3(-0.1301, 0.6157, -0.7772).normalize();
 const SUNK = new THREE.Vector3(EVENING_SUN.x, -0.09, EVENING_SUN.z).normalize();
 const parts = (of: (light: (typeof LIGHT)[Season]) => number) => Object.fromEntries(SEASONS.map((name) => [name, of(LIGHT[name])])) as Record<Season, number>;
 
+/** Whether the shared numbers are a room's at the moment. */
+let inside = false;
+/**
+ * The light in a room, which knows no hour: the cel paint's tones as the garage was painted for, and no sun along the
+ * edges. The car stands in the garage in the same paint she wears on the road, while the valley is made behind it, so
+ * whoever draws the room says this before each picture; and the next hour that is set takes everything out of doors again.
+ */
+export function indoors(): void {
+  if (inside) return;
+  inside = true;
+  setBands(EVEN);
+  airUniforms.uSunRim.value = 0;
+}
+
 export class Hours {
   private at = -1;
   private dark = 0;
@@ -147,7 +161,8 @@ export class Hours {
 
   /** 0 the day .. 1 the evening, in the season there is now. Costs nothing when nothing has changed. */
   set(t: number): void {
-    if (t === this.at && this.dark === this.darkAt && this.season.equals(seasonNow)) return;
+    if (!inside && t === this.at && this.dark === this.darkAt && this.season.equals(seasonNow)) return;
+    inside = false;
     this.at = t;
     this.darkAt = this.dark;
     this.season.copy(seasonNow);
