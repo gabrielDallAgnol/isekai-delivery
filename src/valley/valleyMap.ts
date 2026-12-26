@@ -1,5 +1,5 @@
 import type { LabDrive } from '../car/labDrive';
-import { districtAt, DISTRICTS, QUARTERS, SIGHTS, VALLEY, VIEWS, WILDS, type PlaceName } from '../map/valley';
+import { districtAt, DISTRICTS, QUARTERS, SIGHTS, VALLEY, VIEWS, WILDS, type DistrictName, type PlaceName } from '../map/valley';
 import { drawnSights } from '../map/sights';
 import type { Found } from './found';
 import { helped } from './helper';
@@ -172,8 +172,10 @@ const CSS = `
 #v-map .aim { position:absolute; left:50%; bottom:12px; transform:translateX(-50%); width:max-content; max-width:calc(100% - 20px); box-sizing:border-box; padding:8px 8px 8px 14px; border-radius:10px; background:${INK}; color:#fff1d6; display:flex; align-items:center; gap:8px; } #v-map .aim[hidden] { display:none; }
 #v-map .aim span { min-width:0; font-size:13px; line-height:1.25; } #v-map .aim b { display:block; font-size:15px; }
 #v-map .aim button { min-height:44px; padding:0 13px; border-radius:8px; box-shadow:inset 0 0 0 1.5px #fff1d688; background:none; color:#fff1d6; font-weight:700; white-space:nowrap; }
-#v-map .tally { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 8px; padding:0 4px; font-size:13px; align-items:baseline; } #v-map .tally b { font-weight:600; } #v-map .tally span { text-align:right; font-variant-numeric:tabular-nums; opacity:.8; }
-#v-map .tally + p { margin:7px 4px 2px; font-size:12px; line-height:1.35; opacity:.8; }
+#v-map .tally { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; }
+#v-map .tally button { min-width:0; padding:4px 8px; font-size:12px; line-height:1.3; } #v-map .tally b, #v-map .tally span { display:block; } #v-map .tally span { font-variant-numeric:tabular-nums; opacity:.75; }
+#v-map .tally button[aria-pressed=true] { background:${INK}; color:#fff1d6; }
+#v-map .tally + p { min-height:3.9em; margin:7px 4px 2px; font-size:13px; line-height:1.3; }
 #v-map .unseen { margin:7px 4px 2px; font-size:12px; line-height:1.35; opacity:.8; } #v-map .unseen:empty { display:none; }
 #v-map .ask .leave { background:none; box-shadow:inset 0 0 0 1.5px #fff1d688; color:#fff1d6; }
 @media (max-aspect-ratio:1/1) {
@@ -181,7 +183,8 @@ const CSS = `
   #v-map .near { flex-direction:row; }
   #v-map .side { border-left:0; border-top:2px solid ${INK}; }
   #v-map .list div:not(.tally) { flex-direction:row; flex-wrap:wrap; }
-  #v-map .tally { grid-template-columns:repeat(2,minmax(0,1fr) auto); column-gap:10px; }
+  #v-map .tally { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  #v-map .tally + p { min-height:2.6em; }
 }
 `;
 
@@ -324,7 +327,13 @@ export function makeValleyMap({ land, drive, go, painted = atOnce(paintingMap(la
   const says = big.querySelector<HTMLElement>('header span')!;
   const about = big.querySelector<HTMLElement>('.aim')!;
   const tally = Object.assign(document.createElement('div'), { className: 'tally' });
-  if (found) list.append(Object.assign(document.createElement('h3'), { textContent: 'Found' }), tally, Object.assign(document.createElement('p'), { textContent: 'Lookouts, short cuts, and places nobody mentions. They are found by driving there.' }));
+  const whisper = document.createElement('p');
+  if (found) list.append(Object.assign(document.createElement('h3'), { textContent: 'Still to be found' }), tally, whisper);
+  /** How much there is left to find in each district, and of the one he is in, or has pressed, what is said there. */
+  const count = (of: DistrictName) => {
+    tally.innerHTML = DISTRICTS.map((d) => [d, ...found!.of(d.name)] as const).map(([d, have, all]) => `<button data-do="ask" data-with="${d.name}" aria-pressed="${d.name === of}"><b>${d.title}</b><span>${have === all ? 'all found' : `${all - have} left`}</span></button>`).join('');
+    whisper.textContent = found!.whisper(of) ?? 'Nothing here that you have not seen.';
+  };
   list.append(Object.assign(document.createElement('h3'), { textContent: 'Be there at once' }));
   const g = canvas.getContext('2d')!;
   /** The lookouts' buttons: one that has not been found is not named here either. */
@@ -423,7 +432,7 @@ export function makeValleyMap({ land, drive, go, painted = atOnce(paintingMap(la
     ask.hidden = true;
     if (!on) return fingers.clear();
     says.textContent = whereIs();
-    if (found) tally.innerHTML = DISTRICTS.map((d) => [d.title, ...found.of(d.name)] as const).map(([title, have, all]) => `<b>${title}</b><span>${have === all ? 'all found' : `${all - have} left`}</span>`).join('');
+    if (found) count(districtAt(drive.x, drive.z).name);
     for (const [title, b] of lookouts) b.hidden = !found!.has(title);
     const left = lookouts.filter(([, b]) => b.hidden).length;
     unseen.textContent = left ? `${left === lookouts.length ? left : `${left} more`} to be found. Each is here from then on.` : '';
@@ -462,11 +471,13 @@ export function makeValleyMap({ land, drive, go, painted = atOnce(paintingMap(la
   };
 
   big.addEventListener('click', (e) => {
-    const does = (e.target as HTMLElement).closest<HTMLElement>('[data-do]')?.dataset.do;
+    const button = (e.target as HTMLElement).closest<HTMLElement>('[data-do]');
+    const does = button?.dataset.do;
     if (does === 'in' || does === 'out') nearer(does === 'in' ? 1.6 : 1 / 1.6);
     else if (does === 'me') look(drive.x, drive.z, Math.max(eye.scale, 0.42));
     else if (does === 'all') look(0, 0, 0);
     else if (does === 'shut') show(false);
+    else if (does === 'ask') count(button!.dataset.with as DistrictName);
     else if (does === 'keep') (asked = null), (ask.hidden = true), (about.hidden = !aim);
     else if (does === 'off') aimAt(null);
     else if (does === 'now' && aim) jump(nearestRoad(land, aim.x, aim.z, { x: -Math.sin(drive.heading), z: -Math.cos(drive.heading) }), aim.title);

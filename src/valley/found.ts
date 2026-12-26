@@ -27,6 +27,27 @@ const CHERRY_SEAT = { title: 'The cherry seat', x: 562, z: -1480 };
 /** The plan's districts are drawn round points, and a few places by the edge of one are plainly the next one's. */
 const RATHER: Record<string, DistrictName> = { 'In a boat house': 'cove', 'Maple Saddle': 'shrine', 'Through the bamboo': 'terraces' };
 
+/**
+ * What is said of a place nobody has found yet: a sentence somebody living there might say, and no mark on the map. Each
+ * names what can be seen from the road that leads by.
+ */
+const WHISPERS: Record<string, string> = {
+  'In the bamboo': 'Between the tea hills and the post town the bamboo closes over a narrow way.',
+  'Under the five arches': 'The river runs low, and there is dry gravel under the five arches.',
+  'In the open barn': 'One barn in the fields is open at both ends, and full of straw.',
+  'Behind the water': 'A lantern burns at the foot of the long fall, and another where nobody can see it.',
+  'In the sea cave': 'The two rocks wear a rope of straw. So does a dark bank not far from them.',
+  'In the ice house': 'Beside the springs ring somebody has heaped earth and moss over last winter’s ice.',
+  'In the cedars': 'The woodcutters keep a shed where the cedars stand closest.',
+  'In a boat house': 'One of the boat houses has no boat, and no door either.',
+  'In a harbour storehouse': 'One storehouse on Quay Street is empty, and never shut.',
+  'In the castle garden': 'Four stone lanterns on Inner moat street lead to a gap in the trees.',
+  'Under the canal bridge': 'Low over the canal hang lanterns, and one bridge hides them.',
+  'In the lava caves': 'Behind the white mountain steam comes out of the old lava.',
+  'The cherry seat': 'Halfway up the cherry climb is a bench, by a gap in the fence.',
+};
+const A_CUT = 'A pair of tall red and white cloths hangs where a way through begins.';
+
 /** Where it is kept. */
 const KEY = 'isekai-valley-found';
 /** Within so many metres of a place one is there. It is less than from the road to any lookout: one has to pull in. */
@@ -46,6 +67,8 @@ export interface Found {
   has(title: string): boolean;
   /** How many of a district's have been found, of how many. */
   of(district: DistrictName): [number, number];
+  /** Of what is left in a district, a word about the next: first what is hidden, then the lookouts, then the ways through. */
+  whisper(district: DistrictName): string | null;
   update(dt: number): void;
 }
 
@@ -93,6 +116,14 @@ export function makeFound(land: ValleyLand, drive: LabDrive, tell: (find: Find, 
     of(district) {
       const theirs = all.filter((f) => f.district === district);
       return [theirs.filter((f) => found.has(f.title)).length, theirs.length];
+    },
+    whisper(district) {
+      const left = (kind: FindKind) => all.find((f) => f.kind === kind && f.district === district && !found.has(f.title));
+      const [secret, lookout] = [left('secret'), left('lookout')];
+      if (secret) return WHISPERS[secret.title] ?? null;
+      // (A lookout is told by what one sees from it.)
+      if (lookout) return VIEWS.find((view) => view.title === lookout.title)!.says;
+      return left('cut') ? A_CUT : null;
     },
     update(dt) {
       if ((since += dt) < LOOKS) return;
