@@ -1,5 +1,6 @@
 import type * as THREE from 'three';
 import type { Block, Post } from '../car/labDrive';
+import type { Load } from '../town/breaking';
 import type { Pace } from './pace';
 import type { ValleyLand } from './valleyLand';
 
@@ -64,6 +65,8 @@ export interface ValleyPart {
   update(eye: ValleyEye, dt: number, spare: number): boolean;
   /** What a run file or the readout may want to know. */
   counts?(): Record<string, number>;
+  /** Put up again whatever the car has broken. */
+  mend?(): void;
 }
 
 export type MakePart = (asks: ValleyAsks) => ValleyPart | Promise<ValleyPart>;
@@ -76,6 +79,22 @@ export class Obstacles {
   private at = NaN;
   readonly nearPosts: Post[] = [];
   readonly nearBlocks: Block[] = [];
+
+  /** What breaks when the car goes into it and never stops it, a square of ground at a time (the fences: woods.ts); and whoever sees to it that things break, once there is a car (dress.ts). */
+  private frail = new Set<Load>();
+  private breaks: { take(load: Load): void; drop(load: Load): void } | null = null;
+  light(load: Load): void {
+    this.frail.add(load);
+    this.breaks?.take(load);
+  }
+  clearLight(load: Load): void {
+    this.frail.delete(load);
+    this.breaks?.drop(load);
+  }
+  brokenBy(breaks: { take(load: Load): void; drop(load: Load): void }): void {
+    this.breaks = breaks;
+    for (const load of this.frail) breaks.take(load);
+  }
 
   private static key(x: number, z: number): number {
     return Math.floor(x / Obstacles.BOX) * 8192 + Math.floor(z / Obstacles.BOX);

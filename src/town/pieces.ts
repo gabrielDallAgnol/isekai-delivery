@@ -45,6 +45,8 @@ export const CONE = 8;
 export const FLAT_LANTERN = 9;
 /** A tear in a paper screen, for `stick`: a ragged dark hole, and the torn paper standing out round it (`trim`). */
 export const TEAR = 10;
+/** A round trunk, lying along x: `trim` is its two sawn ends. */
+export const TRUNK = 11;
 
 // ---- What a piece can be painted with.
 export const BOARDS = 0;
@@ -192,11 +194,12 @@ function makeMoulds(): Mould[] {
   const logSides: number[] = [];
   const logEnds: number[] = [];
   for (let i = 0; i < 3; i++) {
-    const [a, b] = [corners[i], corners[(i + 1) % 3]];
+    // (Round the way that makes them look outward: the other way round only the back of the ink line is seen, and every log is black.)
+    const [a, b] = [corners[(i + 1) % 3], corners[i]];
     logSides.push(-0.5, a[0], a[1], 0.5, a[0], a[1], 0.5, b[0], b[1], -0.5, a[0], a[1], 0.5, b[0], b[1], -0.5, b[0], b[1]);
   }
-  logEnds.push(0.5, corners[0][0], corners[0][1], 0.5, corners[2][0], corners[2][1], 0.5, corners[1][0], corners[1][1]);
-  logEnds.push(-0.5, corners[0][0], corners[0][1], -0.5, corners[1][0], corners[1][1], -0.5, corners[2][0], corners[2][1]);
+  logEnds.push(0.5, corners[0][0], corners[0][1], 0.5, corners[1][0], corners[1][1], 0.5, corners[2][0], corners[2][1]);
+  logEnds.push(-0.5, corners[0][0], corners[0][1], -0.5, corners[2][0], corners[2][1], -0.5, corners[1][0], corners[1][1]);
   const loose = (flat: number[]) => {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(flat, 3));
@@ -274,6 +277,7 @@ function makeMoulds(): Mould[] {
     mould([[new THREE.ConeGeometry(0.5, 1, 7).rotateZ(-Math.PI / 2), 0, 'side']]),
     mould(lantern),
     mould([[loose(hole), 0, 'none'], [loose(flaps), 1, 'none']]),
+    mould([[band(0.5, 1, 7).rotateZ(-Math.PI / 2), 0, 'none'], [top(0.5, 7, 0.5).rotateZ(-Math.PI / 2), 1, 'none'], [top(0.5, 7, 0.5).rotateZ(Math.PI / 2), 1, 'none']]),
   ];
 }
 

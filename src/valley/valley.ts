@@ -386,7 +386,7 @@ export async function openValley(asks: ValleyWants) {
   const map = makeValleyMap({ land, drive, base, go, painted: await paintValleyMap(land, pace), found, there: (title) => jobs.say(`Here it is: ${title.replace(/^The /, 'the ')}`) });
   page.appendChild(map.el);
   if (pace.limited) await pace.rest();
-  const jobs = makeJobs({ land, lots: lotsOf(land), drive, scene, camera: chase.camera, base, light, car: car.group, page, cargo: asks.cargo, hand: asks.hand, paid: (sum, job, mark) => (asks.paid?.(sum, job, mark), relabel()), mark: (at) => map.mark(at), evening: (on) => ((evening = on), relabel()), go, mend: () => dress?.mend(), home: !!asks.home, showSlide: (on) => input.light(on ? 'HANDBRAKE' : null), slides: () => `To slide: steer into a bend and ${wantsTouch() ? 'flick the right thumb to HAND BRAKE' : hasPad() ? 'tap A' : 'tap Space'}.` });
+  const jobs = makeJobs({ land, lots: lotsOf(land), drive, scene, camera: chase.camera, base, light, car: car.group, page, cargo: asks.cargo, hand: asks.hand, paid: (sum, job, mark) => (asks.paid?.(sum, job, mark), relabel()), mark: (at) => map.mark(at), evening: (on) => ((evening = on), relabel()), go, mend: () => parts.forEach((part) => part.mend?.()), home: !!asks.home, showSlide: (on) => input.light(on ? 'HANDBRAKE' : null), slides: () => `To slide: steer into a bend and ${wantsTouch() ? 'flick the right thumb to HAND BRAKE' : hasPad() ? 'tap A' : 'tap Space'}.` });
   dress?.onBroke.push((what) => jobs.broke(what));
 
   // ---- Every picture is handed to the graphics chip and every shader is made ready now, behind the loading screen or

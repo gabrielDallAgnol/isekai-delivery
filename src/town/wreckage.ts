@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BOARDS, BOX, clothOf, CONE, CREST, DARK, DISC, FLAT_LANTERN, LOG, LUMP, PALE, PAPER, PLASTER, RING, ROOF, ROPE, SHARD, SHEAF, SIGN, STRAW, THATCH_DARK, TIMBER, WHEEL, WOOD, type Pieces } from './pieces';
+import { BOARDS, BOX, clothOf, CONE, CREST, DARK, DISC, FLAT_LANTERN, LOG, LUMP, PALE, PAPER, PLASTER, RING, ROOF, ROPE, SHARD, SHEAF, SIGN, STRAW, THATCH_DARK, TIMBER, TRUNK, WHEEL, WOOD, type Pieces } from './pieces';
 import { DYES, INDIGO, MADDER, MOSS } from './props';
 import type { Part } from './things';
 
@@ -254,7 +254,16 @@ export function wreck(pieces: Pieces, part: Part, blow: Blow | null, dice: () =>
     }
     case 'firewood': {
       // The stack tumbles: every log by itself, some with the pale ends of this week's splitting.
-      const [wide, high] = n;
+      const [wide, high, log = 0] = n;
+      if (log) {
+        // (Trunks are too heavy to fly: they are pushed apart and roll, and a few break.)
+        burst(2, 2, 0.5, 3, 26);
+        for (let k = 0; k < 5; k++) {
+          const long = log * (k < 2 ? 0.95 : 0.3 + chance() * 0.25);
+          fling(TRUNK, WOOD, PALE, (chance() - 0.5) * (log - long), 0.15 + chance() * high, (chance() - 0.5) * 0.8, long, 0.38, 0.38);
+        }
+        break;
+      }
       const logs = Math.min(16, Math.max(6, Math.round(wide * high * 14)));
       burst(2.2, 2.8, 0.6, 7);
       for (let k = 0; k < logs; k++) {
@@ -348,6 +357,31 @@ export function wreck(pieces: Pieces, part: Part, blow: Blow | null, dice: () =>
       mood(0.3, 1.2, hit ? 0.16 : 0, 1.2, 40);
       lay(BOX, WOOD, WOOD, 0, high + 0.03, 0, long, 0.05, 0.15);
       for (let k = 0; k < posts; k++) fling(BOX, TIMBER, TIMBER, (k ? 1 : -1) * (long / 2), (high + 0.14) / 2, 0.02, high + 0.14, 0.12, 0.12, 0, 1, 0, 0, 0, 1);
+      break;
+    }
+    case 'rail': {
+      // Its place is the foot of its stake. The poles of split bamboo snap and go on with the car; the stake is torn out.
+      const [long, high] = n;
+      burst(1.6, 3, 0.7, 6, 40, 0.15);
+      if (long) {
+        const snaps = long * (0.35 + chance() * 0.3);
+        fling(BOX, PAPER, PAPER, snaps / 2, high * 0.83, 0, snaps, 0.05, 0.09);
+        fling(BOX, PAPER, PAPER, (long + snaps) / 2, high * 0.83, 0, long - snaps, 0.05, 0.09);
+        fling(BOX, PAPER, PAPER, long / 2, high * 0.45, 0, long * 0.96, 0.05, 0.09);
+      }
+      fling(BOX, WOOD, WOOD, 0, high / 2, 0, high, 0.11, 0.11, 0, 1, 0, 0, 0, 1);
+      lay(LUMP, STRAW, STRAW, 0, high, 0, 0.24, 0.16, 0.24);
+      break;
+    }
+    case 'snow': {
+      // Wet and heavy: it goes up in lumps no larger than a fist or a head, and in a cloud.
+      const [radius, high] = n;
+      burst(2, 3.4, 0.6, 9, 34, 0.25);
+      for (let k = 0; k < 16; k++) {
+        const a = chance() * Math.PI * 2;
+        const big = 0.09 + 0.17 * chance() ** 2 * high;
+        fling(LUMP, PLASTER, PLASTER, Math.sin(a) * radius * 0.6 * chance(), high * (0.2 + 0.6 * chance()), Math.cos(a) * radius * 0.5 * chance(), big * 1.3, big, big);
+      }
       break;
     }
     case 'stack': {

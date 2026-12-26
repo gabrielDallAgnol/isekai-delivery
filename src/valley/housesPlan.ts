@@ -199,6 +199,14 @@ function next(quarter: Quarter, x: number, z: number, last: Lot | null): Design 
 }
 
 const FARM: Design = { ...HOUSE, kind: 'free', wide: 13, deep: 9, eave: 2.35, pitch: 1.12, over: 0.8, cover: 'thatch', face: 'plain', side: 'boards' };
+/**
+ * Houses in the country that stand where a slide out of a bend ends, so many metres further from the road than their neighbours:
+ * whoever comes out of it five metres wide is to pass before the door, and not to end in the wall. The road, how far along it, the side (1 is its right), the metres.
+ */
+const AFTER_BENDS: Array<[road: string, from: number, side: number, further: number]> = [
+  ['The shrine touge', 1494, -1, 5],
+  ['The shrine touge', 1522, 1, 5],
+];
 const TEA: Design = { ...HOUSE, kind: 'free', wide: 8, deep: 5, eave: 2.75, pitch: 0.42, over: 1.1, cover: 'shingle', face: 'shop', side: 'plain', cloth: 1 };
 const MANSION: Design = { ...HOUSE, kind: 'free', wide: 15, deep: 9.5, eave: 3.4, pitch: 0.62, over: 1.1, hip: true };
 const TEMPLE: Design = { ...HOUSE, kind: 'free', wide: 18, deep: 14, eave: 5.2, pitch: 0.78, over: 2, hip: true, face: 'templeGate', side: 'templeGate' };
@@ -624,7 +632,7 @@ function* layHouses(land: ValleyLand): Steps<Lot[]> {
           const dice = diceAt(at.x, at.z, side);
           if (at.on || dice() < 0.25) continue;
           const wide = design.wide * (0.85 + 0.35 * dice());
-          const off = (walk.road.width / 2 + set * (0.8 + 0.9 * dice()) + design.deep / 2) * side;
+          const off = (walk.road.width / 2 + set * (0.8 + 0.9 * dice()) + design.deep / 2 + (AFTER_BENDS.find(([road, from, which]) => road === name && from === s && which === side)?.[3] ?? 0)) * side;
           const turn = (dice() - 0.5) * 0.5;
           const [ox, oz] = [-at.nx * side + at.nz * turn, -at.nz * side - at.nx * turn];
           const [x, z] = [at.x + at.nx * off, at.z + at.nz * off];

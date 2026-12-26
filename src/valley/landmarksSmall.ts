@@ -1,4 +1,4 @@
-import { C, chance, Kit, type Paint, type Point } from './landmarksKit';
+import { C, chance, Kit, paint, type Paint, type Point } from './landmarksKit';
 import { mast } from './landmarksBridges';
 import { seaCave } from './landmarksCoast';
 import { boat } from './landmarksRiver';
@@ -46,6 +46,7 @@ export function lookout(k: Kit, site: Lookout, land: ValleyLand): void {
     // The cape's own light: a tall lantern house on a stone foot, seen from the sea and from right along the coast.
     // (Off to one side: what is looked at from here lies straight ahead.)
     k.within(-s * 13, k.floor(-s * 13, 7), 7, 0, () => lanternHouse(k));
+    capeTrack(k, site, land);
   } else if (site.title === 'The Moor Stone') {
     k.within(-s * 5, k.floor(-s * 5, 13), 13, 0.5, () => {
       // One great stone, taller than a house, leaning a little, with a rope round it.
@@ -72,6 +73,42 @@ export function lookout(k: Kit, site: Lookout, land: ValleyLand): void {
         }
       }
   }
+}
+
+/** Earth as the country roads are, and no paler. */
+const WORN = paint(0x9a835a, 0.88);
+/**
+ * The way from the headland road to Cape Lantern. From the road one sees only the tops of the two roped rocks over the brow,
+ * which is twelve metres high: so a worn track turns off there, between tall lanterns of stone, and leads over the grass to
+ * the edge, where all of it lies open. It is painted on the ground and no road: nothing is asked of it but to be followed.
+ */
+function capeTrack(k: Kit, site: Lookout, land: ValleyLand): void {
+  const [from, to] = [[1345, 800], [1486, 879]];
+  const long = Math.hypot(to[0] - from[0], to[1] - from[1]);
+  const [dx, dz] = [(to[0] - from[0]) / long, (to[1] - from[1]) / long];
+  const [sin, cos] = [Math.sin(site.turn), Math.cos(site.turn)];
+  /** A place on it: so far along, and so far to one side. */
+  const at = (on: number, off: number, up = 0.1): Point => {
+    const sway = 3.2 * Math.sin((on / long) * Math.PI * 2);
+    const [x, z] = [from[0] + dx * on - dz * (off + sway) - site.x, from[1] + dz * on + dx * (off + sway) - site.z];
+    const [lx, lz] = [x * cos - z * sin, x * sin + z * cos];
+    return [lx, k.floor(lx, lz) + up, lz];
+  };
+  const n = Math.round(long / 2.8);
+  k.plain(() => {
+    for (let i = 0; i < n; i++) {
+      const edge = (j: number, s: number) => at((j / n) * long, s * (1.15 + 0.95 * chance(j, s, 31)));
+      const [x, , z] = at(((i + 0.5) / n) * long, 0);
+      if (offRoad(land, ...k.world(x, z)) < 0.6) continue;
+      k.quad(edge(i, -1), edge(i, 1), edge(i + 1, 1), edge(i + 1, -1), WORN, 0.94 + 0.12 * chance(i, 32));
+    }
+  });
+  // (The road bends away beside its beginning: a lantern that would stand on it is left out.)
+  for (let on = 11, i = 0; on < long - 8; on += 21, i++)
+    for (const s of [1, -1]) {
+      const [x, y, z] = at(on, s * 3.6, -0.1);
+      if (offRoad(land, ...k.world(x, z)) > 1.6) k.stoneLantern(x, y, z, i ? 2.6 : 3.8);
+    }
 }
 
 function lanternHouse(k: Kit): void {

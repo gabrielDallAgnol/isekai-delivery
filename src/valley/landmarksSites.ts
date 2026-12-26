@@ -32,7 +32,8 @@ const STANDING: Array<[string, number, number, number, number, number, string?]>
   ['stage_temple', -1775, 1030, 110, 16, 18],
   ['gold_pavilion', -634, -1508, 75, 32, 25, 'its pond would lie under the great ring and Bowyers\' Street: it is on the outer side of the ring now'],
   ['waterfall', -1568, -748, 7, 46, 14, 'to where the cliff meets the head of the river'],
-  ['fall_pagoda', -1528, -664, 0, 6, 6],
+  // (Left of the water for whoever comes up the falls road, with sky between them. It stood right before the water once.)
+  ['fall_pagoda', -1553, -647, 0, 6, 6],
   ['red_bridge', -1148, 257, 0, 3, 14, 'the spot is on the valley ring, whose own bridge is red too'],
   ['hairpins', -228, 1367, 0, 7, 5, 'the spot is on the road'],
   ['rice_steps', -1545, -130, 0, 6, 5],
@@ -106,6 +107,8 @@ const STANDING: Array<[string, number, number, number, number, number, string?]>
   ['river_boats', -335, -410, 0, 34, 5],
   ['river_boats', 520, -404, 0, 30, 5],
   ['shore_lantern', 938, -213, -70, 4, 4],
+  // Its other end answers it: the same lantern across the valley ring, in the line of the road's last straight.
+  ['shore_lantern', -1085, -211.5, 112, 4, 4],
   ['fish_watch', 949, 50, 0, 4, 4],
   // The light on the headland: at the end of the straight for whoever comes from the south, and over the bend for whoever goes there.
   ['shore_lantern', 1343, 1062, -60, 8, 8],
@@ -156,6 +159,8 @@ const STANDING: Array<[string, number, number, number, number, number, string?]>
   // from the straight's other end; and the cutting through the snow, which follows the road's own line and not this place.
   ['cliff_fire', 850, -2266, 0, 14, 10],
   ['snow_cutting', -2077, -2238, 0, 6, 6],
+  // Down from the lake, in the longest wood of the ring: a wall of bare rock where the right bank is cut.
+  ['rock_wall', -1530, -880, 0, 58, 5],
 ];
 
 /**
@@ -190,6 +195,8 @@ const OVER: Array<[string, string, number, number, number, number]> = [
   // The long wood in the south of the valley ring (landmarksPost.ts).
   ['wisteria', 'The valley ring', -436, 1309, 11, 31],
   ['lantern_row', 'The valley ring', 560, 1351, 11, 46],
+  // One old cedar in the very middle of the ring, where the dark wood behind the last bridge opens: a side has to be chosen, with six metres on either.
+  ['ring_cedar', 'The valley ring', -954, 1100, 5, 8],
   ['hide_barn', 'Through the open barns', -1440, -300, 6, 9],
   ['hide_boat_shed', 'Down the river bed', 95, -425, 6, 7],
   ['hide_garden', 'Through the castle garden', -175, -1255, 5, 8],
@@ -341,6 +348,9 @@ export const CEDARS = { off: 11.6, thick: 1.75, wide: 1.62, high: 2.3, lift: 2.4
 export const VAULT = { road: 'The valley ring', from: 2424, to: 2736, every: 13, past: 3.8, wide: 2.6, high: 1.95 } as const;
 /** The cutting through the snow, along the white mountain road, metres: where it begins and ends, how far it takes to be as high as it gets, and how high that is. */
 export const CUTTING = { road: 'The white mountain road', from: 1692, to: 1856, rise: 34, high: 5.6 } as const;
+
+/** The rock beside the same road further on: along which metres, and how far its face is from the road's middle. */
+export const ROCK_WALL = { road: 'The white mountain road', from: 4322, to: 4436, off: 9.6 } as const;
 
 /** Everything that stands somewhere, but the bridges and the tunnel of gates. */
 /** How high the mile mounds are, metres: the old trees on them are the woods' own (woodsPlan.ts). */

@@ -121,6 +121,12 @@ function layRiverRoad(ground: StreetGround): void {
 
 /** The south of the great ring before the dunes, twenty seconds of trees: straw, timber and, nearer to the sea, what the fishers bring. */
 function* layRing(ground: StreetGround): Steps<void> {
+  // (And one pair that reaches in from the left and from the right, in the longest piece without anything else.)
+  const road = ground.road('The valley ring');
+  for (const [at, side, things] of [[4085, 1, STRAW], [4150, -1, TIMBER]] as const) {
+    const way = ground.on(road, 's', at);
+    if (way) reach(ground, way, side, [...things]);
+  }
   yield* layWayside(ground, { name: 'The valley ring', from: 3580, to: 4330, every: 125, pieces: [[stack(1.25, 2.9), 1.2], [trunks, 0.9], [bales([4, 3, 2]), 0.6], [netRack, 0.6], [basketPile([3, 2, 1]), 0.5], [squidRack, 0.6]] });
 }
 

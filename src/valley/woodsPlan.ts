@@ -142,7 +142,7 @@ export class WoodsPlan {
   private rounds: Array<{ x: number; z: number; r: number }> = [];
   /** The tops of the mile mounds, x, y, z. */
   private mounds: Array<[number, number, number]> = [];
-  /** The two old cedars with the rope between them, x, z: their thick trunks are the landmark's own (landmarksMountain.ts), and so is what a car runs into. */
+  /** The two old cedars with the rope between them, and the one in the middle of the valley ring, x, z: their thick trunks are the landmark's own (landmarksMountain.ts), and so is what a car runs into. */
   private giants: Array<[number, number]> = [];
   /** The places the districts keep free for their own things, by the squares of ground they reach into. */
   private cleared = new Map<number, Array<(typeof CLEARINGS)[number]>>();
@@ -196,6 +196,7 @@ export class WoodsPlan {
       // (Some of what is on that list is a whole harbour or a castle on its hill: nothing of ours grows there anyway, or it is looked after below.)
       if (r < 60) this.rounds.push({ x: site.x, z: site.z, r: r + (site.name.startsWith('lookout') ? 5 : 3) });
       if (site.name === 'mile_mound') this.mounds.push([site.x, site.y + MOUND, site.z]);
+      if (site.name === 'ring_cedar') this.giants.push([site.x, site.z]);
       if (site.name === 'rope_cedars') for (const s of [1, -1]) this.giants.push([site.x + Math.cos(site.turn) * CEDARS.off * s, site.z - Math.sin(site.turn) * CEDARS.off * s]);
       if (site.name.startsWith('lookout')) {
         const to = (site as unknown as { to: { x: number; z: number } }).to;

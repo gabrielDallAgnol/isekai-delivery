@@ -55,12 +55,19 @@ const SPRINGS: Clearing[] = [
   [783, -2263, 9, LOW], [799, -2264, 10, LOW], [815, -2264, 12, LOW], [832, -2264, 13, LOW], [870, -2262, 12, LOW],
   // Where the straight under the cliffs ends the wood steps back for the width of a meadow: one comes round the fire's foot into the light.
   [866, -2258, 22, LOW], [893, -2232, 22, LOW], [838, -2198, 18, LOW], [860, -2178, 22, LOW], [885, -2158, 20, LOW],
+  // No tree in the wall of rock on the way down from the lake.
+  ...Array.from({ length: 13 }, (_, i): Clearing => [-1590 + i * 10, -887 + Math.max(0, i - 4) * 1.3, 7.5]),
   // The long fall, its pagoda and the mountain over both, one behind the other from the road that comes up to them.
-  [-1512, -606, 26, LOW], [-1502, -644, 24, LOW], [-1546, -640, 24, LOW], [-1504, -686, 28, LOW], [-1548, -700, 34, LOW], [-1502, -728, 26, LOW], [-1534, -760, 22, LOW], [-1472, -742, 16, LOW], [-1482, -778, 20, LOW],
+  // (The two before the last keep one cedar out of the water from the first hundred metres of the road.)
+  [-1512, -606, 26, LOW], [-1502, -644, 24, LOW], [-1546, -640, 24, LOW], [-1504, -686, 28, LOW], [-1548, -700, 34, LOW], [-1502, -728, 26, LOW], [-1534, -760, 22, LOW], [-1472, -742, 16, LOW], [-1524, -664, 12, LOW], [-1482, -778, 20, LOW],
 ];
 
 /** The way one looks from the headland road, coming from the valley, to the two rocks in the sea over the brow of the headland: from Cape Lantern's grass back to the road. */
 const COAST: Clearing[] = [
+  // The banks below the mill, where the water of its two wheels runs down.
+  [365, -390, 5, LOW], [377, -390, 5, LOW], [365, -400, 5, LOW], [377, -400, 5, LOW],
+  // Where the track to Cape Lantern leaves the headland road the fence is open.
+  [1358, 807, 5], [1366, 811, 5], [1374, 816, 5], [1382, 820, 5],
   // Round the lantern of stone where the river road meets the shore, so that it stands against the sky and not in the pines.
   [938, -213, 17],
   [922, -221, 9],

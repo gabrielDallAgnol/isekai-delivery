@@ -8,7 +8,7 @@ import { fishWatch, lanternRow, mill, riverBoats, roofWatch, shoreLantern, wiste
 import { longFall, mileMound, stageTemple } from './landmarksHills';
 import { C, chance, Kit, type Paint, type Point, type RoofPaints } from './landmarksKit';
 import { foamRound } from './waterFoam';
-import { cliffFire, logSlide, mountainGate, ropeCedars, snowCutting } from './landmarksMountain';
+import { cliffFire, logSlide, mountainGate, ringCedar, rockWall, ropeCedars, snowCutting } from './landmarksMountain';
 import { landmarkSites, offRoad, type Site } from './landmarksSites';
 import { festivalStage, goldPond, pagodaCourt } from './landmarksTemples';
 import { cairns, iceJetty, springField } from './landmarksSprings';
@@ -542,6 +542,8 @@ export const SIGHT_KINDS: Record<string, SightKind> = {
   shrine_gate_south: { make: (k, far) => (far ? k.shrineGate(5.6, 11.5, 0.46, 0) : gateOverRoad(k, 5.6, 11.5, 0.46, true)), sees: 380, far: true },
   shrine_gate_north: { make: (k, far) => (far ? k.shrineGate(5.6, 11.5, 0.46, 0) : gateOverRoad(k, 5.6, 11.5, 0.46, true)), sees: 380, far: true },
   rope_cedars: { make: (k) => ropeCedars(k), sees: 420 },
+  ring_cedar: { make: (k) => ringCedar(k), sees: 420 },
+  rock_wall: { make: rockWall, sees: 420 },
   snow_cutting: { make: snowCutting, sees: 420 },
   mountain_gate: { make: mountainGate, sees: 420, far: true },
   log_slide: { make: (k) => logSlide(k), sees: 420 },

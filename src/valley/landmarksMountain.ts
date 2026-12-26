@@ -1,6 +1,6 @@
 import { C, chance, Kit, paint, type Paint, type Point } from './landmarksKit';
 import { BARK, patch, whiteWall } from './landmarksWalls';
-import { CEDARS, CUTTING, type Site } from './landmarksSites';
+import { CEDARS, CUTTING, ROCK_WALL, type Site } from './landmarksSites';
 import type { ValleyLand, ValleyRoad } from './valleyLand';
 
 /**
@@ -39,34 +39,40 @@ export function lineOf(road: ValleyRoad, from: number, to: number, every: number
 
 const OLD_BARK = paint(0x6b4436);
 
+/** The foot of a cedar older than the road, and a girdle of rope with paper round it. The tree on it is the woods' own (CEDARS). */
+function oldCedar(k: Kit, x: number, own: number): void {
+  const { thick } = CEDARS;
+  const y = k.floor(x, 0);
+  // The trunk, with roots that stand out from it, over the thin one that a tree of the woods has.
+  k.rod(OLD_BARK, thick * 1.2, thick * 0.92, 3, x, y - 0.6, 0, 9, false);
+  k.rod(OLD_BARK, thick * 0.92, thick * 0.7, 8, x, y + 2.4, 0, 9, false, 0, 0, 0.92);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + own;
+    const [rx, rz] = [Math.sin(a), Math.cos(a)];
+    const out = thick * (1.7 + 0.5 * chance(i, own));
+    k.beam(OLD_BARK, [x + rx * thick * 0.75, y + 1.35, rz * thick * 0.75], [x + rx * out, k.floor(x + rx * out, rz * out) - 0.15, rz * out], 0.62, 0.62, false, 0.86);
+  }
+  // A girdle of rope round it, and paper on that.
+  for (const up of [0, 0.42]) k.rod(C.rope, thick * 0.95 + 0.14, thick * 0.94 + 0.14, 0.34, x, y + 5.9 + up, 0, 9, true, 0, 0, up ? 1.05 : 0.9);
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + 0.4;
+    const r = thick + 0.24;
+    const [px, pz] = [x + Math.sin(a) * r, Math.cos(a) * r];
+    const [ux, uz] = [Math.cos(a) * 0.24, -Math.sin(a) * 0.24];
+    k.sheet([px - ux, y + 4.5, pz - uz], [px + ux, y + 4.5, pz + uz], [px + ux, y + 5.9, pz + uz], [px - ux, y + 5.9, pz - uz], C.paper);
+  }
+  k.stopPost(x, 0, thick * 1.15);
+}
+
 /**
  * Two cedars older than the road, on either side of it, and between them a rope of straw as thick as a man, with paper hung
  * from it: this side is the wood and that side the mountain's. It is the end of the long way up between the trees, seen
  * all the way from the last bend, and from the open moor it is the door into the dark.
  */
 export function ropeCedars(k: Kit): void {
-  const { off, thick } = CEDARS;
+  const { off } = CEDARS;
   for (const s of [1, -1]) {
-    const y = k.floor(s * off, 0);
-    // The trunk, with roots that stand out from it, over the thin one that a tree of the woods has.
-    k.rod(OLD_BARK, thick * 1.2, thick * 0.92, 3, s * off, y - 0.6, 0, 9, false);
-    k.rod(OLD_BARK, thick * 0.92, thick * 0.7, 8, s * off, y + 2.4, 0, 9, false, 0, 0, 0.92);
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2 + s;
-      const [rx, rz] = [Math.sin(a), Math.cos(a)];
-      const out = thick * (1.7 + 0.5 * chance(i, s));
-      k.beam(OLD_BARK, [s * off + rx * thick * 0.75, y + 1.35, rz * thick * 0.75], [s * off + rx * out, k.floor(s * off + rx * out, rz * out) - 0.15, rz * out], 0.62, 0.62, false, 0.86);
-    }
-    // A girdle of rope round it, and paper on that.
-    for (const up of [0, 0.42]) k.rod(C.rope, thick * 0.95 + 0.14, thick * 0.94 + 0.14, 0.34, s * off, y + 5.9 + up, 0, 9, true, 0, 0, up ? 1.05 : 0.9);
-    for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * Math.PI * 2 + 0.4;
-      const r = thick + 0.24;
-      const [px, pz] = [s * off + Math.sin(a) * r, Math.cos(a) * r];
-      const [ux, uz] = [Math.cos(a) * 0.24, -Math.sin(a) * 0.24];
-      k.sheet([px - ux, y + 4.5, pz - uz], [px + ux, y + 4.5, pz + uz], [px + ux, y + 5.9, pz + uz], [px - ux, y + 5.9, pz - uz], C.paper);
-    }
-    k.stopPost(s * off, 0, thick * 1.15);
+    oldCedar(k, s * off, s);
     // A lantern before each on both sides, for the evening: they stand no nearer to the road than the trees.
     for (const z of [5.2, -5.2]) k.stoneLantern(s * (off - 1.3), k.floor(s * (off - 1.3), z) - 0.1, z, 2.6);
   }
@@ -89,6 +95,23 @@ export function ropeCedars(k: Kit): void {
   }
 }
 
+/**
+ * The same tree by itself, in the middle of the valley ring: whoever laid the road did not dare to fell it. Behind the last
+ * bridge there are thirty seconds of wood with the hands still; here one chooses a side, at full speed. It is seen for two
+ * hundred metres both ways, a lantern before and behind it says at dusk where it stands, and a car that brushes it glances off.
+ */
+export function ringCedar(k: Kit): void {
+  oldCedar(k, 0, 2);
+  // (Stones round its roots, no wider than those: there are six metres of road to each side.)
+  for (let i = 0; i < 12; i++) {
+    const a = ((i + 0.5) / 12) * Math.PI * 2;
+    const [x, z] = [Math.sin(a) * 1.75, Math.cos(a) * 3.7];
+    k.rock(i % 3 ? C.stone : C.stonePale, x, k.floor(x, z) - 0.2, z, 0.5, 0.45 + 0.25 * chance(i, 4), 0.62, i, 5, 2, 0.3);
+  }
+  for (const z of [4.9, -4.9]) k.stoneLantern(0, k.floor(0, z) - 0.1, z, 3);
+  for (const z of [2.2, -2.2]) k.stopPost(0, z, 1.5);
+}
+
 // ---- The cutting through the snow.
 
 /** From the road's middle to the foot of the snow, and to where its back meets the ground again. */
@@ -97,11 +120,11 @@ const SNOW_BACK = 18;
 /** Every winter lies on the one before, with the dust of its summer between them. From below: blue ice, and at the top what fell last. */
 const LAYERS: Array<[up: number, tone: Paint]> = [
   [0.2, paint(0x7f9eb2)],
-  [0.235, paint(0x6c7579)],
+  [0.23, paint(0x6b8ba1)],
   [0.45, paint(0x96b0c0)],
-  [0.475, paint(0x7c8488)],
+  [0.47, paint(0x839fb1)],
   [0.72, paint(0xadc0cb)],
-  [0.74, paint(0x929a9d)],
+  [0.74, paint(0x9bb0bd)],
   [1, paint(0xc6d3da)],
 ];
 const SNOW_TOP = paint(0xd3dde3);
@@ -133,7 +156,16 @@ export function* snowCutting(k: Kit, _far: boolean, _site: Site, land: ValleyLan
         return [px, Math.max(up < 0.02 ? k.ground(px, pz) : -Infinity, y + up), pz];
       };
       // (Dug with spades: nearly upright, each layer standing out a little or back a little from the one below it.)
-      const face = [0, ...LAYERS.map(([up]) => up)].map((up, j) => at(foot + 0.5 * up * g + (j ? 0.16 * (chance(s, j * 3, side + 8) - 0.5) : 0), tall * up));
+      // (Every second one is only a line in it, where the snow of one year ends: now thicker and now thinner, and in places not
+      // there at all. Both its edges stand out alike: one that lay back would have the winter's snow on it, and be all dashes.)
+      const face = [0, ...LAYERS.map(([up]) => up)].map((up, j) => {
+        const line = j > 0 && j % 2 === 0;
+        const own = line ? j - 1 : j;
+        const from = line ? LAYERS[j - 2][0] : up;
+        const thick = line ? (up - from) * (chance(Math.floor(s / 11), side + 2, j) < 0.24 ? 0 : 0.35 + 1.1 * chance(s, side + 4, j)) : 0;
+        const wave = j && own < LAYERS.length ? 0.035 * (chance(s, side + 6, own) - 0.5) : 0;
+        return at(foot + 0.5 * from * g + (j ? 0.16 * (chance(s, own * 3, side + 8) - 0.5) : 0), tall * (from + thick + wave));
+      });
       const slush = at(foot - 0.6 - (0.5 + 1.1 * chance(s, side, 9)) * g, 0);
       const back = foot + 1.7;
       const drop = (off: number, share: number): Point => {
@@ -155,6 +187,16 @@ export function* snowCutting(k: Kit, _far: boolean, _site: Site, land: ValleyLan
         }
       });
       was = is;
+      // What has broken off lies before it, on the grass: a wall that ends in a line on green ground looks set down there.
+      const { x, z, dx, dz, s } = line[i];
+      if (grown(s) > 0.08)
+        for (let n = 0; n < 2; n++) {
+          const off = side * (SNOW_FOOT - 0.5 - 1.1 * chance(s, side + n, 12) + 3.4 * (1 - grown(s)) ** 2);
+          const on = 4 * (chance(s, side + n, 13) - 0.5);
+          const [px, pz] = [x - dz * off + dx * on, z + dx * off + dz * on];
+          const big = 0.28 + 0.5 * chance(s, side + n, 14) ** 2;
+          k.rock(n ? SNOW_THIN : SNOW_TOP, px, k.ground(px, pz) - 0.1, pz, big * 1.2, big, big, s + n, 5, 2, 0.4);
+        }
       if (i % 6 === 5) yield;
     }
     // What the car slides along: the foot of the wall, in lengths, from where it is as high as a wheel.
@@ -171,6 +213,32 @@ export function* snowCutting(k: Kit, _far: boolean, _site: Site, land: ValleyLan
       k.stopBox(mx - (ez / long) * off, mz + (ex / long) * off, long / 2 + 0.3, deep, Math.atan2(-ez, ex));
     }
     yield;
+  }
+}
+
+// ---- The rock.
+
+/** Grown, and not laid: the kit's own stone has the joints of a wall drawn on it. */
+const CLIFF = [paint(0x77706c), paint(0x868079), paint(0x67615f)];
+
+/**
+ * Where the road comes down from the lake, one bank for a hundred metres is bare rock, in upright slabs higher than the
+ * lower branches, close to the road: the wood on the other side stays, and the picture is no longer the same on both.
+ */
+export function* rockWall(k: Kit, _far: boolean, _site: Site, land: ValleyLand): Generator<void> {
+  const line = lineOf(land.roads.find((r) => r.name === ROCK_WALL.road)!, ROCK_WALL.from, ROCK_WALL.to, 6.2);
+  k.stand(0, 0, 0);
+  for (const [i, { x, z, y, dx, dz, s }] of line.entries()) {
+    // (It grows out of the bank at either end.)
+    const g = Math.min(1, 0.35 + 0.3 * Math.min(i, line.length - 1 - i));
+    for (const back of [0, 1]) {
+      const [wide, deep, high] = [4.4 + 1.6 * chance(s, back, 1), 3.4 + 0.8 * chance(s, back, 2), (back ? 10.5 : 6.4) * g * (0.6 + 0.75 * chance(s, back, 3))];
+      const off = ROCK_WALL.off + 3.8 + back * 4.4 + 0.9 * chance(s, back, 4);
+      const [px, pz] = [x - dz * off + dx * back * 3, z + dx * off + dz * back * 3];
+      k.within(px, y - 1.2, pz, Math.atan2(-dz, dx) + 0.3 * (chance(s, back, 5) - 0.5), () => k.rock(CLIFF[Math.floor(3 * chance(s, back, 6))], 0, 0, 0, wide, high + 1.2, deep, i * 2 + back, 7, 4, 0.36, chance(s, back, 7) < 0.3 ? C.moss : undefined));
+      if (!back) k.stopPost(px, pz, deep * 0.86);
+    }
+    if (i % 5 === 4) yield;
   }
 }
 

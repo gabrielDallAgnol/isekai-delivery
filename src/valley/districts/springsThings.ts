@@ -203,6 +203,23 @@ const melting = (own: number): THREE.BufferGeometry =>
 /** The rim of old snow: what the wheels and the wind have thrown on it. */
 const GRIMY = (b: TownBuilder) => b.flat(0xa9a59d, 0.05);
 
+/**
+ * Snow pushed off the road and frozen: a heap from a knee's height to over a car's roof (about 540). What is higher than a
+ * bumper is not driven through for nothing: it bursts, and is felt.
+ */
+export const heaped = (r: number, high: number, own: number): Stood[] => [
+  {
+    make: (b, at) => {
+      b.things.part('snow', at, r, high);
+      const place = (x: number, wide: number, tall: number) => within(at, x, 0, own * 1.9).multiply(new THREE.Matrix4().makeScale(r * wide, high * tall, r * wide * 0.8));
+      b.add(melting(own % 3), GRIMY(b), place(0, 1.1, 0.3));
+      b.add(melting((own + 1) % 3), SNOW(b), place(0, 0.96, 1));
+    },
+    weighs: 540,
+    feet: [[0, 0, r * 0.7]],
+  },
+];
+
 /** Snow that has lain since the winter, in the shade of the slope: a low patch and two small ones, grey where they melt into the grass (about 800). A car goes through it. */
 export const oldSnow = (size: number): Stood[] =>
   ([[0, 0, 1.8, 0.3], [2, 0.35, 0.95, 0.17], [-1.75, 0.2, 1.15, 0.21]] as const).map(([x, z, r, high], i) => ({

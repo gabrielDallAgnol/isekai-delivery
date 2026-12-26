@@ -64,9 +64,12 @@ const KINDS: Record<PartKind, [needs: number, weighs: number, worth: number]> = 
   post: [6, 35, 2],
   leanto: [6, 0, 12],
   shed: [9, 450, 15],
+  // (Hardly more than a walking pace: it stops nobody, and below that the car would go through it like a ghost.)
+  rail: [1.4, 6, 0],
+  snow: [1.4, 60, 0],
 };
 /** What a kind is called when the trouble is told of it, where that is not its own name. */
-const CALLED: Partial<Record<PartKind, string>> = { leanto: 'lean-to', pails: 'rain barrel', pine: 'pot', stack: 'straw stack' };
+const CALLED: Partial<Record<PartKind, string>> = { leanto: 'lean-to', pails: 'rain barrel', pine: 'pot', stack: 'straw stack', rail: 'fence' };
 
 /** The car pays for what it breaks out of the square of its speed: this much for each kilogram. A barrel at 6 m/s costs it 1 m/s, at 18 m/s 0.3. */
 const PER_KILO = 0.18;
@@ -76,9 +79,10 @@ const KEEPS = 0.6;
  * Where a street is raced down and nobody stands in it, what is heavy has to be felt, or there is no reason to steer round
  * it (`felt` below: the valley asks for it). Each part of these kinds takes this share of the speed the car comes with,
  * all of it from HEAVY_FROM metres a second on, and the thing as a whole no more than HEAVY_MOST. What is not listed (a basket, a bench, an
- * umbrella, cloth) costs what it weighs and no more: that is the fun of it.
+ * umbrella, cloth) costs what it weighs and no more: that is the fun of it. (A length of roadside fence weighs nothing to
+ * speak of, but it stands where the road ends, and has to say so: some two kilometres an hour each, and a slide that goes wide takes three or four.)
  */
-const HEAVY: Partial<Record<PartKind, number>> = { cart: 0.13, firewood: 0.08, cask: 0.045, trough: 0.05, crate: 0.04, bale: 0.03, barrel: 0.03, stack: 0.06 };
+const HEAVY: Partial<Record<PartKind, number>> = { cart: 0.13, firewood: 0.08, cask: 0.045, trough: 0.05, crate: 0.04, bale: 0.03, barrel: 0.03, stack: 0.06, rail: 0.03, snow: 0.05 };
 const HEAVY_MOST = 0.18;
 const HEAVY_FROM = 14;
 /** And it throws the nose this far aside, radians, for the whole of its speed: about two degrees for a cart. */
@@ -132,6 +136,8 @@ interface Live {
   found: Ring[];
   /** Its corners as they were, kept from the moment it broke, so that it can be mended. */
   were: Float32Array[];
+  /** Whoever handed it over, if he wants to know when it breaks. */
+  tell?: (thing: Thing) => void;
 }
 
 /** A paper screen as it is kept while the car is driven. */
@@ -151,6 +157,8 @@ export interface Load {
   x?: number;
   z?: number;
   reach?: number;
+  /** Told when one of them breaks: for whoever draws them some other way than with corners in a mesh, and has to take them out of sight himself. */
+  broke?: (thing: Thing) => void;
 }
 interface LiveLoad {
   load: Load;
@@ -252,6 +260,7 @@ export function makeBreaking({ things, posts, footprints, drive, pieces, dust = 
     const lives = load.things.map(lively);
     for (const live of lives) {
       const thing = live.thing;
+      live.tell = load.broke;
       const over = thing.of ? byThing.get(thing.of) : undefined;
       if (over) {
         over.with.push(live);
@@ -349,6 +358,7 @@ export function makeBreaking({ things, posts, footprints, drive, pieces, dust = 
     // (What only came down with something else is not counted again.)
     if (counted) trouble.add(live.worth, thing.x, thing.z, live.what);
     onBroken?.(thing);
+    live.tell?.(thing);
     // What it held up loses a prop, and comes down when half of them are gone. What stood on it or under it comes
     // down with it, quietly: it was not hit.
     const over = thing.of ? byThing.get(thing.of) : undefined;

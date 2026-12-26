@@ -454,6 +454,7 @@ vec3 landWay;
   // (Woods keep more of their green than meadows do. The snow is laid here and not there: from far off it wants
   // unevenness that can grow coarser, and it has to know of cliffs and of wheels.)
   c = groundIn(c, max(earthy, 0.65 * shaded), vAt, 1.0 - smoothstep(14.0, 38.0, far), vec4(uSeason.xyz, 0.0)).rgb;
+  vec3 bare = c;
   if (uSeason.w > 0.0) {
     float thick = 0.45 * low.r + 0.30 * fine.r + 0.25 * mix(0.5, fine.b, close);
     float feet = max(max(roadHere, 0.75 * trod), 0.95 * wheels);
@@ -476,7 +477,11 @@ vec3 landWay;
     float thin = smoothstep(0.52, 0.56, low.g + 0.3 * (mid.b - 0.5)) * smoothstep(-58.0, -4.0, vAt.y - edge) * 0.75;
     float blue = smoothstep(0.42, 0.52, 0.55 * mid.r + 0.45 * low.g);
     float snow = max(deep, thin);
-    c = mix(c, ${SNOW} * mix(vec3(0.84, 0.89, 0.98), vec3(1.05), blue), snow);
+    // (In winter everything is white, and under a cloudy sky the mountain would be the greyest of it. So its ribs come through
+    // below the cap, darker the higher they are, and the cap is whiter than any other snow: one steers by it all the year.)
+    float rib = texture2D(uNoise, off / max(away, 1.0) * 1.15 + 0.2).g + 0.35 * (low.r - 0.5);
+    c = mix(c, bare * 0.85, 0.9 * uSeason.w * (1.0 - snow) * smoothstep(0.47, 0.55, rib) * smoothstep(120.0, 170.0, vAt.y));
+    c = mix(c, ${SNOW} * mix(vec3(0.84, 0.89, 0.98), vec3(1.05), blue) * (1.0 + 0.28 * uSeason.w), snow);
     lyingSnow = max(lyingSnow, snow);
     roadHere *= 1.0 - snow;
   }
