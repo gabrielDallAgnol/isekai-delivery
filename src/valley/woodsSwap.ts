@@ -14,17 +14,16 @@ import { woodsUniforms } from './woodsLook';
  *
  * Now a shape is taken over by its card from behind. The card is laid down behind the tree (only how deep it is, not where
  * it stands): nothing of it is seen but between the leaves and at the tips. On the way it comes forward through the crown, and
- * the boughs lose their leaves, the far ones first and then, one after another, the near ones: what is behind the leaves of
- * each is the same tree painted. A trunk is taken over from its crown down to its foot, at a line,
+ * the boughs go by dots, the far ones a little before the near ones: what is behind the dots of each is the same tree painted. A trunk is taken over from its crown down to its foot, at a line,
  * so that there is always one and never two. Every tree has metres enough for that, and at no time does much of it change.
  *
  * (Between a card and its stand, two hundred metres and more from the eye, it still goes by dots: there they are not seen.)
  */
 
 /** The crossing begins at this share of the way to where the shape ends, and is over so many metres before that. */
-const FROM = 0.5;
+const FROM = 0.42;
 const DONE = 6.5;
-const smooth = (ends: string, at: string) => `smoothstep(${ends} * ${FROM.toFixed(3)}, ${ends} - ${DONE.toFixed(1)}, distance(uWoodsEye, ${at}))`;
+const smooth = (ends: string, at: string) => `clamp((distance(uWoodsEye, ${at}) - ${ends} * ${FROM.toFixed(3)}) / (${ends} * ${(1 - FROM).toFixed(3)} - ${DONE.toFixed(1)}), 0.0, 1.0)`;
 
 /** For a shape: how far on it is, 0 to 1. `swapFar` is where it ends, one number for each tree. */
 export const SWAP_SHAPE = `float gives = ${smooth('swapFar', 'instanceMatrix[3].xyz')};`;
@@ -32,15 +31,15 @@ export const SWAP_SHAPE = `float gives = ${smooth('swapFar', 'instanceMatrix[3].
 const LINE = (gives: string) => `(1.15 - 1.35 * smoothstep(0.3, 0.95, ${gives}))`;
 /** What is solid of it: a trunk narrows to nothing over the line, and the heart of a crown and its branches draw into their middle once its card stands before them. */
 export const SWAP_SOLID = `if (corner.x != 0.0) bough.x *= 1.0 - smoothstep(${LINE('gives')}, ${LINE('gives')} + 0.12, mid.y / uHigh);
-      else transformed = mix(transformed, core, smoothstep(0.5, 0.95, gives));`;
+      else transformed = mix(transformed, core, smoothstep(0.35, 1.0, gives));`;
 /** A bough: when it goes is by how far it stands toward the eye, and a little its own. */
 export const SWAP_BOUGH = `// (What grows about the foot of a tree does not on one of the old ones, which stand on a trunk of their own: landmarksMountain.ts.)
       if (mid.y < 1.0 && length(instanceMatrix[1].xyz) > 1.9) bough = vec2(0.0);
       if (gives > 0.0) {
         vec2 toEye = normalize(uWoodsEye.xz - woodsAt + vec2(1e-4));
         float fore = dot((mat3(instanceMatrix) * mid).xz, toEye) / (length(instanceMatrix[0].xyz) * uCrownWide);
-        float goes = 0.45 * clamp(0.5 + 0.5 * fore + 0.3 * (core.x - 0.5), 0.0, 1.0);
-        vLeft = 1.0 - smoothstep(goes, goes + 0.55, gives);
+        float goes = 0.08 + 0.17 * clamp(0.5 + 0.5 * fore + 0.3 * (core.x - 0.5), 0.0, 1.0);
+        vLeft = 1.0 - clamp((gives - goes) / 0.75, 0.0, 1.0);
         if (vLeft <= 0.0) bough = vec2(0.0);
       }`;
 
@@ -49,7 +48,7 @@ export const SWAP_VARYING = 'varying float vThere, vFar, vTrunk;';
 export const SWAP_CARD = (one: boolean) =>
   one
     ? `float takes = ${smooth('(how.y * uWoodsNear)', 'at.xyz')};
-      vThere = smoothstep(0.0, 0.7, takes);
+      vThere = smoothstep(0.0, 0.35, takes);
       vFar = 1.0 - smoothstep(uWoodsFar - 75.0, uWoodsFar - 5.0, cardEye);
       vTrunk = ${LINE('takes')};`
     : 'vThere = 1.0; vFar = how.y > 0.5 ? smoothstep(uWoodsFar - 120.0, uWoodsFar - 50.0, cardEye) : 1.0; vTrunk = -1.0;';
@@ -59,18 +58,21 @@ export const SWAP_CARD = (one: boolean) =>
  * covered from one frame to the next.)
  */
 export const SWAP_DEEP = `{
-        float pull = mix(-4.0, 1.5, clamp((takes - 0.55) / 0.45, 0.0, 1.0)) * at.w * (1.0 - smoothstep(how.y * uWoodsNear, how.y * uWoodsNear + 30.0, cardEye));
+        float pull = mix(-4.0, 1.5, clamp((takes - 0.3) / 0.7, 0.0, 1.0)) * at.w * (1.0 - smoothstep(how.y * uWoodsNear, how.y * uWoodsNear + 30.0, cardEye));
         vec4 drawn = projectionMatrix * vec4(mvPosition.xy, mvPosition.z + pull, 1.0);
         gl_Position.z = drawn.z / drawn.w * gl_Position.w;
       }`;
+/** Dots of the screen, each with a number of its own from 0 to 1. */
+const DOT = 'fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))';
 /**
- * What there is of a picture of leaves that is coming or going: whole leaves of it, one after another, and not dots of the
- * screen, which one sees against the sky. Every leaf has a tilt of its own on a bough, and on a card a light of its own, and
- * that is as good as a number. To be asked when the picture has been read (`card`).
+ * What there is of a picture of leaves that is coming or going: by dots, but one leaf sooner than another. (All leaf by leaf,
+ * something changed at once at every step of the road; and all dots alike were a net one saw in a still picture.)
+ * Every leaf has a tilt of its own on a bough, and on a card a light of its own, and that is as good as a number. To be
+ * asked when the picture has been read (`card`).
  */
-export const LEAVES_LEFT = (left: string, own: 'r' | 'g') => `if (${left} < 1.0 && fract(card.${own} * 9.7 + vMapUv.y * 3.0) >= ${left}) discard;\n`;
+export const LEAVES_LEFT = (left: string, own: 'r' | 'g') => `if (${left} < 1.0 && 0.25 * fract(card.${own} * 9.7 + vMapUv.y * 3.0) + 0.75 * ${DOT} >= ${left}) discard;\n`;
 /** Where a card meets its stand, far off: these dots are the one's, and all the others the other's. */
-export const SWAP_DOTS = 'if (vFar < 1.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) >= vFar) discard;\n';
+export const SWAP_DOTS = `if (vFar < 1.0 && ${DOT} >= vFar) discard;\n`;
 
 const sizes = [...TREE_SIZE.map((s) => new THREE.Vector2(s.wide, s.high)), ...STANDS.map(() => new THREE.Vector2(STAND.wide, STAND.high))];
 const loses = [...TREE_SIZE.map((_, k) => k), ...STANDS].map((k) => (k !== BARE && k >= BROAD && k <= WILLOW ? 1 : 0));
