@@ -4,7 +4,9 @@ import { helped } from './helper';
 import { more } from './more';
 import { drawCards, GRASSES, placeGrass, sheetPicture, strokesPicture } from './woodsCards';
 import { cardShape, makeFar, manyCards, standsOf } from './woodsFar';
-import { BAMBOO, bareTree, buildKinds, BUSH, FENCE, KINDS, MILE, PLUME, POST, RICE, ROCK, STONE, SWATHE, TEA, TREES, TUFT } from './woodsKinds';
+import type { Load } from '../town/breaking';
+import type { Thing } from '../town/things';
+import { BAMBOO, bareTree, buildKinds, BUSH, FENCE, FENCE_LONG, KINDS, MILE, PLUME, POST, RICE, ROCK, STONE, SWATHE, TEA, TREES, TUFT } from './woodsKinds';
 import { BARKS, cardMaterial, LOSES_LEAVES, nearMaterial, turnLeaves, woodsUniforms } from './woodsLook';
 import { PATCHES, SQUARE, STRIDE, WoodsPlan, type Stood } from './woodsPlan';
 import { atPace, type Steps } from './woodsSteps';
@@ -68,6 +70,8 @@ interface Square {
   y: number;
   stood: Stood;
   cards: THREE.Mesh | null;
+  /** Its fences and stakes, for the car to go through. */
+  frail: Load | null;
 }
 /** One kind of shape near by. */
 interface Near {
@@ -158,6 +162,43 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
   let going: { key: number; sx: number; sz: number; work: Generator<void, Stood> } | null = null;
   let made = 0;
 
+  /**
+   * The fences and stakes the car has gone through: how high each was, by its place. Each is one of many in a mesh that is
+   * chosen anew every few metres, so to take one out of sight its height is made nothing, and it is not chosen any more.
+   */
+  const gone = new Map<string, number>();
+  let gaps = false;
+  const placeOf = (kind: number, list: Float32Array, i: number) => `${kind} ${list[i].toFixed(2)} ${list[i + 2].toFixed(2)}`;
+  const frailIn = (stood: Stood, x: number, z: number): Load | null => {
+    const things: Thing[] = [];
+    const from = new Map<Thing, [kind: number, list: Float32Array, i: number]>();
+    for (const kind of [FENCE, POST]) {
+      const list = stood.things[kind];
+      if (!list) continue;
+      const long = kind === FENCE ? FENCE_LONG : 0;
+      for (let i = 0; i < list.length; i += STRIDE) {
+        const [px, py, pz] = [list[i], list[i + 1], list[i + 2]];
+        const [ax, ay, az] = long ? [list[i + 3], list[i + 4], list[i + 5]] : [1, 0, 0];
+        const side = new THREE.Vector3(-az, 0, ax).normalize();
+        const fore = new THREE.Vector3(ax, ay, az).normalize();
+        const at = new THREE.Matrix4().makeBasis(fore, new THREE.Vector3().crossVectors(side, fore), side).setPosition(px, py, pz);
+        const rings = (long ? [0.1, 0.37, 0.63, 0.9] : [0]).map((t) => ({ x: px + ax * long * t, z: pz + az * long * t, radius: 0.25 }));
+        const thing: Thing = { parts: [{ kind: 'rail', at, n: [long, (long ? 0.94 : 1) * list[i + 6]] }], rings, x: px + (ax * long) / 2, z: pz + (az * long) / 2, slight: true, low: 0, of: null, holds: false, box: null, spans: [], broken: gone.has(placeOf(kind, list, i)) };
+        if (thing.broken) list[i + 6] = 0;
+        things.push(thing);
+        from.set(thing, [kind, list, i]);
+      }
+    }
+    if (!things.length) return null;
+    const broke = (thing: Thing) => {
+      const [kind, list, i] = from.get(thing)!;
+      gone.set(placeOf(kind, list, i), list[i + 6]);
+      list[i + 6] = 0;
+      gaps = true;
+    };
+    return { things, x, z, reach: SQUARE * 0.75, broke };
+  };
+
   const lay = (key: number, sx: number, sz: number, stood: Stood): void => {
     const [x, z] = [land.x0 + (sx + 0.5) * SQUARE, land.z0 + (sz + 0.5) * SQUARE];
     let many = 0;
@@ -192,7 +233,9 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
       object.add(cards);
     }
     for (const post of stood.posts) obstacles.post(post);
-    squares.set(key, { key, x, z, y: land.height(x, z), stood, cards });
+    const frail = frailIn(stood, x, z);
+    if (frail) obstacles.light(frail);
+    squares.set(key, { key, x, z, y: land.height(x, z), stood, cards, frail });
     made++;
   };
   const drop = (square: Square): void => {
@@ -205,6 +248,7 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
       geo.dispose();
     }
     obstacles.clearPosts(square.stood.posts);
+    if (square.frail) obstacles.clearLight(square.frail);
     squares.delete(square.key);
   };
   /** Up to where this very tree is a shape. (Bamboo, which is many and stands close, not so far.) */
@@ -319,6 +363,8 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
         const x = list[i];
         const y = list[i + 1];
         const z = list[i + 2];
+        const tall = list[i + 6];
+        if (!tall) continue;
         if (!whole) {
           const dx = x - eye.x;
           const dy = y - eye.y;
@@ -328,7 +374,6 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
         }
         const ax = list[i + 3];
         const az = list[i + 5];
-        const tall = list[i + 6];
         const ay = tree ? 0 : list[i + 4];
         // Its depth is square to its length: as much as its width, but for the long things, which are always as deep.
         const deep = long ? 1 / (Math.sqrt(ax * ax + az * az) || 1) : 1;
@@ -379,6 +424,11 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
       turnOf = TREES.length;
     }
     for (let go = 0; turnOf < near.length && (all || go < 4); go++) choose(near[turnOf++], smallAt);
+    // (Something was gone through: it is out of the picture in the same frame as its pieces come into it.)
+    if (gaps) {
+      gaps = false;
+      for (const kind of [FENCE, POST]) choose(near[kind], smallAt);
+    }
   };
 
   const undress = (): void => {
@@ -405,6 +455,15 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
       const coming = come(eye, all ? (eye.fewSteps ? 0 : Infinity) : performance.now() + spare * 0.6);
       choosing(eye, all);
       return (coming && !eye.fewSteps) || turnOf < near.length;
+    },
+    mend() {
+      for (const { stood } of squares.values())
+        for (const kind of [FENCE, POST]) {
+          const list = stood.things[kind];
+          for (let i = 0; list && i < list.length; i += STRIDE) list[i + 6] = gone.get(placeOf(kind, list, i)) ?? list[i + 6];
+        }
+      gone.clear();
+      gaps = true;
     },
     counts() {
       let [trees, bytes] = [0, far.bytes];

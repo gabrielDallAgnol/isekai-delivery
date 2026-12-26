@@ -577,6 +577,7 @@ export async function makeDress({ land, base, light, obstacles, pace }: ValleyAs
         },
       });
       for (const cell of up) breaking.take(cell.up!.load);
+      obstacles.brokenBy(breaking);
     },
     after(dt) {
       breaking?.update(dt);

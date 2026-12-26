@@ -246,8 +246,8 @@ export function tilePile(b: TownBuilder, at: THREE.Matrix4): void {
 
 /** Long timber for a carpenter, on two blocks: round trunks with pale ends (about 60 each). */
 export function lumber(b: TownBuilder, at: THREE.Matrix4, rows: number[], long = 3.6): void {
-  b.things.part('firewood', at, long, rows.length * 0.36);
-  b.things.part('firewood', within(at, 0, -0.4), long, rows.length * 0.36);
+  b.things.part('firewood', at, long, rows.length * 0.36, long);
+  b.things.part('firewood', within(at, 0, -0.4), long, rows.length * 0.36, long);
   for (const s of [-1, 1]) b.add(block(0.16, 0.14, 1.2, s * long * 0.32, 0, 0), TIMBER(b), at);
   rows.forEach((n, k) => {
     for (let i = 0; i < n; i++) {
