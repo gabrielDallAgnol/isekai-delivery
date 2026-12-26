@@ -226,6 +226,10 @@ export class Grade {
       for (const each of this.steps) each.dispose();
       this.steps = [];
     }
+    // (A phone's graphics chip works on the picture in small tiles and writes each one out before it is copied. How far off
+    // everything was is wanted by nobody any more: told so, it leaves that out, which is more than the picture itself.)
+    const gl = renderer.getContext() as WebGL2RenderingContext;
+    gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH, gl.STENCIL]);
     renderer.copyFramebufferToTexture(this.copy);
     const glows = this.glowing && this.glow > 0;
     const u = this.look.uniforms;
