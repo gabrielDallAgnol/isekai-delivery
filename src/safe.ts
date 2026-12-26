@@ -66,14 +66,20 @@ const peek = (name: string): string | null => {
   }
 };
 const put = (name: string, text: string): boolean => {
-  try {
-    localStorage.setItem(name, text);
-    memory.delete(name);
-    return true;
-  } catch {
-    memory.set(name, text);
-    return false;
+  // (If there is no room, the copies make some: what is being written goes before them. The last save code's is the last to go.)
+  for (const less of [null, EARLIER, ASIDE]) {
+    try {
+      if (less === name) break;
+      if (less) localStorage.removeItem(less);
+      localStorage.setItem(name, text);
+      memory.delete(name);
+      return true;
+    } catch {
+      // (No room, or no store at all.)
+    }
   }
+  memory.set(name, text);
+  return false;
 };
 const drop = (name: string): void => {
   memory.delete(name);
@@ -210,6 +216,8 @@ export async function openSafe(): Promise<void> {
   if (bad.length) {
     const there = await atHome('readonly', (room) => room.get('now') as IDBRequest<unknown>);
     const home = isSet(there) ? there : null;
+    const aside = !peek(ASIDE) && home && (await atHome('readonly', (room) => room.get('aside') as IDBRequest<unknown>));
+    if (isSet(aside)) put(ASIDE, JSON.stringify(aside));
     for (const name of bad) {
       // (The second home is a second behind, and the earlier copy some minutes.)
       const text = [home?.kept[name], before?.kept[name]].find((each) => sound(name, each) !== undefined);
@@ -233,6 +241,7 @@ export async function replaceAll(by: Kept): Promise<boolean> {
   // (If there is no room for what was, nothing is changed.)
   const room = put(ASIDE, JSON.stringify(was));
   if (!room && !takes) return drop(ASIDE), false;
+  await atHome('readwrite', (at) => at.put(was, 'aside'));
   for (const name of names()) drop(name);
   for (const [name, text] of Object.entries(by.kept)) if (isOurs(name) && sound(name, text) !== undefined) put(name, text);
   earlier();

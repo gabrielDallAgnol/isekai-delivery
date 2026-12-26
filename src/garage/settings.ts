@@ -75,6 +75,7 @@ export const SETTINGS_CSS = `
 .g .set .turn { width:50px; height:28px; border-radius:15px; background:#4a3a2e; border:var(--line); position:relative; box-sizing:border-box; } .g .set .turn::after { content:""; position:absolute; left:3px; top:2.5px; width:20px; height:20px; border-radius:50%; background:var(--soft); transition:transform .12s; } .g .set[aria-checked=true] .turn { background:var(--red); } .g .set[aria-checked=true] .turn::after { transform:translateX(21px); background:#fff1d6; }
 .g .set .on { width:10px; height:10px; border-right:3px solid var(--ink); border-top:3px solid var(--ink); transform:rotate(45deg); margin-right:6px; }
 .g .set.dial { display:block; } .g .set.dial .t b { font-size:16px; }
+#g-sheet .to-rows { order:-1; margin:0 -6px 0 -14px; } #g-sheet .to-rows::before { left:18px; top:17px; width:11px; height:11px; background:none; border-left:3px solid; border-bottom:3px solid; } #g-sheet .to-rows::after { display:none; }
 #g-sheet .in p.set-says { margin:0 0 10px; font-size:14.5px; line-height:1.4; } #g-sheet .in h3 { margin:16px 0 6px; font-size:16px; } #g-sheet .in h3:first-child { margin-top:4px; }
 #g-sheet textarea { display:block; width:100%; box-sizing:border-box; height:66px; resize:none; font:500 16px/1.3 ui-monospace,Menlo,Consolas,monospace; color:#231a16; background:#f6eedb; border:2px solid #120c09; border-radius:4px; padding:7px 9px; user-select:text; -webkit-user-select:text; touch-action:pan-y; word-break:break-all; } #g-sheet textarea::placeholder { color:#7d6a55; font-family:"Zen Maru Gothic",sans-serif; }
 #g-sheet .two-of { display:flex; gap:10px; margin:9px 0 0; } #g-sheet .two-of > * { flex:1; }
@@ -82,7 +83,6 @@ export const SETTINGS_CSS = `
 #g-sheet .wrong { margin:9px 0 0; color:#ffab8f; font-weight:900; font-size:14px; line-height:1.35; }
 #g-sheet table.held td, #g-sheet table.held th { padding:6px 0 6px 10px; font-size:14px; } #g-sheet table.held th { font-weight:900; font-size:12.5px; line-height:1.2; color:var(--soft); text-align:right; vertical-align:bottom; } #g-sheet table.held td:first-child { padding-left:0; } #g-sheet table.held td + td { text-align:right; font-weight:900; } #g-sheet table.held td:nth-child(3) { color:var(--soft); } #g-sheet table.held tr:last-child td { font-size:14px; border-bottom:0; }
 #g-sheet ol { margin:0; padding:0 0 0 24px; font-size:14.5px; line-height:1.4; } #g-sheet ol li { padding:0 0 11px 4px; } #g-sheet ol li::marker { font-weight:900; color:#ff8a72; } #g-sheet ol .quiet { display:block; width:100%; margin-top:7px; }
-@media (min-aspect-ratio:1/1) { #g-sheet { padding-right:env(safe-area-inset-right); } }
 `;
 /** The small wheel. It has eight teeth, and a dot when it has something to say. */
 export const gear = (): string =>
@@ -124,7 +124,7 @@ export class Settings {
     this.sheet = sheet;
     const { at } = this;
     const foot = at?.foot?.() ?? '';
-    const html = `<header><h2>${at?.title() ?? 'Settings'}</h2><button class="shut" data-act="back" aria-label="${at ? 'Back' : 'Close'}"></button></header><div class="in">${at?.html() ?? ROWS.filter((r) => r.there?.() ?? true).map(rowOf).join('')}</div>${foot && `<div class="foot">${foot}</div>`}`;
+    const html = `<header><h2>${at?.title() ?? 'Settings'}</h2><button class="shut${at ? ' to-rows' : ''}" data-act="back" aria-label="${at ? 'Back' : 'Close'}"></button></header><div class="in">${at?.html() ?? ROWS.filter((r) => r.there?.() ?? true).map(rowOf).join('')}</div>${foot && `<div class="foot">${foot}</div>`}`;
     if (html === this.said && sheet.querySelector('.in')) return;
     this.said = html;
     sheet.innerHTML = html;

@@ -106,7 +106,7 @@ const CSS = `
 .g .num { font-variant-numeric:tabular-nums; }
 .g h2, .g h3 { margin:0; font:400 18px/1.15 var(--sign); }
 #g-money, #g-road .tin { border:1px solid transparent; border-image:var(--bi-tag); color:#231a16; font-family:var(--sign); font-size:16px; line-height:1.2; padding:8px 14px 10px 29px; transform:rotate(-1.4deg); }
-#g-money { cursor:pointer; position:fixed; left:9px; top:calc(8px + env(safe-area-inset-top)); z-index:4; }
+#g-money { cursor:pointer; position:fixed; left:calc(9px + env(safe-area-inset-left)); top:calc(8px + env(safe-area-inset-top)); z-index:4; }
 /* The one plate on the page: what comes next. */
 .g .main { border:1px solid transparent; border-image:var(--bi-red); color:#fff1d6; font:400 17px/1.15 var(--sign); text-align:center; min-height:54px; padding:6px 24px 10px; display:block; width:100%; }
 .g .main small { display:block; font:500 12.5px/1.2 "Zen Maru Gothic",sans-serif; margin-top:1px; }
@@ -156,10 +156,10 @@ const CSS = `
 #g-sheet { position:fixed; left:0; right:0; bottom:0; z-index:6; max-height:min(66vh,560px); background:var(--paper); border-top:var(--line); display:flex; flex-direction:column; }
 #g-sheet header { flex:none; display:flex; align-items:center; gap:8px; padding:4px 6px 0 18px; min-height:48px; } #g-sheet header h2 { flex:1; }
 #g-sheet .shut { flex:none; width:46px; height:46px; position:relative; font-size:0; } #g-sheet .shut::before, #g-sheet .shut::after { content:""; position:absolute; left:14px; top:21.5px; width:18px; height:3px; background:currentColor; transform:rotate(45deg); } #g-sheet .shut::after { transform:rotate(-45deg); }
-#g-sheet .in { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; touch-action:pan-y; padding:4px 18px 14px; }
+#g-sheet .in { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; touch-action:pan-y; padding:4px 18px 14px; } #g-sheet .in:last-child { padding-bottom:calc(14px + env(safe-area-inset-bottom)); }
 #g-sheet .foot { flex:none; padding:8px 18px calc(12px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; gap:2px; }
 @media (min-aspect-ratio:1/1) {
-  #g-sheet { left:auto; top:0; width:min(360px,48vw); max-height:none; border-top:0; border-left:var(--line); }
+  #g-sheet { left:auto; top:0; width:min(360px,48vw); max-height:none; border-top:0; border-left:var(--line); padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 0; }
   #g-sheet .foot.two { flex-direction:row; }
 }
 /* The receipt. */
@@ -176,7 +176,7 @@ const CSS = `
 @media (min-aspect-ratio:1/1) { .g .bolts { flex-direction:column; text-align:center; gap:8px; } .g .bolts div { max-width:none; } }
 /* The ECU: a steel box with its lid off. */
 #g-sheet.ecu { --soft:#c6ccc2; background:none; border:1px solid transparent; border-image:var(--bi-box); padding:21px 21px 20px; box-sizing:border-box; color:#ece6d4; height:min(60vh,500px); } #g-sheet.ecu .in { padding:4px 12px 12px; } #g-sheet.ecu .in, #g-sheet.ecu header { background:rgba(14,20,19,.6); } #g-sheet.ecu header { padding:0 0 0 12px; border-bottom:1.5px solid rgba(8,10,10,.8); }
-@media (min-aspect-ratio:1/1) { #g-sheet.ecu { height:auto; } }
+@media (min-aspect-ratio:1/1) { #g-sheet.ecu { height:auto; right:env(safe-area-inset-right); } }
 .ecu .tabs { margin:0 -12px; padding:0 4px; } .ecu .tabs .on { color:#f2b13c; } .ecu .tabs .on::after { background:#f2b13c; }
 .ecu .says { color:#d3d4c8; margin:4px 0 10px; font-size:13.5px; }
 .g .bars { display:grid; grid-template-columns:auto 1fr auto 1fr; gap:4px 10px; align-items:center; font-size:12.5px; font-weight:900; margin:0 0 8px; }
@@ -193,7 +193,7 @@ const CSS = `
 .g .own { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:6px; } .g .own div { display:flex; flex-direction:column; } .g .own button { min-height:44px; font-size:14px; font-weight:900; } .g .own .on { color:#f2b13c; } .g .own button:disabled { opacity:.5; } .g .own button + button { font-weight:500; text-decoration:underline; text-underline-offset:3px; }
 .g table { width:100%; border-collapse:collapse; } .g td { padding:7px 0; border-bottom:1.5px dashed rgba(251,238,211,.2); } .g td:last-child { text-align:right; font-weight:900; font-variant-numeric:tabular-nums; } .g tr:last-child td { font-size:17px; font-weight:900; border-bottom:0; }
 /* On the road. */
-#g-road { position:fixed; left:8px; right:8px; top:calc(8px + env(safe-area-inset-top)); z-index:4; display:flex; align-items:flex-start; justify-content:space-between; gap:8px; pointer-events:none; }
+#g-road { position:fixed; left:calc(8px + env(safe-area-inset-left)); right:calc(8px + env(safe-area-inset-right)); top:calc(8px + env(safe-area-inset-top)); z-index:4; display:flex; align-items:flex-start; justify-content:space-between; gap:8px; pointer-events:none; }
 #g-road .left { display:flex; flex-direction:column; align-items:flex-start; gap:5px; min-width:0; }
 #g-road .tin { position:relative; }
 #g-road .tin small { font-size:12.5px; color:#2f6a4c; margin-left:7px; }
@@ -206,7 +206,7 @@ const CSS = `
 #g-road .marks.few i { width:8px; height:8px; border-width:1.5px; }
 #g-road .time { font:400 24px/1 var(--sign); font-variant-numeric:tabular-nums; margin-top:6px; } #g-road .time small { display:block; font:900 12px/1.2 "Zen Maru Gothic",sans-serif; margin-top:4px; color:var(--soft); }
 #g-road .side { display:flex; flex-direction:column; gap:5px; pointer-events:auto; } #g-road .side button, #g-stay { min-height:44px; min-width:82px; padding:4px 12px 5px; background:var(--paper); border:var(--line); border-radius:3px; font-weight:900; font-size:13.5px; }
-#g-stay { position:fixed; right:10px; top:calc(8px + env(safe-area-inset-top)); z-index:4; }
+#g-stay { position:fixed; right:calc(10px + env(safe-area-inset-right)); top:calc(8px + env(safe-area-inset-top)); z-index:4; }
 #g-road #trouble { margin:1px 0 0 2px; }
 /* Whose words a paper's are. */
 .g .face { display:flex; gap:12px; align-items:center; margin:0 0 9px; } .g .face img { width:60px; height:60px; flex:none; border:var(--line); border-radius:3px; background:#e3d3ae; object-fit:cover; }

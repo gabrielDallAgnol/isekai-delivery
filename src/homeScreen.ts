@@ -73,8 +73,6 @@ export async function firstPictureForApple(): Promise<void> {
 }
 
 // ---- Without the net.
-/** How far it is: `no` where it cannot be. */
-export const offline: { is: 'no' | 'waits' | 'coming' | 'whole'; share: number; newer: boolean } = { is: 'no', share: 0, newer: false };
 /** The list of files that belongs to this page, which is also the name of its version (scripts/portable.mjs). */
 const mine = document.querySelector<HTMLMetaElement>('meta[name=files]')?.content;
 const folder = new URL('./', location.href).pathname;
@@ -85,6 +83,8 @@ const folder = new URL('./', location.href).pathname;
 const mayWork = (): boolean => import.meta.env.VITE_OFFLINE === 'on' && !!mine && !isFramed && isSecureContext && 'serviceWorker' in navigator && folder !== '/';
 /** After so long out of sight it is asked again whether there is a newer game, ms: a page on the home screen may stay open for weeks. */
 const STALE = 30 * 60_000;
+/** How far it is: `no` where it cannot be. */
+export const offline: { is: 'no' | 'waits' | 'coming' | 'whole'; share: number; newer: boolean } = { is: mayWork() ? 'waits' : 'no', share: 0, newer: false };
 
 function heard({ data }: MessageEvent): void {
   const said = (data as { offline?: { kept?: number; of?: number; whole?: string; failed?: string } } | null)?.offline;
@@ -106,7 +106,6 @@ export async function keepOffline(): Promise<void> {
       return;
     }
     if (!mayWork()) return;
-    offline.is = 'waits';
     // (As long as this page lives it says which version it is: nobody throws that one's files away.)
     void navigator.locks?.request(`isekai-delivery ${folder} ${mine}`, { mode: 'shared' }, () => new Promise(() => {}));
     navigator.serviceWorker.addEventListener('message', heard);

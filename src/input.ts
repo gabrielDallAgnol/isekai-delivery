@@ -109,7 +109,7 @@ export class Input {
     if (this.pedals) return;
     const box = document.createElement('div');
     box.id = 'pedals';
-    box.style.cssText = `position:fixed;right:14px;width:${STICK}px;height:${STICK}px;z-index:20;border-radius:50%;user-select:none;-webkit-user-select:none;touch-action:none;-webkit-tap-highlight-color:transparent;font:700 11px ui-sans-serif,system-ui,sans-serif;letter-spacing:.05em`;
+    box.style.cssText = `position:fixed;right:calc(14px + env(safe-area-inset-right));width:${STICK}px;height:${STICK}px;z-index:20;border-radius:50%;user-select:none;-webkit-user-select:none;touch-action:none;-webkit-tap-highlight-color:transparent;font:700 11px ui-sans-serif,system-ui,sans-serif;letter-spacing:.05em`;
     // (Each side is a quarter of the ring, lit while it is pushed.)
     const quarter = (name: Push, turn: number) => `<path data-push="${name}" d="M 80 80 L 26.3 26.3 A 76 76 0 0 1 133.7 26.3 Z" transform="rotate(${turn} 80 80)" fill="#d69634" opacity="0"/>`;
     const words = (name: Push, x: number, y: number, lines: string[]) =>
@@ -179,7 +179,7 @@ export class Input {
     this.pedals = box;
     this.shows();
     // (A phone on its side has no height to spare: there it sits at the foot.)
-    const sit = () => (box.style.bottom = innerWidth >= innerHeight ? '12px' : `${HANDS_UP}px`);
+    const sit = () => (box.style.bottom = innerWidth >= innerHeight ? 'max(12px, env(safe-area-inset-bottom))' : `calc(${HANDS_UP}px + env(safe-area-inset-bottom))`);
     addEventListener('resize', sit, { signal: this.until });
     sit();
   }

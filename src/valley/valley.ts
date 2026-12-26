@@ -430,7 +430,9 @@ export async function openValley(asks: ValleyWants) {
   // ---- The page's few buttons: three that are wanted while driving, large enough for a thumb, and the rest behind a fourth.
   const bar = document.createElement('div');
   bar.style.cssText = 'position:fixed;left:0;top:0;padding:8px;display:flex;flex-wrap:wrap;gap:6px;font:600 14px/1.2 ui-sans-serif,system-ui,sans-serif;z-index:3;max-width:calc(100vw - 150px)';
+  // (Clear of a phone's notch, whichever way he holds it.)
   bar.style.paddingTop = 'max(8px, env(safe-area-inset-top))';
+  bar.style.paddingLeft = 'calc(8px + env(safe-area-inset-left))';
   let more = false;
   /** The panel of numbers is for whoever tries the valley out: in the game it is there with `&frames` in the address. */
   const measures = !asks.home || new URLSearchParams(location.search).has('frames');

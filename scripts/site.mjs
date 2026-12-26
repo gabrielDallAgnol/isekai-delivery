@@ -12,7 +12,7 @@ import { gzipSync } from 'node:zlib';
 const KINDS = { html: 'text/html; charset=utf-8', js: 'application/javascript; charset=utf-8', json: 'application/json; charset=utf-8', webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg', css: 'text/css', txt: 'text/plain' };
 const PACKED = new Set(['html', 'js', 'json', 'css', 'txt']);
 
-/** @returns {Promise<{ url: string, site: { folder: string, down: boolean, slow: number, asked: string[] }, close(): Promise<void> }>} */
+/** @returns {Promise<{ url: string, site: { folder: string, down: boolean, slow: number, rate: number, asked: object[] }, close(): Promise<void> }>} */
 export async function serve(folder, { base = '/isekai-delivery/', port = 0, more = {} } = {}) {
   /**
    * `folder`: what is served now. `down`: every line is cut off without a word. `slow`: so many ms before each answer.
