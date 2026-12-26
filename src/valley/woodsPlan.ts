@@ -106,8 +106,8 @@ const CLOTHS = { x0: 24, z0: -479, x1: 76, z1: -506, half: 4 } as const;
 /** Between houses a bend is fenced if it is tighter than this. */
 const BLIND = 60;
 
-/** Round the outside of a bend that is slid through, stakes stand along its fence this far apart, and grow from the first height to the second toward the middle of the bend (shares of their own): so high they are seen over the car and the bushes, and which way they run is which way the road goes. */
-const TELLS = { every: 9, low: 2.1, high: 3.4 } as const;
+/** Round the outside of a bend that is slid through, stakes stand along its fence this far apart, thicker and higher than the others (shares of their own): they are seen over the car and the bushes, and which way they run is which way the road goes. */
+const TELLS = { every: 9, wide: 2.4, high: 3.2 } as const;
 
 /** A coarse grid over the whole valley, asked between its points. */
 const GRID = 12.5;
@@ -783,16 +783,15 @@ export class WoodsPlan {
       // Fences: on the outside of whatever has to be braked for, and where the land falls away from the road.
       const [ox, oz] = spot(0.5, 10, side);
       const falls = road.y[i] - land.height(ox, oz);
-      // (Where a slide comes out of a bend it is open: there the fence would come back to the road across its way.)
+      // (Only as far as a shoulder has its whole width: where a slide comes out of the bend it is open, for there the fence would come back to the road across its way.)
       const shoulder = shoulderAt(land, r, from + long / 2, side);
-      const fenced = shoulder > 0.05 ? shoulder > 0.6 * SHOULDER : (outside && Math.abs(sharp) > 1 / 135) || (falls > 3.2 && !(sharp * side > 1 / 60));
+      const fenced = shoulder > 0.05 ? shoulder > 0.98 * SHOULDER : (outside && Math.abs(sharp) > 1 / 135) || (falls > 3.2 && !(sharp * side > 1 / 60));
       this.fence(r, i, side, 1.75, fenced);
-      if (shoulder > 0.6 * SHOULDER)
+      if (shoulder > 0.98 * SHOULDER)
         stations(TELLS.every, (t) => {
           const [x, z] = spot(t, 1.75, side);
           const y = land.height(x, z);
-          const high = TELLS.low + (TELLS.high - TELLS.low) * clamp((shoulder / SHOULDER - 0.6) / 0.4);
-          if (this.clear(x, z, 1.6) && !this.wet(x, z, y, 0) && !this.taken(x, z, 0.2)) this.put(POST, x, y, z, 0, 2.4, high);
+          if (this.clear(x, z, 1.6) && !this.wet(x, z, y, 0) && !this.taken(x, z, 0.2)) this.put(POST, x, y, z, 0, TELLS.wide, TELLS.high);
         });
       if (!fenced && shoulder <= 0.05 && !this.ending(r, i, side)) {
         // Stakes: close together along an open bend, and a slow beat along what is straight.
