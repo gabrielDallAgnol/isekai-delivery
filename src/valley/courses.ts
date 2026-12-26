@@ -39,7 +39,7 @@ export interface CoursesAsks {
   go(x: number, z: number, heading: number): void;
   /** Stand up again whatever has been knocked over. */
   mend(): void;
-  /** A place's name, quietly; and a few words for a moment. */
+  /** A place's name, quietly, and a few words, as soon as nothing else is being said; no name takes back what still waits. */
   place(title: string, under: string): void;
   /** The road he is on, for the small map; null when he no longer is. */
   follow(way: { x: ArrayLike<number>; z: ArrayLike<number> } | null): void;
@@ -108,7 +108,8 @@ export async function makeCourses(asks: CoursesAsks) {
     const runs = course && ghostIs !== 'off' ? kept.of(course.def.name)?.runs : null;
     ghost.take(unpacked(runs?.[ghostIs as Way] ?? null) ?? unpacked(runs?.clock ?? runs?.slide ?? null), course);
   };
-  const over = () => ((run = null), paper.line(false), asks.follow(null));
+  // (What begins here is said when there is room for words. If there was none until now, it is said no more.)
+  const over = () => ((run = null), paper.line(false), asks.follow(null), asks.place('', ''));
   const leave = (word = '') => {
     if (!run) return;
     over();
@@ -123,7 +124,9 @@ export async function makeCourses(asks: CoursesAsks) {
     shines = { gate: ends.get(course)!.from, left: 1 };
     paper.line(true);
     asks.follow(course);
-    if (paper.open && homeAt !== COURSES.indexOf(course.def)) paper.shut();
+    // (On the next round the last one's paper is still up, and says all there is to say.)
+    if (paper.open && homeAt === COURSES.indexOf(course.def)) return paper.soon();
+    paper.shut();
     const mine = kept.of(course.def.name);
     const next = (way: Way) => {
       const got = mine?.got[way] ?? 0;
@@ -216,10 +219,12 @@ export async function makeCourses(asks: CoursesAsks) {
         if (slide.ended) paper.closed(slide.ended === 'kept', slide.last), (slide.ended = null);
         if (state === 'left') leave(run.course.def.title);
         else if (state === 'home') home(run);
-        if (run) return;
+        // (Whoever turns off on to another of the eight comes to its lanterns sooner than this one is over: it begins there all the same.)
+        if (run && !run.beside) return;
       }
       if (!known || !near.length || drive.speed < ROLLS || busy()) return;
       for (const course of near) {
+        if (course === run?.course) continue;
         const { x, y, z, dx, dz, left, right } = ends.get(course)!.begins;
         const [then, now] = [(wx - x) * dx + (wz - z) * dz, (drive.x - x) * dx + (drive.z - z) * dz];
         if (then >= 0 || now < 0 || Math.abs(drive.y - y) > 4) continue;

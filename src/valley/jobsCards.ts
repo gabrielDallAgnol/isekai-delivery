@@ -436,6 +436,8 @@ export function makeCards(asks: CardsAsks): Cards {
       place.classList.remove('on');
     },
     place(title, under) {
+      // (Nothing: what was still waiting to be said is not true any more.)
+      if (!title) return void (waits = false);
       place.innerHTML = '<b></b><span></span>';
       place.firstElementChild!.textContent = title;
       place.lastElementChild!.textContent = under;

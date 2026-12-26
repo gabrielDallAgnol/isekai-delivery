@@ -48,6 +48,10 @@ export class Run {
   get length(): number {
     return this.course.to - this.course.from;
   }
+  /** He is beside the road, and it is not yet known whether he comes back to it. */
+  get beside(): boolean {
+    return this.gone > 0;
+  }
   /** The car has been put back on the road: what it was doing a moment ago says nothing. */
   moved(drive: LabDrive): void {
     this.was.known = 0;
