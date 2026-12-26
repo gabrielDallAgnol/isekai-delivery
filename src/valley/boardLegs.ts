@@ -222,7 +222,6 @@ export const LEGS: Record<string, number[]> = {
   'paradeday:needles>gonbei': [180, 865, 149, 70],
   'paradeday:eelgrill>gonbei': [90, 947, 73, 70],
   'cranearm:ropewalk>ink': [-52, 917, 262, 73.1],
-  'cranearm:teaship>ink': [93, 851, 80, 75],
   'quietinn:steaminn>sandals': [90, 715, 107, 60.02],
   'seaview:netloft>riverfarm': [-180, 714, 67, 48.47],
   'seaview:saltstore>riverfarm': [-90, 781, 74, 60.02],

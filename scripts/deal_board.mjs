@@ -59,11 +59,11 @@ if (process.argv.includes('--figures')) process.exit();
 /**
  * WHAT IS ASKED OF THE DAYS. Of one: five different sorts of the six, from five of the seven districts, no place twice, at
  * most two of them in the evening and at most one rare one. Of their order: no load again within RESTS days, no place of
- * the day before, no way that load went the last time, a rare one no sooner than RARE_RESTS days after another. And over
+ * the day before, no way that load went the last time (one that has only one way rests ONLY_RESTS days instead), a rare one no sooner than RARE_RESTS days after another. And over
  * all of them, every load and every way about as often as the others of its sort. The last days are neighbours of the
- * first ones, since the same two years come round again.
+ * first ones, since the same two years come round again: there a load rests only SEAM days, or the ring would not close.
  */
-const [DAYS, FIRST, RESTS, RARE_RESTS, DUSKS] = [730, 20800, 7, 5, 2];
+const [DAYS, FIRST, RESTS, ONLY_RESTS, RARE_RESTS, DUSKS, SEAM] = [730, 20800, 7, 14, 5, 2, 4];
 const SORTS = ['wreck', 'doors', 'level', 'slides', 'whole', 'clock'];
 /** Each day one of the six sorts has the day off, and in twelve days it is these: those oftener of which there are fewer loads. */
 const OFF = ['doors', 'doors', 'doors', 'doors', 'level', 'level', 'whole', 'whole', 'wreck', 'wreck', 'clock', 'slides'];
@@ -79,7 +79,7 @@ const cards = able.map((key, index) => {
   const stops = way.split('>');
   const { sort, rare, dusk } = LOADS[load];
   const [from, to] = [placeNamed(stops[0]), placeNamed(stops.at(-1))];
-  return { index, key, load, sort, rare: !!rare, dusk: !!dusk, stops, from: from.district, at: [from.door, to.door] };
+  return { index, key, load, sort, rare: !!rare, dusk: !!dusk, others: able.filter((each) => each.startsWith(`${load}:`)).length > 1, stops, from: from.district, at: [from.door, to.door] };
 });
 const dealt = [];
 const [usedLoad, usedWay, usedFrom] = [{}, {}, {}];
@@ -87,23 +87,23 @@ const count = (hand, by) => {
   for (const c of hand) for (const [used, name] of [[usedLoad, c.load], [usedWay, c.key], [usedFrom, c.from]]) used[name] = (used[name] ?? 0) + by;
 };
 let off = [];
-let undone = 0;
+let [undone, stuck, furthest] = [0, 0, 0];
 for (let i = 0; i < DAYS; i++) {
   const day = (n) => dealt[(n + DAYS) % DAYS] ?? [];
   // (Which days are near this one, before it and, at the end, after it.)
   const near = new Map();
-  for (let k = 1; k <= 30; k++) for (const d of [day(i - k), k < RESTS ? day(i + k) : []]) for (const c of d) if (!near.has(c.load)) near.set(c.load, { k, key: c.key });
+  for (let k = 1; k <= 30; k++) for (const d of [day(i - k), k < SEAM ? day(i + k) : []]) for (const c of d) if (!near.has(c.load)) near.set(c.load, { k, key: c.key });
   const besides = new Set([...day(i - 1), ...day(i + 1)].flatMap((c) => c.stops));
   let rareNear = false;
   for (let k = 1; k <= RARE_RESTS; k++) if ([...day(i - k), ...day(i + k)].some((c) => c.rare)) rareNear = true;
   if (!off.length) off = [...OFF].sort(() => roll() - 0.5);
   const free = off.pop();
   let best = null;
-  for (let go = 0, found = 0; go < 6000 && found < 150; go++) {
+  for (let go = 0, found = 0; go < 1500 && found < 60; go++) {
     const hand = [];
     let cost = 0;
     for (const sort of SORTS.filter((s) => s !== free).sort(() => roll() - 0.5)) {
-      const may = cards.filter((c) => c.sort === sort && !(near.get(c.load)?.k < RESTS) && near.get(c.load)?.key !== c.key && !c.stops.some((s) => besides.has(s)) && !hand.some((h) => h.from === c.from || h.stops.some((s) => c.stops.includes(s))) && !(c.rare && (rareNear || hand.some((h) => h.rare))) && !(c.dusk && hand.filter((h) => h.dusk).length >= DUSKS));
+      const may = cards.filter((c) => c.sort === sort && !(near.get(c.load)?.k < RESTS) && !(near.get(c.load)?.key === c.key && (c.others || near.get(c.load).k < ONLY_RESTS)) && !c.stops.some((s) => besides.has(s)) && !hand.some((h) => h.from === c.from || h.stops.some((s) => c.stops.includes(s))) && !(c.rare && (rareNear || hand.some((h) => h.rare))) && !(c.dusk && hand.filter((h) => h.dusk).length >= DUSKS));
       if (!may.length) break;
       // (The least used of a few that the dice point at.)
       const costs = (c) => (usedLoad[c.load] ?? 0) * 1 + (usedWay[c.key] ?? 0) * 0.7 + (usedFrom[c.from] ?? 0) * 0.04;
@@ -115,10 +115,13 @@ for (let i = 0; i < DAYS; i++) {
     found++;
     if (!best || cost < best.cost) best = { hand, cost };
   }
+  if (best && i > furthest) (furthest = i), (stuck = 0);
   if (!best) {
     // (No five go together after those: the last few days are dealt again, and fall otherwise.)
-    if (++undone > 3000) throw new Error(`day ${i}: no five go together. There are too few ways of one sort`);
-    const back = Math.min(i, 1 + (undone % 5));
+    // (The longer it does not get past one place, the more of them.)
+    stuck++;
+    if (++undone > 9000) throw new Error(`day ${i}: no five go together. There are too few ways of one sort`);
+    const back = Math.min(i, 1 + (undone % 5) + Math.min(12, Math.floor(stuck / 12)));
     for (const hand of dealt.splice(i - back, back)) count(hand, -1);
     i -= back + 1;
     continue;

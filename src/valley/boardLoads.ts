@@ -474,7 +474,7 @@ export const LOADS = {
     says: 'It has a long arm and a bad temper, and there is something in its way in every lane. It asks nicely, once.',
     words: ['All the way round', 'Three quarters', 'As far as the fish', 'It is still asking'],
     notes: ['It went round and hummed. We did not know that it could.', 'It has done it by itself now. It was not as gentle as you.'],
-    counts: { x: [430, 930], z: [-1260, -640], out: 'Over the canal', there: 'the lanes of the harbour' }, bell: 75, ways: ['ropewalk>ink', 'teaship>ink'],
+    counts: { x: [430, 930], z: [-1260, -640], out: 'Over the canal', there: 'the lanes of the harbour' }, bell: 75, ways: ['ropewalk>ink'],
   },
   quietinn: {
     sort: 'wreck', tag: 'NOISE', title: 'Nobody comes, because of the noise', load: '', brief: 'some noise',
