@@ -286,6 +286,7 @@ export async function openValley(asks: ValleyWants) {
   /** The same as `settle`, a little at a time: the page behind which this is done stays smooth. */
   const settleSlowly = async () => {
     look();
+    eye.frontOnly = true;
     for (let go = 0, more = true; more && go < 2000; go++) {
       more = false;
       for (const part of parts) {
@@ -293,6 +294,7 @@ export async function openValley(asks: ValleyWants) {
         if (pace.due) await pace.rest();
       }
     }
+    eye.frontOnly = false;
     building = false;
   };
   /**

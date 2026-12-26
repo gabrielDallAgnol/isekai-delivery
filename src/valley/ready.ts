@@ -4,7 +4,7 @@ import type { Pace } from './pace';
 /**
  * Everything of a world handed to the graphics chip before it is first seen: its pictures, its shaders, its shapes. Each
  * of these stops the page when it is met for the first time, on a phone for a tenth of a second or more. Here each is met
- * by itself, and between two the page may draw.
+ * by itself, or with a few others that have nothing new about them but their shapes, and between two the page may draw.
  */
 export interface ReadyAsks {
   renderer: THREE.WebGLRenderer;
@@ -25,6 +25,8 @@ export interface ReadyAsks {
 
 /** The layer on which the one thing is that is being drawn now. */
 const ALONE = 31;
+/** So many corners of shapes are handed over in one go: about two megabytes. */
+const AT_ONCE = 40000;
 /** How large it is drawn, in the page's points: it only has to be drawn at all. */
 const SMALL = 48;
 
@@ -99,7 +101,7 @@ export async function makeReady({ renderer, scene, camera, car, pace, evening, f
   await Promise.all(coming);
   pace.fresh();
 
-  // ---- Everything drawn once by itself, its shadow with it. (From here on the picture on the page is drawn on, so it has to
+  // ---- Everything drawn once, its shadow with it. (From here on the picture on the page is drawn on, so it has to
   // be this page's turn: `rest` is only over at the start of a frame, before the page has drawn its own.)
   scene.traverse((o) => void ((o as THREE.Light).isLight && o.layers.enable(ALONE)));
   const view = new THREE.Vector4();
@@ -116,25 +118,56 @@ export async function makeReady({ renderer, scene, camera, car, pace, evening, f
     renderer.setScissor(cut);
     renderer.setScissorTest(was);
   };
-  const alone = (mesh: THREE.InstancedMesh) => {
-    const { visible, frustumCulled, count, onBeforeShadow, onAfterShadow } = mesh;
-    const hidden: THREE.Object3D[] = [];
-    for (let up = mesh.parent; up; up = up.parent) if (!up.visible) hidden.push(up), (up.visible = true);
-    Object.assign(mesh, { visible: true, frustumCulled: false, onBeforeShadow() {}, onAfterShadow() {} }, mesh.isInstancedMesh ? { count: Math.max(1, count) } : null);
-    mesh.layers.enable(ALONE);
+  const drawn = (some: THREE.Mesh[]) => {
+    const back: Array<() => void> = [];
+    for (const mesh of some as THREE.InstancedMesh[]) {
+      const { visible, frustumCulled, count, onBeforeShadow, onAfterShadow } = mesh;
+      for (let up = mesh.parent; up; up = up.parent) if (!up.visible) { const top = up; back.push(() => (top.visible = false)), (up.visible = true); }
+      Object.assign(mesh, { visible: true, frustumCulled: false, onBeforeShadow() {}, onAfterShadow() {} }, mesh.isInstancedMesh ? { count: Math.max(1, count) } : null);
+      mesh.layers.enable(ALONE);
+      back.push(() => {
+        mesh.layers.disable(ALONE);
+        // (A thing that lets itself be left out once it has been drawn keeps that.)
+        Object.assign(mesh, { visible, frustumCulled: frustumCulled || mesh.frustumCulled, onBeforeShadow, onAfterShadow }, mesh.isInstancedMesh ? { count } : null);
+      });
+    }
     const { mask } = camera.layers;
     camera.layers.set(ALONE);
+    // (Nothing of these throws a shadow: the shadow's own picture, a thousand dots a side, is not drawn again for them.)
+    const { shadowMap } = renderer;
+    shadowMap.autoUpdate = some.some((mesh) => mesh.castShadow);
     renderer.render(scene, camera);
+    shadowMap.autoUpdate = true;
     camera.layers.mask = mask;
-    mesh.layers.disable(ALONE);
-    // (A thing that lets itself be left out once it has been drawn keeps that.)
-    Object.assign(mesh, { visible, frustumCulled: frustumCulled || mesh.frustumCulled, onBeforeShadow, onAfterShadow }, mesh.isInstancedMesh ? { count } : null);
-    for (const up of hidden) up.visible = false;
+    for (const put of back.reverse()) put();
   };
   if (pace.limited) await pace.rest();
+  // One of each paint by itself, since it is the shader that takes long. Of the others only the shapes are new to the chip:
+  // those go together, so many corners at a time. (Each by itself, two hundred times, was most of the time between
+  // "Drive" and the road, for every one of them begins the picture and the shadow's picture anew.)
+  const first = new Set<string>();
+  const sets: THREE.Mesh[][] = [];
+  let together: THREE.Mesh[] = [];
+  let corners = 0;
+  const known = new Set<THREE.BufferGeometry>();
   for (const mesh of meshes) {
+    const paint = [[mesh.material].flat().map((m) => m.uuid), (mesh as THREE.InstancedMesh).isInstancedMesh, mesh.receiveShadow, mesh.castShadow, Object.keys(mesh.geometry.attributes)].join();
+    if (!first.has(paint)) {
+      first.add(paint);
+      sets.push([mesh]);
+      known.add(mesh.geometry);
+      continue;
+    }
+    const more = known.has(mesh.geometry) ? 0 : (mesh.geometry.getAttribute('position')?.count ?? 0);
+    known.add(mesh.geometry);
+    if (together.length && corners + more > AT_ONCE) [together, corners] = [[], 0];
+    if (!together.length) sets.push(together);
+    together.push(mesh);
+    corners += more;
+  }
+  for (const some of sets) {
     await rest('a thing drawn once');
-    lend(() => evening(0, () => inCorner(() => alone(mesh as THREE.InstancedMesh))));
+    lend(() => evening(0, () => inCorner(() => drawn(some))));
   }
   if (between) {
     await rest('a mirror drawn once');

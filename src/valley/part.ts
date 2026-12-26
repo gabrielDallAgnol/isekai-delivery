@@ -24,7 +24,17 @@ export interface ValleyEye {
   camera: THREE.PerspectiveCamera;
   /** Metres a second the car is going, for looking further ahead when it goes fast. */
   speed: number;
+  /**
+   * Leave out for now what is well behind: the car stands in the gate, the door waits for this, and nobody can have turned
+   * round before it has been made on the way (`isBehind`).
+   */
+  frontOnly?: boolean;
 }
+/** So far off, metres, a thing may be missing behind the eye while only the front is asked for. The car's own length, its shadow and its way round in the street lie well within. */
+const BEHIND = 70;
+/** Whether something this far off, and this way from the eye, can wait until the car is on its way. */
+export const isBehind = (eye: ValleyEye, dx: number, dz: number, far = Math.hypot(dx, dz)): boolean =>
+  !!eye.frontOnly && far > BEHIND && dx * eye.dx + dz * eye.dz < -0.2 * Math.hypot(dx, dz);
 
 export interface ValleyAsks {
   land: ValleyLand;

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { ValleyAsks, ValleyEye, ValleyPart } from './part';
+import { isBehind, type ValleyAsks, type ValleyEye, type ValleyPart } from './part';
 import { helped } from './helper';
 import { drawCards, GRASSES, placeGrass, sheetPicture, strokesPicture } from './woodsCards';
 import { cardShape, makeFar, manyCards, standsOf } from './woodsFar';
@@ -206,7 +206,7 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
         if (squares.has(key)) continue;
         const [dx, dz] = [land.x0 + (sx + 0.5) * SQUARE - eye.x, land.z0 + (sz + 0.5) * SQUARE - eye.z];
         const d = Math.hypot(dx, dz);
-        if (d > keep) continue;
+        if (d > keep || isBehind(eye, dx, dz, d - SQUARE * 0.71)) continue;
         const cost = d * (1.45 - (0.45 * (dx * eye.dx + dz * eye.dz)) / (d || 1));
         if (cost < least) (least = cost), (best = { key, sx, sz });
       }
@@ -226,7 +226,11 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
     while (missing) {
       if (!going) {
         const next = wanting(eye);
-        if (!next) return (missing = false);
+        if (!next) {
+          // (What was left out behind is looked for again as soon as all is asked for.)
+          if (eye.frontOnly) lookedAt = NaN;
+          return (missing = false);
+        }
         going = { ...next, work: plan.fill(next.sx, next.sz) };
       }
       for (;;) {

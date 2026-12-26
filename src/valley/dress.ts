@@ -16,7 +16,7 @@ import { screenOf } from './dressHouses';
 import type { Broke, DressItem, DressPart } from './dressing';
 import { DressKit, sheetsOf, type Joined } from './dressKit';
 import { lotsSoon, type Lot } from './housesPlan';
-import type { ValleyAsks, ValleyEye } from './part';
+import { isBehind, type ValleyAsks, type ValleyEye } from './part';
 import { valleyKit } from './wallKit';
 
 /**
@@ -387,7 +387,10 @@ export async function makeDress({ land, base, light, obstacles, pace }: ValleyAs
     let least = seen.to + SOONER + SPILLS + LAID_SOONER + (AHEAD + LAID_AHEAD) * eye.speed;
     for (const laid of districts) {
       if (laid.there) continue;
-      const far = farFrom(laid.district.ground, eye.x, eye.z);
+      const { ground } = laid.district;
+      const far = farFrom(ground, eye.x, eye.z);
+      const [nx, nz] = into(ground, eye.x, eye.z);
+      if (isBehind(eye, nx - eye.x, nz - eye.z, far)) continue;
       if (far < least) (least = far), (best = laid);
     }
     return best && { laid: best, far: least, due: least <= seen.to + SOONER + SPILLS + AHEAD * eye.speed };
@@ -415,7 +418,7 @@ export async function makeDress({ land, base, light, obstacles, pace }: ValleyAs
         for (const cell of cells.get(keyOf(gx, gz)) ?? NONE) {
           if (cell.up || !cell.items.length) continue;
           const far = farTo(cell, eye);
-          if (far > reachTo(cell, eye)) continue;
+          if (far > reachTo(cell, eye) || isBehind(eye, cell.x + CELL / 2 - eye.x, cell.z + CELL / 2 - eye.z, far)) continue;
           const ahead = aheadOf(cell, eye);
           const hidden = far < seen.to && rows.hides(roomOf(cell));
           if (far < seen.to && !hidden) waiting++;

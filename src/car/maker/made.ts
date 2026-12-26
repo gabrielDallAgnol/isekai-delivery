@@ -58,6 +58,13 @@ function parts(id: string, make: (into: Pieces) => void): Pieces {
   return made;
 }
 
+/** The panels the car comes with, cut one slot after another: whoever can wait does this before `makeCoupe`, which then has them. */
+export function* cutOwn(): Steps<void> {
+  parts('fixed', fixed), yield;
+  const body = bodyOf('own');
+  for (const slot of SLOTS) parts(`${slot}/own${['front', 'sides', 'rear', 'arches'].includes(slot) && body.out.some(Boolean) ? `/${body.arches}` : ''}`, (into) => OWN[slot](into, body)), yield;
+}
+
 export function makeCoupe(): Made {
   const paint = tougeMade();
   const ink = lineMaterial(TOUGE_LINE.colour);
