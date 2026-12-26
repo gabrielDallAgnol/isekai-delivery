@@ -370,9 +370,9 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
       if (turnLeaves()) undress();
       far.update(eye);
       const all = spare === Infinity;
-      const coming = come(eye, all ? Infinity : performance.now() + spare * 0.6);
+      const coming = come(eye, all ? (eye.fewSteps ? 0 : Infinity) : performance.now() + spare * 0.6);
       choosing(eye, all);
-      return coming || turnOf < near.length;
+      return (coming && !eye.fewSteps) || turnOf < near.length;
     },
     counts() {
       let [trees, bytes] = [0, far.bytes];

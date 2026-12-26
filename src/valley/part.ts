@@ -29,6 +29,11 @@ export interface ValleyEye {
    * round before it has been made on the way (`isBehind`).
    */
   frontOnly?: boolean;
+  /**
+   * The car has been set down again a few steps from where it was. What stands round it is there already: only what is
+   * picked by the way one looks has to be picked at once, and what lies ahead goes on being made a little at a time.
+   */
+  fewSteps?: boolean;
 }
 /** So far off, metres, a thing may be missing behind the eye while only the front is asked for. The car's own length, its shadow and its way round in the street lie well within. */
 const BEHIND = 70;
