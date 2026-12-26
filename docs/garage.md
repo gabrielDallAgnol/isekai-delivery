@@ -143,12 +143,12 @@ After the eleven there was no reason to drive. Now there are five deliveries mor
 
 | The board in figures | |
 |---|---|
-| Loads, places, ways | 64, 58, 169; every way was driven by every driver of its sort |
+| Loads, places, ways | 64, 58, 167; every way was driven for real, by the drivers of its sort |
 | Loads by how they are judged | 11 whole, 9 level, 12 against the clock, 11 sideways, 8 with two doors, 13 by what is brought down |
 | How long a way is | 0.5 to 3.2 km, half of them under 1.35 km; the rare one from the sea 5 km |
 | Pay for a minute of the whole trip | ¥8,900 to ¥9,800, a rare one a third more; the written ones by the table above ¥8,400 to ¥10,400 |
-| 365 days from 26 December 2026 | no place twice in a day or on two days running, no load twice in a week; 61 rare ones, 151 for the evening |
-| Where the 1,825 begin | post town and city 360, springs 305, samurai and moat 274, coast 263, harbour 260, hills 215, temples 148 |
+| 365 days from 26 December 2026 | no place twice in a day or on two days running, no load twice in a week; 60 rare ones, 154 for the evening |
+| Where the 1,825 begin | post town and city 364, springs 308, samurai and moat 269, coast 267, harbour 253, hills 215, temples 149 |
 
 A way whose slides could not be had, or with too little in it to break, is not on the board: about twenty were tried and thrown out.
 

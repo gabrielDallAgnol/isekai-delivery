@@ -516,7 +516,7 @@ export const LOADS = {
     says: 'It might still be good for something, they say, and then it stands in the street. Decide for them, all over the town.',
     words: ['One can see the floor', 'One can walk here', 'One can stand here', 'It might still be useful'],
     notes: ['We did not miss any of it. We had forgotten that there was a street.', 'They have put it all back, and there is more of it now.'],
-    counts: { x: [-470, 470], z: [-365, 170], out: 'Over the river', there: 'the whole post town' }, bell: 95, ways: ['southinn>eelgrill', 'icehouse>eelgrill'],
+    counts: { x: [-470, 470], z: [-365, 170], out: 'Over the river', there: 'the whole post town' }, bell: 95, ways: ['icehouse>eelgrill'],
   },
   onebigwave: {
     sort: 'wreck', tag: 'STORM', title: 'The wave that only he saw', load: '', brief: 'the big wave',
