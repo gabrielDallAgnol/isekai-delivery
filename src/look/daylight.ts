@@ -54,6 +54,14 @@ function shadowPicture(side: number): THREE.WebGLRenderTarget {
 }
 
 /**
+ * How far back the sun's eye stands, metres: what is further off throws no shadow here. In the evening a tree on a slope
+ * throws its own a hundred metres and more, and when the eye stood at eighty those shadows lay before the car and were gone
+ * from one frame to the next. And how much nearer to the sun a surface is taken than it is, metres, so that it lies in no shade of its own.
+ */
+const BACK = 170;
+const OFF = 0.065;
+
+/**
  * @param reach half the width of the ground the sun's shadows cover, in metres
  * @param mapSize the shadow map's side in pixels
  */
@@ -65,14 +73,13 @@ export function addDaylight(scene: THREE.Scene, reach: number, mapSize: number):
   sun.shadow.mapSize.set(mapSize, mapSize);
   sun.shadow.map = shadowPicture(mapSize);
   const eye = sun.shadow.camera;
-  const far = SUN_OFFSET.length() * 4;
   eye.near = 1;
-  eye.far = far + reach * 2;
+  eye.far = BACK + reach * 2;
   eye.left = eye.bottom = -reach;
   eye.right = eye.top = reach;
   // (Three does this when it makes the picture itself.)
   eye.updateProjectionMatrix();
-  sun.shadow.bias = -0.0004;
+  sun.shadow.bias = -OFF / eye.far;
   sun.shadow.normalBias = 0.03;
   scene.add(sun, sun.target);
   // The sun is kept far enough back that tall things near the edge of its reach are still in front of it, and it
@@ -85,7 +92,7 @@ export function addDaylight(scene: THREE.Scene, reach: number, mapSize: number):
   const up = new THREE.Vector3();
   const turn = (to: THREE.Vector3) => {
     way.copy(to);
-    back.copy(way).multiplyScalar(far * 0.5 + reach);
+    back.copy(way).multiplyScalar(BACK);
     across.set(0, 1, 0).cross(way).normalize();
     up.copy(way).cross(across).normalize();
   };
@@ -98,10 +105,11 @@ export function addDaylight(scene: THREE.Scene, reach: number, mapSize: number):
       sun.shadow.map = shadowPicture(side);
     }
     (reach = to), (mapSize = side);
-    eye.far = far + reach * 2;
+    eye.far = BACK + reach * 2;
     eye.left = eye.bottom = -reach;
     eye.right = eye.top = reach;
     eye.updateProjectionMatrix();
+    sun.shadow.bias = -OFF / eye.far;
     step = (reach * 2) / mapSize;
     turn(way.clone());
   };
