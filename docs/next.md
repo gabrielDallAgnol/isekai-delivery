@@ -19,7 +19,7 @@ Written 26 December 2026, when the valley was whole and on the public page. What
 | 4 | **On the home screen**: a picture, the full screen, playing without the net, and a save that is kept twice and can be carried to another phone | the step before any shop's app | a proper picture for the icon |
 | 5 | **The car with every part slides as she did when found** | whoever buys everything finds two deliveries harder | his thumbs |
 | 6 | **Rain**, now and then: wet roads, other grip, lamps on the ground | one valley becomes two, and the day's board gets a new kind of day | nothing |
-| 7 | **People, properly**: a plan and the prompts first, nothing in the game before the owner has seen it | everything that waits for them (the watch, faces at the doors, crowds) waits for this | drawings |
+| 7 | **People, properly**: the plan is written ([people-plan.md](people-plan.md)); one sheet and a test in one street come next, nothing in the game before the owner has seen it | everything that waits for them (the watch, faces at the doors, crowds) waits for this | one sheet: [the shop hand](people-plan.md#sheet-1-the-shop-hand) |
 | 8 | **Sound**, made by the page itself: engine by gear and load, tyres by how far she slides, ground, wind, things breaking, the garage, each district's own air. A switch and a volume | for now the owner does not care much about sound: it waits until the rest is done | his ears: nobody who builds it can hear it |
 
 ## Later, and why not now
