@@ -340,8 +340,8 @@ function* shadeInto(out: Uint8Array, land: ValleyLand, side: number, step: numbe
         for (let k = 0; k < list.length; k += STRIDE) {
           const size = list[k + 6];
           // (No smaller than the picture's own points can hold.)
-          if (bush) patch(list[k], list[k + 2], Math.max(2.1, 1.7 * size), 0.55);
-          else patch(list[k], list[k + 2], Math.max(2.3, (kind === BAMBOO ? 0.3 : 0.42) * TREE_SIZE[kind].wide * size), 0.72);
+          if (bush) patch(list[k], list[k + 2], Math.max(2.5, 1.7 * size), 0.6);
+          else patch(list[k], list[k + 2], Math.max(3.1, (kind === BAMBOO ? 0.3 : 0.42) * TREE_SIZE[kind].wide * size), 0.85);
         }
       }
       yield;
