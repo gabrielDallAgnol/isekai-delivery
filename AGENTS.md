@@ -12,6 +12,7 @@ There is a test bench that drives the game's real cars with no world built. Use 
 | What is each part worth, and is one too weak | `npm run bench -- parts` |
 | Does the car do what the hands asked: slides started, kept, thrown across and ended, going right round, corners, with every part and ECU preset | `npm run bench -- handling` |
 | How long does each job take, and which marks are fair | `npm run bench -- jobs` |
+| The same for the eight roads to drive well: their clock and their slides ([docs/courses.md](docs/courses.md)) | `npm run bench -- courses` |
 | Look at it, compare two cars, try numbers, drive the road | `npm run dev`, then `/?bench` |
 | Does the bench still agree with the real game | the line at the top of `scripts/runs/bench_check.js` |
 | Feel or test the driving by itself, on empty ground with nothing loaded | `npm run dev`, then `/?flat` |

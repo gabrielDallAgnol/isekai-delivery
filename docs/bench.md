@@ -5,7 +5,7 @@ Drives the game's own cars with no world built, and says what comes out: how fas
 | How | What |
 |---|---|
 | `npm run dev`, then `/?bench` | The page: **Drive** (two cars on one road, replayed from above, with their speed and the gap between them), **Parts** (what each is worth, and its numbers to change and try), **Handling** (whether a tap starts a slide, whether it lives through a correction, how it ends, how much room a corner takes, for every part and preset), **Missions** (who can do what in how long, and the marks) |
-| `npm run bench` | The same as tables in the terminal, in about 20 seconds. `-- cars`, `-- parts`, `-- handling` or `-- jobs` for one of them, and `drift` after it for the drift handling |
+| `npm run bench` | The same as tables in the terminal, in about 20 seconds. `-- cars`, `-- parts`, `-- handling`, `-- jobs` or `-- courses` (the eight roads to drive well, [courses.md](courses.md)) for one of them, and `drift` after it for the drift handling |
 | `npm run bench -- page out.html` | The page as one file that opens anywhere, a phone included |
 | `npm run bench -- roads` | Records the game's roads again (needs a browser; about ten seconds) |
 

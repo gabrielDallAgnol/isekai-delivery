@@ -45,6 +45,7 @@ npm run dev          # then open http://127.0.0.1:5174/ (the game), /?town (the 
 - [docs/house-look-test.md](docs/house-look-test.md): the lab, the pictures it needs and their prompts, and what the first drawings showed
 - [docs/car.md](docs/car.md): the car's model sheet, its prompt, and the car built from it
 - [docs/credits.md](docs/credits.md): everything not made for this repository, and on what terms
+- [docs/courses.md](docs/courses.md): the eight roads to drive well: their lanterns, the clock and the slide, the ghost, what a mark pays, and how the marks were set
 - [docs/garage.md](docs/garage.md): the garage, the jobs, the upgrades and the ECU and what each does to a slide, everything the car can wear, how to add to it, and the prompts for its pictures
 - [docs/bench.md](docs/bench.md): the test bench, how it measures, how near it is to the game, and what it said first
 - [docs/town.md](docs/town.md): the town and its valley, how one wall sheet becomes a hundred buildings, and two prompts for drawings that would add the most

@@ -61,7 +61,7 @@ const nearest = (road: ValleyRoad, [x, z]: [number, number]): number => {
   return best;
 };
 
-function lay(land: ValleyLand, def: CourseDef): Course {
+function* lay(land: ValleyLand, def: CourseDef): Generator<void, Course> {
   interface P { x: number; y: number; z: number; half: number; left: number; right: number }
   const corners: P[] = [];
   const joints: Array<{ x: number; z: number }> = [];
@@ -90,6 +90,7 @@ function lay(land: ValleyLand, def: CourseDef): Course {
     let long = 0;
     for (let i = 1; long < (def.from ?? FROM) + OVER; i++) long += Math.hypot(corners[i].x - corners[i - 1].x, corners[i].z - corners[i - 1].z), corners.push({ ...corners[i] });
   }
+  yield;
   // A point every two metres.
   const line: P[] = [];
   let left = 0;
@@ -111,6 +112,7 @@ function lay(land: ValleyLand, def: CourseDef): Course {
     for (let d = -k; d <= k; d++) (x += own[i + d].x), (z += own[i + d].z), (y += own[i + d].y), n++;
     Object.assign(p, { x: x / n, y: y / n, z: z / n });
   }
+  yield;
   const n = line.length;
   const s = new Float64Array(n);
   for (let i = 1; i < n; i++) s[i] = s[i - 1] + Math.hypot(line[i].x - line[i - 1].x, line[i].z - line[i - 1].z);
@@ -118,21 +120,20 @@ function lay(land: ValleyLand, def: CourseDef): Course {
     const [a, b] = [line[Math.max(0, i - 1)], line[Math.min(n - 1, i + 1)]];
     return Math.atan2(b.z - a.z, b.x - a.x);
   };
-  const turned = (a: number, b: number): number => {
-    let sum = 0;
-    for (let i = a; i < b; i++) {
-      const by = way(i + 1) - way(i);
-      sum += Math.atan2(Math.sin(by), Math.cos(by));
-    }
-    return sum;
-  };
+  // (Which way it runs at each point, without the jump at half a turn: how far it turns between two of them is then one from the other.)
+  const ways = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    const now = way(i);
+    const by = i ? now - ways[i - 1] : 0;
+    ways[i] = i ? ways[i - 1] + Math.atan2(Math.sin(by), Math.cos(by)) : now;
+  }
   const bends = new Float32Array(n);
   const sides = new Int8Array(n);
   const which = new Uint8Array(n);
   const reach = Math.round(LOOKS / EVERY);
   let [many, side] = [0, 0];
   for (let i = 0; i < n; i++) {
-    const turn = turned(Math.max(0, i - reach), Math.min(n - 1, i + reach));
+    const turn = ways[Math.min(n - 1, i + reach)] - ways[Math.max(0, i - reach)];
     bends[i] = smooth(Math.abs(turn), FROM_TURN, FULL_TURN);
     sides[i] = Math.sign(turn);
     const now = bends[i] > 0.05 ? Math.sign(turn) : 0;
@@ -159,7 +160,7 @@ export function coursesOf(land: ValleyLand): Course[] {
 export function* laysCourses(land: ValleyLand): Generator<void, void> {
   if (laid.has(land)) return;
   const all: Course[] = [];
-  for (const def of COURSES) all.push(lay(land, def)), yield;
+  for (const def of COURSES) all.push(yield* lay(land, def)), yield;
   laid.set(land, all);
 }
 
