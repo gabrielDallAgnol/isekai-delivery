@@ -260,17 +260,17 @@ function* layIsland(ground: StreetGround): Steps<void> {
 // ---- The great ring's harbour side.
 
 /** A stretch of the ropewalk beside the ring: [from, to, which side], metres along the road. */
-const WALKS: Array<[from: number, to: number, side: number]> = [[2733, 2805, -1], [2822, 2884, 1], [2935, 2998, -1], [3062, 3094, 1], [3118, 3208, -1], [3228, 3262, 1], [3305, 3382, -1]];
+const WALKS: Array<[from: number, to: number, side: number]> = [[2733, 2805, -1], [2822, 2884, 1], [2953, 3007, -1], [3062, 3094, 1], [3118, 3208, -1], [3228, 3262, 1], [3305, 3382, -1]];
 /** And what lies between two of them: the shipwrights' masts, their sails on the yards to dry, the timber that is seasoned. */
 const YARD: Array<[at: number, side: number, off: number, things: Stood[]]> = [
   [2745, 1, 13.5, spar(17)],
   [2768, 1, 13, trunks],
   [2852, -1, 13.5, spar(15)],
-  [2902, -1, 13, put(sail(6.4, INDIGO), 0, 0, Math.PI / 2)],
-  [2912, -1, 13, put(sail(6.4, MOSS), 0, 0, Math.PI / 2)],
-  [2955, 1, 13.2, trunks],
-  [2964, 1, 13.6, trunks],
-  [3022, 1, 13, put(sail(6.4, PERSIMMON), 0, 0, Math.PI / 2)],
+  [2932, -1, 13, put(sail(6.4, INDIGO), 0, 0, Math.PI / 2)],
+  [2941, -1, 13, put(sail(6.4, MOSS), 0, 0, Math.PI / 2)],
+  [2972, 1, 13.2, trunks],
+  [2981, 1, 13.6, trunks],
+  [3022, 1, 13, put(sail(6.4, MOSS), 0, 0, Math.PI / 2)],
   [3032, 1, 13, put(sail(6.4, INDIGO), 0, 0, Math.PI / 2)],
   [3080, -1, 13.4, spar(18)],
   [3150, 1, 13, trunks],

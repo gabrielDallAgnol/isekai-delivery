@@ -160,8 +160,8 @@ export function dyersTower(k: Kit, far: boolean): void {
 
 /** Six corners round the middle, [across, up]: the kites of the north are made so. */
 const SIX: Array<[number, number]> = [[0, 2.7], [2.05, 1.35], [2.05, -1.35], [0, -2.7], [-2.05, -1.35], [-2.05, 1.35]];
-/** What each is painted with: a field, and a broad band across it. Nothing that is anybody's sign. */
-const PAINTED: Array<[field: Paint, band: Paint]> = [[PERSIMMON, C.ivory], [INDIGO, C.ivory], [C.ivory, MOSS]];
+/** The two dyes of each. Nothing that is anybody's sign. */
+const PAINTED: Array<[field: Paint, band: Paint]> = [[PERSIMMON, INDIGO], [INDIGO, C.ivory], [C.ivory, MOSS]];
 
 /** Two or three paper kites, each larger than a cart, over the middle of the street: on strings that go down behind the houses. The street is toward +x, the wind along z. */
 export function kites(k: Kit, site: Site): void {
@@ -178,12 +178,8 @@ export function kites(k: Kit, site: Site): void {
       const h = a * s + up * c;
       return [x + a * c - up * s, y + h, z + 0.35 * h];
     };
-    for (const [a, b, tone] of [[1.35, 2.7, field], [-1.35, 1.35, band], [-2.7, -1.35, field]] as const) {
-      const wide = (up: number) => (Math.abs(up) > 2 ? 0.02 : 2.05);
-      k.sheet(on(-wide(a), a), on(wide(a), a), on(wide(b), b), on(-wide(b), b), tone);
-    }
-    // One broad bar down its middle, and the canes behind it.
-    k.within(0, 0, 0.06, 0, () => k.sheet(on(-0.45, -1.35), on(0.45, -1.35), on(0.45, 1.35), on(-0.45, 1.35), band === C.ivory ? field : INDIGO));
+    // (Four fields, two and two alike. With a bar down its middle and a point at each end it had looked like an arrow in the sky.)
+    for (const [s, u] of [[1, 1], [1, -1], [-1, -1], [-1, 1]]) k.sheet(on(0, 0), on(s * 2.05, 0), on(s * 2.05, u * 1.35), on(0, u * 2.7), s * u > 0 ? field : band);
     for (let j = 0; j < 6; j++) k.beam(C.timberPale, on(...SIX[j]), on(...SIX[(j + 1) % 6]), 0.13, 0.13, false);
     // Two tails of paper that wave, and the string.
     for (const s of [1, -1]) {
@@ -193,7 +189,7 @@ export function kites(k: Kit, site: Site): void {
       };
       for (let j = 0; j < 4; j++) {
         const [p, q] = [tail(j / 4), tail((j + 1) / 4)];
-        k.sheet([q[0] - 0.24, q[1], q[2]], [q[0] + 0.24, q[1], q[2]], [p[0] + 0.24, p[1], p[2]], [p[0] - 0.24, p[1], p[2]], j % 2 ? C.ivory : field);
+        k.sheet([q[0] - 0.24, q[1], q[2]], [q[0] + 0.24, q[1], q[2]], [p[0] + 0.24, p[1], p[2]], [p[0] - 0.24, p[1], p[2]], j % 2 ? band : field);
       }
     }
     k.beam(C.rope, on(0, 0), [0, 1, 0], 0.07, 0.07, false);

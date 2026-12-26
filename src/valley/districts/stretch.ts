@@ -212,9 +212,11 @@ function layBanks(ground: StreetGround): void {
     ground.stand(s * 53.5, -502.2, Math.PI, seat);
     ground.stand(s * 59.5, -503, 0, stack(1.35, 3.1));
     ground.stand(s * 63, -502.4, Math.PI, casks([3, 2]));
-    ground.stand(s * 46, -528.6, 0, casks([4, 3, 2]));
-    ground.stand(s * 53, -528.4, 0, trunks);
-    ground.stand(s * 62, -528.6, 0, bales([4, 3, 2]));
+    // (West of the gate the ring road bends in under the wall: there it stands seven metres further back, or it stood in the road.)
+    const kept = s < 0 ? -535.8 : -528.6;
+    ground.stand(s * 46, kept, 0, casks([4, 3, 2]));
+    ground.stand(s * 53, kept, 0, trunks);
+    ground.stand(s * 62, kept, 0, bales([4, 3, 2]));
     // Beside the end of the bridge.
     ground.stand(s * 25.5, -468, s * 1.2, cart('bales'));
     ground.stand(s * 31, -471.5, 0, stack(1.25, 2.9));
