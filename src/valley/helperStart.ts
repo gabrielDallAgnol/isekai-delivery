@@ -13,7 +13,8 @@ export function startHelpers(light: boolean, garage: boolean): void {
     const helpers = (['places', 'pictures'] as const).map((who, k) => {
       const worker = new Work();
       const land = [port1, port2][k];
-      const names = BY[who].filter((name) => garage || !name.startsWith('art/'));
+      // (A build has the garage's sheets cut up already: look/readyArt.ts.)
+      const names = BY[who].filter((name) => (garage && !import.meta.env.VITE_READY_ART) || !name.startsWith('art/'));
       worker.postMessage({ who, light, land, names, base: new URL(import.meta.env.BASE_URL, document.baseURI).href } satisfies HelperAsks, [land]);
       return { names, worker };
     });

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { defineConfig, type Plugin } from 'vite';
+import { readyList } from './scripts/ready_list.mjs';
 
 /**
  * While the game is developed, a picture dropped on a lab's page is kept as a file under public/art, so it is there on
@@ -102,11 +103,21 @@ function art(): Plugin {
   };
 }
 
-export default defineConfig({
+function readyArt(): string {
+  const list = readyList();
+  if (!list) console.warn('\nThe pictures made ready beforehand are not those of today\'s drawings and code: the page will have to do that work itself, and starts seconds later. Run\n  node scripts/ready_art.mjs\nand commit public/art/ready.\n');
+  return list ? JSON.stringify(list) : '';
+}
+
+export default defineConfig(({ command }) => ({
   plugins: [art()],
-  // (Which of the garage's pictures there are: src/garage/art.ts.)
-  define: { 'import.meta.env.VITE_GARAGE_ART': JSON.stringify(fs.readdirSync(path.resolve(__dirname, 'public/art/garage')).join(' ')) },
+  define: {
+    // (Which of the garage's pictures there are: src/garage/art.ts.)
+    'import.meta.env.VITE_GARAGE_ART': JSON.stringify(fs.readdirSync(path.resolve(__dirname, 'public/art/garage')).join(' ')),
+    // The pictures made ready beforehand (src/look/readyArt.ts). The development server uses the owner's own, always.
+    'import.meta.env.VITE_READY_ART': JSON.stringify(command === 'build' ? readyArt() : ''),
+  },
   build: { target: 'es2022', chunkSizeWarningLimit: 1200 },
   // The valley's helpers (src/valley/helperWork.ts) are one plain file each host can serve and each phone can start.
   worker: { format: 'iife', rollupOptions: { output: { inlineDynamicImports: true } } },
-});
+}));

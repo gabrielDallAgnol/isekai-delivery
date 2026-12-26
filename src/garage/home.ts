@@ -84,7 +84,8 @@ export class Home {
   private bounce = 0;
   private rolling: { from: number; t: number } | null = null;
   private leaf: THREE.Mesh;
-  private outside: THREE.Mesh;
+  private outside: THREE.Mesh<THREE.PlaneGeometry, THREE.Material>;
+  private outsidePaint = new THREE.MeshBasicMaterial({ color: 0x12121a, fog: false, depthWrite: false });
   private sun: THREE.DirectionalLight;
   private dressing: Dressing;
   private moving = new Map<DecorName, THREE.Mesh>();
@@ -135,7 +136,7 @@ export class Home {
       return shape;
     };
     // (It hides nothing: a car that has driven out through it is drawn over it.)
-    this.outside = new THREE.Mesh(sheet(), new THREE.MeshBasicMaterial({ color: 0x12121a, fog: false, depthWrite: false }));
+    this.outside = new THREE.Mesh<THREE.PlaneGeometry, THREE.Material>(sheet(), this.outsidePaint);
     this.outside.position.z = DOOR.z - 0.03;
     this.outside.renderOrder = -4;
     this.leaf = new THREE.Mesh(sheet(), new THREE.MeshBasicMaterial({ map: this.painted.backdrop, color: day, fog: false }));
@@ -161,22 +162,6 @@ export class Home {
     // ---- What is put into the picture: see dressing.ts. Only what moves is still a sheet of its own: the picture on the
     // roller door, which goes up with it, and the painted top on the turntable, which turns with the car.
     this.dressing = new Dressing(room, this.eye, this.painted.camera);
-    for (const decor of DECOR) {
-      const drawn = art.decor.get(decor.name);
-      // (Its sheet is not drawn yet.)
-      if (!drawn || (decor.kind !== 'door' && decor.kind !== 'table')) continue;
-      const flat = decor.kind === 'table';
-      const shape = flat ? new THREE.CircleGeometry(TABLE.radius * 0.93, 72).rotateX(-Math.PI / 2) : new THREE.PlaneGeometry(DOOR.right - DOOR.left, DOOR.top);
-      // (A little of the painted steel is left to show through the paint on the turntable: its scratches and shine.)
-      const mesh = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ map: pictureTexture(drawn), color: day.clone().multiplyScalar(0.86), transparent: true, opacity: flat ? 0.88 : 1, depthWrite: false, fog: false }));
-      // Before the unseen floor, which lays the car's shadow over it.
-      mesh.renderOrder = -2;
-      mesh.frustumCulled = false;
-      mesh.visible = false;
-      scene.add(mesh);
-      (flat ? this.tops : this.murals).push(mesh);
-      this.moving.set(decor.name, mesh);
-    }
 
     // ---- The computer's screen: a lit sheet over the painted glass, with words on it.
     const canvas = Object.assign(document.createElement('canvas'), { width: 320, height: 240 });
@@ -195,6 +180,29 @@ export class Home {
       if (paint?.isMeshBasicMaterial && paint.map) this.pictures.push({ paint, full: paint.color.clone() });
     });
     for (const light of scene.children) if (light instanceof THREE.Light) this.lamps.push({ light, full: light.intensity });
+    this.bringMoving();
+  }
+
+  /** What moves (dressing.ts has the rest): those whose pictures are there. Asked again once the last of them have come. */
+  bringMoving(): void {
+    for (const decor of DECOR) {
+      const drawn = this.art.decor.get(decor.name);
+      // (Its sheet is not drawn yet, or not there yet.)
+      if (!drawn || this.moving.has(decor.name) || (decor.kind !== 'door' && decor.kind !== 'table')) continue;
+      const flat = decor.kind === 'table';
+      const shape = flat ? new THREE.CircleGeometry(TABLE.radius * 0.93, 72).rotateX(-Math.PI / 2) : new THREE.PlaneGeometry(DOOR.right - DOOR.left, DOOR.top);
+      // (A little of the painted steel is left to show through the paint on the turntable: its scratches and shine.)
+      const paint = new THREE.MeshBasicMaterial({ map: pictureTexture(drawn), color: byDay().multiplyScalar(0.86), transparent: true, opacity: flat ? 0.88 : 1, depthWrite: false, fog: false });
+      const mesh = new THREE.Mesh(shape, paint);
+      // Before the unseen floor, which lays the car's shadow over it.
+      mesh.renderOrder = -2;
+      mesh.frustumCulled = false;
+      mesh.visible = false;
+      this.painted.scene.add(mesh);
+      this.pictures.push({ paint, full: paint.color.clone() });
+      (flat ? this.tops : this.murals).push(mesh);
+      this.moving.set(decor.name, mesh);
+    }
   }
 
   /** What the computer in the picture shows: its desktop, small, with a word or two in a window. */
@@ -242,15 +250,27 @@ export class Home {
     return { x: ((u - w.u) / w.w) * innerWidth, y: ((v - w.v) / w.h) * innerHeight };
   }
 
-  /** What is seen through the door: a picture as wide as the garage's own, or null for the dark. */
-  setOutside(canvas: HTMLCanvasElement | THREE.Texture | null): void {
-    const paint = this.outside.material as THREE.MeshBasicMaterial;
-    // (A picture that was handed over as a texture is its maker's to let go of.)
-    if (paint.map instanceof THREE.CanvasTexture) paint.map.dispose();
-    paint.map = canvas instanceof HTMLCanvasElement ? pictureTexture(canvas) : canvas;
-    paint.color.set(canvas ? 0xffffff : 0x12121a);
+  /** What is seen through the door: a picture as wide as the garage's own, or null for the dark. (A texture has been developed already, as the page itself is, and is laid on as it stands: garage/way.ts.) */
+  setOutside(picture: HTMLCanvasElement | THREE.Texture | null): void {
+    if (picture instanceof THREE.Texture) {
+      this.developed ??= new THREE.ShaderMaterial({
+        uniforms: { seen: { value: null } },
+        vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: 'uniform sampler2D seen; varying vec2 vUv; void main() { gl_FragColor = vec4(texture2D(seen, vUv).rgb, 1.0); }',
+        depthWrite: false,
+      });
+      this.developed.uniforms.seen.value = picture;
+      this.outside.material = this.developed;
+      return;
+    }
+    const paint = this.outsidePaint;
+    this.outside.material = paint;
+    paint.map?.dispose();
+    paint.map = picture && pictureTexture(picture);
+    paint.color.set(picture ? 0xffffff : 0x12121a);
     paint.needsUpdate = true;
   }
+  private developed: THREE.ShaderMaterial | null = null;
 
   /** The room a decoration takes up in a place, metres, or null if there is no picture of it. */
   volume(decor: Decor, spot: SpotName): Volume | null {

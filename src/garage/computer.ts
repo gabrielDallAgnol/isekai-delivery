@@ -168,7 +168,7 @@ export class Computer {
   show(save: Save, reads: Reads): void {
     const { app, peek } = reads;
     // (A game goes on when something else on the page is written again.)
-    const key = JSON.stringify([app, peek, save.job, save.money, save.wall, save.finds, save.decor.length, save.games]);
+    const key = JSON.stringify([app, peek, save.job, save.money, save.wall, save.finds, save.decor.length, save.games, this.art.decor.size]);
     if (this.on && key === this.key) return;
     const [same, running] = [this.on && this.game?.name === app, this.game?.is];
     this.key = key;
@@ -218,7 +218,7 @@ export class Computer {
         const up = Object.values(save.hung).includes(name);
         return `<div class="find"><img src="${this.image(name)}" alt=""><b>${d.title}</b>${mine ? '<span class="num">Yours</span>' : `<span class="num">${was ? `<s>${yen(was)}</s> ` : ''}<b>${yen(price)}</b></span>`}${mine ? (up ? '<button class="go two" disabled>In the garage</button>' : `<button class="go two" data-act="putup" data-with="${name}">Find it a place</button>`) : `<button class="go" data-act="find" data-with="${name}" ${price > save.money ? 'disabled' : ''}>${price > save.money ? 'Not enough yet' : 'Buy'}</button>`}</div>`;
       };
-      const rare = DECOR.filter((d) => d.rare && this.art.decor.has(d.name));
+      const rare = DECOR.filter((d) => d.rare && this.art.known.has(d.name));
       return `<div class="in"><h3>Second-hand</h3><p class="soft">Three things, cheaper than new. There are others after every delivery.</p><div class="finds">${save.finds.names.map((n) => card(n, findPrice(decorNamed(n)!.price!), decorNamed(n)!.price)).join('')}</div>
         ${rare.length ? `<h3>Only here</h3><p class="soft">Not sold anywhere else.</p><div class="finds">${rare.map((d) => card(d.name, d.price!)).join('')}</div>` : ''}
         <h3>Cars</h3><div class="cars"><svg viewBox="0 0 150 62" aria-hidden="true"><ellipse cx="75" cy="56" rx="68" ry="5" fill="rgba(35,26,22,.25)"/><path d="M8 54c-2-14 2-21 16-24 8-13 20-21 36-22 22-2 38 3 50 19 20 1 32 7 32 27-8-3-12 2-18 0s-10 2-17 0-12 2-19 0-13 2-20 0-12 2-19 0-12 2-19 0-14 3-22 0z" fill="#8f9a86" ${L}/><path d="M40 27c10 3 16 14 14 26M108 28c-8 5-10 14-8 25M60 9c4 6 4 12 1 18" fill="none" stroke="#5f6b5c" stroke-width="2.2" stroke-linecap="round"/></svg><p>No cars for sale yet. When there are, they will stand here.</p></div></div>`;
@@ -227,7 +227,7 @@ export class Computer {
       const jobs = WORK.filter((j) => save.best[j.name]).map((j): [string, string] => [j.title, yen(save.best[j.name]!)]);
       const rows: Array<[string, string]> = [
         ['Loads brought home', String(save.trips)],
-        ['Things for the garage', `${save.decor.length} of ${DECOR.filter((d) => this.art.decor.has(d.name)).length}`],
+        ['Things for the garage', `${save.decor.length} of ${DECOR.filter((d) => this.art.known.has(d.name)).length}`],
         ...(Object.keys(GAMES) as GameName[]).map((g): [string, string] => [`${GAMES[g].title}, most ${GAMES[g].counts}`, String(save.games[g] ?? 0)]),
         ...jobs.map(([a, b]): [string, string] => [`Best pay: ${a.charAt(0).toLowerCase()}${a.slice(1)}`, b]),
       ];

@@ -484,7 +484,7 @@ export class Ui {
       if (!place) return ['plainly', `<div class="head">${back}<div class="what"><h2>Garage</h2><p>${innerWidth < innerHeight ? 'Slide along, and tap a place' : 'Tap a place'}</p></div>${pay}</div>`];
       const here = s.picks.hung[s.spot] ?? save.hung[s.spot] ?? null;
       // (What has no picture yet is not for sale; and what is only given, won or sold elsewhere stands at the end of the row, faint, until it is his.)
-      const fits = DECOR.filter((d) => this.art.decor.has(d.name) && canGo(d, s.spot));
+      const fits = DECOR.filter((d) => this.art.known.has(d.name) && canGo(d, s.spot));
       const mine = (name: DecorName) => save.decor.includes(name);
       fits.sort((a, b) => Number(!!elsewhereGot(a) && !mine(a.name)) - Number(!!elsewhereGot(b) && !mine(b.name)) || Number(mine(b.name)) - Number(mine(a.name)));
       const chosen = DECOR.find((d) => d.name === here);

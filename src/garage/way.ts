@@ -77,7 +77,11 @@ export class Way {
   failed = false;
 
   constructor(private asks: WayAsks) {
-    this.door = new THREE.WebGLRenderTarget(asks.view.width, asks.view.height, { type: THREE.HalfFloatType, samples: asks.light ? 0 : 4 });
+    this.door = new THREE.WebGLRenderTarget(asks.view.width, asks.view.height, { samples: asks.light ? 0 : 4 });
+    // It is drawn on exactly as the page is, developed and all. So the valley's shaders are made ONCE: for a picture of any
+    // other kind three.js makes each of them, some fifty, a second time. (It has no other word for this than the one for goggles.)
+    this.door.texture.colorSpace = THREE.SRGBColorSpace;
+    Object.assign(this.door, { isXRRenderTarget: true });
     addEventListener('online', () => this.failed && void this.open());
   }
 
@@ -156,7 +160,7 @@ export class Way {
     this.ready = false;
     valley.enter(aside, this.asks.car.length / 2 + 0.4, speed, steer, late);
     valley.jobs.fetch(job);
-    // (The view through the door is some twenty megabytes that nobody needs out here.)
+    // (The view through the door is some megabytes that nobody needs out here.)
     this.door.dispose();
   }
   /** Home again: and what stands round the gate is seen to at once, for the next time out. */

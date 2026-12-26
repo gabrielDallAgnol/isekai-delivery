@@ -69,7 +69,7 @@ function makers({ who, base, light, land: port }: HelperAsks): { [K in ValleyNam
   reading.catch(() => {});
   let woods: WoodsPlan | null = null;
   const wood = async () => (woods ??= atOnce(WoodsPlan.made(await reading, 1)));
-  const kit = () => valleyKit(base, new Pace());
+  const kit = () => valleyKit(base, light, new Pace());
   return {
     land: async () => atOnce((await reading).asSent()),
     lots: async () => atOnce(tableOf<Lot>(lotsOf(await reading), ['left', 'right'])),
