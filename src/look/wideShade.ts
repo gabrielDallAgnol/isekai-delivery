@@ -20,7 +20,7 @@ import * as THREE from 'three';
 export const WIDE = 5;
 
 /** Half the width of the ground in the picture, metres; its side in dots. */
-const REACH = 190;
+const REACH = 165;
 const SIDE = 2048;
 /**
  * The eye may go this far before it is drawn again, metres. And the sun may turn this far, as a cosine: a degree and a half

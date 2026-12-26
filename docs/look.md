@@ -34,7 +34,7 @@ At speed one saw shadows begin ahead of the car and trees change their shape. Wh
 
 | What was seen | Now |
 |---|---|
-| All shadows ended 34 m from the car, in a line that ran ahead of it over the road | A second, wide and coarse picture of the shadows of all that is large and stands still (`src/look/wideShade.ts`): 190 m to each side, drawn again only when the car has gone 22 m or the sun has turned. The fine shadows pass into it over ten metres |
+| All shadows ended 34 m from the car, in a line that ran ahead of it over the road | A second, wide and coarse picture of the shadows of all that is large and stands still (`src/look/wideShade.ts`): 165 m to each side, drawn again only when the car has gone 22 m or the sun has turned. The fine shadows pass into it over ten metres |
 | A tree became a card from one frame to the next, 47 to 88 m off, and stands of trees grew and sank | The two share the picture's dots over some thirty metres (`src/valley/woodsSwap.ts`). Never seen through, and only the trees that are changing just now are drawn so |
 | A tree's shadow changed with it: under the evening sun up to 18% of the picture in one frame | A tree's shadow is its card's, turned to the sun, near and far |
 | Evening shadows went out while their tree was still there, behind the sun's eye | The sun's eye stands 170 m back (`BACK` in `src/look/daylight.ts`) |
