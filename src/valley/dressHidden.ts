@@ -17,6 +17,10 @@ import { hipped, roofOf } from './housesShape';
 
 /** How many ways there are: at a hundred metres two of them are a little over a metre apart. */
 const WAYS = 512;
+/** Each way's direction. (Both questions below are asked some hundred times in a frame: they work nothing out twice and leave nothing to be cleared away.) */
+const TURN = (2 * Math.PI) / WAYS;
+const COS = Float64Array.from({ length: WAYS }, (_, i) => Math.cos(i * TURN));
+const SIN = Float64Array.from({ length: WAYS }, (_, i) => Math.sin(i * TURN));
 /** The rows are looked at again when the eye has gone this far, metres. */
 const STEP = 2;
 /** Houses are kept by squares this wide, metres. */
@@ -88,7 +92,9 @@ export class RowsHide {
   /** The eye is here now. True if the answers may be others than before. */
   look(x: number, y: number, z: number): boolean {
     if (Math.abs(x - this.x) + Math.abs(y - this.y) + Math.abs(z - this.z) < STEP) return false;
-    Object.assign(this, { x, y, z });
+    this.x = x;
+    this.y = y;
+    this.z = z;
     for (const way of this.along) way.length = 0;
     const many = Math.ceil(this.reach / SQUARE);
     const here = this.key(x, z);
@@ -97,50 +103,70 @@ export class RowsHide {
   }
 
   /** Note a wall on every way it stands across. */
-  private across({ ax, az, bx, bz, top }: Wall): void {
-    const [px, pz, qx, qz] = [ax - this.x, az - this.z, bx - this.x, bz - this.z];
+  private across(wall: Wall): void {
+    const px = wall.ax - this.x;
+    const pz = wall.az - this.z;
+    const qx = wall.bx - this.x;
+    const qz = wall.bz - this.z;
     // (The way that is square to it is the shortest, and `turn` which side of the eye it goes by.)
     const turn = px * qz - pz * qx;
     if (Math.abs(turn) < 1e-3) return;
-    const from = (Math.atan2(pz, px) / (2 * Math.PI)) * WAYS;
-    let to = (Math.atan2(qz, qx) / (2 * Math.PI)) * WAYS;
+    const from = Math.atan2(pz, px) / TURN;
+    let to = Math.atan2(qz, qx) / TURN;
     if (to - from > WAYS / 2) to -= WAYS;
     else if (from - to > WAYS / 2) to += WAYS;
-    const [ex, ez] = [qx - px, qz - pz];
-    for (let i = Math.ceil(Math.min(from, to)); i <= Math.max(from, to); i++) {
-      const angle = (i / WAYS) * 2 * Math.PI;
-      const far = turn / (Math.cos(angle) * ez - Math.sin(angle) * ex);
-      if (far > 0.5 && far < this.reach) this.along[(i + WAYS) % WAYS].push(far, (top - this.y) / far);
+    const ex = qx - px;
+    const ez = qz - pz;
+    const last = Math.max(from, to);
+    for (let i = Math.ceil(Math.min(from, to)); i <= last; i++) {
+      const way = (i + WAYS) % WAYS;
+      const far = turn / (COS[way] * ez - SIN[way] * ex);
+      if (far > 0.5 && far < this.reach) this.along[way].push(far, (wall.top - this.y) / far);
     }
   }
 
   /** Whether houses stand before all of a box. */
   hides({ min, max }: Boxed): boolean {
-    const [x0, x1, z0, z1] = [min.x - this.x, max.x - this.x, min.z - this.z, max.z - this.z];
+    const x0 = min.x - this.x;
+    const x1 = max.x - this.x;
+    const z0 = min.z - this.z;
+    const z1 = max.z - this.z;
     if (x0 < 0 && x1 > 0 && z0 < 0 && z1 > 0) return false;
     const high = max.y - this.y;
     // The ways that lead to it lie between those to its corners, as seen from the one to its middle.
     const middle = Math.atan2(z0 + z1, x0 + x1);
-    let [least, most] = [0, 0];
-    for (const x of [x0, x1])
-      for (const z of [z0, z1]) {
-        const off = Math.atan2(z, x) - middle;
-        const turned = Math.atan2(Math.sin(off), Math.cos(off));
-        least = Math.min(least, turned);
-        most = Math.max(most, turned);
-      }
-    const per = WAYS / (2 * Math.PI);
-    for (let i = Math.floor((middle + least) * per); i <= Math.ceil((middle + most) * per); i++) {
-      const angle = i / per;
-      const [dx, dz] = [Math.cos(angle), Math.sin(angle)];
+    let least = 0;
+    let most = 0;
+    for (let corner = 0; corner < 4; corner++) {
+      let off = Math.atan2(corner & 1 ? z1 : z0, corner & 2 ? x1 : x0) - middle;
+      if (off > Math.PI) off -= 2 * Math.PI;
+      else if (off < -Math.PI) off += 2 * Math.PI;
+      if (off < least) least = off;
+      if (off > most) most = off;
+    }
+    const last = Math.ceil((middle + most) / TURN);
+    for (let i = Math.floor((middle + least) / TURN); i <= last; i++) {
+      const way = ((i % WAYS) + WAYS) % WAYS;
+      const dx = COS[way];
+      const dz = SIN[way];
       // How far off the box begins on this way, and where it ends.
-      const [ax, bx] = dx === 0 ? [-Infinity, Infinity] : dx > 0 ? [x0 / dx, x1 / dx] : [x1 / dx, x0 / dx];
-      const [az, bz] = dz === 0 ? [-Infinity, Infinity] : dz > 0 ? [z0 / dz, z1 / dz] : [z1 / dz, z0 / dz];
-      const near = Math.max(ax, az, 0.1);
-      const end = Math.min(bx, bz);
+      let near = 0.1;
+      let end = Infinity;
+      if (dx !== 0) {
+        const a = x0 / dx;
+        const b = x1 / dx;
+        near = Math.max(near, Math.min(a, b));
+        end = Math.max(a, b);
+      }
+      if (dz !== 0) {
+        const a = z0 / dz;
+        const b = z1 / dz;
+        near = Math.max(near, Math.min(a, b));
+        end = Math.min(end, Math.max(a, b));
+      }
       if (near > end) continue;
       const steep = high / (high > 0 ? near : end);
-      const rows = this.along[(((i % WAYS) + WAYS) % WAYS) | 0];
+      const rows = this.along[way];
       let held = false;
       for (let k = 0; k < rows.length && !held; k += 2) held = rows[k] < near - SURE && rows[k + 1] > steep;
       if (!held) return false;

@@ -164,7 +164,9 @@ export class ValleyLand {
     if (!those) return null;
     // (Asked many thousand times a second by whatever plants and builds: nothing is made until the end.)
     let least = Infinity;
-    let [best, piece, along] = [-1, 0, 0];
+    let best = -1;
+    let piece = 0;
+    let along = 0;
     for (let k = 0; k < those.length; k += 2) {
       const i = those[k + 1];
       const road = this.roads[those[k]];
@@ -174,7 +176,9 @@ export class ValleyLand {
       const bx = road.x[i + 1] - ax;
       const bz = road.z[i + 1] - az;
       const t = Math.min(1, Math.max(0, ((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz || 1)));
-      const far = Math.hypot(x - ax - bx * t, z - az - bz * t);
+      const offX = x - ax - bx * t;
+      const offZ = z - az - bz * t;
+      const far = Math.sqrt(offX * offX + offZ * offZ);
       if (far > reach || far - road.width / 2 >= least) continue;
       least = far - road.width / 2;
       best = those[k];
