@@ -185,11 +185,15 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     if (shot) ui.setIcon('car', shot);
   };
 
+  const NEW_TYRES = kindNamed('tyres')!.stages[0].price;
+  const nothingBought = () => Object.values(save.cars).every((one) => !one || !Object.values(one.bought).some(Boolean));
   const hint = (): string => {
     if (mode === 'leaving' && !OLD_TOWN) return way!.ready ? '' : 'The road is being cleared';
     if (mode === 'leaving') return home.ready || home.driving ? (wantsTouch() ? 'Door is up. Hold GAS, and out.' : 'Door is up. Hold the up arrow, and out.') : 'Turning her round';
-    if (mode === 'road' || save.job || s.panel) return '';
-    return save.trips ? '' : wantsTouch() ? 'There is work on the computer. Tap Computer.' : 'There is work on the computer.';
+    if (mode === 'road' || s.panel) return '';
+    // (What the first money is for: once, until something has been bought for it.)
+    if (save.trips && nothingBought() && save.money >= NEW_TYRES) return `The money buys her new tyres. ${wantsTouch() ? 'Tap' : 'Go to'} Car.`;
+    return save.job || save.trips ? '' : wantsTouch() ? 'There is work on the computer. Tap Computer.' : 'There is work on the computer.';
   };
   /** The receipt was opened from the room, and not from the car. */
   let fromRoom = false;
@@ -205,6 +209,11 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     if (s.side === 'parts' && s.kind) return PART_FOCUS[s.kind];
     return wholeCar(s.side, narrow);
   };
+  /** What the next better part of a kind costs, if there is the money for it: whoever has little sees at once where it goes. */
+  const nextOf = (name: KindName): string => {
+    const price = kindNamed(name)!.stages[mine().bought[name] ?? 0]?.price;
+    return price && price <= save.money ? yen(price) : '';
+  };
   /** The marks on the picture for what can be changed: on the car, or about the room. */
   const pins = (): Pin[] => {
     if (mode !== 'home') return [];
@@ -217,7 +226,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
         tries: g.shelves.some((x) => trying.includes(x)),
       }));
     }
-    if (s.panel === 'car' && s.side === 'parts' && !s.kind) return KINDS.map((k) => ({ name: k.name, title: k.title, act: 'kind', lead: PART_PINS[k.name].lead, at: () => home.onCar(PART_PINS[k.name].at), has: !!mine().fitted[k.name], tries: !!s.picks.parts[k.name] }));
+    if (s.panel === 'car' && s.side === 'parts' && !s.kind) return KINDS.map((k) => ({ name: k.name, title: k.title, act: 'kind', note: nextOf(k.name), lead: PART_PINS[k.name].lead, at: () => home.onCar(PART_PINS[k.name].at), has: !!mine().fitted[k.name], tries: !!s.picks.parts[k.name] }));
     if (s.panel === 'room' && !s.place)
       return PLACES.filter((p) => DECOR.some((d) => p.spots.some((n) => fits(d, n)) && art.known.has(d.name))).map((p) => ({ name: p.name, title: p.title, act: 'place', at: () => p.pin ?? SPOTS[p.spots[0]].at, has: p.spots.some((n) => save.hung[n]), tries: p.spots.some((n) => s.picks.hung[n]) }));
     return [];
@@ -328,7 +337,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
           looks.glow(dt, 0.3 + 0.35 * evening);
         },
         setUp: () => void act('open', 'ecu'),
-        purse: () => `${yen(save.money)}${save.owed ? `  +${yen(save.owed.pay)}` : ''}`,
+        purse: () => `${yen(save.money)}${save.owed ? `, +${yen(save.owed.pay)} at home` : ''}`,
         hand(job) {
           save.job = job?.name ?? null;
           write();
@@ -534,6 +543,8 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
       if (mode === 'road') way?.valley?.hud(false);
       if (s.panel === 'computer') (s.app = with_ === 'jobs' ? 'work' : null), (s.peek = null);
       if (with_ === 'car') s.group = s.kind = null;
+      // (Until the first part has been bought: that is what the first money is for, and looks can wait.)
+      if (with_ === 'car' && nothingBought()) s.side = 'parts';
       if (with_ === 'room') s.place = null;
     } else if (what === 'back') back();
     else if (what === 'close') s.panel = s.note = null;
@@ -727,7 +738,7 @@ export async function startGarageLab(asks: URLSearchParams): Promise<void> {
     } else if (what === 'tin') {
       if (mode !== 'home' || s.fit || s.panel === 'pay') return;
       s.panel = 'note';
-      s.note = { title: `${yen(save.money)} in the tin`, rows: [], words: 'It fills up by carrying things: whole loads, and clean slides on the way.', buttons: [...(trial ? ([['lend', 'Put in ¥100,000, to try things']] as Array<[string, string]>) : []), ['close', 'Close']] };
+      s.note = { title: `${yen(save.money)} in the tin`, rows: [], words: 'It fills up by carrying things: whole loads, and clean slides on the way. Spend it on parts and looks under Car, and on things for the room under Garage.', buttons: [...(trial ? ([['lend', 'Put in ¥100,000, to try things']] as Array<[string, string]>) : []), ['close', 'Close']] };
     } else if (what === 'lend') {
       if (!trial) return;
       save.money += 100000;

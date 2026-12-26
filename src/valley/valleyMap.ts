@@ -334,10 +334,10 @@ export function makeValleyMap({ land, drive, go, painted = atOnce(paintingMap(la
   const about = big.querySelector<HTMLElement>('.aim')!;
   const tally = Object.assign(document.createElement('div'), { className: 'tally' });
   const whisper = document.createElement('p');
-  if (found) list.append(Object.assign(document.createElement('h3'), { textContent: 'Still to be found' }), tally, whisper);
+  if (found) list.append(Object.assign(document.createElement('h3'), { textContent: 'Hidden things still to find' }), tally, whisper);
   /** How much there is left to find in each district, and of the one he is in, or has pressed, what is said there. */
   const count = (of: DistrictName) => {
-    tally.innerHTML = DISTRICTS.map((d) => [d, ...found!.of(d.name)] as const).map(([d, have, all]) => `<button data-do="ask" data-with="${d.name}" aria-pressed="${d.name === of}"><b>${d.title}</b><span>${have === all ? 'all found' : `${all - have} left`}</span></button>`).join('');
+    tally.innerHTML = DISTRICTS.map((d) => [d, ...found!.of(d.name)] as const).map(([d, have, all]) => `<button data-do="ask" data-with="${d.name}" aria-pressed="${d.name === of}"><b>${d.kind}</b><span>${have === all ? 'all found' : `${all - have} left`}</span></button>`).join('');
     whisper.textContent = found!.whisper(of) ?? 'Nothing here that you have not seen.';
   };
   list.append(Object.assign(document.createElement('h3'), { textContent: 'Be there at once' }));
@@ -381,7 +381,7 @@ export function makeValleyMap({ land, drive, go, painted = atOnce(paintingMap(la
   let ways: Array<{ way: WayThere; paint: string }> = [];
   const findWays = () => {
     ways = [];
-    for (const [to, paint] of [[aim, AIM_PAINT], [marked?.way ? marked : null, GOAL_PAINT]] as const) {
+    for (const [to, paint] of [[aim, AIM_PAINT], [marked?.way ? marked : null, marked?.waits ? WAITS_PAINT : GOAL_PAINT]] as const) {
       const way = to && wayTo(land, drive, to);
       if (way) ways.push({ way, paint });
     }
@@ -433,6 +433,14 @@ export function makeValleyMap({ land, drive, go, painted = atOnce(paintingMap(la
     look(at.x - (px - page.w / 2) / scale, at.z - (py - page.h / 2) / scale, scale);
   };
 
+  /** So near that he sees where he is and where he is going, if there is such a place, with the way between them: else as it was. */
+  const both = () => {
+    const to = marked ?? aim;
+    if (!to) return;
+    const room = Math.min(page.w, page.h) * 0.62;
+    look((drive.x + to.x) / 2, (drive.z + to.z) / 2, Math.min(0.42, room / Math.max(1, Math.abs(to.x - drive.x), Math.abs(to.z - drive.z))));
+  };
+
   /** Where the car would be taken, if the load may stay behind. */
   let asked: { to: Going; title: string } | null = null;
   const show = (on: boolean) => {
@@ -452,6 +460,7 @@ export function makeValleyMap({ land, drive, go, painted = atOnce(paintingMap(la
     sights ??= drawnSights(120);
     wait.textContent = '';
     measure();
+    both();
     findWays();
   };
   const jump = (to: Going, title: string) => {
@@ -655,7 +664,8 @@ export function makeValleyMap({ land, drive, go, painted = atOnce(paintingMap(la
     const k = scale * sharp;
     g.setTransform(k, 0, 0, k, (w / 2 - eye.x * scale) * sharp, (h / 2 - eye.z * scale) * sharp);
     drawLand(g, land, ink, scale);
-    for (const { way, paint } of ways) drawWay(g, way, paint, scale);
+    // (The highways are painted much like the way to a load that waits: that one has a dark edge, as on the small map.)
+    for (const { way, paint } of ways) drawWay(g, way, paint, scale, paint === WAITS_PAINT ? INK : undefined);
     g.lineWidth = 2 / scale;
     g.strokeStyle = INK;
     g.strokeRect(VALLEY.x0, VALLEY.z0, VALLEY.size, VALLEY.size);
@@ -751,7 +761,8 @@ export function makeValleyMap({ land, drive, go, painted = atOnce(paintingMap(la
     const px = pictures ? 13 : 11.5;
     for (const m of marks) if (m.lookout && m.title) name(m.x, m.y, m.r + 1, m.title, px, LOOKOUT_PAINT, BESIDE);
     for (const m of secrets) name(m.x, m.y, m.r + 1, m.title, px, m.paint, BESIDE);
-    for (const m of marks) if (!m.lookout) name(m.x, m.y, m.r + 1, m.title, px, INK, BESIDE);
+    // (With the whole valley on a phone there is room for the districts' names, and not for these as well.)
+    if (pictures) for (const m of marks) if (!m.lookout) name(m.x, m.y, m.r + 1, m.title, px, INK, BESIDE);
     if (scale > 0.18) {
       for (const q of QUARTERS) {
         const [x, y] = at(q.x, q.z);

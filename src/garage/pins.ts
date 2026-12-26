@@ -14,6 +14,8 @@ export interface Pin {
   at: () => THREE.Vector3;
   /** Its name stands over the car, or under it; with neither, by the mark itself. */
   lead?: 'up' | 'down';
+  /** A few letters under its name: a price. */
+  note?: string;
   /** Something is there already, and is his; or something is being tried there and is in the basket. */
   has?: boolean;
   tries?: boolean;
@@ -27,6 +29,7 @@ export const PIN_CSS = `
 #g-pins button { position:absolute; left:0; top:0; pointer-events:auto; min-width:44px; min-height:44px; display:flex; flex-direction:column; align-items:center; justify-content:center; white-space:nowrap; font:900 13.5px/1 "Zen Maru Gothic","Hiragino Maru Gothic ProN",sans-serif; will-change:transform; }
 #g-pins .word { background:rgba(26,18,14,.9); color:#fbeed3; padding:7px 10px 8px; border-radius:3px; box-shadow:0 0 0 1.5px rgba(251,238,211,.3); }
 #g-pins .word::after { content:none; display:inline-block; width:7px; height:7px; border-radius:50%; margin-left:6px; vertical-align:1px; background:#fbeed3; } #g-pins .has .word::after { content:""; } #g-pins .tries .word::after { content:""; background:#ff6a4d; }
+#g-pins .word small { display:block; font-size:11.5px; line-height:1; margin-top:3px; text-align:center; color:#f2b13c; font-variant-numeric:tabular-nums; }
 #g-pins .dot { position:absolute; left:0; top:0; width:9px; height:9px; margin:-4.5px 0 0 -4.5px; border-radius:50%; background:#f3e8cf; box-shadow:0 0 0 1.5px #231a16; }
 #g-pins .mark { position:relative; width:22px; height:22px; border-radius:50%; background:#f3e8cf; box-shadow:0 0 0 1.5px #231a16,0 2px 5px 1px rgba(28,20,16,.5); }
 #g-pins .mark::before, #g-pins .mark::after { content:""; position:absolute; left:6px; top:10px; width:10px; height:2px; background:#231a16; } #g-pins .mark::after { transform:rotate(90deg); }
@@ -62,7 +65,7 @@ export class Pins {
 
   /** Show these. The same ones again only have their marks put right. */
   set(pins: Pin[]): void {
-    const key = pins.map((p) => p.name + p.act).join();
+    const key = pins.map((p) => p.name + p.act + (p.note ?? '')).join();
     if (key !== this.key) {
       this.key = key;
       this.lines.replaceChildren();
@@ -72,7 +75,7 @@ export class Pins {
         const button = document.createElement('button');
         button.dataset.act = pin.act;
         button.dataset.with = pin.name;
-        button.innerHTML = pin.lead ? `<span class="word">${pin.title}</span>` : `<span class="mark"></span><span class="name">${pin.title}</span>`;
+        button.innerHTML = pin.lead ? `<span class="word">${pin.title}${pin.note ? `<small>${pin.note}</small>` : ''}</span>` : `<span class="mark"></span><span class="name">${pin.title}</span>`;
         const one: Shown = { pin, button, half: 0, x: NaN };
         if (pin.lead) {
           one.dot = Object.assign(document.createElement('span'), { className: 'dot' });
@@ -92,7 +95,7 @@ export class Pins {
       const one = this.shown[i];
       one.pin = pin;
       one.button.className = pin.tries ? 'tries' : pin.has ? 'has' : '';
-      one.button.setAttribute('aria-label', `${pin.title}${pin.tries ? ', being tried' : pin.has ? ', yours' : ''}`);
+      one.button.setAttribute('aria-label', `${pin.title}${pin.note ? `, ${pin.note}` : ''}${pin.tries ? ', being tried' : pin.has ? ', yours' : ''}`);
     });
     for (const one of this.shown) one.half = one.button.offsetWidth / 2;
   }

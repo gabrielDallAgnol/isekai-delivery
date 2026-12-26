@@ -1,5 +1,6 @@
 import type { Paid } from '../garage/delivery';
 import type { Job } from '../garage/goods';
+import { clock } from './clock';
 
 /**
  * The valley's deliveries. The first five are all over the river, from the post town into the city and back again. The
@@ -120,6 +121,15 @@ export const MARKS: Record<ValleyJobName, [number, number, number]> = {
   eggs: [51, 58, 113],
 };
 
+/** What a mark asks for, in a few words. */
+export function asksFor(job: ValleyJob, mark: 0 | 1 | 2): string {
+  const n = job.marks![mark];
+  if (job.kind === 'clock') return `under ${clock(n)}`;
+  if (job.kind === 'sideways') return n === 1 ? 'one clean slide' : `${n} clean slides`;
+  if (job.kind === 'trouble') return `${n} pots’ worth`;
+  return `${Math.round(n * 100)}% ${job.unit ?? 'whole'}${mark === 0 ? `, by ${clock(job.bell!)}` : ''}`;
+}
+
 /** What each mark pays, as a share of the price, and what is paid when none is reached. */
 export const SHARES = [1, 0.75, 0.5, 0.2] as const;
 
@@ -130,8 +140,8 @@ export const VALLEY_JOBS: ValleyJob[] = [
   {
     name: 'bowls', kind: 'careful', tag: 'CAREFUL', title: 'Eleven tea bowls and one more', load: 'Twelve tea bowls',
     says: 'The castle owns eleven good bowls and one it will blame on you. Slow over the five arches.',
-    from: { called: 'the potter’s', x: 7, z: -128 }, to: { called: 'the castle kitchen', x: -11, z: -758 }, goal: 'the kitchen', faces: { x: 0, z: -1 }, part: 'Over the river', after: 0, bell: 34,
-    rule: 'Paid by how whole it is. Knocks hurt it, and so do the arches taken fast. The kettle boils at 0:34.', gone: 'That was the last of the bowls.', poor: 'More pieces than bowls now.',
+    from: { called: 'the potter’s', x: 7, z: -128 }, to: { called: 'the castle kitchen', x: -11, z: -758 }, goal: 'the kitchen', faces: { x: 0, z: -1 }, part: 'Over the river', after: 0, bell: 40,
+    rule: 'Paid by how whole it is. Knocks hurt it, and so do the arches taken fast. For all three marks, be there before the kettle boils at 0:40.', gone: 'That was the last of the bowls.', poor: 'More pieces than bowls now.',
     pays: 14000, slide: 0, tender: 1.2, hour: 'day', marks: MARKS.bowls,
     words: ['Not a chip', 'Nothing that shows', 'It will mend', 'A box of pieces'],
     notes: ['Twelve! And I had already chosen whom to shout at.', 'I shall say it is the new style.'],
@@ -206,7 +216,7 @@ export const VALLEY_JOBS: ValleyJob[] = [
     name: 'carp', kind: 'careful', tag: 'LEVEL', title: 'A carp with opinions', load: 'A tub of water, with a carp',
     says: 'Forty years old, for the temple pond. It has been told that it is straight on all the way.',
     from: { called: 'the tea house on the shrine road', short: 'the shrine road tea house', x: -1313, z: 512, alone: true }, to: { called: 'the tea house below the temple', x: -1780, z: 852, alone: true }, goal: 'the tea house', faces: { x: -1, z: 0 }, part: 'Shrine mountain', after: 6, bell: 85, rings: 'the tea',
-    rule: 'Paid by how much water is left. Hard corners and hard stops spill it, and so do knocks. The tea is poured at 1:25.', gone: 'There is no water left. It is looking at you.', poor: 'It says that this was not straight on.', unit: 'of the water', spills: 9,
+    rule: 'Paid by how much water is left. Hard corners and hard stops spill it, and so do knocks. For all three marks, be there before the tea is poured at 1:25.', gone: 'There is no water left. It is looking at you.', poor: 'It says that this was not straight on.', unit: 'of the water', spills: 9,
     pays: 39000, slide: 0, tender: 0.8, hour: 'day', marks: MARKS.carp,
     words: ['Not a ripple', 'It has remarks', 'It wants your name', 'Mostly tub'],
     notes: ['It has gone straight to the best corner of the pond. It says you may come again.', 'It is telling the others about you now.'],

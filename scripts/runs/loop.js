@@ -80,6 +80,19 @@ is(owed?.pay > 0, 'nothing is owed for it');
 is(!g.state().save.job, 'the job is still taken after it was handed in');
 figures.owed = owed?.pay;
 figures.done = { ...done };
+// On to the next load with the paper's own button: the camera follows the car again, and does not stay on the door.
+const onward = document.querySelector('#vj-cards [data-do=next]');
+is(onward, 'the paper names no next load');
+if (onward) {
+  onward.click();
+  asks(1);
+  run(3);
+  const { camera } = v.chase;
+  const at = camera.position.clone().set(v.drive.x, v.drive.y + 0.7, v.drive.z).project(camera);
+  figures.afterNext = [+at.x.toFixed(2), +at.y.toFixed(2)];
+  is(at.z < 1 && Math.abs(at.x) < 0.8 && Math.abs(at.y) < 0.9, `3 s after Next the car is not in the picture: ${figures.afterNext}`);
+  await shot('loop_3b_next');
+}
 // Home by the gate: through it he drives on, and standing under it he is home.
 asks(0);
 v.jobs.show(false);

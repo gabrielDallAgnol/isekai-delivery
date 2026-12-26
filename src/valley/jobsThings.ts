@@ -238,14 +238,16 @@ export class JobThings {
   /** Rope this job's load on the roof, or take off what is there. */
   carry(job: Load | null): void {
     if (job === this.carries) return;
+    // (Measured anew for each load: he may have been home since, and have a rack on the roof, or none any more.)
+    if (!this.carries) this.roof = null;
     this.carries = job;
     if (this.load) this.load.visible = false;
     this.load = null;
     const shapes = job && LOADS[job];
     if (!shapes) return;
+    this.roof ??= roofHeight(this.body);
     let mesh = this.loads.get(job);
     if (!mesh) {
-      this.roof ??= roofHeight(this.body);
       mesh = new THREE.Mesh(mergeGeometries(shapes()), this.paint);
       addInk(mesh, 0.016);
       // (It rides on the car, whatever else of it is changed for the road.)
@@ -253,7 +255,7 @@ export class JobThings {
       this.body.add(mesh);
       this.loads.set(job, mesh);
     }
-    mesh.position.set(0, this.roof!, LOAD_BACK);
+    mesh.position.set(0, this.roof, LOAD_BACK);
     mesh.visible = true;
     this.load = mesh;
     this.slip(0);

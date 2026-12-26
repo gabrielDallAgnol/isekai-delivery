@@ -19,13 +19,14 @@ import { yen } from '../garage/goods';
 import { hasPad } from '../pad';
 import { swayTrees } from '../look/trees';
 import { inPieces } from '../steps';
-import { SIGHTS, VIEWS } from '../map/valley';
+import { SIGHTS, SQUARES, VIEWS } from '../map/valley';
 import { Chase } from '../world/chase';
 import type { DressPart } from './dressing';
 import { makeFound, type Find } from './found';
 import { helperTook, isComing } from './helper';
 import { lotsOf } from './housesPlan';
 import { makeJobs } from './jobs';
+import { END } from './jobsCards';
 import { desk } from './jobsDesk';
 import { HAND_OVER } from './jobsPlace';
 import type { ValleyJob } from './jobsList';
@@ -91,10 +92,12 @@ const AT_REST: DriveInput = { steer: 0, throttle: 0, brake: 0, handbrake: 1, res
 const STEP = 1 / 120;
 /** The camera's arm is never longer than this, metres: it is not told of walls further off. */
 const ARM = 14;
-/** How long the page says how to drive, seconds. */
-const HINT = 8;
-/** How far under the buttons the news about the job reaches, pixels: the job's line, and two lines of news. */
-const NEWS_UNDER = 100;
+/** How long the page says how to drive, seconds: until so long after the pedal has been found, or no longer than this. */
+const HINT = 12;
+const FOUND_IT = 0.8;
+/** Whoever has been off the road for so long, seconds, and further from its edge than this, metres, or stands and pushes, has a button that puts him back. */
+const ASTRAY = 2;
+const OFF_THE_ROAD = 4;
 /** Home: the car stands this near to the middle of the gate, and has been this far from it first, metres. */
 const HOME_WITHIN = 5;
 const LEFT_HOME = 26;
@@ -383,7 +386,7 @@ export async function openValley(asks: ValleyWants) {
   const map = makeValleyMap({ land, drive, base, go, painted: await paintValleyMap(land, pace), found, there: (title) => jobs.say(`Here it is: ${title.replace(/^The /, 'the ')}`) });
   page.appendChild(map.el);
   if (pace.limited) await pace.rest();
-  const jobs = makeJobs({ land, lots: lotsOf(land), drive, scene, camera: chase.camera, base, light, car: car.group, page, cargo: asks.cargo, hand: asks.hand, paid: (sum, job, mark) => (asks.paid?.(sum, job, mark), relabel()), mark: (at) => map.mark(at), evening: (on) => ((evening = on), relabel()), go, mend: () => dress?.mend() });
+  const jobs = makeJobs({ land, lots: lotsOf(land), drive, scene, camera: chase.camera, base, light, car: car.group, page, cargo: asks.cargo, hand: asks.hand, paid: (sum, job, mark) => (asks.paid?.(sum, job, mark), relabel()), mark: (at) => map.mark(at), evening: (on) => ((evening = on), relabel()), go, mend: () => dress?.mend(), home: !!asks.home, showSlide: (on) => input.light(on ? 'HANDBRAKE' : null), slides: () => `To slide: steer into a bend and ${wantsTouch() ? 'flick the right thumb to HAND BRAKE' : hasPad() ? 'tap A' : 'tap Space'}.` });
   dress?.onBroke.push((what) => jobs.broke(what));
 
   // ---- Every picture is handed to the graphics chip and every shader is made ready now, behind the loading screen or
@@ -412,10 +415,12 @@ export async function openValley(asks: ValleyWants) {
   bar.style.cssText = 'position:fixed;left:0;top:0;padding:8px;display:flex;flex-wrap:wrap;gap:6px;font:600 14px/1.2 ui-sans-serif,system-ui,sans-serif;z-index:3;max-width:calc(100vw - 150px)';
   bar.style.paddingTop = 'max(8px, env(safe-area-inset-top))';
   let more = false;
-  const button = (says: () => string, act: () => void, behind = false) => {
+  /** The panel of numbers is for whoever tries the valley out: in the game it is there with `&frames` in the address. */
+  const measures = !asks.home || new URLSearchParams(location.search).has('frames');
+  const button = (says: () => string, act: () => void, behind = false, there = () => true) => {
     const b = document.createElement('button');
     b.style.cssText = 'font:inherit;min-width:44px;height:44px;padding:0 14px;border-radius:8px;border:0;background:#2a2f3a;color:#fff;cursor:pointer;touch-action:manipulation';
-    labels.push(() => ((b.textContent = says()), (b.style.display = behind && !more ? 'none' : '')));
+    labels.push(() => ((b.textContent = says()), (b.style.display = (behind && !more) || !there() ? 'none' : '')));
     b.onclick = () => (act(), relabel(), b.blur());
     bar.appendChild(b);
     return b;
@@ -439,9 +444,23 @@ export async function openValley(asks: ValleyWants) {
       setTimeout(relabel, 3050);
     });
   }
-  // (On keys it is R, and on a pad Y.)
-  if (light || wantsTouch()) button(() => 'To the road', back);
   button(() => (more ? 'Less' : 'More'), () => (more = !more));
+  // (There when it is of use, and behind the others, so that none of them moves under a thumb. On keys it is R, and on a pad Y.)
+  let astray = 0;
+  let mayGoBack = false;
+  if (light || wantsTouch()) button(() => 'Put me back', () => ((astray = 0), (mayGoBack = false), back()), false, () => mayGoBack);
+  let sinceAstray = 0;
+  const mindAstray = (read: DriveInput, dt: number) => {
+    if ((sinceAstray += dt) < 0.25) return;
+    const at = land.roadAt(drive.x, drive.z);
+    const square = SQUARES.some(({ x, z, wide, deep }) => Math.abs(drive.x - x) < wide / 2 && Math.abs(drive.z - z) < deep / 2);
+    const off = !square && (!at || at.far > at.road.width / 2 + OFF_THE_ROAD);
+    const held = Math.abs(drive.speed) < 0.8 && Math.max(read.throttle, read.brake) > 0.5;
+    astray = off || held ? Math.min(ASTRAY, astray + sinceAstray) : Math.max(0, astray - sinceAstray);
+    sinceAstray = 0;
+    const may = astray >= ASTRAY || (mayGoBack && astray > 0);
+    if (may !== mayGoBack) (mayGoBack = may), relabel();
+  };
   if (asks.setUp) button(() => 'Set up the car', () => asks.setUp!(), true);
   button(() => (evening ? 'Day' : 'Evening'), () => (evening = !evening), true);
   button(() => `Season: ${season}`, () => (season = SEASONS[(SEASONS.indexOf(season) + 1) % 4]), true);
@@ -465,25 +484,24 @@ export async function openValley(asks: ValleyWants) {
   labels.push(() => {
     const under = Math.round(bar.getBoundingClientRect().bottom);
     page.style.setProperty('--bar', `${under}px`);
-    readout.el.style.display = more ? '' : 'none';
+    readout.el.style.display = more && measures ? '' : 'none';
     if (more) readout.el.style.top = `${under + (innerWidth < innerHeight ? 134 : 0)}px`;
   });
   relabel();
   page.appendChild(bar);
 
-  // ---- How to drive, said once, until the first turn of the wheel or for a moment: high up, clear of the pedals and of the dial.
+  // ---- How to drive, said once, until the pedal has been found. To thumbs it is said where all else is said on the road,
+  // and nothing else is until they know it (jobs.ts, `lead`). With no thumbs on the page its left corner is free: there
+  // the words lie over nothing one looks at.
   let hint: HTMLElement | null = document.createElement('div');
-  hint.textContent = wantsTouch() ? 'Left thumb steers. GAS is on the right.' : howTo();
-  hint.style.cssText = 'position:fixed;left:50%;top:max(40%, 170px);transform:translateX(-50%);width:max-content;max-width:min(330px, 60vw);box-sizing:border-box;padding:8px 14px;border-radius:8px;background:rgba(16,18,26,.72);color:#efe7d6;font:14px/1.35 ui-sans-serif,system-ui,sans-serif;text-align:center;pointer-events:none;z-index:4';
-  // (With no thumbs on the page its left corner is free: there the words lie over nothing one looks at.)
-  if (!wantsTouch()) Object.assign(hint.style, { left: '14px', top: 'auto', bottom: '14px', transform: 'none', textAlign: 'left', maxWidth: 'min(330px, 28vw)' });
-  page.appendChild(hint);
+  if (wantsTouch()) jobs.teach('Left thumb steers. GAS is on the right.');
+  else {
+    hint.textContent = howTo();
+    hint.style.cssText = 'position:fixed;left:14px;bottom:14px;width:max-content;max-width:min(330px, 28vw);box-sizing:border-box;padding:8px 14px;border-radius:8px;background:rgba(16,18,26,.72);color:#efe7d6;font:14px/1.35 ui-sans-serif,system-ui,sans-serif;pointer-events:none;z-index:4';
+    page.appendChild(hint);
+  }
   let hinted = 0;
-  // (On a low page, or with two rows of buttons, the news would stand in the same place, and neither could be read. Then it
-  // waits until this is gone: jobsCards.ts.)
-  const taught = () => page.classList.toggle('taught', !!hint && wantsTouch() && bar.getBoundingClientRect().bottom + NEWS_UNDER > hint.offsetTop);
-  labels.push(taught);
-  taught();
+  let pressed = 0;
 
   // ---- Out of deep water, and back from the edge of the land. Shallows only slow the car. Where it would swim, or where
   // the land ends, the picture goes dark for a moment and it stands on the road again where it last was, facing the way
@@ -576,7 +594,7 @@ export async function openValley(asks: ValleyWants) {
     // (Behind the large map the valley waits: nothing moves there and nothing is drawn.)
     if (map.open) return map.update(dt);
     if (read.reset) back();
-    if (hint && (read.steer !== 0 || jobs.state().phase !== 'idle' || (hinted += dt) > HINT)) hint.remove(), (hint = null), taught();
+    if (hint && !jobs.open && ((hinted += dt) > HINT || (read.throttle > 0.3 && (pressed += dt) > FOUND_IT))) hint.remove(), (hint = null), jobs.teach('');
     // (All steps of a frame are equally long. What was left over used to be a step by itself, and as short as chance had it:
     // the lip at a bridge's end, met in a ten-thousandth of a second, was a fall that broke half the load.)
     const steps = Math.max(1, Math.round(dt / STEP));
@@ -597,6 +615,7 @@ export async function openValley(asks: ValleyWants) {
     }
     dress?.after(dt);
     mindWhere(dt);
+    mindAstray(jobs.open ? AT_REST : read, dt);
     jobs.update(dt);
     found.update(dt);
     poseCar(car.group, drive);
@@ -615,7 +634,11 @@ export async function openValley(asks: ValleyWants) {
     }
     if (dt > 0 && turnTo(season, dt / 4)) hours.set(hour * hour * (3 - 2 * hour));
     wallsNear();
-    chase.glance = jobs.look ?? (Math.abs(drive.speed) < 1.5 ? worthALook() : null);
+    // (Only while the car stands: whoever drives looks where he drives.)
+    chase.glance = Math.abs(drive.speed) < 1.5 ? (jobs.look ?? worthALook()) : null;
+    // (The paper at the door stands at the left of the page, or at its foot: the door is seen beside it.)
+    if (jobs.look) chase.beside = size.x > size.y ? { right: END.wide / size.x, up: 0 } : { right: 0, up: Math.min(0.4, END.high / size.y) };
+    else if (chase.glance) chase.beside = { right: 0, up: 0 };
     chase.update(dt);
     fog.near = AIR_FROM;
     look();

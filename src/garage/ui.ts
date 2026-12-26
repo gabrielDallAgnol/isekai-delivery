@@ -137,6 +137,7 @@ const CSS = `
 #g-bar .one { flex:none; position:relative; width:92px; min-height:98px; padding:5px 4px 6px; box-sizing:border-box; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:2px; text-align:center; font-weight:900; font-size:12.5px; line-height:1.12; border-radius:4px; }
 #g-bar .one img { height:46px; max-width:82px; object-fit:contain; margin:auto 0 2px; } #g-bar .one .shot { width:86px; height:56px; max-width:none; object-fit:cover; } .g img[data-photo] { border-radius:4px; } #g-bar .one img:not(.shot) { background:radial-gradient(closest-side,rgba(255,224,168,.3),transparent); }
 #g-bar .one em { font:500 12px/1.1 "Zen Maru Gothic",sans-serif; color:var(--soft); font-variant-numeric:tabular-nums; } #g-bar .one em.gain { color:#a6d68f; font-weight:900; }
+#g-bar .one em.price.dear { opacity:.5; }
 #g-bar .one.on { box-shadow:inset 0 0 0 2px var(--ink); } #g-bar .one.pick { box-shadow:inset 0 0 0 2px var(--red); } #g-bar .one.pick em.price { color:#ffab8f; font-weight:900; }
 #g-bar .one:disabled { opacity:.5; }
 #g-bar .one.word { width:auto; min-width:104px; max-width:176px; padding:9px 12px; align-items:flex-start; justify-content:flex-start; text-align:left; font-size:14.5px; } #g-bar .one.word em { font-size:12.5px; line-height:1.25; } #g-bar .one.word .price { margin-top:auto; }
@@ -214,7 +215,8 @@ const CSS = `
 #g-toast { position:fixed; left:50%; top:max(22%, calc(168px + env(safe-area-inset-top))); transform:translateX(-50%); z-index:7; border:1px solid transparent; border-image:var(--bi-brush); color:#fff1d6; font-weight:900; font-size:16.5px; line-height:1.2; padding:11px 32px 13px; white-space:nowrap; max-width:92vw; box-sizing:border-box; overflow:hidden; text-overflow:ellipsis; pointer-events:none; }
 #g-toast.good { border-image:var(--bi-brush_red); }
 body.at-home #g-toast { top:calc(64px + env(safe-area-inset-top)); }
-#g-black { position:fixed; inset:0; background:#000; z-index:3; pointer-events:none; display:none; }
+/* (Over all there is on the page: the buttons go and come with the picture.) */
+#g-black { position:fixed; inset:0; background:#000; z-index:60; pointer-events:none; display:none; }
 body.at-home #pedals { display:none!important; }
 ${PIN_CSS}
 ${COMPUTER_CSS}
@@ -482,6 +484,8 @@ export class Ui {
 
   /** What the bar says: its class, and what is in it. */
   private barOf(save: Save, s: Showing): [string, string] {
+    /** (What there is no money for yet is seen to be so before it is pressed: it can be tried all the same.) */
+    const price = (of: number, his: boolean) => `price${!his && of > save.money ? ' dear' : ''}`;
     const { lines, sum } = basket(save, s.wears, s.picks);
     const pay = lines.length ? `<button class="main num" data-act="pay">Checkout<small><span class="n">${lines.length} thing${lines.length > 1 ? 's' : ''}, </span>${yen(sum)}</small></button>` : '';
     if (!s.panel) {
@@ -504,7 +508,7 @@ export class Ui {
       const chosen = DECOR.find((d) => d.name === here);
       const elsewhere = (name: DecorName) => SPOT_NAMES.some((n) => n !== s.spot && (s.picks.hung[n] ?? save.hung[n]) === name);
       const row = `<div class="row"><button class="one ${here ? '' : 'on'}" data-act="decor" data-with=""><span class="none"></span>Nothing<em>&nbsp;</em></button>${fits
-        .map((d) => `<button class="one ${here === d.name ? (mine(d.name) ? 'on' : 'pick') : ''}" data-act="decor" data-with="${d.name}" ${elsewhereGot(d) && !mine(d.name) ? 'disabled' : ''}><img src="${this.image('decor', d.name)}" alt="">${d.title}<em class="price">${mine(d.name) ? (elsewhere(d.name) ? 'Yours, elsewhere' : 'Yours') : elsewhereGot(d) ?? yen(d.price!)}</em></button>`)
+        .map((d) => `<button class="one ${here === d.name ? (mine(d.name) ? 'on' : 'pick') : ''}" data-act="decor" data-with="${d.name}" ${elsewhereGot(d) && !mine(d.name) ? 'disabled' : ''}><img src="${this.image('decor', d.name)}" alt="">${d.title}<em class="${price(d.price ?? 0, mine(d.name) || !!elsewhereGot(d))}">${mine(d.name) ? (elsewhere(d.name) ? 'Yours, elsewhere' : 'Yours') : elsewhereGot(d) ?? yen(d.price!)}</em></button>`)
         .join('')}</div>`;
       return deep(place.title, chosen ? `<b>${chosen.title}</b>` : 'Nothing here yet', tabs(place.spots.map((n) => ['spot', n, SPOTS[n].tab ?? SPOTS[n].says]), s.spot), row);
     }
@@ -527,7 +531,7 @@ export class Ui {
         return by.length ? `<em class="${by[0][1] > 0 ? 'gain' : ''}">${by.map(([name, d]) => `${name} ${d > 0 ? '+' : '&minus;'}${Math.abs(d)}%`).join('<br>')}</em>` : '';
       };
       const says = (stage: number) => ((car.fitted[kind.name] ?? 0) === stage ? 'On the car' : stage <= best ? (stage ? 'Yours' : 'Free') : yen(kind.stages[stage - 1].price));
-      return deep(kind.title, on ? kind.stages[on - 1].says : kind.stock, '', `<div class="row">${[0, 1, 2, 3].map((n) => `<button class="one word ${n === on ? (n <= best ? 'on' : 'pick') : ''}" data-act="stage" data-with="${n}">${n ? kind.stages[n - 1].title : 'As it came'}${gains(n)}<em class="price">${says(n)}</em></button>`).join('')}</div>`);
+      return deep(kind.title, on ? kind.stages[on - 1].says : kind.stock, '', `<div class="row">${[0, 1, 2, 3].map((n) => `<button class="one word ${n === on ? (n <= best ? 'on' : 'pick') : ''}" data-act="stage" data-with="${n}">${n ? kind.stages[n - 1].title : 'As it came'}${gains(n)}<em class="${price(n ? kind.stages[n - 1].price : 0, n <= best)}">${says(n)}</em></button>`).join('')}</div>`);
     }
     if (s.side === 'feel') {
       const preset = PRESETS.find((p) => same(p.dials, car.dials));
