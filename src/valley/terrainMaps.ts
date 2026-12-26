@@ -285,8 +285,11 @@ function* roadMap(land: ValleyLand, all: Piece[], side: number, crossed?: Uint8A
  * is a little darker, as it is wherever two things meet, and nothing has to be worked out for that in a frame.
  */
 function* wallsInto(out: Uint8Array, land: ValleyLand, side: number, step: number): Work<void> {
-  const reach = 255 / WALL_FINE - WALL_IN;
+  // (Further off than this nothing asks how far it is.)
+  const reach = 4.6;
   const [x0, z0] = [land.x0 + step / 2, land.z0 + step / 2];
+  // (Lists that are kept: a new one for every point would take longer than the sum does.)
+  const [fx, fz, ux, uz, long] = Array.from({ length: 5 }, () => new Float64Array(4));
   const one = (x: number[], z: number[]) => {
     const [i0, i1] = [Math.max(0, Math.ceil((Math.min(...x) - reach - x0) / step)), Math.min(side - 1, Math.floor((Math.max(...x) + reach - x0) / step))];
     const [j0, j1] = [Math.max(0, Math.ceil((Math.min(...z) - reach - z0) / step)), Math.min(side - 1, Math.floor((Math.max(...z) + reach - z0) / step))];
@@ -294,16 +297,28 @@ function* wallsInto(out: Uint8Array, land: ValleyLand, side: number, step: numbe
     let round = 0;
     for (let k = 0, l = 3; k < 4; l = k++) round += x[l] * z[k] - x[k] * z[l];
     const way = Math.sign(round) || 1;
+    // Each side of it: where it begins, which way it goes, and how long it is.
+    for (let k = 0, l = 3; k < 4; l = k++) {
+      long[k] = Math.hypot(x[k] - x[l], z[k] - z[l]) || 1;
+      fx[k] = x[l];
+      fz[k] = z[l];
+      ux[k] = (x[k] - x[l]) / long[k];
+      uz[k] = (z[k] - z[l]) / long[k];
+    }
     for (let j = j0; j <= j1; j++)
       for (let i = i0; i <= i1; i++) {
-        const [px, pz] = [x0 + i * step, z0 + j * step];
-        let [near, within] = [Infinity, -Infinity];
-        for (let k = 0, l = 3; k < 4; l = k++) {
-          const [bx, bz, qx, qz] = [x[k] - x[l], z[k] - z[l], px - x[l], pz - z[l]];
-          const long = bx * bx + bz * bz || 1;
-          const t = Math.min(1, Math.max(0, (qx * bx + qz * bz) / long));
-          near = Math.min(near, (qx - bx * t) ** 2 + (qz - bz * t) ** 2);
-          within = Math.max(within, (way * (bz * qx - bx * qz)) / Math.sqrt(long));
+        const px = x0 + i * step;
+        const pz = z0 + j * step;
+        let near = Infinity;
+        let within = -Infinity;
+        for (let k = 0; k < 4; k++) {
+          const qx = px - fx[k];
+          const qz = pz - fz[k];
+          const t = Math.min(1, Math.max(0, qx * ux[k] + qz * uz[k]) / long[k]);
+          const dx = qx - ux[k] * long[k] * t;
+          const dz = qz - uz[k] * long[k] * t;
+          near = Math.min(near, dx * dx + dz * dz);
+          within = Math.max(within, way * (uz[k] * qx - ux[k] * qz));
         }
         const v = Math.max(0, Math.round(((within < 0 ? within : Math.sqrt(near)) + WALL_IN) * WALL_FINE));
         const at = (j * side + i) * 4 + 2;

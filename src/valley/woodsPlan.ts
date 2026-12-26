@@ -428,7 +428,8 @@ export class WoodsPlan {
       if (Math.hypot(Math.abs(x) - CLOTHS.x0 - bx * t, z - CLOTHS.z0 - bz * t) < CLOTHS.half + 0.5) return false;
     }
     for (const look of this.looks) {
-      const [dx, dz] = [x - look.x, z - look.z];
+      const dx = x - look.x;
+      const dz = z - look.z;
       const on = dx * look.dx + dz * look.dz;
       // (Where it is a mountain that is looked at, a wood may stand at its foot.)
       if (on < -8 || on > (look.rises ? 260 : row ? Math.min(ROW_FROM, look.far) : look.far)) continue;
