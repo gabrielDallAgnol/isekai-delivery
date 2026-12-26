@@ -1,5 +1,8 @@
 import { C, chance, Kit, paint, type Paint, type Point } from './landmarksKit';
 import { patch, TILED, walls } from './landmarksWalls';
+import { KEEP } from '../map/valley';
+import type { Site } from './landmarksSites';
+import type { ValleyLand } from './valleyLand';
 
 /**
  * What stands over the city's streets and is read against the sky, from one end of a street to the other.
@@ -33,6 +36,44 @@ const BOXWOOD = paint(0xcf9d55);
 const STEEL = paint(0xb9bcc0);
 const SALT = paint(0xf6f1e6);
 const RAW_SILK = paint(0xecd28c);
+
+// ---- Where the castle is seen from the street round it.
+
+/**
+ * A gap in the row on the water's side of Outer moat street, eighty metres long: the bend that has run between two walls
+ * comes out on the water, with the white wall, a tower and the keep on its other side, and is shut again two seconds later.
+ * Falcon Row ends on the one in the west, Ink Lane and the diagonal on the one in the east, so that each of the three has
+ * the castle at its end. The verge is wide and quite empty: whoever dares takes the bend over it, along the low wall.
+ */
+export function* moatView(k: Kit, site: Site, land: ValleyLand): Generator<void> {
+  k.stand(0, 0, 0);
+  const mid = Math.atan2(site.z - KEEP.z, site.x - KEEP.x);
+  const on = (along: number, r: number): Point => {
+    const a = mid + along / 320;
+    const [x, z] = [KEEP.x + Math.cos(a) * r, KEEP.z + Math.sin(a) * r];
+    return [x, land.height(x, z), z];
+  };
+  // (At each end the wall comes forward to the front of the house there: no corner holds a car.)
+  const EDGE = 311;
+  const line = [on(-site.halfW - 1, 322.4), on(-site.halfW + 2.5, 314.5), ...Array.from({ length: 20 }, (_, i) => on((i / 19 - 0.5) * 2 * (site.halfW - 6), EDGE)), on(site.halfW - 2.5, 314.5), on(site.halfW + 1, 322.4)];
+  for (let i = 0; i + 1 < line.length; i++) {
+    if (i % 8 === 7) yield;
+    const [p, q] = [line[i], line[i + 1]];
+    const h = 0.6 + 0.1 * chance(i, 3);
+    const [low, top] = [Math.min(p[1], q[1]) - 1, Math.max(p[1], q[1]) + h];
+    k.rail(C.stone, [p[0], low, p[2]], [q[0], low, q[2]], 0.8, top - low, 0.92 + 0.16 * chance(i, 5));
+    k.rail(C.stonePale, [p[0], top - 0.02, p[2]], [q[0], top - 0.02, q[2]], 1.02, 0.2);
+    const [mx, mz, dx, dz] = [(p[0] + q[0]) / 2, (p[2] + q[2]) / 2, q[0] - p[0], q[2] - p[2]];
+    k.stopBox(mx, mz, 0.5, Math.hypot(dx, dz) / 2 + 0.1, Math.atan2(dx, dz));
+    if (i === 5 || i === 11 || i === 17) k.stoneLantern(mx, top + 0.16, mz, 2.5, false);
+  }
+  yield;
+  // Two old pines at either end, over the water: they are the frame, and between them there is nothing.
+  for (const [along, high] of [[-site.halfW + 7, 9.5], [-site.halfW + 14, 7], [site.halfW - 7, 10]]) {
+    const p = on(along, EDGE - 1.8);
+    k.pineTree(p[0], p[1], p[2], high, along, 6);
+  }
+}
 
 /** The lowest that anything hangs over the street, metres. */
 const LOW = 5.1;

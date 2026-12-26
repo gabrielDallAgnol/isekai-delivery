@@ -1,6 +1,6 @@
 import { HIDES, KEEP, SQUARES } from '../map/valley';
 import { Once, type Steps } from '../steps';
-import { landmarkSites, ROUND_A_HOUSE } from './landmarksSites';
+import { CLEARED, landmarkSites, ROUND_A_HOUSE, type Site } from './landmarksSites';
 import { helped } from './helper';
 import type { Pace } from './pace';
 import { thingsOf } from './table';
@@ -282,12 +282,17 @@ class Ground {
     yield;
     // (The landmarks say themselves what ground they take: a step more is left round each.)
     for (const site of landmarkSites(land)) {
-      if (ROUND_A_HOUSE.has(site.name)) continue;
-      const [c, s, w, d] = [Math.cos(site.turn), Math.sin(site.turn), site.halfW + 2, site.halfD + 2];
-      const corner = (u: number, v: number) => [site.x + u * w * c + v * d * s, site.z - u * w * s + v * d * c];
-      const four = [corner(-1, 1), corner(1, 1), corner(1, -1), corner(-1, -1)];
-      this.add({ x: four.map((p) => p[0]), z: four.map((p) => p[1]) });
+      if (CLEARED.has(site.name)) this.views.push(this.taken(site));
+      else if (!ROUND_A_HOUSE.has(site.name)) this.add(this.taken(site));
     }
+  }
+  /** Ground that is only taken once the rows stand (CLEARED in landmarksSites.ts). */
+  readonly views: Taken[] = [];
+  private taken(site: Site): Taken {
+    const [c, s, w, d] = [Math.cos(site.turn), Math.sin(site.turn), site.halfW + 2, site.halfD + 2];
+    const corner = (u: number, v: number) => [site.x + u * w * c + v * d * s, site.z - u * w * s + v * d * c];
+    const four = [corner(-1, 1), corner(1, 1), corner(1, -1), corner(-1, -1)];
+    return { x: four.map((p) => p[0]), z: four.map((p) => p[1]) };
   }
   private each(x: number[], z: number[], act: (key: number) => void): void {
     const B = Ground.BOX;
@@ -556,6 +561,22 @@ function* layHouses(land: ValleyLand): Steps<Lot[]> {
   const named = (name: string) => land.roads.find((road) => road.name === name)!;
   yield* rows(named('Steam Street'), () => true);
   yield* rows(named('The springs ring'), (x, z) => Math.hypot(x + 950, z + 1150) < 165);
+
+  // ---- The gaps through which one sees out of a row.
+  for (const view of ground.views) {
+    for (let i = lots.length - 1; i >= 0; i--) {
+      const lot = lots[i];
+      if (apart(view.x, view.z, lot.x, lot.z)) continue;
+      ground.remove(lot);
+      lots.splice(i, 1);
+      if (lot.left) lot.left.right = null;
+      if (lot.right) lot.right.left = null;
+      const gate = gates.findIndex((each) => each.lot === lot);
+      if (gate >= 0) gates.splice(gate, 1);
+    }
+    ground.add(view);
+    yield;
+  }
 
   // ---- What stands by itself. `out` is the way its front looks.
   const free = (design: Design, quarter: Quarter, cx: number, cz: number, outX: number, outZ: number, slack: number, high: number, edge = 1): Lot | null => {

@@ -77,6 +77,11 @@ const STANDING: Array<[string, number, number, number, number, number, string?]>
   ['moat_front', 5, -765, 0, 52, 5.5],
   ['wall_tower', -76, -834.5, -17, 7, 6.5],
   ['wall_tower', 50, -828, 11, 7, 6.5],
+  // Two gaps in the row on the water's side of Outer moat street, and across the water from each a tower to look at.
+  ['moat_view', -292.3, -1210, -114, 40, 6],
+  ['wall_tower', -222.6, -1208.5, -120, 7, 6.5],
+  ['moat_view', 300.7, -970.6, 70, 40, 6],
+  ['wall_tower', 227, -959.3, 62, 7, 6.5],
   ['fishers', 80, -393, 0, 9, 7],
   // The samurai quarter (landmarksSamurai.ts): what is seen over the walls ahead in Spear Street and in Saddle Street, and two gates with their barracks.
   ['spear_stand', -465, -827, 90, 4.6, 1.4],
@@ -121,6 +126,8 @@ const STANDING: Array<[string, number, number, number, number, number, string?]>
 
 /** Sights that are built round a house of the plan, which stays there with its door: they take no ground from the houses. */
 export const ROUND_A_HOUSE = new Set(['barrack_gate']);
+/** Gaps in a row that is there already: the houses are laid as if there were none, and those that stand in it are taken away again. So every other house keeps its place, and its door. */
+export const CLEARED = new Set(['moat_view']);
 
 /** Gates and roofs that stand over a road, with the car going through: [name, road, near this place, half across, half deep]. */
 const OVER: Array<[string, string, number, number, number, number]> = [

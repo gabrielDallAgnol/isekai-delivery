@@ -10,7 +10,7 @@ import { festivalStage, goldPond, pagodaCourt } from './landmarksTemples';
 import { cairns, iceJetty, springField } from './landmarksSprings';
 import { BARK, COPPER, patch, PLASTERED, THATCH, TILED, tower, turret, wallGate, walls, whiteWall } from './landmarksWalls';
 import { barrackGate, fireTower, ridingSand, spearStand } from './landmarksSamurai';
-import { clothGate, CRAFT_NAMES, craftSign, drumGate, lanternGate, streetGate } from './landmarksWards';
+import { clothGate, CRAFT_NAMES, craftSign, drumGate, lanternGate, moatView, streetGate } from './landmarksWards';
 import type { ValleyLand } from './valleyLand';
 
 /**
@@ -497,6 +497,7 @@ export const SIGHT_KINDS: Record<string, SightKind> = {
   castle_gate: { make: (k) => castleGate(k), sees: 420 },
   wall_tower: { make: (k) => wallTower(k), sees: 420 },
   moat_front: { make: moatFront, sees: 420 },
+  moat_view: { make: (k, _far, site, land) => moatView(k, site, land), sees: 420 },
   fishers: { make: fishers, sees: 420 },
   town_gate: { make: (k) => townGate(k), sees: 420 },
   sea_gate: { make: seaGate, sees: 420, far: true },
