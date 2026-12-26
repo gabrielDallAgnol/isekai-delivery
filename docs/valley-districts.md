@@ -91,3 +91,21 @@ Then `npx tsc --noEmit`, and if a street of a delivery has changed, `scripts/run
 - **What there is to find** is in `src/valley/found.ts`: the lookouts, the hiding places and the short cuts of `src/map/valley.ts`. Nothing has to be added there for a new one but its line in the plan. `scripts/runs/found.js` finds each of them once, and with `&reach` feels whether a car can come to it from a road: ask it after anything solid has been put up near one.
 - **The way on the map** is `src/valley/wayTo.ts`. A metre of a short cut counts as three there, so it sends nobody over one unless the way round is very long: they are for whoever has found them.
 - **The board** in the garage is looked at with `scripts/runs/board.js`.
+
+## Something ahead at the end of a road
+
+A straight at 140 km/h is as good as what stands at the end of it. These are landmarks (seen from 420 m, with a plain version for beyond that), in `src/valley/landmarksPost.ts`; their places are in `landmarksSites.ts`.
+
+| Road | What it runs at |
+|---|---|
+| Red gate to the plank bridge | Maples that are red all year at the outside of the first bend and round the old pine's shrine (`districts/shoreTrees.ts`, `RED_GARDENS`) |
+| Upper Post Street, both ways | A ward's watch tower on a roof, `roof_watch`; lanterns over the street come closer and closer together before it |
+| The old main street | A third watch tower at the crossing with the highway |
+| The river road | `river_mill`, whose water crosses the road on a trestle; `river_boats`, whose sails stand over the bank; a willow and a cherry in turn; `shore_lantern` where it meets the sea |
+| The east highway | A pair of mile mounds, and `fish_watch` on its stilts |
+| The headland road | A second `shore_lantern`, larger, over the bend |
+| The south of the valley ring | `wisteria`, 60 m of it over the road; the brow at x 40 to 200 with nothing grown before the valley; `lantern_row` |
+
+- **A tower on a house's roof takes no ground**: put its name in `ROUND_A_HOUSE`, or the houses move out of its way, and a delivery's door with them.
+- **A tree in a place of its own**: x, z and size in `SHORE_TREES` (or `YARD_TREES` for the temples). Among houses nothing else grows.
+- **All boats are one build**, `boat()` in `landmarksBoats.ts`: with her mast down on a slip, `plain` with a tall sail in the river, inside a boat house.

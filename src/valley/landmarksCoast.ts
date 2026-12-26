@@ -1,4 +1,5 @@
 import { mast } from './landmarksBridges';
+import { boat } from './landmarksBoats';
 import { C, chance, paint, type Kit, type Paint, type Point } from './landmarksKit';
 import type { Site } from './landmarksSites';
 import { patch, THATCH } from './landmarksWalls';
@@ -190,36 +191,6 @@ export function* bayStakes(k: Kit, _far: boolean, site: Site, land: ValleyLand):
 
 // ---- The slips between the boat houses.
 
-/** A fisher's boat for the open sea: a broad stern, a long raking bow, `long` metres, its bow toward +z, its keel at 0. With a cloth over what is in it. */
-function seaBoat(k: Kit, long: number, cloth: Paint | null): void {
-  // [along, half her width at the water, half at the rail, the bottom, the rail]
-  const ribs = [[-0.5, 0.5, 0.72, 0.16, 0.95], [-0.22, 0.62, 0.92, 0.02, 0.82], [0.12, 0.56, 0.9, 0.02, 0.86], [0.34, 0.26, 0.62, 0.2, 1.12], [0.52, 0.03, 0.1, 0.95, 1.75]].map(([z, w, r, b, t]) => [z * long, w * long * 0.14, r * long * 0.14, b, t]);
-  for (let i = 0; i + 1 < ribs.length; i++) {
-    const [[z0, w0, r0, b0, t0], [z1, w1, r1, b1, t1]] = [ribs[i], ribs[i + 1]];
-    for (const s of [1, -1]) {
-      const [a, b, c, d]: Point[] = [[s * w0, b0, z0], [s * w1, b1, z1], [s * r1, t1, z1], [s * r0, t0, z0]];
-      const [e, f]: Point[] = [[s * mix(w1, r1, 0.72), mix(b1, t1, 0.72), z1], [s * mix(w0, r0, 0.72), mix(b0, t0, 0.72), z0]];
-      if (s > 0) k.quad(b, a, f, e, C.timberPale);
-      else k.quad(a, b, e, f, C.timberPale);
-      // (A dark strake under the rail; from inside only plain wood is seen.)
-      if (s > 0) k.quad(e, f, d, c, C.timberDark);
-      else k.quad(f, e, c, d, C.timberDark);
-      if (s > 0) k.quad(a, b, c, d, C.timber);
-      else k.quad(b, a, d, c, C.timber);
-    }
-    k.quad([-w0, b0 + 0.12, z0], [w0, b0 + 0.12, z0], [w1, b1 + 0.12, z1], [-w1, b1 + 0.12, z1], C.plankOld);
-  }
-  const [z, w, r, b, t] = ribs[0];
-  k.sheet([w, b, z], [-w, b, z], [-r, t + 0.12, z], [r, t + 0.12, z], C.timberPale, 0.92);
-  k.beam(C.timberDark, [0, 0.9, long * 0.5], [0, 2.15, long * 0.57], 0.16, 0.2);
-  for (const u of [-0.3, -0.05, 0.2]) k.box(C.timber, long * 0.235, 0.12, 0.26, 0, 0.72, u * long, 0, true);
-  // Her oar over the stern, and the cloth that is tied down over the nets.
-  k.beam(C.bamboo, [0.35, 1.15, -long * 0.62], [-0.2, 1.2, long * 0.2], 0.1, 0.1);
-  if (!cloth) return;
-  const half = long * 0.115;
-  for (const s of [1, -1]) k.sheet([s * half, 0.8, -long * 0.02], [s * half, 0.8, long * 0.26], [0, 1.4, long * 0.24], [0, 1.4, 0], cloth, s > 0 ? 1 : 0.88);
-}
-
 /**
  * A gap in Boat House Lane: down a slip of trunks one looks out of the street onto the bay, and may drive
  * there. One boat lies beside it, drawn up, with the winch that draws her; on the other side stay five metres of open sand.
@@ -233,20 +204,26 @@ export function* boatSlip(k: Kit, _far: boolean, site: Site): Generator<void> {
   // The slip runs as far as there is dry sand, and a little into the sea.
   let end = 10;
   while (end < 62 && k.floor(0, end) + site.y > SEA - 0.5) end += 2;
+  // It is paved with slabs from the shore, no two alike and none in line with the next, darker where the tide has been; across
+  // them lie the few greased trunks on which her keel goes. (Trunks all the way down looked like a railway.)
   for (let z = -10; z < end; ) {
-    // (Trunks laid across, each a little off from the last: evenly spaced, and with beams under them, they would be a railway.)
-    const [reach, off] = [1.7 + 0.5 * chance(z, 5), 0.5 * (chance(z, 6) - 0.5)];
-    const [a, b] = [at(off - reach, z + 0.5 * (chance(z, 2) - 0.5)), at(off + reach, z + 0.5 * (chance(z, 3) - 0.5))];
-    k.beam(z > end - 12 ? C.pineDark : chance(z, 7) < 0.4 ? DRIFT_DARK : DRIFT, [a[0], a[1] + 0.02, a[2]], [b[0], b[1] + 0.02, b[2]], 0.26, 0.16, true, 0.86 + 0.26 * chance(z, 4));
-    z += z < 6 ? 0.75 + 0.5 * chance(z, 8) : 1.5 + 1.3 * chance(z, 8);
+    const deep = 1.25 + 0.7 * chance(z, 8);
+    const cut = 0.9 * (chance(z, 5) - 0.5);
+    const edge = 2.3 + 0.5 * chance(z, 6);
+    for (const [x0, x1] of [[-edge, cut - 0.75 - 0.4 * chance(z, 2)], [cut - 0.62 - 0.4 * chance(z, 2), cut + 0.7], [cut + 0.84, edge]] as const) {
+      const [a, b, c, d] = [at(x0, z + deep - 0.12, 0.07), at(x1, z + deep - 0.1, 0.07), at(x1, z, 0.07), at(x0, z + 0.03, 0.07)];
+      k.quad(a, b, c, d, z > end - 12 ? C.stoneDark : chance(x0, z) < 0.35 ? C.stone : C.stonePale, 0.86 + 0.26 * chance(x1, z, 4));
+    }
+    if (z > -4 && z < 9 && chance(z, 11) < 0.5) k.beam(DRIFT_DARK, at(-1.5, z + deep, 0.14), at(1.6, z + deep + 0.2, 0.14), 0.24, 0.2);
+    z += deep;
   }
   yield;
   // The boat on her blocks, and her winch up by the street.
   const [bx, bz] = [side * 4.7, 3.5];
   const [stern, bow] = [k.floor(bx, bz - 3), k.floor(bx, bz + 3)];
-  k.within(bx, (stern + bow) / 2 + 0.55, bz, Math.PI + side * 0.12, () => seaBoat(k, 8.6, cloth));
+  k.within(bx, (stern + bow) / 2 + 0.55, bz, Math.PI + side * 0.12, () => boat(k, { long: 9.4, cloth, mast: own % 2 ? undefined : 'down', sail: C.ivory }));
   for (const z of [-2.4, 2.2]) k.box(C.timberDark, 2.2, 0.75, 0.4, bx, k.floor(bx, bz + z) - 0.1, bz + z);
-  k.stopBox(bx, bz, 1.25, 4.2, side * 0.12);
+  k.stopBox(bx, bz, 1.3, 4.7, side * 0.12);
   const [wx, wz] = [side * 4.4, -7];
   const wy = k.floor(wx, wz);
   for (const x of [-1, 1]) k.box(C.timberDark, 0.24, 1.7, 0.24, wx + x, wy - 0.2, wz);
