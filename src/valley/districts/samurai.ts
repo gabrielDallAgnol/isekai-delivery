@@ -2,13 +2,15 @@ import type { Steps } from '../../steps';
 import { INDIGO, MADDER, MOSS, PERSIMMON } from '../../town/props';
 import { lamps, WEIGHS, type Told } from '../dressHousesFront';
 import { facing, type Along, type OnWay, type Stood, type StreetGround } from '../dressStreetGround';
-import { bales, basketPile, boards, cart, casks, cloths, drink, lamp, lantern, mark, parasols, put, stack, trunks, water } from '../dressStreetGroups';
+import { bales, basketPile, boards, cart, casks, cloths, drink, lamp, lantern, mark, parasols, pine, put, seat, stack, trunks, water } from '../dressStreetGroups';
 import { innerOf, layRow, reach, type Piece, type RowStreet } from '../dressStreetRows';
 import { UNDYED } from '../dressStreetThings';
 import { KEEP } from '../../map/valley';
 import type { ValleyRoad } from '../valleyLand';
 import { farFrom, type Box, type District } from './district';
 import { arrowsOf, boardOn, bowsOf, buttsOf, cone, drum, fire, fireBasket, mountingStone, over, perchOf, rail, saddleOf, sandCone, sheaves, spearsOf, stavesOf, targetOf } from './samuraiThings';
+import { bellsBefore } from './templesPlaces';
+import { BELL } from './templesThings';
 
 /**
  * The samurai quarter, the merchants' west end, the castle grounds between the moats, the craftsmen round them.
@@ -219,6 +221,14 @@ function* layCorners(ground: StreetGround): Steps<void> {
     }
 }
 
+/** The south of Bell Lane, up to Temple Street, lies in this ground: its bells begin here, or for a hundred and forty metres it would be a lane like any other. */
+function* layBells(ground: StreetGround): Steps<void> {
+  for (const { x, z, dx, dz, side } of bellsBefore(ground.asks.land)) {
+    yield;
+    if (ground.clear(x, z, 0.4)) ground.stand(x, z, facing(dz * side, -dx * side), BELL);
+  }
+}
+
 // ---- Round the castle.
 
 function* layMoats(ground: StreetGround): Steps<void> {
@@ -240,6 +250,33 @@ function* layMoats(ground: StreetGround): Steps<void> {
     const a = (degrees * Math.PI) / 180;
     ground.stand(KEEP.x - Math.cos(a) * 157.2, KEEP.z - Math.sin(a) * 157.2, 0, lantern);
   }
+}
+
+/**
+ * Four stops on the keep's side of Inner moat street, a quarter of the ring apart: whoever goes round it once has met what the
+ * castle lives by. Told in their own place, their length along the street and their front to it.
+ */
+const STOPS: Array<[degrees: number, things: Stood[]]> = [
+  // Where the guard shoots: butts of straw, and the bows.
+  [66, [...put(buttsOf([4, 3, 2], [[-0.4, 1.35, 0.6]]), 0, -0.6), ...put(targetOf(0.75, 1.5), -3.4), ...put(targetOf(0.75, 1.5), 3.4), ...put(bowsOf(4), 6.4, 0.3), ...put(fire, -5.8, 0.4)]],
+  // A wall is being mended: trunks, a cart of tiles, and a lamp for whoever comes late.
+  [126, [...put(trunks, -2.6), ...put(trunks, 2.4, -0.5, 0.12), ...put(cart('crates'), 6.6, 0, 0.3), ...put(lamp, -5.6, 0.9), ...put(stack(1, 2.7), -8, -0.4)]],
+  // The night watch: fire in baskets, spears, a banner.
+  [214, [...[-5.4, -1.8, 1.8, 5.4].flatMap((x) => put(fire, x, 0.3)), ...put(spearsOf(5), -3.6, -0.6), ...put(spearsOf(5), 3.6, -0.6), ...put(mark(INDIGO, UNDYED, 6.2), 0, -0.4)]],
+  // Where tea is drunk out of doors, with the keep behind it.
+  [303, [...put(lantern, -4.6, 0.4), ...put(lantern, 4.6, 0.4), ...put(seat, -1.6), ...put(seat, 1.9, -0.2), ...put(parasols.slice(0, 1), 0.2, -1.6), ...put(pine, 6.6), ...put(pine, -6.6)]],
+];
+function* layInnerMoat(ground: StreetGround): Steps<void> {
+  const off = KEEP.inner - ground.road('Inner moat street').width / 2 - 2;
+  for (const [degrees, things] of STOPS) {
+    yield;
+    const a = (degrees * Math.PI) / 180;
+    ground.stand(KEEP.x - Math.cos(a) * off, KEEP.z - Math.sin(a) * off, facing(-Math.cos(a), -Math.sin(a)), things);
+  }
+  yield;
+  // And outside the moat, where Needle Street and the diagonal run together over a wide sheet of sand: the craftsmen's goods wait there for a cart, between two lamps.
+  ground.stand(333.6, -959.6, 0.5, [...put(basketPile([4, 3, 2, 1]), 0, 0.5), ...put(basketPile([3, 2, 1]), 0.2, -0.5, Math.PI), ...put(lamp, 2.3, 0.4)]);
+  ground.stand(319, -958, 0, lamp);
 }
 
 /** The riding ground: ninety metres of sand between the moats (`ridingSand` in landmarksSamurai.ts), a rail along both its sides, and three boards to shoot at from the saddle. In its own place, its length along x, the keep away from +z. */
@@ -289,7 +326,9 @@ export const samurai: District = {
     for (const street of ROWS) yield* layRow(ground, street);
     yield* layWalls(ground);
     yield* layCorners(ground);
+    yield* layBells(ground);
     yield* layMoats(ground);
+    yield* layInnerMoat(ground);
     yield* layRiding(ground);
   },
 };

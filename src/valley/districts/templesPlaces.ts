@@ -28,6 +28,8 @@ export const LANE_OFF = 4.35;
 const LANE_ENDS = 14;
 /** Moss Lane begins between craftsmen, who have their own things at the door; and Bell Lane in another district, as far as Temple Street. */
 const FIRST: Partial<Record<Lane, number>> = { 'Moss Lane': 122, 'Bell Lane': 142 };
+/** The bells in that other district (samurai.ts), which stand on as if there were no border: the last of them is over the way from the first of these. */
+export const bellsBefore = (land: ValleyLand): Beside[] => laneBeats(land, 'Bell Lane', 16, 142 - BEAT / 2, 1);
 
 const roadOf = (land: ValleyLand, name: string): ValleyRoad => {
   const road = land.roads.find((each) => each.name === name);
@@ -54,12 +56,12 @@ const longOf = (road: ValleyRoad): number => {
   return long;
 };
 
-/** Where a lane's own things stand: every 18 m, now on the one side and now on the other, and none where another street comes in. */
-export function laneBeats(land: ValleyLand, lane: Lane): Beside[] {
+/** Where a lane's own things stand: every 18 m, now on the one side and now on the other, and none where another street comes in. (`first`: which side it begins on.) */
+export function laneBeats(land: ValleyLand, lane: Lane, from = FIRST[lane] ?? LANE_ENDS, to = Infinity, first = -1): Beside[] {
   const road = roadOf(land, lane);
   const out: Beside[] = [];
-  for (const { x, z, dx, dz, n } of walk(road, BEAT, FIRST[lane] ?? LANE_ENDS, longOf(road) - LANE_ENDS)) {
-    const side = n % 2 ? 1 : -1;
+  for (const { x, z, dx, dz, n } of walk(road, BEAT, from, Math.min(to, longOf(road) - LANE_ENDS))) {
+    const side = n % 2 ? -first : first;
     const [px, pz] = [x - dz * side * LANE_OFF, z + dx * side * LANE_OFF];
     const other = land.roadAt(px, pz, 24, (each) => each !== road);
     if (other && other.far < other.road.width / 2 + 3.5) continue;

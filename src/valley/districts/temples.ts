@@ -7,6 +7,7 @@ import { facing, type Stood, type StreetGround } from '../dressStreetGround';
 import { reach } from '../dressStreetRows';
 import { UNDYED } from '../dressStreetThings';
 import type { District } from './district';
+import { over } from './samuraiThings';
 import { FESTIVAL, LANES, laneBeats, type Lane } from './templesPlaces';
 import { BELL, BURNER, DRUM, FESTIVE, mossStoneOf, ropeOfLanterns, STAVES, TALL_LANTERN, TARGET } from './templesThings';
 
@@ -57,6 +58,35 @@ function* layBend(ground: StreetGround): Steps<void> {
     if (!ground.front(way.x, way.z, -way.dz * side, way.dx * side, 11)) continue;
     // (Its cloth across the street's way, so that a driver sees all of it, and hanging back toward the wall.)
     ground.stand(x, z, facing(-way.dx, -way.dz) + (side < 0 ? 0 : Math.PI), mark(MOSS, UNDYED, 5));
+  }
+}
+
+/**
+ * Horse Street from the last of the samurai to the north ring: the same green banners between ochre walls, two stone lanterns
+ * before Temple Street and two past it, and a pine that leans over the wall at every fourth banner.
+ */
+function* layHorseStreet(ground: StreetGround): Steps<void> {
+  const road = ground.road('Horse Street');
+  for (let z = -1408, k = 0; z > -1650; z -= 17, k++) {
+    yield;
+    const way = ground.on(road, 'z', z);
+    if (!way || ground.meets(road, way.x, way.z, 5)) continue;
+    const side = k % 2 ? 1 : -1;
+    const [wx, wz] = [-way.dz * side, way.dx * side];
+    const wall = ground.front(way.x, way.z, wx, wz, 13);
+    if (!wall) continue;
+    const at = (off: number): [number, number] => [way.x + wx * off, way.z + wz * off];
+    if (k % 4 === 2) ground.stand(...at(wall.far - 0.75), facing(-wx, -wz), TALL_LANTERN);
+    else ground.stand(...at(Math.min(wall.far - 0.4, road.width / 2 - 0.2)), facing(-way.dx, -way.dz) + (side < 0 ? 0 : Math.PI), mark(MOSS, UNDYED, 5));
+    // (Behind the other wall, where the yard is free.)
+    if (k % 4 !== 1) continue;
+    for (const more of [0, 4, -4, 7]) {
+      const place = ground.on(road, 'z', z + more);
+      const other = place && ground.front(place.x, place.z, -wx, -wz, 13);
+      if (!other || other.lot.face !== 'templeWall') continue;
+      const [x, zz] = [place.x - wx * (other.far + 1.5), place.z - wz * (other.far + 1.5)];
+      if (ground.clear(x, zz, 0.4) && ground.stand(x, zz, facing(wx, wz), over('pine', k))) break;
+    }
   }
 }
 
@@ -135,6 +165,7 @@ export const temples: District = {
     yield* layFestival(ground);
     yield* layLanes(ground);
     yield* layBend(ground);
+    yield* layHorseStreet(ground);
     layView(ground);
     layEnds(ground);
   },

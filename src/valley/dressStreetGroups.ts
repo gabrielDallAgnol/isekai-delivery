@@ -50,7 +50,7 @@ export const row = (dye: number, band: number, count: number, step: number, high
   { make: (b, at) => banners(b, at, dye, band, count, step, high), weighs: 46 * count, itself: true, feet: Array.from({ length: count }, (_, i) => [(i - (count - 1) / 2) * step, 0, 0.12]) },
 ];
 export const boarded = (long: number): Stood[] => [{ make: (b, at, solid) => fence(b, at, long, solid, 1.25), weighs: 28 * long, itself: true, feet: [[-long / 2 + 0.3, 0, 0.3], [0, 0, 0.3], [long / 2 - 0.3, 0, 0.3]] }];
-export const lights = (half: number, high: number, count: number): Stood[] => [{ make: (b, at, solid) => lanternPoles(b, at, half, high, count, solid), weighs: 196 + 84 * count, itself: true, feet: [[-half, 0, 0.22], [half, 0, 0.22]] }];
+export const lights = (half: number, high: number, count: number): Stood[] => [{ make: (b, at, solid) => lanternPoles(b, at, half, high, count, solid), weighs: 196 + 124 * count, itself: true, feet: [[-half, 0, 0.22], [half, 0, 0.22]] }];
 
 /**
  * What reaches half across a street, told as it lies from the left (`x` in metres from the street's middle, its front to

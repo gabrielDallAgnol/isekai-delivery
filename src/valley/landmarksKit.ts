@@ -32,7 +32,7 @@ export type Paint = readonly [number, number, number, number];
 /** Kinds of surface (see above): fitted stone, sawn wood and roof tiles. */
 const STONEWORK = 249 / 255;
 const TIMBER = 251 / 255;
-const TILES = 253 / 255;
+export const TILES = 253 / 255;
 /** And those that other files paint with: by their names, for a number written by hand once grew rice in the hot springs. */
 export const [STILL, HOT, FALLING, TURF] = [0.3, 0.37, 0.5, 0.6];
 

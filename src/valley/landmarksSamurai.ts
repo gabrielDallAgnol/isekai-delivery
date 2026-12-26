@@ -1,4 +1,4 @@
-import { C, chance, Kit, paint, type Point } from './landmarksKit';
+import { C, chance, Kit, paint, TILES, type Point, type RoofPaints } from './landmarksKit';
 import type { Site } from './landmarksSites';
 import { patch, TILED } from './landmarksWalls';
 
@@ -11,6 +11,8 @@ import { patch, TILED } from './landmarksWalls';
 /** Sand from the river, as pale as straw. */
 const SAND = paint(0xcbb283, 0.94);
 const TRACK = paint(0xbfa577, 0.94);
+/** The tiles of the two gates: grey, as on the walls and the long houses beside them. (The castle's own are blue.) */
+const GREY_TILES: RoofPaints = { top: paint(0x74757a, TILES), edge: paint(0x54555a), under: C.timberDark };
 
 /** The fire-watch tower: a tall black box that grows narrower, an open room on top with a bell and a light in it. Fourteen metres to the end of its roof. */
 export function fireTower(k: Kit, far: boolean): void {
@@ -121,7 +123,7 @@ export function barrackGate(k: Kit, _far: boolean, site: Site): void {
     k.box(C.timber, 1.8, 1.55, 0.4, wx, 1.95, out + 0.18, 0, true);
     patch(k, C.lamp, wx, 2.12, out + 0.395, 1.5, 1.2);
     for (let i = 0; i < 6; i++) k.box(C.timberDark, 0.11, 1.3, 0.09, wx + (i - 2.5) * 0.29, 2.08, out + 0.42);
-    k.box(C.tile, 2.1, 0.12, 0.7, wx, 3.52, out + 0.28);
+    k.box(GREY_TILES.top, 2.1, 0.12, 0.7, wx, 3.52, out + 0.28);
     // The gate's own posts, as thick as a man, shod with iron.
     k.box(C.timber, 0.62, eave, 0.62, s * (door + 0.05), 0, out + 0.12);
     k.box(C.iron, 0.7, 0.9, 0.7, s * (door + 0.05), 0, out + 0.12);
@@ -134,7 +136,7 @@ export function barrackGate(k: Kit, _far: boolean, site: Site): void {
   k.box(C.timberDark, door * 2, 0.9, 0.5, 0, 3.42, 0.25, 0, true);
   k.box(C.timber, half * 2 + 0.3, 0.52, 0.72, 0, 3.72, out + 0.1, 0, true);
   k.box(C.stonePale, door * 2, 0.14, 1.1, 0, -0.02, 0.35);
-  k.within(0, 0, mid, 0, () => k.gable({ w: half + 0.9, d: deep / 2 + 1.25, y: eave, rise: 2.6, sag: 0.25, curl: 0.3, cols: 8, thick: 0.3, inset: 0.8 }, TILED, C.ivory));
+  k.within(0, 0, mid, 0, () => k.gable({ w: half + 0.9, d: deep / 2 + 1.25, y: eave, rise: 2.6, sag: 0.25, curl: 0.3, cols: 8, thick: 0.3, inset: 0.8 }, GREY_TILES, C.ivory));
   // ---- The wings.
   for (const s of [1, -1]) {
     // (To the left of the gate in Archers' Row there is a long house already.)
@@ -151,7 +153,7 @@ export function barrackGate(k: Kit, _far: boolean, site: Site): void {
       patch(k, C.lamp, wx, 1.8, z + 0.05, 1.2, 0.75);
       for (let b = 0; b < 5; b++) patch(k, C.timberDark, wx + (b - 2) * 0.24, 1.78, z + 0.075, 0.1, 0.8);
     }
-    k.within(x, 0, (z + back) / 2, 0, () => k.gable({ w: w / 2 + 0.35, d: d / 2 + 0.95, y: 3.3, rise: 1.75, sag: 0.2, cols: 5, thick: 0.24, inset: 0.5 }, TILED, C.ivory));
+    k.within(x, 0, (z + back) / 2, 0, () => k.gable({ w: w / 2 + 0.35, d: d / 2 + 0.95, y: 3.3, rise: 1.75, sag: 0.2, cols: 5, thick: 0.24, inset: 0.5 }, GREY_TILES, C.ivory));
   }
   const wide = Math.abs(site.turn) < 0.1 ? [-half, half + 6.9] : [-half - 6.9, half + 6.9];
   k.stopBox((wide[0] + wide[1]) / 2, mid, (wide[1] - wide[0]) / 2, deep / 2, 0, true);

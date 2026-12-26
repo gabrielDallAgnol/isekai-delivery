@@ -8,7 +8,7 @@ import { flatBoat } from '../dressStreetSquares';
 import { UNDYED } from '../dressStreetThings';
 import { diceAt } from '../housesPlan';
 import type { District } from './district';
-import { barrelsUp, cedar, chests, crane, irons, lanterns, net, over, poles, ropeRack, ropes, sail, willow, type Overhead } from './harbourThings';
+import { barrelsUp, cedar, chests, crane, irons, lanterns, net, over, poles, ropeRack, ropes, sail, wallCloth, willow, type Hung, type Overhead } from './harbourThings';
 
 /**
  * The merchants' and craftsmen's east, Willow Boulevard, the canal, the harbour quarter, the great quay, Fan Island.
@@ -110,6 +110,39 @@ const LANES: Lane[] = [
   { name: 'Crane Street', every: 18, across: [[187, HOISTED], [290, CRATED], [393, HOISTED], [495, CRATED], [622, HOISTED]], pieces: [[bales([4, 3, 2]), 0.5], [crane(MOSS), 0.45], [bales([5, 4]), 0.5], [cart('bales'), 0.8], [crane(PERSIMMON), 0.45]] },
   { name: 'Pilot Street', every: 17, across: [[187, RINGED], [290, RINGED], [393, RINGED], [495, RINGED], [598, RINGED]], pieces: [[poles([5.2, 4.6]), 0.4], [ropes([2, 1]), 0.62], [poles([4.8, 5.4, 4.6]), 0.4], [basketPile([3, 2]), 0.45]] },
 ];
+
+/** What hangs on the walls of each street, and its two colours: that is read from the side of one's eye, when the goods are already behind. */
+const CLOTHS: Record<string, [how: Hung, dye: number, other: number]> = {
+  'Rope Street': ['lengths', MOSS, UNDYED],
+  'Sail Street': ['band', INDIGO, UNDYED],
+  'Anchor Street': ['awning', PERSIMMON, UNDYED],
+  'Tea Ship Street': ['lengths', MADDER, MOSS],
+  'Net Street': ['band', PERSIMMON, INDIGO],
+  'Sake Street': ['band', MADDER, PERSIMMON],
+  'Barrel Street': ['awning', INDIGO, PERSIMMON],
+  'Crane Street': ['band', MOSS, PERSIMMON],
+  'Pilot Street': ['lengths', INDIGO, UNDYED],
+};
+function* layCloths(ground: StreetGround): Steps<void> {
+  const { land, lots } = ground.asks;
+  for (const lot of lots) {
+    if (lot.quarter !== 'harbour' || lot.kind !== 'gable') continue;
+    yield;
+    // Its front, and the long sides of one that stands at a corner.
+    for (const [i, j] of [[0, 1], ...(lot.left ? [] : [[3, 0]]), ...(lot.right ? [] : [[1, 2]])]) {
+      const [x, z, ex, ez] = [(lot.x[i] + lot.x[j]) / 2, (lot.z[i] + lot.z[j]) / 2, lot.x[j] - lot.x[i], lot.z[j] - lot.z[i]];
+      const long = Math.hypot(ex, ez);
+      // (Out of the wall, to whoever looks at it.)
+      const [ox, oz] = [-ez / long, ex / long];
+      const street = land.roadAt(x + ox * 3, z + oz * 3, 9);
+      const cloth = street && CLOTHS[street.road.name];
+      if (!cloth || Math.abs(street.dx * ox + street.dz * oz) > 0.3 || diceAt(x, z, 51)() > 0.55) continue;
+      const wide = Math.min(long - 2.4, 5.6);
+      const top = lot.eave - 0.35;
+      ground.stand(x, z, facing(ox, oz), [{ make: (b, at) => wallCloth(b, at, cloth[0], wide, top, cloth[1], cloth[2]), weighs: 90, feet: [], y: lot.level, itself: true }]);
+    }
+  }
+}
 
 /** Where the five meet the four. */
 const CROSSINGS: Array<[x: number, z: number]> = [[553, -722], [658, -745], [763, -767], [854, -786], [637, -845], [742, -867], [833, -887], [510, -923], [615, -946], [721, -968], [811, -987], [594, -1046], [699, -1068], [790, -1088], [573, -1146], [678, -1169], [769, -1188]];
@@ -230,12 +263,13 @@ export const harbour: District = {
   ground: [[400, -1360, 1720, -480]],
   // (The storehouses have nothing at their doors: what lies in a street is the street's. Every third one has its lamp out.)
   stories: {
-    harbour: { fronts: { store: [[2, () => {}], [1, (f) => lamps(f, 1, 1.5)]], nagaya: [[1, (f) => lamps(f, 2, 1.25)]] } },
+    harbour: { fronts: { store: [[2, () => {}], [1, (f) => lamps(f, 1, 1.5)]], boards: [[1, () => {}], [1, (f) => f.lot.kind === 'gable' && lamps(f, 1, 1.5)]], nagaya: [[1, (f) => lamps(f, 2, 1.25)]] } },
     fan: { fronts: { plain: [[2, () => {}], [1, (f) => lamps(f, 2, 1.25)]], store: [[2, () => {}], [1, (f) => lamps(f, 1, 1.5)]] } },
   },
   *lay(ground) {
     yield* layQuay(ground);
     for (const lane of LANES) yield* layLane(ground, lane);
+    yield* layCloths(ground);
     yield* layCorners(ground);
     yield* layBoulevard(ground);
     yield* layCanal(ground);
