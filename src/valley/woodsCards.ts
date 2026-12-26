@@ -113,7 +113,7 @@ const light = (c: ArrayLike<number>, i: number) => c[i] * 0.3 + c[i + 1] * 0.59 
  */
 export const BENT = { leaf: [1, 0.55, 0.22], wood: [0.12, 0.8, 0.55] } as const;
 /** A bough on the far side of a crown is not drawn at all: from where it is turned away this much. */
-export const TURNED_AWAY = -0.2;
+export const TURNED_AWAY = -0.1;
 
 /** Drawn in one step: triangles until the boxes round them hold this many places, counting each as some places more for what it takes to begin it. */
 const PLACES = 12000;

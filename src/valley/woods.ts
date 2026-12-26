@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { isBehind, type ValleyAsks, type ValleyEye, type ValleyPart } from './part';
+import { greens } from './greens';
 import { helped } from './helper';
 import { more } from './more';
 import { drawCards, GRASSES, placeGrass, sheetPicture, strokesPicture } from './woodsCards';
@@ -138,6 +139,9 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
   const far = await atPace(pace, makeFar(land, stands, cardMaterial(sheet, false), cardShade(sheet, false)));
   for (const kind of GRASSES) placeGrass(shapes[kind], kind);
   object.add(far.group);
+  // (And the boughs of whatever is green and is no tree of the woods: they are of the same picture.)
+  const others = greens.make(picture);
+  object.add(others.mesh);
 
   /** Up to where a kind is drawn as a shape at all. */
   const reachOf = (kind: number) => (kind < TREES.length ? set.shape * 1.13 : REACH[kind][0] * set.reach);
@@ -566,6 +570,7 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
         if (set.cards > kept) missing = true;
       }
       far.update(eye);
+      others.update(eye);
       const all = spare === Infinity;
       const coming = come(eye, all ? (eye.fewSteps ? 0 : Infinity) : performance.now() + spare * 0.6);
       choosing(eye, all);
@@ -588,7 +593,7 @@ export async function makeWoods({ land, light, obstacles, pace }: ValleyAsks): P
         if (square.cards) bytes += (square.cards.geometry as THREE.InstancedBufferGeometry).instanceCount * 28;
       }
       for (const one of near) bytes += one.mesh.instanceMatrix.array.byteLength;
-      return { squares: squares.size, made, trees, kB: Math.round(bytes / 1024), stands: far.stands, ...Object.fromEntries(near.map((one) => [one.mesh.name, one.mesh.count])) };
+      return { squares: squares.size, made, trees, kB: Math.round(bytes / 1024), stands: far.stands, greens: others.many(), ...Object.fromEntries(near.map((one) => [one.mesh.name, one.mesh.count])) };
     },
   };
 }

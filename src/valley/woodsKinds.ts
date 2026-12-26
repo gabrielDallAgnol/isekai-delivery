@@ -274,7 +274,7 @@ function* cedar(): Steps<THREE.BufferGeometry> {
   s.roots(0.44, CEDAR_BARK, 3, 0.75);
   s.heart([0, 5.3, 0], 2.0, 11.9, 0.46, 6, 0.35);
   // [how high, how far out, how many, how wide, how high each is]
-  const storeys: Array<[number, number, number, number, number]> = [[4.7, 2.3, 6, 3.3, 3.0], [6.3, 2.2, 6, 3.2, 3.1], [8.0, 1.95, 6, 3.0, 3.1], [9.7, 1.62, 5, 2.8, 3.1], [11.4, 1.28, 5, 2.45, 3.0], [13.0, 0.95, 4, 2.1, 2.8], [14.5, 0.62, 3, 1.75, 2.7], [16.0, 0.28, 3, 1.35, 2.7], [17.5, 0, 1, 0.95, 2.9]];
+  const storeys: Array<[number, number, number, number, number]> = [[4.7, 2.3, 6, 3.4, 3.0], [6.4, 2.15, 5, 3.5, 3.2], [8.2, 1.9, 5, 3.25, 3.2], [9.9, 1.6, 5, 2.85, 3.1], [11.5, 1.28, 4, 2.65, 3.0], [13.0, 0.95, 4, 2.15, 2.8], [14.5, 0.62, 3, 1.75, 2.7], [16.0, 0.28, 3, 1.35, 2.7], [17.5, 0, 1, 0.95, 2.9]];
   yield;
   for (const [k, [y, out, many, wide, tall]] of storeys.entries()) {
     for (let i = 0; i < many; i++) {
@@ -302,17 +302,18 @@ function* pine(): Steps<THREE.BufferGeometry> {
   s.roots(0.36, PINE_FOOT, 5, 0.9);
   const crown: P = [0, 5.6, 0];
   const pads: Array<[P, number, number, P]> = [[[2.75, 5.5, 0.8], 1.75, 0.6, [0.2, 4.2, 0]], [[-2.7, 6.7, -0.8], 1.85, 0.62, [-0.2, 5.4, -0.1]], [[1.5, 7.5, -1.7], 1.7, 0.6, [0, 6.4, 0]], [[-0.7, 7.9, 1.7], 1.75, 0.6, [0, 6.9, 0]], [[1.9, 8.9, 0.7], 1.5, 0.58, [0.4, 8, 0.1]], [[-0.2, 9.8, -0.1], 1.75, 0.78, [0.5, 8.6, 0.2]]];
-  pads.forEach(([p, wide, high]) => s.heart([p[0], p[1] + 0.05, p[2]], wide * 0.86, high * 0.8, 0.44, 5, high * 0.3));
+  pads.forEach(([p, wide, high]) => s.heart([p[0], p[1] + 0.05, p[2]], wide * 0.72, high * 0.8, 0.46, 5, high * 0.26));
   yield;
   for (const [k, [p, wide, high, from]] of pads.entries()) {
     if (k < 5) s.tube([from, [p[0], p[1] - high * 0.35, p[2]]], [0.13, 0], 3, dim(RED_BARK, 1.1), 0.9);
-    for (let i = 0; i < 8; i++) {
+    // (Four round its edge, two on its top.)
+    for (let i = 0; i < 6; i++) {
       const own = (n: number) => chance(31 + k, i, n);
-      const top = i > 4;
-      const a = ((i + 0.5 * own(1)) / (top ? 3 : 5)) * Math.PI * 2 + k;
-      const r = wide * (top ? 0.24 : 0.62);
+      const top = i > 3;
+      const a = ((i + 0.4 * own(1)) / (top ? 2 : 4)) * Math.PI * 2 + k;
+      const r = wide * (top ? 0.24 : 0.68);
       const at: P = [p[0] + Math.cos(a) * r, p[1] + high * (top ? 0.62 : 0.06 + 0.24 * own(2)), p[2] + Math.sin(a) * r];
-      const size = wide * (1.12 + 0.2 * own(3));
+      const size = wide * (1.18 + 0.2 * own(3));
       const light = (top ? 1.12 : 0.9) * (0.93 + 0.03 * k) * (0.94 + 0.12 * own(4));
       s.bough(at, size * 1.45, size * 0.98, [Math.cos(a) * (top ? 0.35 : 0.8) + (at[0] - crown[0]) * 0.12, 0.85, Math.sin(a) * (top ? 0.35 : 0.8) + (at[2] - crown[2]) * 0.12], 'pine', light * 1.2, light * 0.7, (own(5) - 0.5) * 0.16, own(6) > 0.5);
       if (i % 4 === 3) yield;
@@ -666,9 +667,9 @@ export function* buildKinds(): Steps<THREE.BufferGeometry[]> {
   const make: Record<KindName, () => THREE.BufferGeometry | Steps<THREE.BufferGeometry>> = {
     cedar,
     pine,
-    broad: () => round(41, 10.5, 3.2, 3.0, [[0.03, 0.62, 0.53, 2.0], [0.37, 0.62, 0.55, 2.0], [0.7, 0.62, 0.51, 2.05], [0.2, 0.36, 0.7, 2.0], [0.7, 0.34, 0.72, 1.95], [0.45, 0.04, 0.82, 1.85]], BARK, 0.84, { names: ['broadA', 'broadB'], size: 1.14, many: 9 }),
-    maple: () => round(47, 7.6, 2.0, 2.8, [[0.03, 0.66, 0.5, 1.75], [0.37, 0.68, 0.53, 1.75], [0.7, 0.66, 0.47, 1.8], [0.2, 0.42, 0.69, 1.65], [0.7, 0.42, 0.67, 1.6], [0.45, 0.06, 0.83, 1.5]], BARK, 0.6, { names: ['maple'], size: 0.98, long: 1.35, low: -0.35, many: 9 }),
-    cherry: () => round(53, 7.2, 1.7, 3.1, [[0.05, 0.68, 0.51, 1.8], [0.39, 0.7, 0.53, 1.8], [0.73, 0.68, 0.49, 1.85], [0.22, 0.42, 0.7, 1.7], [0.72, 0.42, 0.69, 1.7], [0.5, 0.06, 0.82, 1.5]], CHERRY_BARK, 0.66, { names: ['cherry'], size: 1.12, long: 1.12, tone: 1.06, many: 9 }),
+    broad: () => round(41, 10.5, 3.2, 3.0, [[0.03, 0.62, 0.53, 2.0], [0.37, 0.62, 0.55, 2.0], [0.7, 0.62, 0.51, 2.05], [0.2, 0.36, 0.7, 2.0], [0.7, 0.34, 0.72, 1.95], [0.45, 0.04, 0.82, 1.85]], BARK, 0.84, { names: ['broadA', 'broadB'], size: 1.18, many: 8 }),
+    maple: () => round(47, 7.6, 2.0, 2.8, [[0.03, 0.66, 0.5, 1.75], [0.37, 0.68, 0.53, 1.75], [0.7, 0.66, 0.47, 1.8], [0.2, 0.42, 0.69, 1.65], [0.7, 0.42, 0.67, 1.6], [0.45, 0.06, 0.83, 1.5]], BARK, 0.6, { names: ['maple'], size: 0.98, long: 1.35, low: -0.35, many: 8 }),
+    cherry: () => round(53, 7.2, 1.7, 3.1, [[0.05, 0.68, 0.51, 1.8], [0.39, 0.7, 0.53, 1.8], [0.73, 0.68, 0.49, 1.85], [0.22, 0.42, 0.7, 1.7], [0.72, 0.42, 0.69, 1.7], [0.5, 0.06, 0.82, 1.5]], CHERRY_BARK, 0.66, { names: ['cherry'], size: 1.12, long: 1.12, tone: 1.06, many: 8 }),
     willow,
     bamboo,
     bush: () => grass(BUSH),

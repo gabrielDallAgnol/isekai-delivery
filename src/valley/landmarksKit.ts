@@ -3,6 +3,7 @@ import { skyUniforms } from '../look/sky';
 import { SEASON_GROUND, SNOW } from '../look/season';
 import { toonMaterial } from '../look/toon';
 import type { Block, Post } from '../car/labDrive';
+import { CANE, cloud, LEAVES, NEEDLES, RED_LEAVES, type Clump, type Leafy } from './greens';
 import { atOnce, type Work } from './paceWork';
 import type { Obstacles } from './part';
 import { LIT_PAPER } from '../town/lights';
@@ -79,6 +80,8 @@ export const C = {
   tileDark: paint(0x474d58),
   ridge: paint(0xc9c7bf),
   bark: paint(0x6d5442),
+  /** The upper part of a red pine's trunk. */
+  barkRed: paint(0x8e5a3e),
   /** The same laid on a roof. */
   barkLaid: paint(0x7d5f49, SHINGLES),
   thatch: paint(0xb09464),
@@ -118,6 +121,12 @@ export const C = {
   cloth: paint(0xb5392c),
   hollow: paint(0x1d1917),
 } as const;
+
+/** Which of these are leaves, and of what. */
+const LEAVES_OF = new Map<Paint, Leafy>([[C.pine, NEEDLES], [C.leaf, LEAVES], [C.leafDark, LEAVES], [C.maple, RED_LEAVES], [C.bamboo, CANE], [C.arbour, LEAVES]]);
+/** The dark inside a crown. */
+const HEART = paint(0x26361f);
+const SCALE = new THREE.Vector3();
 
 /** A dice throw that is always the same for the same place. */
 export function chance(x: number, z: number, k = 0): number {
@@ -187,6 +196,9 @@ export class Kit {
     /** The height of the ground at a place in the world. */
     readonly ground: (x: number, z: number) => number
   ) {}
+  /** Leaves are painted boughs (greens.ts); on the plain version, for from far off, they are the flat pads they stand for. */
+  leafy = true;
+  readonly greens: Clump[] = [];
   /** What is to be done when the thing is let go of again: the foam round it goes too. */
   readonly undo: Array<() => void> = [];
   get tells(): boolean {
@@ -442,6 +454,12 @@ export class Kit {
   }
   /** A cushion of leaves: domed above and nearly flat below. */
   pad(c: Paint, low: Paint, x: number, y: number, z: number, r: number, h: number, n = 7, seed = 0): void {
+    const leaves = this.leafy && LEAVES_OF.get(c);
+    if (leaves) {
+      // (What is left of it is the dark heart, which throws its shadow.)
+      this.greens.push(cloud(leaves, new THREE.Matrix4().makeRotationY(this.turn).scale(SCALE.setScalar(this.size)).setPosition(this.ox, this.oy, this.oz), this.size, x, y, z, r, h, seed));
+      [c, low, r, h, n] = [low, HEART, r * 0.68, h * 0.74, 6];
+    }
     const was = this.inked;
     this.inked = 0;
     const ring = (share: number, up: number): Point[] =>
@@ -636,7 +654,7 @@ export class Kit {
       const up = [0.36, 0.34, 0.26][i] * high;
       const bend = high * [0.13, -0.09, 0.07][i];
       const [nx, ny, nz] = [px + Math.sin(lean + i) * bend, py + up, pz + Math.cos(lean + i) * bend];
-      this.rod(C.bark, r * (1.25 - i * 0.36), r * (0.92 - i * 0.34), ny - py, px, py, pz, 5, false, nx - px, nz - pz);
+      this.rod(i ? C.barkRed : C.bark, r * (1.25 - i * 0.36), r * (0.92 - i * 0.34), ny - py, px, py, pz, 5, false, nx - px, nz - pz);
       [px, py, pz] = [nx, ny, nz];
     }
     // (Out to one side and then to the other, as branches are, and not one over the next.)

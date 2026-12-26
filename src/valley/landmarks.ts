@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { WIDE } from '../look/wideShade';
 import { makeSmoke } from './districts/templesSmoke';
+import { greens } from './greens';
 import { Hidden } from './housesHidden';
 import { buildBridge, farBridges, findBridges, type Deck } from './landmarksBridges';
 import { hillWorks } from './landmarksHills';
@@ -83,6 +84,7 @@ export async function makeLandmarks({ land, light, obstacles, pace }: ValleyAsks
   /** Finish something before anything else is done: the far versions. */
   const whole = function* (work: Work): Slow<THREE.BufferGeometry | null> {
     const k = new Kit(null, ground);
+    k.leafy = false;
     yield* work(k) || [];
     return yield* k.finishing();
   };
@@ -213,6 +215,9 @@ export async function makeLandmarks({ land, light, obstacles, pace }: ValleyAsks
         }
         group.told = true;
         group.undo = k.undo;
+        // (Its boughs are drawn with all others of the valley.)
+        greens.plant(k.greens, () => group.mesh?.visible ?? false);
+        group.undo.push(() => greens.clear(k.greens));
         if (geometry) bytes += bytesOf(geometry);
         group.mesh = mesh(geometry ?? new THREE.BufferGeometry(), group.name, true);
         group.runs = job.runs;

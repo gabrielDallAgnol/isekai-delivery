@@ -4,6 +4,8 @@ import { bale, INDIGO, MADDER, MOSS, PERSIMMON, within } from '../../town/props'
 import type { Stood } from '../dressStreetGround';
 import { bar, block, BOLD, DARK, disc, dyed, lend, lid, LINE, PALE, ROPE, round, sheet, slight, STRAW, tiled, TIMBER, turned, WOOD } from '../dressStreetShapes';
 import { clothLine, lampion, onCanes, UNDYED } from '../dressStreetThings';
+import { Crown, STRANDS } from '../greens';
+import { chance } from '../woodsBoughs';
 
 /**
  * What only the harbour has: the goods by which its nine streets are told apart, and what stands under the willows of the
@@ -347,35 +349,17 @@ export function tubWillow(b: TownBuilder, at: THREE.Matrix4): void {
   b.add(lid(0.75, 9, 0.64), DARK(b), at, 0, false);
   b.add(bar([0, 0.5, 0], [0.25, 2.3, 0.1], 0.3, 5, 0.22), TIMBER(b), at, LINE);
   b.add(bar([0.25, 2.25, 0.1], [-0.05, 4.2, 0], 0.22, 5, 0.1), TIMBER(b), at, LINE);
-  // Its strands: each goes up out of the crown, over, and hangs to a point, some of them nearly to the tub.
-  const strands = (name: string, many: number, out: number, top: number, from: number) =>
-    lend(name, () => {
-      const [pos, index]: [number[], number[]] = [[], []];
-      for (let i = 0; i < many; i++) {
-        const turn = ((i + from) / many) * Math.PI * 2;
-        const long = 1.35 + 0.5 * Math.sin(i * 2.4 + from * 5);
-        const far = out * (1 + 0.14 * Math.sin(i * 1.9));
-        // [out from the middle, height, half its width]
-        const rings = [[0.02, top, 0.2], [far * 0.6, top - 0.2, 0.46], [far, top - 0.9, 0.4], [far * 1.06, top - 2, 0.24], [far * 1.02, long, 0.02]];
-        const first = pos.length / 3;
-        for (const [r, y, w] of rings)
-          for (const [a, b] of [[-w, 0], [0, 0.16], [w, 0], [0, -0.16]]) pos.push(Math.cos(turn) * (r + b) - Math.sin(turn) * a, y + (r < far * 0.7 ? b : 0), Math.sin(turn) * (r + b) + Math.cos(turn) * a);
-        for (let k = 0; k + 1 < rings.length; k++)
-          for (let q = 0; q < 4; q++) {
-            const [a, b, c, d] = [first + k * 4 + q, first + k * 4 + ((q + 1) & 3), first + k * 4 + 4 + ((q + 1) & 3), first + k * 4 + 4 + q];
-            index.push(a, b, c, a, c, d);
-          }
-      }
-      const crown = new THREE.BufferGeometry();
-      crown.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-      crown.setAttribute('uv', new THREE.Float32BufferAttribute(new Array((pos.length / 3) * 2).fill(0), 2));
-      crown.setIndex(index);
-      crown.computeVertexNormals();
-      return crown;
-    });
-  const green = (tone: number) => b.leaves(tone, 0xb9a24a, 0.06);
-  b.add(strands('willow', 13, 1.35, 4.75, 0), green(0x7d9a48), at);
-  b.add(strands('willow over', 9, 0.92, 5.2, 0.5), green(0x93ad58), at);
+  // A round head, and curtains that hang from it all round, some of them nearly to the tub: the willow of the woods, but small.
+  const crown = new Crown(b, at, STRANDS).cloud(0, 4.5, 0, 1.0, 0.8, 3, 0.9);
+  for (let i = 0; i < 13; i++) {
+    const own = (n: number) => chance(i, 5, n);
+    const outer = i > 4;
+    const turn = ((i + 0.4 * own(1)) / (outer ? 8 : 5)) * Math.PI * 2;
+    const [c, s, r] = [Math.cos(turn), Math.sin(turn), outer ? 1.12 : 0.62];
+    const [top, foot] = [outer ? 4.5 : 4.8, (outer ? 1.15 : 1.7) + 0.8 * own(2)];
+    crown.boughs.bough(STRANDS, 'willow', c * r, (top + foot) / 2, s * r, 1.0 + 0.2 * own(3), top - foot, [c, 0.3, s], (outer ? 0.98 : 0.8) * (0.92 + 0.16 * own(4)), 0, own(5) > 0.5);
+  }
+  crown.done();
 }
 
 /** A frame of lanterns, two rows of them under a little roof, for the evening walk under the willows: `wide` metres, higher than a car's lamps reach (about 90 a lantern). */

@@ -4,6 +4,7 @@ import { INDIGO, MADDER, within } from '../../town/props';
 import type { Stood } from '../dressStreetGround';
 import { bar, block, BOLD, DARK, disc, dyed, heap, lend, lid, LINE, PALE, ROPE, round, sheet, slight, STONE, STRAW, tiled, TIMBER, turned, WOOD } from '../dressStreetShapes';
 import { baleWall, UNDYED } from '../dressStreetThings';
+import { Crown, LEAVES, NEEDLES } from '../greens';
 import { chance } from '../landmarksKit';
 
 /**
@@ -213,18 +214,6 @@ export function perch(b: TownBuilder, at: THREE.Matrix4, dye = INDIGO): void {
 
 // ---- Over the walls.
 
-/** A flat cushion of needles or leaves, uneven at its rim. */
-function cushion(b: TownBuilder, at: THREE.Matrix4, paint: THREE.Material, x: number, y: number, z: number, wide: number, high: number, seed: number): void {
-  const geo = lend('cushion', () => new THREE.SphereGeometry(1, 8, 4));
-  const p = geo.getAttribute('position');
-  for (let i = 0; i < p.count; i++) {
-    const turn = Math.atan2(p.getZ(i), p.getX(i));
-    const out = 1 + 0.17 * Math.sin(turn * 3 + seed) + 0.1 * Math.sin(turn * 5 + seed * 2.3);
-    p.setXYZ(i, p.getX(i) * out * wide + x, Math.max(-0.5, p.getY(i)) * high + y, p.getZ(i) * out * wide + z);
-  }
-  b.add(geo, paint, at, 0.05);
-}
-const NEEDLES = (b: TownBuilder) => b.flat(0x586630, 0.06, 0.05);
 /** An old pine in the garden behind, one arm of it held out over the wall and the street (470). Its place is its foot, the street toward +z. */
 export function pineOver(b: TownBuilder, at: THREE.Matrix4, seed = 0): void {
   const bark = TIMBER(b);
@@ -234,10 +223,12 @@ export function pineOver(b: TownBuilder, at: THREE.Matrix4, seed = 0): void {
   // (The arm goes out just over the tiles, and then a little down.)
   b.add(bar([s * 0.36, 2.45, 0.28], [s * 0.9, 3.35, 2.1], 0.24, 5, 0.17), bark, at, LINE);
   b.add(bar([s * 0.9, 3.33, 2.05], [s * 1.6, 3.2, 3.6], 0.17, 5, 0.08), bark, at, LINE);
-  cushion(b, at, NEEDLES(b), s * 1.6, 3.5, 3.5, 1.25, 0.5, seed);
-  cushion(b, at, NEEDLES(b), s * 0.35, 3.9, 2.1, 1.15, 0.48, seed + 2);
-  cushion(b, at, NEEDLES(b), -s * 1.0, 4.5, -0.1, 1.4, 0.55, seed + 3);
-  cushion(b, at, NEEDLES(b), s * 0.3, 5.3, -0.3, 1.3, 0.62, seed + 5);
+  new Crown(b, at, NEEDLES, [0, 1])
+    .cloud(s * 1.6, 3.5, 3.5, 1.25, 0.5, seed, 0.96)
+    .cloud(s * 0.35, 3.9, 2.1, 1.15, 0.48, seed + 2)
+    .cloud(-s * 1.0, 4.5, -0.1, 1.4, 0.55, seed + 3)
+    .cloud(s * 0.3, 5.3, -0.3, 1.3, 0.62, seed + 5, 1.06)
+    .done();
 }
 /** A persimmon tree, whose boughs hang over with what nobody has picked: green until the autumn, and then the brightest thing in the street (560). */
 export function persimmonOver(b: TownBuilder, at: THREE.Matrix4, seed = 0): void {
@@ -246,10 +237,11 @@ export function persimmonOver(b: TownBuilder, at: THREE.Matrix4, seed = 0): void
   b.add(bar([0, -0.2, 0], [s * 0.15, 2.6, 0.2], 0.3, 5, 0.22), bark, at, BOLD);
   const arms: Array<[number[], number[]]> = [[[s * 0.15, 2.5, 0.2], [s * 0.9, 4.2, 1.7]], [[s * 0.9, 4.15, 1.65], [s * 1.7, 3.7, 3.3]], [[s * 0.15, 2.5, 0.2], [-s * 0.9, 4.4, 1.2]], [[-s * 0.9, 4.35, 1.15], [-s * 1.5, 3.9, 2.7]], [[s * 0.15, 2.5, 0.2], [-s * 0.2, 4.9, -0.7]]];
   for (const [from, to] of arms) b.add(bar(from, to, 0.13, 4, 0.07), bark, at, LINE);
-  const leaf = b.leaves(0x5d6e33, 0xc9572a);
-  cushion(b, at, leaf, s * 1.35, 4.15, 2.6, 1.15, 0.6, seed + 1);
-  cushion(b, at, leaf, -s * 1.2, 4.5, 1.95, 1.05, 0.6, seed + 4);
-  cushion(b, at, leaf, -s * 0.1, 5.3, -0.4, 1.35, 0.8, seed + 6);
+  new Crown(b, at, LEAVES, [0, 1])
+    .cloud(s * 1.35, 4.15, 2.6, 1.15, 0.62, seed + 1)
+    .cloud(-s * 1.2, 4.5, 1.95, 1.05, 0.62, seed + 4)
+    .cloud(-s * 0.1, 5.3, -0.4, 1.35, 0.85, seed + 6, 1.06)
+    .done();
   const fruit = b.leaves(0x8fa444, 0xf07a16);
   for (const [x, y, z] of [[1.75, 3.45, 3.3], [1.35, 3.62, 2.75], [0.75, 3.75, 2.3], [1.65, 3.8, 1.7], [-1.5, 3.62, 2.75], [-1.1, 3.8, 2.2], [-1.7, 4.0, 1.5], [0.1, 4.2, 1.1]]) b.add(lend('fruit', () => new THREE.OctahedronGeometry(0.17).scale(1, 0.82, 1)).translate(s * x, y, z), fruit, at, LINE);
 }

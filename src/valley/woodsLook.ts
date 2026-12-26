@@ -3,7 +3,7 @@ import { seasonNow, SNOW } from '../look/season';
 import { toonMaterial } from '../look/toon';
 import { RED_GARDENS } from './districts/shoreTrees';
 import { BENT, GRASSES, LIGHTEST, ON_CARD, ON_SHEET, ROWS, pictures, SHEET, STAND, STANDS, TURNED_AWAY } from './woodsCards';
-import { SWAP_BOUGH, SWAP_CARD, SWAP_DEEP, SWAP_DOTS, SWAP_GROWS, SWAP_SHAPE, SWAP_SOLID, SWAP_VARYING } from './woodsSwap';
+import { LEAVES_LEFT, SWAP_BOUGH, SWAP_CARD, SWAP_DEEP, SWAP_DOTS, SWAP_SHAPE, SWAP_SOLID, SWAP_VARYING } from './woodsSwap';
 import { BAMBOO, BARE, BROAD, BUSH, KINDS, TUFT, MAPLE, CHERRY, WILLOW, THIN, TREES, TREE_SIZE, type KindName } from './woodsKinds';
 
 /**
@@ -100,7 +100,7 @@ export function turnLeaves(): boolean {
 }
 
 type Shader = { uniforms: Record<string, THREE.IUniform>; vertexShader: string; fragmentShader: string };
-function dress(mat: THREE.MeshToonMaterial, key: string, more: Record<string, THREE.IUniform>, change: (shader: Shader) => void): void {
+export function dress(mat: THREE.MeshToonMaterial, key: string, more: Record<string, THREE.IUniform>, change: (shader: Shader) => void): void {
   const inner = mat.onBeforeCompile;
   mat.onBeforeCompile = (shader, renderer) => {
     inner.call(mat, shader, renderer);
@@ -109,12 +109,12 @@ function dress(mat: THREE.MeshToonMaterial, key: string, more: Record<string, TH
   };
   mat.customProgramCacheKey = () => key;
 }
-const swap = (text: string, from: string, to: string) => {
+export const swap = (text: string, from: string, to: string) => {
   if (!text.includes(from)) throw new Error(`the woods' shader has no ${from}`);
   return text.replace(from, to);
 };
 
-const TELLING = /* glsl */ `
+export const TELLING = /* glsl */ `
 uniform float uWoodsTime;
 uniform vec3 uRedLeaf[2];
 uniform float uBare;
@@ -141,7 +141,7 @@ vec2 woodsWind(vec2 at) {
  * shade as a whole, which is softer than an edge drawn across its leaves, and costs next to nothing. Toward the rim of the
  * ground that has shadows it fades, as the shadows themselves do.
  */
-const SHADE = /* glsl */ `
+export const SHADE = /* glsl */ `
 uniform vec3 uSunWay;
 #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0 && defined( SHADOWMAP_TYPE_PCF )
 uniform sampler2DShadow directionalShadowMap[ NUM_DIR_LIGHT_SHADOWS ];
@@ -169,12 +169,12 @@ float woodsShade(vec3 at) { return 1.0; }
 #endif
 `;
 /** The place in the paint of a low sun (toon.ts) where it is told how much of that sun there is: ours stands in its own shade as well. */
-const LOW_SUN = 'float evLit = 1.0;';
+export const LOW_SUN = 'float evLit = 1.0;';
 /** The sun's own light where that says so; the sky's stays. */
-const SHADED = '#include <lights_fragment_begin>\nreflectedLight.directDiffuse *= vShade;';
+export const SHADED = '#include <lights_fragment_begin>\nreflectedLight.directDiffuse *= vShade;';
 
 /** How light a leaf is, made into a colour: what lies in the dark of a crown is cool, and what the light reaches warm. */
-const WASH = /* glsl */ `
+export const WASH = /* glsl */ `
 vec3 woodsWash(float light) { return mix(vec3(0.70, 0.90, 1.16), vec3(1.10, 1.05, 0.80), smoothstep(0.30, 1.15, light)); }
 vec3 woodsSnow(vec3 on, float up, float light) { return mix(on, ${SNOW} * (0.62 + 0.42 * min(light, 1.2)), uSeason.w * smoothstep(0.24, 0.40, up + 0.30 * (light - 0.75))); }
 `;
@@ -182,7 +182,7 @@ vec3 woodsSnow(vec3 on, float up, float light) { return mix(on, ${SNOW} * (0.62 
  * A crown that stands between the eye and the sun lets some of it through where it is thin. (In the evening toon.ts adds a
  * little to whatever has a \`through\`; that alone left the woods before a low sun black.)
  */
-const SHINES = /* glsl */ `
+export const SHINES = /* glsl */ `
 {
   vec3 shSun = (viewMatrix * vec4(uSunWay, 0.0)).xyz;
   float shBack = smoothstep(-0.25, 0.75, dot(normalize(-vViewPosition), shSun));
@@ -193,16 +193,6 @@ const SHINES = /* glsl */ `
 #include <opaque_fragment>`;
 /** The plumes of the silver grass. */
 const SILVER = new THREE.Vector3(0.6, 0.54, 0.41);
-
-/**
- * From the middle distance on a crown has fewer boughs, and the ones left are a little larger: nobody counts them at forty
- * metres, but the phone would look at each of their dots.
- */
-const FEWER = /* glsl */ `
-      {
-        float off = smoothstep(18.0, 46.0, distance(uWoodsEye, instanceMatrix[3].xyz) / uWoodsNear);
-        bough *= (1.0 + 0.16 * off) * (1.0 - smoothstep(1.0 - 0.4 * off, 1.08 - 0.4 * off, core.x));
-      }`;
 
 export interface NearLook {
   kind: number;
@@ -241,9 +231,10 @@ export function nearMaterial({ kind, marks, sheet, sway, reach, part }: NearLook
       `#include <common>
 attribute float leaf;
 ${tree ? 'attribute float swapFar; attribute vec3 core;' : ''}
+${boughs ? 'varying float vLeft;' : ''}
 ${turns ? 'attribute vec3 mid; attribute vec2 corner;' : ''}
 uniform int uKind;
-uniform float uSway, uReach, uCrown, uHigh, uCrownWide, uWoodsNear;
+uniform float uSway, uReach, uCrown, uHigh, uCrownWide;
 uniform float uLeafSize[${TREES.length + 1}];
 uniform vec4 uBloom[4];
 varying vec3 vTint;
@@ -268,7 +259,7 @@ vMapUv.x += floor(fract(woodsOwn(instanceMatrix[3].xz) * 57.3${turns ? ' + mid.x
         float away = 1.0;
         if (corner != vec2(0.0)) {
           vec3 eyed = -(modelViewMatrix * instanceMatrix * vec4(mid, 1.0)).xyz;
-          ${tree && !boughs ? '' : `if (corner.y != 0.0) away = smoothstep(${(TURNED_AWAY - 0.12).toFixed(2)}, ${(TURNED_AWAY + 0.12).toFixed(2)}, dot(vNormal, normalize(eyed)) + (1.0 - leaf));`}
+          ${tree && !boughs ? '' : `if (corner.y != 0.0) away = smoothstep(${(TURNED_AWAY - 0.1).toFixed(2)}, ${(TURNED_AWAY + 0.1).toFixed(2)}, dot(vNormal, normalize(eyed)) + (1.0 - leaf));`}
           vNormal = normalize(vNormal * mix(${BENT.wood[0]}, ${BENT.leaf[0].toFixed(1)}, leaf) + vec3(normalize(corner) * mix(${BENT.wood[1]}, ${BENT.leaf[1]}, leaf), mix(${BENT.wood[2]}, ${BENT.leaf[2]}, leaf)));
         }`
       );
@@ -291,8 +282,8 @@ vMapUv.x += floor(fract(woodsOwn(instanceMatrix[3].xz) * 57.3${turns ? ' + mid.x
       float stir = ${tree ? '0.05' : '0.03'} * leaf * sin(uWoodsTime * 1.9 + dot(mid, vec3(2.1, 1.3, 1.7)) + woodsAt.x);
       bough += stir * vec2(bough.y, -bough.x);` : ''}
       ${tree ? SWAP_SHAPE : ''}
+      ${boughs ? 'vLeft = 1.0;' : ''}
       ${part === 'solid' ? SWAP_SOLID : boughs ? SWAP_BOUGH : ''}
-      ${boughs ? FEWER : ''}
       if (uReach > 0.0) { float left = 1.0 - smoothstep(uReach * 0.72, uReach, distance(uWoodsEye.xz, woodsAt)); transformed *= left; ${turns ? 'bough *= left;' : ''} }`
     );
     if (turns)
@@ -307,11 +298,13 @@ vMapUv.x += floor(fract(woodsOwn(instanceMatrix[3].xz) * 57.3${turns ? ' + mid.x
         }`
       );
     shader.fragmentShader = swap(shader.fragmentShader, '#include <common>', '#include <common>\nvarying vec3 vTint;\nvarying float vLeaf, vShade;\nvarying vec4 vBloom;\nuniform vec3 uSilver;');
+    if (boughs) shader.fragmentShader = swap(shader.fragmentShader, '#include <common>', '#include <common>\nvarying float vLeft;');
     shader.fragmentShader = swap(shader.fragmentShader, '#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n${WASH}`);
     shader.fragmentShader = swap(
       shader.fragmentShader,
       '#include <map_fragment>',
       `vec4 card = texture2D(map, vMapUv);
+      ${boughs ? LEAVES_LEFT('vLeft', 'g') : ''}
       float woodsLight = card.r * ${LIGHTEST.toFixed(2)};
       ${drawn || boughs ? 'diffuseColor.a = card.a;' : ''}
       ${
@@ -382,6 +375,8 @@ export function cardMaterial(sheet: THREE.Texture, one: boolean): THREE.MeshToon
       // (Half of them are seen the other way round.)
       vOver = fract(cardOwn * 77.0) > 0.5 ? -1.0 : 1.0;
       vec2 cardUv = onCard(cell, position, vOver);
+      // (Of the old cedars the foot is another's: woodsSwap.ts.)
+      if (cell < 0.5 && at.w > 1.9) cardUv.y = max(cardUv.y, 0.12);
       vec2 cardOn = vec2(vOver * (cardUv.x - 0.5), cardUv.y);
       // (How far up a crown begins. A bamboo's leaves hang all the way down, and a willow's; and a bare tree, 2, has no shade.)
       vFoot = cell == ${BARE}.0 || cell == 15.0 ? 2.0 : cardKind == ${WILLOW} || cardKind == ${BAMBOO} ? 1.0 : cardUv.y;
@@ -404,7 +399,7 @@ export function cardMaterial(sheet: THREE.Texture, one: boolean): THREE.MeshToon
       '#include <begin_vertex>',
       `float cardEye = distance(uWoodsEye.xz, at.xz);
       ${SWAP_CARD(one)}
-      float cardSize = vThere > 0.0 ? ${one ? SWAP_GROWS : '1.0'} : 0.0;
+      float cardSize = vThere * vFar > 0.0 ? 1.0 : 0.0;
       vec2 cardBox = uSizes[int(cell)] * at.w * cardSize;
       vec3 transformed = at.xyz + cardRight * cardOn.x * cardBox.x * how.z + cardUp * cardOn.y * cardBox.y;
       ${one ? 'transformed.xz += woodsWind(at.xz) * 0.0012 * cardBox.y * cardBox.y * cardOn.y;' : ''}`
@@ -416,6 +411,7 @@ export function cardMaterial(sheet: THREE.Texture, one: boolean): THREE.MeshToon
       shader.fragmentShader,
       '#include <map_fragment>',
       `${SWAP_DOTS}vec4 card = texture2D(map, vMapUv);
+      ${one ? LEAVES_LEFT('vThere', 'r') : ''}
       diffuseColor.a = card.a;
       float woodsLight = card.r * ${LIGHTEST.toFixed(2)};
       float woodsLeafy = smoothstep(0.18, 0.36, card.g);
