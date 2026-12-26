@@ -482,7 +482,8 @@ export class DressKit implements Maker {
           vec4 more = uTable[line + 1];
           vec3 colour = painted.rgb / 255.0;
           colour = mix(colour / 12.92, pow((colour + 0.055) / 1.055, vec3(2.4)), step(0.04045, colour));
-          if (more.z > 0.5) colour = mix(colour, uTurnsTo[int(more.z + 0.5) - 1], uSeason.z);
+          // (What turns in autumn hangs dry and pale brown in winter.)
+          if (more.z > 0.5) colour = mix(mix(colour, uTurnsTo[int(more.z + 0.5) - 1], uSeason.z), vec3(0.235, 0.165, 0.085), 0.88 * uSeason.w);
           vPaint = vec4(colour, how.y);
           vHow = vec4(how.x, more.x, how.z, how.w);
           vSheet = vec3(uv / ${FINE.toFixed(1)}, more.y);`,

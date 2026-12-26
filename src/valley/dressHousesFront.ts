@@ -4,6 +4,7 @@ import { barrel, bench, crates, DYES, firewood, ladder, MADDER, PERSIMMON, potte
 import type { Thing } from '../town/things';
 import { clothAwning, counter, leanTo, shapeOf, sideSign, type Goods } from './dressHousesKinds';
 import { placeOf } from './dressHousesTimber';
+import { block, DARK, slight } from './dressStreetShapes';
 import { lampion } from './dressStreetThings';
 import { baysOn } from './housesAtlas';
 import { diceAt, type Face, type Lot, type Quarter } from './housesPlan';
@@ -22,7 +23,7 @@ import type { ValleyLand } from './valleyLand';
 /** Triangles of each kind, their ink counted: measured. */
 export const WEIGHS = {
   barrel: 135, bucket: 98, tub: 100, cask: 146, casks: 440, bale: 44, crates: 158, bench: 112, plainBench: 52, firewood: 130, ladder: 66, broom: 48, pine: 228, rain: 276,
-  parasol: 228, cart: 506, crateCart: 482, trough: 44, lamp: 92, sign: 80, ball: 46, jar: 104, tubs: 63, pole: 13, bamboo: 21, horse: 73, cloths: 30, sandals: 78, reeds: 60, awning: 104,
+  parasol: 228, cart: 506, crateCart: 482, trough: 44, lamp: 132, sign: 80, ball: 46, jar: 104, tubs: 63, pole: 13, bamboo: 21, horse: 73, cloths: 30, sandals: 78, reeds: 60, awning: 104,
   lean: 150, rail: 44, floor: 148, basket: 49, umbrella: 68, crest: 12,
 };
 export const GOODS: Record<Goods, number> = { cloth: 252, pots: 210, fruit: 126, boxes: 130, fans: 114 };
@@ -160,13 +161,21 @@ export const lamps = (f: Front, count: number, size = 1): void => {
   // (Always from the same end of the house and as far apart, whatever else it has.)
   // Beside a shop's cloth, and never before it: there is room for one at each end.
   const cloth = f.lot.cloth !== undefined;
+  // (A storehouse turns its gable to the street, and there is no eave to hang from: an arm of dark wood stands out of its wall.)
+  const arm = f.lot.kind === 'gable';
   const first = cloth ? Math.min(0.55, clothInset(f.lot) - 0.24 * size) : 0.55;
-  for (let i = 0; i < (cloth ? Math.min(2, count) : count); i++) f.hang(WEIGHS.lamp, first + i * (count > 2 && !cloth ? 0.95 : f.long - 2 * first), f.over - 0.02, 0.06, (b, at) => lampion(b, at, size));
+  for (let i = 0; i < (cloth ? Math.min(2, count) : count); i++) {
+    f.hang(WEIGHS.lamp + (arm ? 24 : 0), first + i * (count > 2 && !cloth ? 0.95 : f.long - 2 * first), f.over - 0.02, 0.06, (b, at) => {
+      lampion(b, at, size);
+      if (arm) slight(b, block(0.09, 0.09, f.over + 0.3, 0, -0.02, -f.over / 2 + 0.05), DARK(b), at);
+      if (arm) slight(b, block(0.05, 0.4, 0.05, 0, -0.36, 0.06 - f.over), DARK(b), at);
+    });
+  }
 };
 export const sign = (f: Front): void => {
   const [dye, shape, some] = [dyeOf(f.roll()), shapeOf(f.roll()), f.roll() < 0.45];
-  // (A red round on a pale board would be a flag and no shop's sign: then it is a pale round on red, as on the curtains.)
-  const coloured = some || (shape === 'disc' && (dye === MADDER || dye === PERSIMMON));
+  // (A red round on a pale board would be a flag and no shop's sign, and a red ring is one from a little further off: then it is pale on red, as on the curtains.)
+  const coloured = some || ((shape === 'disc' || shape === 'ring') && (dye === MADDER || dye === PERSIMMON));
   f.hang(WEIGHS.sign, f.long - 1.02, 0, f.lot.floors > 1 ? -1.55 : 0.05, (b, at) => sideSign(b, at, dye, shape, coloured));
 };
 export const goodsOn = (f: Front, goods: Goods, most = 2): void => {

@@ -145,9 +145,12 @@ export function* buildBridge(k: Kit, land: ValleyLand, b: Bridge, decks: Deck[] 
   const points: Array<ReturnType<typeof lineOf>> = [];
   for (let i = b.from; i <= b.to; i++) points.push(lineOf(road, i));
   // It runs on into the land a little at both ends, and down into it, so that no gap shows.
+  // (Under a wheeled road that is a stone sill, straight across and a hair higher than the ground: where the land falls to one
+  // side, planks came out from under it along a slant, and the bridge seemed to begin crooked.)
+  const sill = b.style !== 'causeway' && b.style !== 'vine' && b.style !== 'walk' && b.style !== 'red' && road.width > 7;
   const on = (p: ReturnType<typeof lineOf>, q: ReturnType<typeof lineOf>) => {
     const long = Math.hypot(p.x - q.x, p.z - q.z) || 1;
-    return { x: p.x + ((p.x - q.x) / long) * 1.8, y: p.y - lift - 0.1, z: p.z + ((p.z - q.z) / long) * 1.8, sx: p.sx, sz: p.sz };
+    return { x: p.x + ((p.x - q.x) / long) * (sill ? 1.3 : 1.8), y: p.y - (sill ? 0.01 : lift + 0.1), z: p.z + ((p.z - q.z) / long) * 1.8, sx: p.sx, sz: p.sz };
   };
   const first = points[0];
   const last = points[points.length - 1];
@@ -186,12 +189,25 @@ export function* buildBridge(k: Kit, land: ValleyLand, b: Bridge, decks: Deck[] 
         const [o, q] = s > 0 ? [half, inner] : [-inner, -half];
         k.quad(at(i, 0, o, lift), at(i, 1, o, lift), at(i, 1, q, lift), at(i, 0, q, lift), look.side, i % 2 ? 0.94 : 1.02);
       }
+    } else if (sill && ((i === 0 && !b.before) || (i + 2 === points.length && !b.after))) {
+      const [up, end] = [lift + 0.012, i === 0 && !b.before ? 0 : 1];
+      // Five long stones, and their face where the land lies lower than they do.
+      for (let j = 0; j < 5; j++) {
+        const [l, r] = [half * (1 - (2 * (j + 1)) / 5), half * (1 - (2 * j) / 5)];
+        const shade = 0.94 + 0.12 * chance(b.x + i, b.z, j);
+        k.quad(at(i, 0, r, up), at(i, 1, r, up), at(i, 1, l, up), at(i, 0, l, up), C.stonePale, shade);
+        if (end) k.quad(at(i, 1, r, -0.8), at(i, 1, l, -0.8), at(i, 1, l, up), at(i, 1, r, up), C.stone, shade);
+        else k.quad(at(i, 0, l, -0.8), at(i, 0, r, -0.8), at(i, 0, r, up), at(i, 0, l, up), C.stone, shade);
+      }
+      for (const s of [1, -1]) k.quad(at(i, s > 0 ? 0 : 1, s * half, -0.8), at(i, s > 0 ? 1 : 0, s * half, -0.8), at(i, s > 0 ? 1 : 0, s * half, up), at(i, s > 0 ? 0 : 1, s * half, up), C.stone, 0.96);
+      continue;
     } else {
       const planks = Math.max(1, Math.round(long / (b.style === 'vine' ? 0.6 : 0.85)));
       for (let j = 0; j < planks; j++) {
         const [t0, t1] = [j / planks, (j + 1) / planks];
-        // (Between the vine bridge's boards one sees down, and under the five arches light falls through.)
-        const gap = b.style === 'vine' ? 0.16 : b.style === 'arches' ? 0.09 : 0;
+        // (Between the vine bridge's boards one sees down, and under the others a little light falls through: when snow lies on
+        // them, that is what still says that they are planks.)
+        const gap = b.style === 'vine' ? 0.16 : b.style === 'walk' ? 0 : 0.09;
         k.quad(at(i, t0, half, lift), at(i, t1 - gap * (t1 - t0), half, lift), at(i, t1 - gap * (t1 - t0), -half, lift), at(i, t0, -half, lift), look.planks, 0.9 + 0.17 * (((i * 5 + j * 3) % 7) / 6));
       }
     }

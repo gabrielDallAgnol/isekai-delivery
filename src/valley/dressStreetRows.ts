@@ -89,7 +89,7 @@ export function hang(ground: StreetGround, street: Pick<RowStreet, 'name' | 'axi
   ground.stand(x - dz * off, z + dx * off, facing(dx, dz), [
     {
       make: canes ? (b, place, solid) => onCanes(b, place, half, 5, () => line(b, place, solid)) : line,
-      weighs: (own ? own.weighs(half) : street.over === 'cloths' ? 36 + 6 * n : 40 + 84 * n) + (canes ? 60 : 0),
+      weighs: (own ? own.weighs(half) : street.over === 'cloths' ? 36 + 6 * n : 40 + 124 * n) + (canes ? 60 : 0),
       feet: canes ? [[-half, 0, 0.15], [half, 0, 0.15]] : [],
       y: floor,
       itself: true,
@@ -97,6 +97,9 @@ export function hang(ground: StreetGround, street: Pick<RowStreet, 'name' | 'axi
   ]);
   return true;
 }
+
+/** Four slabs, metres along the street from their middle and which side of it. */
+const SLABS: Array<[along: number, side: number]> = [[-9, 1], [-2, -1], [4, 1], [10, -1]];
 
 /** Lay one street. */
 export function* layRow(ground: StreetGround, street: RowStreet): Steps<void> {
@@ -149,7 +152,13 @@ export function* layRow(ground: StreetGround, street: RowStreet): Steps<void> {
   for (let at = street.from; (street.to - at) * back > 0; at += 27 * back) {
     yield;
     const way = clear(at) ? ground.on(road, street.axis, at) : null;
-    if (way) ground.stand(way.x, way.z, facing(-way.dz, way.dx), [{ make: (b, place) => slabs(b, place, road.width / 2, [[-9, 1], [-2, -1], [4, 1], [10, -1]]), weighs: 48, feet: [], itself: true }]);
+    if (!way) continue;
+    // (Each asks for its own place: they lie up to ten metres from here, and where another street comes in there is no water to cross.)
+    const lie = SLABS.filter(([along, side]) => {
+      const off = (side * road.width) / 2;
+      return !ground.meets(road, way.x + way.dx * along - way.dz * off, way.z + way.dz * along + way.dx * off, 1.2);
+    });
+    if (lie.length) ground.stand(way.x, way.z, facing(-way.dz, way.dx), [{ make: (b, place) => slabs(b, place, road.width / 2, lie), weighs: 12 * lie.length, feet: [], itself: true }]);
   }
 }
 

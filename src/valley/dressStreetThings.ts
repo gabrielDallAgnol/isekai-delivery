@@ -20,14 +20,20 @@ function post(b: TownBuilder, at: THREE.Matrix4, x: number, z: number, high: num
   b.add(round(thick / 2, thick / 2, high, 5).translate(x, 0, z), paint, at, ink);
 }
 
-/** A lantern of paper hanging from its place: a plainer one than town/props.ts has, for hanging by the dozen (92). */
+/** Oiled paper, a little browner than the plaster of a white wall: by day a lantern before one was a pale hole in it. */
+const OILED = 0xe9c586;
+const RIB = (b: TownBuilder) => b.flat(0x7a5a3c, 0);
+/** A lantern of paper hanging from its place: a plainer one than town/props.ts has, for hanging by the dozen (132). */
 export function lampion(b: TownBuilder, at: THREE.Matrix4, size = 1, ink = LINE): void {
   b.things.part('lantern', at, size, 0);
   const wide = 0.2 * size;
   const high = 0.5 * size;
   const foot = -0.08 - high;
-  lit(b, turned([[wide * 0.55, 0], [wide, high * 0.26], [wide, high * 0.74], [wide * 0.55, high]], 6, foot), at, ink);
-  for (const y of [foot - 0.04, -0.1]) slight(b, round(wide * 0.6, wide * 0.6, 0.05, 5, y), DARK(b), at);
+  lit(b, turned([[wide * 0.55, 0], [wide, high * 0.26], [wide, high * 0.74], [wide * 0.55, high]], 6, foot), at, ink, OILED);
+  // Three ribs of bamboo round it, a dark cap over it and a smaller one under it: that is what it is known by when it is not lit.
+  for (const t of [0.26, 0.5, 0.74]) slight(b, round(wide * 1.02, wide * 1.02, 0.022 * size, 6, foot + high * t - 0.011 * size), RIB(b), at);
+  slight(b, round(wide * 0.5, wide * 0.68, 0.1 * size, 6, -0.1), DARK(b), at);
+  slight(b, round(wide * 0.62, wide * 0.5, 0.07 * size, 6, foot - 0.05 * size), DARK(b), at);
 }
 
 /** A rope that hangs between two points, in so many pieces; and the points it hangs through. */
@@ -37,7 +43,7 @@ function hung(b: TownBuilder, at: THREE.Matrix4, from: number[], to: number[], s
   return on;
 }
 
-/** Lanterns on a rope across a street, from (-half, left) to (half, right): `count` of them (about 100 each). */
+/** Lanterns on a rope across a street, from (-half, left) to (half, right): `count` of them (about 140 each). */
 export function lanternLine(b: TownBuilder, at: THREE.Matrix4, half: number, left: number, right: number, count: number, sag = 0.4, size = 1.1): void {
   const on = hung(b, at, [-half, left, 0], [half, right, 0], sag, Math.min(6, count + 1));
   for (let i = 0; i < count; i++) {
@@ -169,8 +175,9 @@ export function paperBoards(b: TownBuilder, at: THREE.Matrix4, count: number): v
     b.add(block(0.92, 1.95, 0.05), WOOD(b), lean, LINE);
     for (const y of [1.02, 0.12]) slight(b, sheet(0.74, 0.8, 0, y + 0.8, 0.03), PALE(b), lean);
   }
-  for (const s of [-1, 1]) b.add(bar([s * (long / 2 - 0.1), 0, -0.55], [s * (long / 2 - 0.1), 1.75, -0.1], 0.08, 4), TIMBER(b), at);
-  b.add(bar([-long / 2, 1.62, -0.16], [long / 2, 1.62, -0.16], 0.07), TIMBER(b), at);
+  // (The rail is behind the boards by more than their thickness and the little each is turned: nearer, it came through the paper as black spikes.)
+  for (const s of [-1, 1]) b.add(bar([s * (long / 2 - 0.1), 0, -0.75], [s * (long / 2 - 0.1), 1.75, -0.32], 0.08, 4), TIMBER(b), at);
+  b.add(bar([-long / 2, 1.62, -0.27], [long / 2, 1.62, -0.27], 0.07), TIMBER(b), at);
 }
 
 /** Dyed cloth on a tall frame of bamboo, let down to dry in the wind of the street (about 150). */
@@ -290,7 +297,7 @@ export function slabs(b: TownBuilder, at: THREE.Matrix4, half: number, places: A
 
 /**
  * A line of lanterns on two tall poles, for where no house is near enough to hang it from. The poles hold it: when a car
- * takes one, all of it comes down (about 100 a lantern).
+ * takes one, all of it comes down (about 140 a lantern).
  */
 export function lanternPoles(b: TownBuilder, at: THREE.Matrix4, half: number, high: number, count: number, solid: Array<{ x: number; z: number; radius: number }>, sag = 0.7): void {
   const line = b.things.one(() => lanternLine(b, at, half, high - 0.1, high - 0.1, count, sag, 1.35), { at, radius: 0, low: high - sag - 0.9 });

@@ -148,9 +148,10 @@ export function tiled(geo: THREE.BufferGeometry, across: number, up = 1): THREE.
 
 /**
  * The dyes (town/props.ts) as they are when they are new. Out in the sun, away from the houses' painted fronts, the
- * town's own looked washed out; what a thing breaks into still goes by the old number.
+ * town's own looked washed out; what a thing breaks into still goes by the old number. (The green is only a little fresher than
+ * moss is: as strong as the others, a pile of chests in it looked like plastic beside them.)
  */
-const FRESH: Record<number, number> = { 0x2f4577: 0x1f45a8, 0x9a2c28: 0xb8241e, 0x5d7440: 0x4f8a2c, 0xc27a34: 0xe5821c };
+const FRESH: Record<number, number> = { 0x2f4577: 0x1f45a8, 0x9a2c28: 0xb8241e, 0x5d7440: 0x557636, 0xc27a34: 0xe5821c };
 /** Dyed cloth, or anything else the colour of a dye. It throws a shadow and takes none. */
 export function dyed(b: TownBuilder, geo: THREE.BufferGeometry, colour: number, at: THREE.Matrix4, ink = 0): void {
   b.add(geo, b.cloth(FRESH[colour] ?? colour), at, ink, true, false);
@@ -160,10 +161,10 @@ export function slight(b: TownBuilder, geo: THREE.BufferGeometry, paint: THREE.M
   b.add(geo, paint, at, 0, false, true);
 }
 /** Lit paper. Where it is is kept, for the light it throws at night (town/lights.ts). */
-export function lit(b: TownBuilder, geo: THREE.BufferGeometry, at: THREE.Matrix4, ink = 0): void {
+export function lit(b: TownBuilder, geo: THREE.BufferGeometry, at: THREE.Matrix4, ink = 0, paper = LAMP): void {
   geo.computeBoundingBox();
   const { min, max } = geo.boundingBox!;
   const mid = new THREE.Vector3().addVectors(min, max).multiplyScalar(0.5).applyMatrix4(at);
   b.lamps.push({ x: mid.x, y: mid.y, z: mid.z, size: max.y - min.y, thing: b.things.open });
-  b.add(geo, b.glow(LAMP), at, ink, false, true);
+  b.add(geo, b.glow(paper), at, ink, false, true);
 }

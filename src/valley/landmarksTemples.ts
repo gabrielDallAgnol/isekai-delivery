@@ -205,7 +205,10 @@ export function* goldPond(k: Kit, far: boolean): Generator<void> {
     for (let i = 0; i < cuts; i++) {
       const [p, q] = [shore(a0 + ((a1 - a0) * i) / cuts, s), shore(a0 + ((a1 - a0) * (i + 1)) / cuts, s)];
       const y = Math.min(k.floor(...p), k.floor(...q)) - 0.3;
-      k.box(i % 2 ? C.pine : C.leafDark, Math.hypot(q[0] - p[0], q[1] - p[1]) + 0.3, level + high - y, 1.3, (p[0] + q[0]) / 2, y, (p[1] + q[1]) / 2, Math.atan2(p[1] - q[1], q[0] - p[0]));
+      const [mx, mz, long, turn] = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, Math.hypot(q[0] - p[0], q[1] - p[1]) + 0.3, Math.atan2(p[1] - q[1], q[0] - p[0])];
+      k.box(i % 2 ? C.pine : C.leafDark, long, level + high - y, 1.3, mx, y, mz, turn);
+      // (It holds a car, and the camera stays out of it: it is higher than both.)
+      if (!far) k.stopBox(mx, mz, long / 2, 0.65, turn, true);
     }
   };
   hedge(1.95, Math.PI * 2 - 1.95, 2.1, 1.13);

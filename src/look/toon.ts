@@ -114,6 +114,7 @@ if (uGolden > 0.0) {
 /** Snow, on whatever faces up: first on what is flattest, and with a brushed edge. And what turns in autumn. */
 const WEATHERED = /* glsl */ `
 #include <color_fragment>
+float snFlat = 0.0;
 if (uTurns > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, uAutumnColour, uSeason.z * uTurns);
 #ifdef USE_FOG
   if (uSeason.w * uSnows > 0.0) {
@@ -121,7 +122,20 @@ if (uTurns > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, uAutumnColour, uSeaso
     float snUp = (transpose(mat3(viewMatrix)) * normalize(vNormal)).y;
     float snLies = snUp + 0.34 * (skyNoise(snAt.xz * 1.1 + snAt.y * 0.7) - 0.5) + 0.16 * (skyNoise(snAt.xz * 4.3 + snAt.y * 3.1) - 0.5);
     float snFrom = mix(1.3, 0.44, uSeason.w);
-    diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW}, uSnows * smoothstep(snFrom - 0.02, snFrom + 0.02, snLies));
+    float snOver = uSnows * smoothstep(snFrom - 0.02, snFrom + 0.02, snLies);
+    vec3 snHere = ${SNOW};
+    if (snUp > 0.955 && snOver > 0.0) {
+      // A floor: on it snow lies as on the ground about it (season.ts), a little blue in the hollows, thin here and there, and
+      // gone where most feet go. All of one white, a bridge or a court was a slab of cream laid on the snow.
+      float snFloor = smoothstep(0.955, 0.98, snUp);
+      float snThick = 0.56 * skyNoise(snAt.xz * 0.31 + 2.0) + 0.27 * skyNoise(snAt.xz * 1.7) + 0.17 * skyNoise(snAt.xz * vec2(7.0, 5.0));
+      float snDeep = smoothstep(0.36, 0.48, snThick);
+      float snHollow = smoothstep(0.42, 0.5, 0.7 * skyNoise(snAt.xz * 0.42 + 11.0) + 0.3 * skyNoise(snAt.xz * 1.9));
+      snHere = mix(snHere, mix(mix(diffuseColor.rgb, snHere, 0.62), snHere * mix(vec3(0.86, 0.90, 0.97), vec3(1.0), snHollow), snDeep), snFloor);
+      snOver *= 1.0 - snFloor * (1.0 - smoothstep(0.348, 0.372, snThick));
+      snFlat = snFloor * snOver;
+    }
+    diffuseColor.rgb = mix(diffuseColor.rgb, snHere, snOver);
   }
 #endif
 `;
@@ -174,7 +188,8 @@ export function toonMaterial(o: ToonOptions = {}): THREE.MeshToonMaterial {
           ? '#include <dithering_fragment>'
           : `vec3 rimN = normalize(vNormal) * (gl_FrontFacing ? 1.0 : -1.0);
         vec3 rimV = normalize(vViewPosition);
-        float rimAmt = 1.0 - max(dot(rimN, rimV), 0.0);
+        // (Not on a floor under snow, which is seen along its length: the warm rim made cream of all of it.)
+        float rimAmt = (1.0 - max(dot(rimN, rimV), 0.0)) * (1.0 - snFlat);
         gl_FragColor.rgb += uRimColor * smoothstep(0.68, 0.84, rimAmt) * uRimStrength;
         if (uGlint > 0.0) {
           // One long spot and a small one under it, with hard edges: ink and paint, not a reflection.

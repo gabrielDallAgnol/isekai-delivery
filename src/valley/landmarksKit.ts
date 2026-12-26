@@ -31,7 +31,7 @@ export type Paint = readonly [number, number, number, number];
 /** Kinds of surface (see above): fitted stone, sawn wood and roof tiles. */
 const STONEWORK = 249 / 255;
 const TIMBER = 251 / 255;
-const TILES = 253 / 255;
+export const TILES = 253 / 255;
 
 /** Which edges of a face are inked: where across it is 0 and 1, and where up it is 0 and 1. ROUND is for what has no edge there, but turns away from the eye. */
 const [LEFT, RIGHT, FOOT, HEAD, ROUND] = [1, 2, 4, 8, 16];
